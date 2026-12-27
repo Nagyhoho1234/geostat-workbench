@@ -1379,8 +1379,11 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_geometry/include/vw/geometry/cell_declustering.hpp",
       "sha256_at_import": "e5b17713c23edf95f83addc82224eefb7e2696f0a9853bd7d7ecdc976a5b3afa",
-      "status": "verbatim",
-      "notices": []
+      "status": "verbatim+notice",
+      "notices": [
+        "stanford-gslib"
+      ],
+      "note": "Stanford notice added (D20): cellWeightsForSize is a direct port of declus.f's per-cell-size inner loop (header comment)"
     },
     {
       "path": "libs/imported/vw_core/vw_geometry/include/vw/geometry/polygon_declustering.hpp",
@@ -1395,8 +1398,11 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_geometry/src/cell_declustering.cpp",
       "sha256_at_import": "eb18a861adfb47b37ab0073d630bfd39945126a89f194d7741f4b9951f5f51d4",
-      "status": "verbatim",
-      "notices": []
+      "status": "verbatim+notice",
+      "notices": [
+        "stanford-gslib"
+      ],
+      "note": "Stanford notice added (D20): direct port of declus.f's per-cell-size inner loop and cell-size search"
     },
     {
       "path": "libs/imported/vw_core/vw_geometry/src/polygon_declustering.cpp",
@@ -1579,8 +1585,11 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_types/src/variogram_model.cpp",
       "sha256_at_import": "9b9c18fd05eacfe243f148226929bc6704a74c9b46e7a248efa6896d2cce1639",
-      "status": "verbatim",
-      "notices": []
+      "status": "verbatim+notice",
+      "notices": [
+        "stanford-gslib"
+      ],
+      "note": "Stanford notice added (D20): evaluate(dx,dy,dz) reconstructs setrot.f's rotation matrix"
     },
     {
       "path": "libs/imported/vw_core/vw_variogram/CMakeLists.txt",

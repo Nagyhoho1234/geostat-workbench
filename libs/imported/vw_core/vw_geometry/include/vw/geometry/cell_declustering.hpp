@@ -1,4 +1,22 @@
 // VarioWinReborn/src/core/vw_geometry/include/vw/geometry/cell_declustering.hpp
+// ---------------------------------------------------------------------------
+// Stanford notice (GSLIB-derived code, Geostatistics Workbench decision D20)
+//
+// Parts of this file are a C++ translation of GSLIB Fortran routines
+// (C.V. Deutsch and A.G. Journel, Stanford Center for Reservoir Forecasting,
+// "GSLIB: Geostatistical Software Library and User's Guide").
+//
+// Copyright (C) 1996, The Board of Trustees of the Leland Stanford Junior
+// University.  All rights reserved.
+//
+// The programs in GSLIB are distributed in the hope that they will be
+// useful, but WITHOUT ANY WARRANTY.  No author or distributor accepts
+// responsibility to anyone for the consequences of using them or for
+// whether they serve any particular purpose or work at all, unless he
+// says so in writing.  Everyone is granted permission to copy, modify
+// and redistribute the programs in GSLIB, but only under the condition
+// that this notice and the above copyright notice remain intact.
+// ---------------------------------------------------------------------------
 #pragma once
 
 #include <cstddef>
