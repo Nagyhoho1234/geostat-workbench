@@ -56,6 +56,8 @@ c
       logical   testfl,getrank
 
       common /iaco/   ixv(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
 
       data      lin/1/,lout/2/,doubone/1.0/
 c

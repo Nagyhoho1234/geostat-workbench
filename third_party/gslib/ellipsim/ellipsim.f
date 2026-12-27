@@ -46,6 +46,8 @@ c For random number generator:
 c
       real*8  acorni
       common /iaco/ ixv(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
       data   ixv/MAXOP1*0.0/
       data   lin/1/,lout/2/
 c

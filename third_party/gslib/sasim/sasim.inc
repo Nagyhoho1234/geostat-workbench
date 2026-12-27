@@ -87,6 +87,8 @@ c Common blocks:
 c
 
       common /iaco/   ixv(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
 
       common /grid3d/ nx,ny,nz,xsiz,ysiz,zsiz,xmn,ymn,zmn
 

@@ -76,6 +76,8 @@ c
       parameter(KORDEI=12,MAXOP1=KORDEI+1,MAXINT=2**30)
       real*8  acorni
       common /iaco/ ixv(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
       data   ixv/MAXOP1*0.0/
       data   lin/1/,lout/2/,lkv/3/
 c

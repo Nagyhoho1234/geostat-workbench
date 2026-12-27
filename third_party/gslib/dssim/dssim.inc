@@ -92,6 +92,8 @@ c
       common /kurto/  ckurt, idrawopt, pkr
 	
       common /iaco/   ixv(MAXOP1), itr(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
 
       common /generl/ nx,ny,nz,xsiz,ysiz,zsiz,xmn,ymn,zmn,nxy,nxyz,
      +                nd,x,y,z,vr,wt,ntr,vrtr,vrgtr,sec,idbg,

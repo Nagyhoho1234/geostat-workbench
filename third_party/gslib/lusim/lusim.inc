@@ -51,6 +51,8 @@ c
 c Common Blocks:
 c
       common /iaco/   ixv(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
 
       common/genral/ idbg,ldbg,lout,nsim,nx,xmn,xsiz,ny,ymn,ysiz,
      +               nz,zmn,zsiz

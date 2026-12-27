@@ -44,6 +44,11 @@ c-----------------------------------------------------------------------
       implicit double precision (a-h,o-z)
       parameter (KORDEI=12,MAXOP1=KORDEI+1,MAXINT=2**30)
       common/iaco/ ixv(MAXOP1)
+c GW-ADAPT: /iaco/ is THREADPRIVATE in sgsim, sgsim_fc, sisim, sisim_gs
+c and sisim_lm; OpenMP requires the same in every scoping unit that
+c declares it (gfortran -fopenmp: TLS mismatch at link). Comment only
+c when OpenMP is off.
+!$OMP THREADPRIVATE(/iaco/)
       do i=1,KORDEI
             ixv(i+1)=(ixv(i+1)+ixv(i))
             if(ixv(i+1).ge.MAXINT) ixv(i+1)=ixv(i+1)-MAXINT

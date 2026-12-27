@@ -3501,8 +3501,9 @@
       "source": "gslib-reborn",
       "source_path": "anneal/anneal.inc",
       "sha256_at_import": "1a0fc44cb92c0fc57040acf000cbee0539da46f1416ee9f99707bc4006fe5ca7",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/anneal/anneal_mod.f90",
@@ -3685,8 +3686,9 @@
       "source": "gslib-reborn",
       "source_path": "draw/draw.f",
       "sha256_at_import": "ca8cbeaa7ec2d2ff43a769102f76605f34ff62d09a683d1777e3f3bb16888b20",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/dssim/dssim.f",
@@ -3702,8 +3704,9 @@
       "source": "gslib-reborn",
       "source_path": "dssim/dssim.inc",
       "sha256_at_import": "8e873f53345ecd3d59190236e685eb7353e5c6a13663af86c7638b506857b134",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/dual3d/dual.f",
@@ -3726,24 +3729,27 @@
       "source": "gslib-reborn",
       "source_path": "ellipsim/ellipsim.f",
       "sha256_at_import": "51b2a8a1cbc7c81d283ab9540ab5c90f928a94ff98e2975de3fbc6ef24152599",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/fluvsim/fluvsim.f",
       "source": "gslib-reborn",
       "source_path": "fluvsim/fluvsim.f",
       "sha256_at_import": "d2608803abfd2b41bef3ed4f5c2e050e41d45d3ec50c9bf71186623e68ff210e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/fluvsim/fluvsim.inc",
       "source": "gslib-reborn",
       "source_path": "fluvsim/fluvsim.inc",
       "sha256_at_import": "6e73f329b0407495c1763db94c4709aba2526ce1a142185bad456a41e008e9d0",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/gam/gam.f",
@@ -3782,8 +3788,9 @@
       "source": "gslib-reborn",
       "source_path": "gslib/acorni.f",
       "sha256_at_import": "7b42b645c7429e8754563d4c36858df3f017ed4320f76db92b34a31910e47097",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/gslib/backtr.f",
@@ -4110,8 +4117,9 @@
       "source": "gslib-reborn",
       "source_path": "histsmth/histsmth.f",
       "sha256_at_import": "c024ce72eea374d4b99b02beb946f74709ed7b9918c3c8958bb4f0acea970167",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/histsmth/histsmth.inc",
@@ -4150,8 +4158,9 @@
       "source": "gslib-reborn",
       "source_path": "iksim/iksim.inc",
       "sha256_at_import": "92cf58e8b423b9521cf90fa6036ac325579c14624751f327dd4246ad38ba570a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/iksim/iksim_mod.f90",
@@ -4182,8 +4191,9 @@
       "source": "gslib-reborn",
       "source_path": "iksim/trans.f",
       "sha256_at_import": "55af7c1924cf9d33eec0ff4bdf3e68cd9d5c431b92d4e4a301945d1953cabe41",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/kb2d/kb2d.f",
@@ -4246,8 +4256,9 @@
       "source": "gslib-reborn",
       "source_path": "lusim/lusim.inc",
       "sha256_at_import": "7185520ced02491a8d5b050339e128e7ec971675ba0952a88bbfd15e5e0b249c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/newcokb3d/newcokb3d.f",
@@ -4286,8 +4297,9 @@
       "source": "gslib-reborn",
       "source_path": "nscore/nscore.f",
       "sha256_at_import": "44b51551f90c50552864bd9c4de26f0a59a6e42bf9eb9b35eb70992fad7c4700",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/pfsim/pfsim.f",
@@ -4390,8 +4402,9 @@
       "source": "gslib-reborn",
       "source_path": "sasim/sasim.inc",
       "sha256_at_import": "713d52d0c38d68e93838e3efcc09370ea1a9cfd29cda795a1c37dc2f3a8ca69c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/scatplt/scatplt.f",
@@ -4414,8 +4427,9 @@
       "source": "gslib-reborn",
       "source_path": "scatsmth/scatsmth.f",
       "sha256_at_import": "fbce83c8bae1f29110ba60876dce2593e6bbfa19a28297bb97d65d370ea7335a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/scatsmth/scatsmth.inc",
@@ -5036,8 +5050,9 @@
       "source": "gslib-reborn",
       "source_path": "trans/trans.f",
       "sha256_at_import": "77aa2f2749400175ace2e875461d331b29e1eb5e18bcac247788649b135b6ae9",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: '!$OMP THREADPRIVATE(/iaco/)' added after the COMMON /iaco/ declaration, so that /iaco/ is threadprivate in every scoping unit that declares it (sgsim, sgsim_fc, sisim, sisim_gs, sisim_lm already declare it threadprivate; gfortran -fopenmp failed with a TLS mismatch against acorni.o). A comment when OpenMP is off."
     },
     {
       "path": "third_party/gslib/upstream/CHANGELOG.md",

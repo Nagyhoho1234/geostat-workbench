@@ -2391,6 +2391,8 @@ c ACORN parameters:
 c
       parameter(KORDEI=12,MAXOP1=KORDEI+1,MAXINT=2**30)
       common /iaco/ ixv(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
 c
 c Draw a value from triangular distribution:
 c
@@ -2446,6 +2448,8 @@ c
 c-----------------------------------------------------------------------
       parameter(KORDEI=12,MAXOP1=KORDEI+1,MAXINT=2**30)
       common /iaco/   ixv(MAXOP1)
+c GW-ADAPT: THREADPRIVATE like acorni.f (comment when OpenMP is off)
+!$OMP THREADPRIVATE(/iaco/)
 c
 c Variable Declaration:
 c
