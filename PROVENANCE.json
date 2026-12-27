@@ -6,9 +6,582 @@
       "url": "https://github.com/Nagyhoho1234/WinGslib-heritage",
       "commit": "766c7ec4d3c8072e5acdd3e631cfe8790fb31e49",
       "license": "MIT"
+    },
+    "variowin": {
+      "url": "https://github.com/Nagyhoho1234/variowin-heritage",
+      "commit": "8931e6ba91ef35cc75e702252d196a8a0263046e",
+      "license": "MIT"
     }
   },
   "files": [
+    {
+      "path": "libs/imported/vw_core/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/CMakeLists.txt",
+      "sha256_at_import": "b094632d59e07f7c2bddb806eff1787fc1dd04f1a8c81a820a6e05d285ccc489",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/LICENSE",
+      "source": "variowin",
+      "source_path": "LICENSE",
+      "sha256_at_import": "8567121033789eea75e441414e29ca6f5b71945a2223b5ac832cd490a1ed2b29",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/CMakeLists.txt",
+      "sha256_at_import": "d61b90fef66631ba3ca6f8a3de435195669b5ad357599c7ab768d8f92b0b7bf3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/core/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/CMakeLists.txt",
+      "sha256_at_import": "b094632d59e07f7c2bddb806eff1787fc1dd04f1a8c81a820a6e05d285ccc489",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/core/vw_geometry/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_geometry/CMakeLists.txt",
+      "sha256_at_import": "8d7f07ea8d6d0ddb6fd420047d945ef92011a866e556d4d6d782f9f300263f77",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/core/vw_model/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/CMakeLists.txt",
+      "sha256_at_import": "9c8442ca84c394216fcdf4684bcea1fdfba4f5fd3b853996475d0f2fa9197087",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/core/vw_transform/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_transform/CMakeLists.txt",
+      "sha256_at_import": "7be91989b0fa897c637259a033237a3827ae5d378826b6e4de6e960f69eb582e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/core/vw_types/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/CMakeLists.txt",
+      "sha256_at_import": "54414ccf0f1fa23852f49c38170cd651168c829343f6cab38c7cdfd370d9c848",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/core/vw_variogram/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_variogram/CMakeLists.txt",
+      "sha256_at_import": "ca57d4baab6df806c2e29589fb14b9f44c809cad52227a18b6ead1e914d1a85e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/gui/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/CMakeLists.txt",
+      "sha256_at_import": "f10dda5b78e03c74600c19b44fb5c9ea46414c6eab6ebde63c52adf01f1ad716",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/io/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/CMakeLists.txt",
+      "sha256_at_import": "6c52b64bdb4d60c8b7cfe6168486596a0f023fac74529c8b87fd1684a0ba04e7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/io/gdal/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/gdal/CMakeLists.txt",
+      "sha256_at_import": "60a735f771e956eb9835f291560c5b6442c298ddc7748a5b7f4609f5838e1c38",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/io/gslib/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/gslib/CMakeLists.txt",
+      "sha256_at_import": "eae5679dc3d9fb328e15b8d41ccd7aca32b95b33c976adf00ab2833d7eb5d6ad",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/reference/cmake/io/legacy/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/legacy/CMakeLists.txt",
+      "sha256_at_import": "c5d16be2c5e7b743e7a9b1a270595a8324485ab902d66330b744956336efd0db",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_geometry/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_geometry/CMakeLists.txt",
+      "sha256_at_import": "8d7f07ea8d6d0ddb6fd420047d945ef92011a866e556d4d6d782f9f300263f77",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_geometry/include/vw/geometry/cell_declustering.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_geometry/include/vw/geometry/cell_declustering.hpp",
+      "sha256_at_import": "e5b17713c23edf95f83addc82224eefb7e2696f0a9853bd7d7ecdc976a5b3afa",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_geometry/include/vw/geometry/polygon_declustering.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_geometry/include/vw/geometry/polygon_declustering.hpp",
+      "sha256_at_import": "39d871ade951496eece565067f566985540356071aa826b88dc9928a6d90dde2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_geometry/src/cell_declustering.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_geometry/src/cell_declustering.cpp",
+      "sha256_at_import": "eb18a861adfb47b37ab0073d630bfd39945126a89f194d7741f4b9951f5f51d4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_geometry/src/polygon_declustering.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_geometry/src/polygon_declustering.cpp",
+      "sha256_at_import": "ee8671587997b986719d550d0c2c994ad65a1913ccf48900397748443156a13a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_model/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/CMakeLists.txt",
+      "sha256_at_import": "9c8442ca84c394216fcdf4684bcea1fdfba4f5fd3b853996475d0f2fa9197087",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_model/include/vw/model/auto_fit.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/include/vw/model/auto_fit.hpp",
+      "sha256_at_import": "db26b068965bfc01d7572f2b01aadd06b27fe2a67514deb2442666a1490431d2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_model/include/vw/model/cross_validation.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/include/vw/model/cross_validation.hpp",
+      "sha256_at_import": "5a4b494da23e0a4fec5842dce26f9aac9efd44719443b8f1ef8659f7a85f7c2f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_model/include/vw/model/ordinary_kriging.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/include/vw/model/ordinary_kriging.hpp",
+      "sha256_at_import": "31a98c642133f1a3ddb88f46f02292840219846786329d8e8bfc8cfa81833a07",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_model/src/auto_fit.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/src/auto_fit.cpp",
+      "sha256_at_import": "6963936b4c463470d2eb536d49e9ebcca5343494b83edb176c707015afd90929",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_model/src/cross_validation.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/src/cross_validation.cpp",
+      "sha256_at_import": "fe4bbf103aedc828cf9c8278502c78586a949737ec35f792f807788b3f02948d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_model/src/ordinary_kriging.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_model/src/ordinary_kriging.cpp",
+      "sha256_at_import": "acb97a579bbe3fc1427112be39aae86389e18fb3ab906d72b474b5eafa05745d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_transform/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_transform/CMakeLists.txt",
+      "sha256_at_import": "7be91989b0fa897c637259a033237a3827ae5d378826b6e4de6e960f69eb582e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_transform/include/vw/transform/data_transform.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_transform/include/vw/transform/data_transform.hpp",
+      "sha256_at_import": "f8e11ee0a871f6f8abf80f071834469f8e94e4ffd89bdd9475e8bed02c0662b3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_transform/src/data_transform.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_transform/src/data_transform.cpp",
+      "sha256_at_import": "64bc67cfb86337782632c47eb34c4b30de344766df3d1c92356fa018cde97e9d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/CMakeLists.txt",
+      "sha256_at_import": "54414ccf0f1fa23852f49c38170cd651168c829343f6cab38c7cdfd370d9c848",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/include/vw/types/.gitkeep",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/include/vw/types/.gitkeep",
+      "sha256_at_import": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/include/vw/types/dataset.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/include/vw/types/dataset.hpp",
+      "sha256_at_import": "23800fa8cd6dbcda77a358abcf0aa1e26c818332d49c239a9453ca2de3ecea1d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/include/vw/types/experimental_variogram.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/include/vw/types/experimental_variogram.hpp",
+      "sha256_at_import": "094fa1db779c2466247ddfa626080ee95c29f44b5e1eae4a4bdb2442b631d2ed",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/include/vw/types/grid2d.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/include/vw/types/grid2d.hpp",
+      "sha256_at_import": "509574db7b8dc6b9bc4ab2d112512991d4c929955114461825e1b55952d61411",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/include/vw/types/grid_rasterize.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/include/vw/types/grid_rasterize.hpp",
+      "sha256_at_import": "1ba90c7e4a560c2ae4e9b6086a38fd5834eb8455acba8220c9068420a7e1fc99",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/include/vw/types/variogram_model.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/include/vw/types/variogram_model.hpp",
+      "sha256_at_import": "8e9eb46b37092189a57d138d0d4c6707125e6412e1a54ae3291a408eedadfc5a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/src/dataset.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/src/dataset.cpp",
+      "sha256_at_import": "db53fb5b8c898e105ef99c1cf621bcea8ee7b4f8375c2d5ac8ee56cb8a209cea",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/src/experimental_variogram.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/src/experimental_variogram.cpp",
+      "sha256_at_import": "9ea468af12bc2a1b4a08674f02ed327b8bc7d76d3bfe58ffdfa91471caba7872",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/src/grid2d.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/src/grid2d.cpp",
+      "sha256_at_import": "f8dd6f51fc0e5d981fdb0d937999709a473266033c5af7be150ff1f07a561186",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/src/grid_rasterize.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/src/grid_rasterize.cpp",
+      "sha256_at_import": "55590cecd0a820b64eb45c082752d2ed07f1db4a6130999b8e815a82a11beeed",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_types/src/variogram_model.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_types/src/variogram_model.cpp",
+      "sha256_at_import": "9b9c18fd05eacfe243f148226929bc6704a74c9b46e7a248efa6896d2cce1639",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_variogram/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_variogram/CMakeLists.txt",
+      "sha256_at_import": "ca57d4baab6df806c2e29589fb14b9f44c809cad52227a18b6ead1e914d1a85e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_variogram/include/vw/variogram/experimental_variogram.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_variogram/include/vw/variogram/experimental_variogram.hpp",
+      "sha256_at_import": "6b1eb5185b6f8789324cc0a098d217671ca115f00adc3f42748f25117907987a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_variogram/include/vw/variogram/variogram_surface.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_variogram/include/vw/variogram/variogram_surface.hpp",
+      "sha256_at_import": "e41dae66e91dc276128985daebb5df4672b16a52a8eab41c2626a91fc3d04269",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_variogram/src/experimental_variogram.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_variogram/src/experimental_variogram.cpp",
+      "sha256_at_import": "4d9db9405e076845bf5c4da8211eda5c2e05f7b238cb992cb7a97703edbca1b1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_core/vw_variogram/src/variogram_surface.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/core/vw_variogram/src/variogram_surface.cpp",
+      "sha256_at_import": "67115271061d6138f80a9601aeb792c8b46838a6aae244429186d0ed2dbdaa77",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/reference/MainWindow.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/MainWindow.cpp",
+      "sha256_at_import": "8a64a21732f745afe25708e85a28d2371ba80082b993a49d9e64592c6ab9ae1d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/reference/MainWindow.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/MainWindow.hpp",
+      "sha256_at_import": "ef2946facd87288138a4bbb9119c5d74bb1fee6f40baedb0726d867d0896743d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/reference/main.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/main.cpp",
+      "sha256_at_import": "2cbc4f7e82ca5e97d7dd4d362d2bead3098295eee3afadfc7d28fbafb1ffa297",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/DataTabWidget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/DataTabWidget.cpp",
+      "sha256_at_import": "58b92df091ab3590189bdfad9ae2d2abe2787af296f3d842c6dd844dd30c6d3f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/DataTabWidget.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/DataTabWidget.hpp",
+      "sha256_at_import": "f02b5ef05ba04e6f6539d9c3044a77116a8df24b204b8fe657ed6f339b74ed5d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/GridTabWidget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/GridTabWidget.cpp",
+      "sha256_at_import": "5d96bce34058a99c30be9e7d3b2e18a61b601652474543deb401821e6dd820cc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/GridTabWidget.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/GridTabWidget.hpp",
+      "sha256_at_import": "cf9714553606b94b29b285e3cc7a2ace2adbc164c71177abe14b3f89836d60ca",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/LineChartWidget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/LineChartWidget.cpp",
+      "sha256_at_import": "87361a42c0a683e0af4119831a095a454caa10e5e9691a0053009d50ba3a933a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/LineChartWidget.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/LineChartWidget.hpp",
+      "sha256_at_import": "3fa3eacfd267a1a41d3aa8b9b78b246591999bff9c594ecadb4aafa53df30f2b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/ModelTabWidget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/ModelTabWidget.cpp",
+      "sha256_at_import": "09d16dd16ce9bb5305da415cec42cb939cb4f921e7a2e460cb041279d032ef60",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/ModelTabWidget.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/ModelTabWidget.hpp",
+      "sha256_at_import": "b4a61c2981e8f31139cf70782c292a8dd77e522fd9d6cca2c7f7a21a0d2614c3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/PixelMapWidget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/PixelMapWidget.cpp",
+      "sha256_at_import": "5d4e2f9c873499e4e1a27406a39739a67ed28c3f19f0fc74a430be6482d5ac0d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/PixelMapWidget.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/PixelMapWidget.hpp",
+      "sha256_at_import": "1a978aa1a97c29ea462c7694d7f3ee6bb9866fc4abd4584a1f0ac66301641337",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/Project.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/Project.cpp",
+      "sha256_at_import": "379b92539cf28773fba79265558520df80db5eed113e0d4b12d6ea06425ab5a8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/Project.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/Project.hpp",
+      "sha256_at_import": "1f58bc2c0d8edbc9efdbf14b6971efa76a05ef9ac1725f2b5068eaec6cb83cdd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/VariogramTabWidget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/VariogramTabWidget.cpp",
+      "sha256_at_import": "8173e11caccbacbce7160b4c5ac7c3e10fc0da03d1906da43629c1ef7f8e9b99",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_gui/src/VariogramTabWidget.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/VariogramTabWidget.hpp",
+      "sha256_at_import": "fba18a12d1409730fea13f36a19ca80eb74037fd32f3dc8dd60eaccfaad1ebdd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/gslib/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/gslib/CMakeLists.txt",
+      "sha256_at_import": "eae5679dc3d9fb328e15b8d41ccd7aca32b95b33c976adf00ab2833d7eb5d6ad",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/gslib/include/vw/io/gslib/variogram_export.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/gslib/include/vw/io/gslib/variogram_export.hpp",
+      "sha256_at_import": "b01a91d2800c8aef911f519ab8381823f67a6a713c19e97ff44bb6106126e8e6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/gslib/src/variogram_export.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/gslib/src/variogram_export.cpp",
+      "sha256_at_import": "1778672039d8a690dd35e8bce532e506b7973eb65313390e71aba2a8730fcb75",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/legacy/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/legacy/CMakeLists.txt",
+      "sha256_at_import": "c5d16be2c5e7b743e7a9b1a270595a8324485ab902d66330b744956336efd0db",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/legacy/include/vw/io/legacy/geoeas_reader.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/legacy/include/vw/io/legacy/geoeas_reader.hpp",
+      "sha256_at_import": "a0ffc43fec9c104923c75affcce5aeaae4c45e90af4a09d92cf655d261aae77c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/legacy/include/vw/io/legacy/surfer_grd.hpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/legacy/include/vw/io/legacy/surfer_grd.hpp",
+      "sha256_at_import": "8ec87e5913892b5c24b044d1a206010c2bd1eafe3dc0e589101ca59ae71ba765",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/legacy/src/geoeas_reader.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/legacy/src/geoeas_reader.cpp",
+      "sha256_at_import": "d77af6a19c54752380648d6092feb0f418a40bbf87833a5e8f0a9f7685ebcd41",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/vw_io/legacy/src/surfer_grd.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/io/legacy/src/surfer_grd.cpp",
+      "sha256_at_import": "bb7125e04d4a481b14c9d3c4e97793c9b48ada6d1a904b698ce33ceec226389a",
+      "status": "verbatim",
+      "notices": []
+    },
     {
       "path": "libs/imported/wg_core/LICENSE",
       "source": "wingslib",
@@ -758,6 +1331,294 @@
       "source": "wingslib",
       "source_path": "schemas/vmodel.json",
       "sha256_at_import": "c08aedea64edabfc457aa3b2ac26f5223d68bd751e1cd88384b5f0671a3520a2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/CMakeLists.txt",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/CMakeLists.txt",
+      "sha256_at_import": "64cfa4946fe4f184adbf41774d4612945b40843d0699bf23de1c8bee6dbee856",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/fixtures/GOSSAN.DAT",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/fixtures/GOSSAN.DAT",
+      "sha256_at_import": "8d7f1f2ef8286ed63eec5f0268c5c0906c6c8d663cd2b3ad009e84f7081a34a2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/fixtures/MODEL.GRD",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/fixtures/MODEL.GRD",
+      "sha256_at_import": "d2be8aaf4eaea5bee14f256077224d3de0f1ffd10e48fc05bcf22a80e0f402fe",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/fixtures/PCA.DAT",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/fixtures/PCA.DAT",
+      "sha256_at_import": "7f15132639f902cca9eacdf2cd10ed0742e24dc1e3ab58cac3d39550b6eeb387",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/fixtures/X1.VAR",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/fixtures/X1.VAR",
+      "sha256_at_import": "26c1b2a1194cb875f07eacd6d2e930cda246ee51fa762b236579f17731b109c3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/fixtures/points.csv",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/fixtures/points.csv",
+      "sha256_at_import": "7675a4df937e78df032a4de36e4ac48d0c7a22fe2ab76a8f6c090882e87bcadd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/fixtures/points_multi_value.csv",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/fixtures/points_multi_value.csv",
+      "sha256_at_import": "6a2ef3e1ea09f0e0d9e05e31e38f034725d820d1389e615d362fd273c10602b9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/smoke_test.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/smoke_test.cpp",
+      "sha256_at_import": "d41d7440dd16983689dd65dee07cc1c29dcb750ebaabb5d700d1f60675400cdf",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_auto_fit.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_auto_fit.cpp",
+      "sha256_at_import": "b18f796cb39321fc7256d46afc7bbab94f0fdc0fa2f1953666e03be25cd22737",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_cell_declustering.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_cell_declustering.cpp",
+      "sha256_at_import": "cf7f2876b1208ffec363de1f6c35a368b17b12df340083ebb48cd0ed1e3be6fb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_cross_validation.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_cross_validation.cpp",
+      "sha256_at_import": "a699447ebe811bf5b4eb122bcadc248984dc0f77b5e03d6a3ead263c9f00365e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_data_tab_widget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_data_tab_widget.cpp",
+      "sha256_at_import": "fa0850dd4fc8adb5f35c047d7213c44747686be5ed0f7223daf2d8368600d5a1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_data_transform.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_data_transform.cpp",
+      "sha256_at_import": "4fc715c962a61041076c3dc9e9dac09a0ea530209668dd992332fdd1cf6a03e9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_dataset.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_dataset.cpp",
+      "sha256_at_import": "6bc862f130459525c3490fa0f99282f6c93db5ccbc2f8e913b7313612347a3fb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_experimental_variogram.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_experimental_variogram.cpp",
+      "sha256_at_import": "469b3ab040fbfaf06cede320e709bd11e30239c06d9309f54fe87b1000a82cd1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_gdal_raster_io.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_gdal_raster_io.cpp",
+      "sha256_at_import": "44705f1f86f31f7858fab1ec4de938683bb724a0e486ea1759a3b8d288ec45c4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_gdal_smoke.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_gdal_smoke.cpp",
+      "sha256_at_import": "6b6e98294f67996d7119b4e5abea56dc14209ec725c2c40fb8e94f87a23ad55b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_gdal_vector_reader.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_gdal_vector_reader.cpp",
+      "sha256_at_import": "1550abbebf16cbc9e8a0219b9d539898c629bed6bf3953ea062db647096038a7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_geoeas_reader.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_geoeas_reader.cpp",
+      "sha256_at_import": "926b065ddb0f22bbe457701a5ca3f020151a55549b72356983e8fda956af78ae",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_geos_smoke.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_geos_smoke.cpp",
+      "sha256_at_import": "bbd4b3915d4be4bdb659424ebcd338d9a61d9ef7e164efd62e369f33a1a30d30",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_grid2d.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_grid2d.cpp",
+      "sha256_at_import": "5bec4d643eaf6c1cacc0d4076b7a581ccba24c28f6d26701a541456d27baa9ef",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_grid_rasterize.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_grid_rasterize.cpp",
+      "sha256_at_import": "ff4e0f3d5fde148f85f0c3c04c5760d79377e6830a296e594503137b78bb84c4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_grid_tab_widget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_grid_tab_widget.cpp",
+      "sha256_at_import": "c9436d1f679e62f0e27cc1b67d3f7056916ab91f296b17495f6e3eb70eec6083",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_gslib_export.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_gslib_export.cpp",
+      "sha256_at_import": "3fedf7667a7d0092674432ae3160929a0b35591f8ca2f555dba1863ae091ce5d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_line_chart_widget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_line_chart_widget.cpp",
+      "sha256_at_import": "4d6eec25b1d81c7e76aa4f4c33e1b248da2aa852f8c65c2ee79141dbb6ebfab0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_main_window.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_main_window.cpp",
+      "sha256_at_import": "9ed6240caa1e37deeec2c1e2f6607161ae773ec99c63f715fe2051cbe029fa55",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_model_tab_widget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_model_tab_widget.cpp",
+      "sha256_at_import": "e5f7515573747bb9e7fdb6b2c473b1e22d048c194b01e03a288db0ad838dffc8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_ordinary_kriging.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_ordinary_kriging.cpp",
+      "sha256_at_import": "caf9bb4c67e147ba348b47d8a4ae58267e4edc32957b7f6a86f163276395173e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_pixel_map_widget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_pixel_map_widget.cpp",
+      "sha256_at_import": "616827625b8661f1cfd7349d9eaffd8dc5eed797610680bd0569c0277408c2bb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_polygon_declustering.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_polygon_declustering.cpp",
+      "sha256_at_import": "1e0369ef1193dbd4bb198b5442d1b26a6786cff3ef3f25027125bddb8ee9088d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_project.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_project.cpp",
+      "sha256_at_import": "f9c0c572b8ac174d4634801a1c916a05c8f8ffc0215e1405f7ad0136d4aa1d52",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_surfer_grd.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_surfer_grd.cpp",
+      "sha256_at_import": "84d328a6b0d0d8aa9ac2d4098c6ec9411231f46b14380c03d2c24bb40e0be60c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_variogram_computation.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_variogram_computation.cpp",
+      "sha256_at_import": "7c873415c0157b3352ec2527302d8ef376dd6422b34e322bc0afe7f86186011e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_variogram_model.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_variogram_model.cpp",
+      "sha256_at_import": "fa86fb66e27bf9ce634e439b911fea427e1ec9b54c06e418fd42e8f630e10d61",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_variogram_surface.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_variogram_surface.cpp",
+      "sha256_at_import": "22b4796ea57a6706e18358813618bb7897b6e749bad95be8425b6537c85abe07",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/variowin/test_variogram_tab_widget.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/tests/test_variogram_tab_widget.cpp",
+      "sha256_at_import": "1efd7dc524668f22af25cfad239bfc011a9ff7d197e89ee4c80abd469f38f567",
       "status": "verbatim",
       "notices": []
     },
