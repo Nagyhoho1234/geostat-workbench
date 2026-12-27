@@ -169,7 +169,7 @@ void TestSchemaBigaus::runsRealExecutableIfAvailable() {
     // and run *that* regenerated file — exercising the counted list
     // (cutoffs) and both repeat groups (directions, structures) against a
     // real, known-good .par rather than merely copying it verbatim.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/bigaus.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/bigaus.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference bigaus.par found in gslib2_opt/smoke_test — skipping integration test");
 

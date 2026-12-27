@@ -153,7 +153,7 @@ void TestSchemaTrans::runsRealExecutableIfAvailable() {
     // and it points at small self-contained files (grid.dat as the
     // reference distribution, data.dat as the distribution to transform)
     // that also live in smoke_test/.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/trans.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/trans.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference trans.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -177,7 +177,7 @@ void TestSchemaTrans::runsRealExecutableIfAvailable() {
     // absolute paths silently truncate. Copy the referenced input files
     // into the isolated work dir under short local names and point the
     // regenerated .par at those names instead.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString distinSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["distin"].toString()));
     QString datflSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafl"].toString()));
     QVERIFY2(QFile::exists(distinSrc), qPrintable("Resolved distin does not exist: " + distinSrc));

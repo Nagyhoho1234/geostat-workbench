@@ -306,8 +306,8 @@ void TestSchemaKt3d::runsRealExecutableIfAvailable() {
     // (koption=0 grid mode, ktype=0 SK, so it only needs data.dat present —
     // jackfl/extfl are opened conditionally on koption/ktype in kt3d.f and
     // are never touched for this configuration).
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/kt3d.par";
-    QString referenceData = "C:/Codename_EpicFury/gslib2_opt/smoke_test/data.dat";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/kt3d.par";  // GW-ADAPT: reference files from third_party/gslib
+    QString referenceData = WINGSLIB_GSLIB_SMOKE_DIR "/data.dat";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar) || !QFile::exists(referenceData))
         QSKIP("No reference kt3d.par/data.dat found in gslib2_opt/smoke_test — skipping integration test");
 

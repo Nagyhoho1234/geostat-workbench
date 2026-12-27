@@ -173,7 +173,7 @@ void TestSchemaKb2d::runsRealExecutableIfAvailable() {
     // real values via readParFile against our schema, then re-write them via
     // writeParFile, and run *that* regenerated file. This exercises the
     // structures repeat group (keyed off nst) against real, known-good data.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/kb2d.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/kb2d.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference kb2d.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -190,7 +190,7 @@ void TestSchemaKb2d::runsRealExecutableIfAvailable() {
     // the isolated work dir under a short local name and point the
     // regenerated .par at that name instead, keeping every path well under
     // 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafile"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafile does not exist: " + dataSrc));
 

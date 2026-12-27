@@ -203,7 +203,7 @@ void TestSchemaLusim::runsRealExecutableIfAvailable() {
     // writeParFile, and run *that* regenerated file. This exercises the
     // structures repeat group (keyed off nst, two lines per structure)
     // against real, known-good data.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/lusim.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/lusim.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference lusim.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -220,7 +220,7 @@ void TestSchemaLusim::runsRealExecutableIfAvailable() {
     // the isolated work dir under a short local name and point the
     // regenerated .par at that name instead, keeping every path well under
     // 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafile"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafile does not exist: " + dataSrc));
 

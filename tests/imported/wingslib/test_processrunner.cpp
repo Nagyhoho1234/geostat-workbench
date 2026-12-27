@@ -75,7 +75,7 @@ void TestProcessRunner::runsRealBicalibExecutableViaStdin() {
     QVERIFY2(schema.has_value(), qPrintable(error));
     QCOMPARE(schema->invocation, InvocationMode::Stdin);
 
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/bicalib/bicalib.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/bicalib.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference bicalib.par found in gslib2_opt — skipping integration test");
 
@@ -87,7 +87,7 @@ void TestProcessRunner::runsRealBicalibExecutableViaStdin() {
     // a fixed read(lin,'(a40)') format — a hard 40-character limit — so
     // long absolute paths silently truncate. Copy the referenced input
     // files into an isolated work dir under short local names.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/bicalib");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString secondarySrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["secondaryFile"].toString()));
     QString primarySrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["primaryFile"].toString()));
     QVERIFY2(QFile::exists(secondarySrc), qPrintable("Resolved secondaryFile does not exist: " + secondarySrc));

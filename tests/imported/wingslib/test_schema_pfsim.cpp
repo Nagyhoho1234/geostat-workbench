@@ -179,7 +179,7 @@ void TestSchemaPfsim::runsRealExecutableIfAvailable() {
     // schema (stronger proof than copying the reference .par verbatim), then
     // re-write them via writeParFile pointed at short local copies of the
     // data files, and run that regenerated file.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/pfsim.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/pfsim.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference pfsim.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -204,7 +204,7 @@ void TestSchemaPfsim::runsRealExecutableIfAvailable() {
     // truncate. Copy the referenced input files (resolved relative to the
     // reference .par's own directory) into an isolated work dir under short
     // local names and point the regenerated .par at those names instead.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString globalDistSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["globalDistFile"].toString()));
     QString condDistSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["condDistFile"].toString()));
     QString pFieldSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["pFieldFile"].toString()));

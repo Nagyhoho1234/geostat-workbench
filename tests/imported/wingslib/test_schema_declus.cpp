@@ -112,7 +112,7 @@ void TestSchemaDeclus::runsRealExecutableIfAvailable() {
     // gslib2_opt/smoke_test/declus.par is a genuinely working reference
     // (its companion declus.out/declus.sum already exist alongside it from
     // a prior successful run).
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/declus.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/declus.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference declus.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -136,7 +136,7 @@ void TestSchemaDeclus::runsRealExecutableIfAvailable() {
     // truncate. Copy the referenced input file into the isolated work dir
     // under a short local name and point the regenerated .par at that name
     // instead, keeping every path well under 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafl"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafl does not exist: " + dataSrc));
 

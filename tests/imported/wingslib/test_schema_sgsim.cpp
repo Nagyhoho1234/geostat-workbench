@@ -175,7 +175,7 @@ void TestSchemaSgsim::runsRealExecutableIfAvailable() {
     // companion sgsim_run.out/.dbg/.trn already exist alongside it from a
     // prior successful run, sgsim_run.out is 35KB — non-trivial) that reads
     // a single small self-contained data file, data.dat.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/sgsim.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/sgsim.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference sgsim.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -197,7 +197,7 @@ void TestSchemaSgsim::runsRealExecutableIfAvailable() {
     // truncate. Copy the referenced input data file into the isolated work
     // dir under a short local name and point the regenerated .par at that
     // name instead, keeping every path well under 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafl"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafl does not exist: " + dataSrc));
 

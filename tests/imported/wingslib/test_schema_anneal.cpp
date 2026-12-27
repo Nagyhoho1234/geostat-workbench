@@ -118,7 +118,7 @@ void TestSchemaAnneal::runsRealExecutableIfAvailable() {
     // alongside it from a prior successful run) that reads and writes a
     // single small self-contained grid file, binary_grid.dat, as both the
     // input realization and training image.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/anneal.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/anneal.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference anneal.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -142,7 +142,7 @@ void TestSchemaAnneal::runsRealExecutableIfAvailable() {
     // truncate. Copy the referenced input file into the isolated work dir
     // under a short local name and point the regenerated .par at that name
     // instead, keeping every path well under 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString gridSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["simFile1"].toString()));
     QVERIFY2(QFile::exists(gridSrc), qPrintable("Resolved simFile1 does not exist: " + gridSrc));
 

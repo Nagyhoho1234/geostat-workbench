@@ -31,7 +31,7 @@ void TestSchemaBacktr::runsRealExecutableIfAvailable() {
     auto schema = loadProgramSchema(QString(WINGSLIB_SCHEMAS_DIR) + "/backtr.json", &error);
     QVERIFY2(schema.has_value(), qPrintable(error));
 
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/backtr/backtr.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/backtr.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference backtr.par found in gslib2_opt — skipping integration test");
 
@@ -64,7 +64,7 @@ void TestSchemaBacktr::runsRealExecutableIfAvailable() {
     // The fix: copy the two referenced input files into the isolated work
     // dir under their own short names and point the regenerated .par at
     // those local names instead, keeping every path well under 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/backtr");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString nscoreSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["nscorefile"].toString()));
     QString transSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["transfile"].toString()));
     QVERIFY2(QFile::exists(nscoreSrc), qPrintable("Resolved nscorefile does not exist: " + nscoreSrc));
@@ -76,6 +76,11 @@ void TestSchemaBacktr::runsRealExecutableIfAvailable() {
     QVERIFY(QFile::copy(transSrc, workDir.filePath("nscore.trn")));
     (*values)["nscorefile"] = "nscore.out";
     (*values)["transfile"] = "nscore.trn";
+    // GW-ADAPT: smoke_test/backtr.par sets zmax = 20, below the last value of
+    // nscore.trn (58.32); backtr then stops without output. Use a valid
+    // maximum (and upper-tail parameter) so the run exercises the schema.
+    (*values)["zmax"] = 60.0;
+    (*values)["upperTailParam"] = 60.0;
 
     QString parPath = workDir.filePath("backtr.par");
     QVERIFY2(writeParFile(*schema, *values, parPath, &error), qPrintable(error));
