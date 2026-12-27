@@ -1,0 +1,114 @@
+# `.gwproj` project format, version 1 (contract C6)
+
+Code surface: `libs/gw_model/include/gw/model/persistence.hpp`. Implementation: WS6.
+
+## 1. Layout
+
+A project is a directory:
+
+```text
+MyStudy.gwproj/
+├── project.json          # header, object list, active selection, seed state (written last)
+├── objects/<uuid>.json   # one per object: metadata + payload
+├── data/<uuid>.gwcol     # Dataset columns (binary)
+├── grids/<uuid>.gwgrid   # Grid bands (float64) and GridStack realizations (float32)
+└── runs/<uuid>/          # one per RunRecord: .par, stdin file, exported inputs, outputs,
+                          # console log, run.json (the RunRecord)
+```
+
+`<uuid>` is the object id, lower-case `8-4-4-4-12`. Undo history is not persisted.
+
+All text files are UTF-8 JSON without BOM. Paths inside JSON are relative to the project root and use `/`.
+
+## 2. `project.json`
+
+```json
+{
+  "format": "gwproj",
+  "version": 1,
+  "app": "0.1.0",
+  "name": "MyStudy",
+  "objects": ["<uuid>", "..."],
+  "active": {
+    "dataset": "<uuid>", "variables": ["Cu"], "weight_set": "declus",
+    "model": "<uuid>", "indicator_models": null, "coregionalization": null,
+    "grid": "<uuid>", "transform": null
+  },
+  "seeds": { "next": 69071 }
+}
+```
+
+- `format` must be `"gwproj"`, otherwise `gw.persist.not_a_project`.
+- `version` is the format version. A reader refuses a higher version (`gw.persist.newer_format`). Within version 1, only additive changes are allowed: new optional keys. Readers ignore unknown keys.
+- `objects` gives the insertion order (used by `Project::list`). An object file that is not listed is ignored (left over from a crashed save); a listed object without a file is an error (`gw.persist.missing_file`).
+
+## 3. `objects/<uuid>.json`
+
+```json
+{
+  "id": "<uuid>",
+  "kind": "variogram_model",
+  "name": "Cu sph+exp",
+  "schema_version": 1,
+  "revision": 7,
+  "dependencies": [ { "id": "<uuid>", "rev": 3 } ],
+  "payload": { }
+}
+```
+
+- `kind` is `gw::object_kind_name()`: `dataset`, `variogram_model`, `indicator_model_set`, `coregionalization_model`, `experimental_variogram`, `variogram_map`, `grid_def`, `grid`, `grid_stack`, `transform_table`, `decluster_result`, `cross_validation`, `reproduction_check`, `parameter_set`, `run_record`.
+- `revision` and `dependencies` restore staleness exactly: an object is stale when a dependency's stored `rev` differs from that object's current `revision`, or the dependency no longer exists.
+- `schema_version` is per object. Payloads with a lower version are upgraded by `migrate_payload()` (in `gw_model`, one function per kind and step) before decoding. A higher version is refused (`gw.persist.newer_object_schema`). Every kind starts at 1.
+- Payload fields use the C++ member names in `snake_case`. Enums are written as lower-case names (`"exponential"`, `"semivariogram"`, `"succeeded"`), never as integers. NaN is written as `null`.
+- Bulk data is not inlined:
+  - `dataset`: payload holds names, roles, weight sets, transforms, origin shift, and `"columns_file": "data/<uuid>.gwcol"`. Weight sets are stored inline (one double per row).
+  - `grid`: payload holds `GridDef`, band names and `"file": "grids/<uuid>.gwgrid"`.
+  - `grid_stack`: payload holds `GridDef`, `nreal` and `"file": "grids/<uuid>.gwgrid"`.
+- `run_record` objects store the record inline **and** in `runs/<uuid>/run.json` (identical content), so a run directory is self-describing when copied out of the project.
+
+## 4. `.gwcol` (dataset columns)
+
+| Offset | Size | Content |
+|---|---|---|
+| 0 | 8 | magic `"GWCOL"`, `0x00`, format `0x01`, `0x00` |
+| 8 | 8 | `N`: header length in bytes, uint64 little-endian |
+| 16 | N | UTF-8 JSON header |
+| 16+N | pad | zero bytes up to the next multiple of 8 |
+| … | rows × ncol × 8 | float64 little-endian, column-major (column 0 all rows, then column 1, …) |
+
+Header: `{"rows": 140, "dtype": "f64le", "columns": [{"name": "x"}, {"name": "Cu"}, …]}`. Column order is the order of `Dataset::columns`. NaN = missing.
+
+## 5. `.gwgrid` (grids and realization stacks)
+
+| Offset | Size | Content |
+|---|---|---|
+| 0 | 8 | magic `"GWGRD"`, `0x00`, format `0x01`, `0x00` |
+| 8 | 8 | `N`: header length, uint64 little-endian |
+| 16 | N | UTF-8 JSON header |
+| 16+N | pad | zero bytes up to the next multiple of 64 (memory-mapping alignment) |
+| … | | data |
+
+Header: `{"grid": {"nx":…, "ny":…, "nz":…, "xmn":…, "ymn":…, "zmn":…, "xsiz":…, "ysiz":…, "zsiz":…, "azimuth": 0}, "dtype": "f64le" | "f32le", "bands": ["estimate", "variance"], "nreal": 0}`.
+
+- `Grid`: `dtype = "f64le"`, one block of `nx·ny·nz` values per band, in band order.
+- `GridStack`: `dtype = "f32le"`, `bands = ["value"]`, `nreal` blocks of `nx·ny·nz` values, realization-major. The file is memory-mappable; `GridStack::create/open` read and write it in place.
+- Value order inside a block: x fastest, then y, then z (GSLIB order). NaN = no data.
+
+## 6. Writing and crash safety
+
+- Every file is written to `<name>.tmp`, flushed, then renamed over `<name>` (`write_file_atomic`).
+- Save order: sidecars (`data/`, `grids/`) → `objects/` → `project.json` last. A crash before the final rename leaves the previous `project.json`, which references only complete files.
+- Files of removed objects are deleted after `project.json` has been written.
+- `save_as` copies `runs/` and sidecars into the new directory, then writes as above.
+
+## 7. Runs
+
+- `Project::begin_run` records a run as `running` before it starts and writes `runs/<uuid>/run.json`.
+- On load, a record still in `running` becomes `interrupted` (and is saved as such at the next save).
+- Run directories are never deleted by undo. Removing a RunRecord object is not possible through commands in v1.
+
+## 8. Sharing and import
+
+- `.gwpz` is a zip of the `.gwproj` directory (optionally without `runs/`). `unpack_gwpz` extracts into a target directory and returns the project path.
+- `.vwproj` (VarioWin) is imported one way into an open project as one undoable macro command (`import_vwproj`).
+- GSLIB `.par` files are read through WinGslib's `readParFile` into a `ParameterSet` (WS8).
