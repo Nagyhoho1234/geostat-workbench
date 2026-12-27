@@ -46,5 +46,8 @@
         {"kind": "line", "fields": ["pmin", "pmax", "pinc"]},
         {"kind": "line", "fields": ["nclass"]},
         {"kind": "line", "fields": ["title"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "variables": ["icolx", "icoly"], "weight": "icolwt", "trim": ["tmin", "tmax"]}
+    }
 }

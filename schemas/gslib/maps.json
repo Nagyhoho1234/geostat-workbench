@@ -75,5 +75,12 @@
         {"kind": "line", "fields": ["w0_1", "w0_2", "w0_3", "w0_4", "w0_5"]},
         {"kind": "line", "fields": ["wm1_1", "wm1_2", "wm1_3", "wm1_4", "wm1_5"]},
         {"kind": "line", "fields": ["wm2_1", "wm2_2", "wm2_3", "wm2_4", "wm2_5"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "condfl", "x": "icolx", "y": "icoly", "z": "icolz", "variables": ["icolcat"]},
+        "grid": {"x": ["nx", "xmin", "xsize"], "y": ["ny", "ymin", "ysize"], "z": ["nz", "zmin", "zsize"]},
+        "outputs": [
+            {"field": "outfile", "kind": "grid", "grid": "grid"}
+        ]
+    }
 }

@@ -38,5 +38,8 @@
         {"kind": "line", "fields": ["sumfile"]},
         {"kind": "line", "fields": ["outfile"]},
         {"kind": "line", "fields": ["probinc"]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Accuracy plot of a model of uncertainty: inputs are true values and realizations/ccdfs written by other runs, no session role applies."
+    }
 }

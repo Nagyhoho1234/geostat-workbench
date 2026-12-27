@@ -18,5 +18,9 @@
         {"kind": "line", "fields": ["outfile"]},
         {"kind": "line", "fields": ["ndraw", "nset", "cutoff"]},
         {"kind": "line", "fields": ["seed"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "variables": ["icolvr"], "weight": "icolwt"},
+        "seed": "seed"
+    }
 }

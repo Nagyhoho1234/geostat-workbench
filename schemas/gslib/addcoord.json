@@ -23,5 +23,9 @@
         {"kind": "line", "fields": ["nx", "xmn", "xsiz"]},
         {"kind": "line", "fields": ["ny", "ymn", "ysiz"]},
         {"kind": "line", "fields": ["nz", "zmn", "zsiz"]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Input is a gridded realization file, not the point dataset.",
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]}
+    }
 }

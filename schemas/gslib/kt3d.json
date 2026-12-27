@@ -106,5 +106,15 @@
              {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
          ],
          "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "x": "ixl", "y": "iyl", "z": "izl", "variables": ["ivrl"], "secondary": "iextv", "trim": ["tmin", "tmax"]},
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
+        "search": {"radii": ["radius", "radius1", "radius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
+        "outputs": [
+            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "when": "koption==0"},
+            {"field": "outfile", "kind": "points", "when": "koption>0"}
+        ]
+    }
 }

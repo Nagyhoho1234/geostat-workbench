@@ -238,7 +238,7 @@ void TestSchemaEllipsim::runsRealExecutableIfAvailable() {
     // gslib2_opt/smoke_test/ellipsim.par is a genuinely working reference
     // (its companion ellipsim.out already exists alongside it from a prior
     // successful run).
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/ellipsim.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/ellipsim.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference ellipsim.par found in gslib2_opt/smoke_test — skipping integration test");
 

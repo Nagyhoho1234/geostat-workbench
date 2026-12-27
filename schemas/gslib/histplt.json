@@ -36,5 +36,8 @@
         {"kind": "line", "fields": ["title"]},
         {"kind": "line", "fields": ["spos"]},
         {"kind": "line", "fields": ["xref"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "variables": ["ivr"], "weight": "iwt", "trim": ["tmin", "tmax"]}
+    }
 }

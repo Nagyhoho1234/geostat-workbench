@@ -141,7 +141,7 @@ void TestSchemaPostik::runsRealExecutableIfAvailable() {
     // "strong" strategy), then re-write them via writeParFile pointed at
     // short local copies of the resolved data files, and run that
     // regenerated file.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/postik/postik.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/postik.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference postik.par found in gslib2_opt — skipping integration test");
 
@@ -151,7 +151,7 @@ void TestSchemaPostik::runsRealExecutableIfAvailable() {
     QCOMPARE((*values)["nccut"].toInt(), 5);
     QVariantList ccut = (*values)["ccut"].toList();
     QCOMPARE(ccut.size(), 5);
-    QCOMPARE(ccut[0].toDouble(), 0.50);
+    QCOMPARE(ccut[0].toDouble(), 1.0);  // GW-ADAPT: smoke_test reference value
     QCOMPARE(ccut[4].toDouble(), 10.0);
 
     // Gotcha #1: postik.f reads distin/outfl/datafl with a fixed
@@ -159,7 +159,7 @@ void TestSchemaPostik::runsRealExecutableIfAvailable() {
     // absolute paths silently truncate. Resolve the reference's relative
     // input paths, copy them into an isolated work dir under short local
     // names, and point the regenerated .par at those names instead.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/postik");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString distinSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["distin"].toString()));
     QVERIFY2(QFile::exists(distinSrc), qPrintable("Resolved distin does not exist: " + distinSrc));
 
@@ -169,7 +169,7 @@ void TestSchemaPostik::runsRealExecutableIfAvailable() {
         // Not alongside postik.par — fall back to the shared tutorial data
         // directory used by other GSLIB programs (e.g. bicalib.par's
         // "../data/cluster.dat").
-        dataflSrc = QDir::cleanPath(QDir("C:/Codename_EpicFury/gslib2_opt/data").absoluteFilePath(dataflName));
+        dataflSrc = QDir::cleanPath(QDir(WINGSLIB_GSLIB_ROOT "/data").absoluteFilePath(dataflName));  // GW-ADAPT: reference files from third_party/gslib
     }
     QVERIFY2(QFile::exists(dataflSrc), qPrintable("Resolved datafl does not exist: " + dataflSrc));
 

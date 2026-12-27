@@ -349,7 +349,7 @@ void TestSchemaSisimGs::runsRealExecutableIfAvailable() {
     // SISIM_GS block (which contains a spurious extra "size of covariance
     // lookup table" line sisim_gs.f never reads -- see schema _note),
     // this reference file has the correct, uncorrupted structure.
-    QString refDir = "C:/Codename_EpicFury/gslib2_opt/benchmark/exe_cmp/addcoord_bin_opt";
+    QString refDir = WINGSLIB_GSLIB_SMOKE_DIR;  // GW-ADAPT: reference files from third_party/gslib
     QString referencePar = refDir + "/sisim_gs.par";
     QString referenceData = refDir + "/data.dat";
     QString referenceSoft = refDir + "/grid.dat";

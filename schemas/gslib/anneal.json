@@ -38,5 +38,10 @@
              {"name": "nlag", "type": "Int", "label": "nlag", "default": 1}
          ],
          "itemLines": [["ixl", "iyl", "izl", "nlag"]]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Grid has only nx/ny/nz (no origin/size), so no grid binding and no realization import.",
+        "seed": "seed",
+        "count": "nreal"
+    }
 }

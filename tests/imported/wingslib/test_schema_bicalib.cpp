@@ -107,7 +107,7 @@ void TestSchemaBicalib::runsRealExecutableIfAvailable() {
     // just copying the reference .par verbatim, per Task 6/7's strategy),
     // then re-write them via writeParFile pointed at short local copies of
     // the data files, and run that regenerated file.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/bicalib/bicalib.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/bicalib.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference bicalib.par found in gslib2_opt — skipping integration test");
 
@@ -120,9 +120,9 @@ void TestSchemaBicalib::runsRealExecutableIfAvailable() {
     QVariantList threshSec = (*values)["threshSec"].toList();
     QCOMPARE(threshPri.size(), 5);
     QCOMPARE(threshSec.size(), 5);
-    QCOMPARE(threshPri[0].toDouble(), 0.50);
+    QCOMPARE(threshPri[0].toDouble(), 1.0);  // GW-ADAPT: smoke_test reference value
     QCOMPARE(threshPri[4].toDouble(), 10.0);
-    QCOMPARE(threshSec[0].toDouble(), 0.50);
+    QCOMPARE(threshSec[0].toDouble(), 1.0);  // GW-ADAPT: smoke_test reference value
     QCOMPARE(threshSec[4].toDouble(), 10.0);
 
     // Gotcha #1: bicalib.f reads file names with a fixed
@@ -132,7 +132,7 @@ void TestSchemaBicalib::runsRealExecutableIfAvailable() {
     // reference itself uses "../data/..." relative paths) into an isolated
     // work dir under short local names and point the regenerated .par at
     // those names instead, keeping every path well under 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/bicalib");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString secondarySrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["secondaryFile"].toString()));
     QString primarySrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["primaryFile"].toString()));
     QVERIFY2(QFile::exists(secondarySrc), qPrintable("Resolved secondaryFile does not exist: " + secondarySrc));

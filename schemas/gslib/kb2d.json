@@ -53,5 +53,13 @@
              {"name": "a2", "type": "Float", "label": "a_min (minor range)", "default": 10.0}
          ],
          "itemLines": [["it", "cc", "ang", "aa", "a2"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafile", "x": "xColumn", "y": "yColumn", "variables": ["varColumn"], "trim": ["tmin", "tmax"]},
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"]},
+        "variogram": {"shape": "gslib2d-1line", "nst": "nst", "nugget": "c0", "structures": "structures"},
+        "outputs": [
+            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0}
+        ]
+    }
 }

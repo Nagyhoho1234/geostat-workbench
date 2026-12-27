@@ -177,7 +177,7 @@ void TestSchemaSgsimFc::runsRealExecutableIfAvailable() {
     // test exercises only the always-read colocorr/maxNsec lines and the
     // single (primary) structures repeat group -- the ktype>=5/6 LMC/MMII
     // extra structure blocks are out of scope per this schema's _note.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/sgsim_fc.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/sgsim_fc.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference sgsim_fc.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -195,7 +195,7 @@ void TestSchemaSgsimFc::runsRealExecutableIfAvailable() {
     // format -- a hard 40-character limit -- so long absolute paths silently
     // truncate. Copy the referenced input data file into the isolated work
     // dir under a short local name.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafl"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafl does not exist: " + dataSrc));
 

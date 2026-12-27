@@ -350,8 +350,8 @@ void TestSchemaSisim::runsRealExecutableIfAvailable() {
 
     // gslib2_opt/smoke_test/sisim.par is a genuinely working reference,
     // paired with gslib2_opt/smoke_test/data.dat.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/sisim.par";
-    QString referenceData = "C:/Codename_EpicFury/gslib2_opt/smoke_test/data.dat";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/sisim.par";  // GW-ADAPT: reference files from third_party/gslib
+    QString referenceData = WINGSLIB_GSLIB_SMOKE_DIR "/data.dat";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar) || !QFile::exists(referenceData))
         QSKIP("No reference sisim.par/data.dat found in gslib2_opt/smoke_test — skipping integration test");
 

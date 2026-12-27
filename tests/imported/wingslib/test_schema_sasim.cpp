@@ -421,8 +421,8 @@ void TestSchemaSasim::runsRealExecutableIfAvailable() {
     // a prior successful run) that reads and writes a single small
     // self-contained data file, data.dat, for both conditioning and
     // histogram-matching input.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/sasim.par";
-    QString referenceData = "C:/Codename_EpicFury/gslib2_opt/smoke_test/data.dat";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/sasim.par";  // GW-ADAPT: reference files from third_party/gslib
+    QString referenceData = WINGSLIB_GSLIB_SMOKE_DIR "/data.dat";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar) || !QFile::exists(referenceData))
         QSKIP("No reference sasim.par/data.dat found in gslib2_opt/smoke_test — skipping integration test");
 

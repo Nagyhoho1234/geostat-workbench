@@ -34,5 +34,8 @@
         {"kind": "line", "fields": ["bsize"]},
         {"kind": "line", "fields": ["gmin", "gmax"]},
         {"kind": "line", "fields": ["title"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "variables": ["ivr1", "ivr2"], "weight": "iwt", "trim": ["tmin", "tmax"]}
+    }
 }

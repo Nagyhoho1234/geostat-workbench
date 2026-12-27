@@ -41,5 +41,10 @@
         {"kind": "line", "fields": ["middle", "mpar"]},
         {"kind": "line", "fields": ["utail", "utpar"]},
         {"kind": "line", "fields": ["maxdis"]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Output grid geometry is not in the .par (it comes from the IK3D run), so the output is not imported here.",
+        "data": {"file": "datafl", "variables": ["ivr"], "weight": "iwt", "trim": ["tmin", "tmax"]},
+        "cutoffs": {"count": "nccut", "thresholds": "ccut"}
+    }
 }

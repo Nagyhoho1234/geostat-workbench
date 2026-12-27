@@ -21,6 +21,11 @@
       "url": "https://github.com/Nagyhoho1234/gslib-reborn",
       "commit": "7a2f144aeffe991403786b08754fe0e67e0770c1",
       "license": "GSLIB-Stanford-1996"
+    },
+    "geostat-workbench": {
+      "url": "https://github.com/Nagyhoho1234/geostat-workbench",
+      "commit": "",
+      "license": "Proprietary"
     }
   },
   "files": [
@@ -1853,16 +1858,18 @@
       "source": "wingslib",
       "source_path": "src/core/ConfigManager.cpp",
       "sha256_at_import": "a9af98d3d0d4630a61d8e6bcfef212a465c284156885f014f7677bc93ecfcc68",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: implementation of the Workbench default config path and bundled GSLIB path (see ConfigManager.h)."
     },
     {
       "path": "libs/imported/wg_core/src/ConfigManager.h",
       "source": "wingslib",
       "source_path": "src/core/ConfigManager.h",
       "sha256_at_import": "f8b60d69283a344858297b5d3a83aee8998de13fde5af2aeba3919b7a8ad4f8d",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: default constructor and defaultConfigPath() (<GenericConfigLocation>/GeostatWorkbench/gslib-toolbox.json, or GW_GSLIB_TOOLBOX_CONFIG); bundledGslibPath() (<app dir>/gslib) and resolvedGslibPath() replace WinGslib's developer-tree GSLIB path."
     },
     {
       "path": "libs/imported/wg_core/src/GeoEasData.cpp",
@@ -1901,32 +1908,36 @@
       "source": "wingslib",
       "source_path": "src/core/ProcessRunner.cpp",
       "sha256_at_import": "c5f619c8df85d32e46e6028189d6f0a7c9f8f5c4807f2b891f5393c1d469a715",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: process-tree termination. Windows: one kill-on-close job object per run, child assigned on started(), cancel() sweeps descendants (Toolhelp snapshot) then terminates the job. POSIX: child in its own process group (setpgid), cancel() sends SIGKILL to the group."
     },
     {
       "path": "libs/imported/wg_core/src/ProcessRunner.h",
       "source": "wingslib",
       "source_path": "src/core/ProcessRunner.h",
       "sha256_at_import": "5f7cd1f34be0191ac89617228950e7565309d1840186ef31c301edbab4b9eee6",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: process-tree termination: cancel(), isRunning(), processId(), destructor that kills a running tree; private job handle."
     },
     {
       "path": "libs/imported/wg_core/src/ProgramSchema.cpp",
       "source": "wingslib",
       "source_path": "src/core/ProgramSchema.cpp",
       "sha256_at_import": "9957cfa4bfc51032b1600df41b4035d7356ea006ad0fe71d4c9d710080e83d9b",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: loadProgramSchema keeps 'backend' and 'bindings'; rejects an unknown backend or a non-object bindings value; native schemas (backend \"native\") need no executable."
     },
     {
       "path": "libs/imported/wg_core/src/ProgramSchema.h",
       "source": "wingslib",
       "source_path": "src/core/ProgramSchema.h",
       "sha256_at_import": "9186f0c3d8e7ff37e86e90a6f2cda56a0cc1d45adb0b6aebf05ccff34709b276",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: ProgramSchema gains 'backend' (QString, default \"gslib\") and 'bindings' (raw QJsonObject), the Workbench schema extensions (docs/schema-grammar.md section 1)."
     },
     {
       "path": "libs/imported/wg_gui/reference/CMakeLists.txt",
@@ -2173,400 +2184,450 @@
       "source": "wingslib",
       "source_path": "schemas/accplt.json",
       "sha256_at_import": "c0b2936e87f80a6e4f3b7f39e31d4c8ddcf6071ebe3b765988f5d200602ecaa3",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/addcoord.json",
       "source": "wingslib",
       "source_path": "schemas/addcoord.json",
       "sha256_at_import": "eec308e8043d2b475169903f2dbe63ab5349d57610386fb261b6eaa06ef06d1a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/anneal.json",
       "source": "wingslib",
       "source_path": "schemas/anneal.json",
       "sha256_at_import": "052904b1e2550fe1faa75e625ab0ae6d3ecc4239c374ff9c427db5f5e96e4245",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/backtr.json",
       "source": "wingslib",
       "source_path": "schemas/backtr.json",
       "sha256_at_import": "d480f20b85b378e7cb0716eb64742b7465792d9ca3e65e2343fd2c00843c1932",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/bicalib.json",
       "source": "wingslib",
       "source_path": "schemas/bicalib.json",
       "sha256_at_import": "3b3906e80f4f71416ea6198cd0db39c037f0aad9f7b4266d192516316920038c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/bigaus.json",
       "source": "wingslib",
       "source_path": "schemas/bigaus.json",
       "sha256_at_import": "e42108fb86232dbffffb285085999671ab7da82124133e648841045a9fecc250",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/bivplt.json",
       "source": "wingslib",
       "source_path": "schemas/bivplt.json",
       "sha256_at_import": "7e6c8adb593f985c79fe4ee295a3219199bb3e29c21b7e95c84393f91a9399d0",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/bootavg.json",
       "source": "wingslib",
       "source_path": "schemas/bootavg.json",
       "sha256_at_import": "a957719f6e11721342a57ace1d80a0f191f1f41914531c5f03d16117c876d70f",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/bootcorr.json",
       "source": "wingslib",
       "source_path": "schemas/bootcorr.json",
       "sha256_at_import": "355521e77a34a7bc35f94dac281662cd5a0991b77de02fde20968992afcbf9ad",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/cokb3d.json",
       "source": "wingslib",
       "source_path": "schemas/cokb3d.json",
       "sha256_at_import": "d0270c61607bbdc7bfd375c86bfc729a8e62d839d6e604099a936852b4e917f0",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/declus.json",
       "source": "wingslib",
       "source_path": "schemas/declus.json",
       "sha256_at_import": "2fc727f867fb796308aa774b1659645088820aa5df0feff789160e1f45fb650d",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/draw.json",
       "source": "wingslib",
       "source_path": "schemas/draw.json",
       "sha256_at_import": "76965c94b0e73f544ae3648935a12af27bcd85f838869e2ef3a35045b9766a4a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/ellipsim.json",
       "source": "wingslib",
       "source_path": "schemas/ellipsim.json",
       "sha256_at_import": "49b7c83dd8c2787a2d5aa433544ad12df5b91fabcd77f91b4d2ffff8c8bb86e4",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/gam.json",
       "source": "wingslib",
       "source_path": "schemas/gam.json",
       "sha256_at_import": "465ba1805a90c379702d924bbe7164373a515f2c7b67d338fbca0a66969ce02d",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/gammabar.json",
       "source": "wingslib",
       "source_path": "schemas/gammabar.json",
       "sha256_at_import": "84225d46a0b069a93b704244fe0addc6bd7d41171de436751f90aef38b0d423f",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/gamv.json",
       "source": "wingslib",
       "source_path": "schemas/gamv.json",
       "sha256_at_import": "821c7795c9748b0306e1604c4d95a070a07c592a629ae5a3d6a61507f450b47d",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/getdata.json",
       "source": "wingslib",
       "source_path": "schemas/getdata.json",
       "sha256_at_import": "9b703211a2462cdd8478e4d81e37f1873597ff2302ed9c8db32f598d5b8dcf96",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/gtsim.json",
       "source": "wingslib",
       "source_path": "schemas/gtsim.json",
       "sha256_at_import": "b95e34b4e3a5b6b8f51576c7133df62793dce360091b2c2017a419f6d0761f72",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/histplt.json",
       "source": "wingslib",
       "source_path": "schemas/histplt.json",
       "sha256_at_import": "752127f2decbe6767900edf26e8520cd49a5c1892438a4728d7c661f25edf7ef",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/histscale.json",
       "source": "wingslib",
       "source_path": "schemas/histscale.json",
       "sha256_at_import": "7ca50079eed1e98bd3742d1be73c7f2237d57ffa1cc19cd3ef7377ba150b1f8c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/histsmth.json",
       "source": "wingslib",
       "source_path": "schemas/histsmth.json",
       "sha256_at_import": "4b26c214c4c584043a02691577f4d46aac48e299719cbf46b694f112977a2121",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/ik3d.json",
       "source": "wingslib",
       "source_path": "schemas/ik3d.json",
       "sha256_at_import": "941c9b34d99fbf28a9a94436a4b07a9daeb166557fcac3f239f900ca58f676c2",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/kb2d.json",
       "source": "wingslib",
       "source_path": "schemas/kb2d.json",
       "sha256_at_import": "efe79ada5f2e3c0f0a2372cf37cd4ab2444a37d78839bf73b177b4432b2b906b",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/kt3d.json",
       "source": "wingslib",
       "source_path": "schemas/kt3d.json",
       "sha256_at_import": "571d2280e9aee90c2569d9d255c0bc58d6a710f30fac12d21622c08d1aff038c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/locmap.json",
       "source": "wingslib",
       "source_path": "schemas/locmap.json",
       "sha256_at_import": "56cf752c4bdd1d9759e1da8a5ae756d24ac92cc1a3966ca6cf79a27237ee9d80",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/lusim.json",
       "source": "wingslib",
       "source_path": "schemas/lusim.json",
       "sha256_at_import": "a1749d8e0d06edbbf248b1b74a7d56c9126c2c44a40ceba22a744b4f35d5471c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/maps.json",
       "source": "wingslib",
       "source_path": "schemas/maps.json",
       "sha256_at_import": "d5493b58b4ed992eb5c8293dc7504d41c708612928c7dd9888070338afed879c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/newvarmap.json",
       "source": "wingslib",
       "source_path": "schemas/newvarmap.json",
       "sha256_at_import": "641d3e7e002e0e0ae7c6e53329112b971cc6d45d14a36b1572f795be0ed694c5",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/nscore.json",
       "source": "wingslib",
       "source_path": "schemas/nscore.json",
       "sha256_at_import": "54cb72cfa520ef8a90a436ef5a47b0486ff8ed480e47f370ebe7bf090cc72cda",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/pfsim.json",
       "source": "wingslib",
       "source_path": "schemas/pfsim.json",
       "sha256_at_import": "24a09e27b22570efdccdf031c5f3341bb8bc45a2e3552730462dcdf3ec88545d",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/pixelplt.json",
       "source": "wingslib",
       "source_path": "schemas/pixelplt.json",
       "sha256_at_import": "fba774a308a0a1475f58e6cfa41224c005585ae8a24d9b9bfebeb641bd34d705",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/plotem.json",
       "source": "wingslib",
       "source_path": "schemas/plotem.json",
       "sha256_at_import": "bc28d83ff23a5dfbec546f1be9a5022355550c0f0f51f8787f4961042bfc643b",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/postik.json",
       "source": "wingslib",
       "source_path": "schemas/postik.json",
       "sha256_at_import": "b3cac253b90820d93cfafa5abea5864c0c71c0645ee3b5dd4d09bb8e96f66ee8",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/postsim.json",
       "source": "wingslib",
       "source_path": "schemas/postsim.json",
       "sha256_at_import": "a4817394ecaf6875db51d2acdb8adadbf6da578cf038601d50b7ca890c5f6ecd",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/probplt.json",
       "source": "wingslib",
       "source_path": "schemas/probplt.json",
       "sha256_at_import": "bb3b3b218ba9d4c6384c668c8a1dfcecc15ce03e560ea5ff0bda8824cf6cfb8e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/qpplt.json",
       "source": "wingslib",
       "source_path": "schemas/qpplt.json",
       "sha256_at_import": "032428605efa41e4698d71a37242370a6da1919713595fdbdd2f042d17a6e9e8",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/rotcoord.json",
       "source": "wingslib",
       "source_path": "schemas/rotcoord.json",
       "sha256_at_import": "fae4bc8e32c478d77cf8ce3dde9fe8f93e5b6fb3ca61a590cd6086afdfe1a3f1",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/sasim.json",
       "source": "wingslib",
       "source_path": "schemas/sasim.json",
       "sha256_at_import": "de472d5d77325bf0df9984d1382cfddbedc9642d291e5166489f860618d6b53c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/scatplt.json",
       "source": "wingslib",
       "source_path": "schemas/scatplt.json",
       "sha256_at_import": "7f522ae4da38f5ff304e11a5b2127f24b042ee70b79065e7c7c797874184d8f9",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/scatsmth.json",
       "source": "wingslib",
       "source_path": "schemas/scatsmth.json",
       "sha256_at_import": "26eca3dd2160468385574cbb26377fd34963ad970359865def6ef0609353c7a2",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/sgsim.json",
       "source": "wingslib",
       "source_path": "schemas/sgsim.json",
       "sha256_at_import": "c499ba7c06a6ada5acb44944650853fa6134684a4116253f768a856446897065",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/sgsim_fc.json",
       "source": "wingslib",
       "source_path": "schemas/sgsim_fc.json",
       "sha256_at_import": "db943c78fc15a2c98fda8dc6134fac49f43e4741a120b01f5e50ff59bbeda7d6",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/sisim.json",
       "source": "wingslib",
       "source_path": "schemas/sisim.json",
       "sha256_at_import": "4f56300b29c407e37190983e41ab39579a850b8ecbed94991820467b45c3489b",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/sisim_gs.json",
       "source": "wingslib",
       "source_path": "schemas/sisim_gs.json",
       "sha256_at_import": "95ffe5101de46f4dee6ead0eda3472edd2c1d63fe8f43e0fa3e82647931ff277",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/sisim_lm.json",
       "source": "wingslib",
       "source_path": "schemas/sisim_lm.json",
       "sha256_at_import": "836b47a8cce1c55c1926b4e14353fb59a2082435b2c81087767029065a44fe17",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/trans.json",
       "source": "wingslib",
       "source_path": "schemas/trans.json",
       "sha256_at_import": "6c067ae1824359379256c0608ab6a09412058d8f60a073ac15a646edee4c5bec",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/vargplt.json",
       "source": "wingslib",
       "source_path": "schemas/vargplt.json",
       "sha256_at_import": "59ac86aa0186987f4d01ba13ad1e6d887f04a6e93ed3830b99c722a5e77b29a2",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/varmap.json",
       "source": "wingslib",
       "source_path": "schemas/varmap.json",
       "sha256_at_import": "0ee5eadb75e6b022108087ebc18baf6e2674d5da484c2038c033cd4ca79da07c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/varscale.json",
       "source": "wingslib",
       "source_path": "schemas/varscale.json",
       "sha256_at_import": "2898974b20fb803402752b4f5e958502b1c577eea1095a0e36be4b7a2b48f683",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/vmodel.json",
       "source": "wingslib",
       "source_path": "schemas/vmodel.json",
       "sha256_at_import": "c08aedea64edabfc457aa3b2ac26f5223d68bd751e1cd88384b5f0671a3520a2",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
     },
     {
       "path": "tests/imported/variowin/CMakeLists.txt",
@@ -2861,8 +2922,9 @@
       "source": "wingslib",
       "source_path": "tests/CMakeLists.txt",
       "sha256_at_import": "c6ca45b841b440d2f1985a543987b38dc6f262bd521820c86c6c42404c60a317",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: rewritten as Workbench build glue (gw_add_qt_test, wg_core target, non-GUI tests only, live tests pointed at GW_GSLIB_RUNTIME_DIR, bindings check); GUI tests are left to WS10."
     },
     {
       "path": "tests/imported/wingslib/fixtures/addcoord.dat",
@@ -3029,8 +3091,9 @@
       "source": "wingslib",
       "source_path": "tests/test_processrunner.cpp",
       "sha256_at_import": "cfddbfd07a518d61b4f2a1223c3c34f4045c139a22d266f74a15a39a6e1a0134",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_programschema.cpp",
@@ -3077,32 +3140,36 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_anneal.cpp",
       "sha256_at_import": "28c7657d8e7c6111df8c1b296a518253645fb40fe5b035bd83af67b7ba7656be",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_backtr.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_backtr.cpp",
       "sha256_at_import": "8fd68195e16c5ff4e89f006d5cb8bedc051cf23f43d2660d42813953553703d3",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt. zmax/upper-tail parameter raised to 60 because smoke_test/backtr.par's zmax (20) is below the table maximum (58.32)."
     },
     {
       "path": "tests/imported/wingslib/test_schema_bicalib.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_bicalib.cpp",
       "sha256_at_import": "d4cb219222d526965fc328e7c1fd848fecc19e8a5bcaed29799fca3e3c0c2e39",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt. Expected thresholds follow smoke_test/bicalib.par (1.0 ... 10.0)."
     },
     {
       "path": "tests/imported/wingslib/test_schema_bigaus.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_bigaus.cpp",
       "sha256_at_import": "1a9db5aaa6883aa4433bad25aee60ce6531c5196f2906610fa2d60951cf994f5",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_bivplt.cpp",
@@ -3133,40 +3200,45 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_cokb3d.cpp",
       "sha256_at_import": "caaacc4d752aa4a9273a1133f09576953d2e83c2812960eee2dca011dca0f439",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_declus.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_declus.cpp",
       "sha256_at_import": "7610d2e0fcd40ef04d0cd6b1581c20f002beb9f14819f96e4718bc9d34f9fa0a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_draw.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_draw.cpp",
       "sha256_at_import": "17c533da121e1858bbfa25d3e8bbfa5491be9992c0024e592a8c4bc219039b99",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_ellipsim.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_ellipsim.cpp",
       "sha256_at_import": "825f8c574309cea45734679adef5c775a55d07c32308fb2c0ad8abe320ecca0d",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_gam.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_gam.cpp",
       "sha256_at_import": "825fd6f139c2453787f2a94675e30d47018087a66cc4230771f346df0e7bd66e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_gammabar.cpp",
@@ -3181,8 +3253,9 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_gamv.cpp",
       "sha256_at_import": "ec5f3f0cf07694c6b9d0352bfe14f3e1a8cf6dae20193b79a00d0698b66ed9bd",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_getdata.cpp",
@@ -3197,8 +3270,9 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_gtsim.cpp",
       "sha256_at_import": "e6dd700e50419d82cbef8e27689764807ff3530e45c1fd01bcca69738382b263",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_histplt.cpp",
@@ -3221,32 +3295,36 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_histsmth.cpp",
       "sha256_at_import": "1caae4ac65307b7eee5b5c39d18f35027ade3c7a34870a56121015e3b116f07a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_ik3d.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_ik3d.cpp",
       "sha256_at_import": "40511993aa59ec0f2b8aa8269d0479049d6a96c833833c371cba3b4731ff5137",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_kb2d.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_kb2d.cpp",
       "sha256_at_import": "e27da43a8c43b71615d732b5f7d84797d8f7f5ef84d0cb54bf071fb45fad8c1e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_kt3d.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_kt3d.cpp",
       "sha256_at_import": "7d44f2ae80582632ea505a8573f46a83091528a571684267b62c6cde95583412",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_locmap.cpp",
@@ -3261,8 +3339,9 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_lusim.cpp",
       "sha256_at_import": "ebc7ab57624ca6652750f0c941648a6d7c4b04f310b9218940604205647291f3",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_maps.cpp",
@@ -3277,24 +3356,27 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_newvarmap.cpp",
       "sha256_at_import": "470c211edc45206d591c493a0cb25da0fdb95c64e9eea8668875869c0d062eb5",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_nscore.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_nscore.cpp",
       "sha256_at_import": "6b889dc49f85368cad6f2d36e65337d0ee950a77ce056e7097aa2f52f7198423",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_pfsim.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_pfsim.cpp",
       "sha256_at_import": "82b572511e15a9fd403a1e125b140c3227b892eb3a846c1eadcada987306d0c7",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_pixelplt.cpp",
@@ -3317,16 +3399,18 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_postik.cpp",
       "sha256_at_import": "cf7c1b53b32770cc59fec978fcf913af4b6d34ae7c8707866ab99521c54ff127",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt. Expected thresholds follow smoke_test/postik.par (1.0 ... 10.0)."
     },
     {
       "path": "tests/imported/wingslib/test_schema_postsim.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_postsim.cpp",
       "sha256_at_import": "384d0e9da7fb80f3b13ceeb17b511d1e925e20576392fbbde35cfd301f7d06b6",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_probplt.cpp",
@@ -3349,16 +3433,18 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_rotcoord.cpp",
       "sha256_at_import": "a5aa4c8e51a1c79d3794720468337a5a0b248b4193aa3cd235f9b81ff47ed388",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_sasim.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_sasim.cpp",
       "sha256_at_import": "003c6cc9950d42f6d131d90554becbd6acfdf896ce4f94522227309324368a10",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_scatplt.cpp",
@@ -3373,56 +3459,63 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_scatsmth.cpp",
       "sha256_at_import": "b07aaa71be5c303d1e0e3e650e6ff7888498911d35f87c3fc660ef183db53a90",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt. The smoothed distributions are produced by running histsmth on smoke_test/histsmth.par (smoke_test has no histsmth.out)."
     },
     {
       "path": "tests/imported/wingslib/test_schema_sgsim.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_sgsim.cpp",
       "sha256_at_import": "443bd9596d3efce842e581b38ab1f3cc56329217729be2de49260f4871ab6219",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_sgsim_fc.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_sgsim_fc.cpp",
       "sha256_at_import": "863d40e08ec6388017829f6c1d102f7d4fd7d7d823fa5e2ea424fa523719cdc0",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_sisim.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_sisim.cpp",
       "sha256_at_import": "1a76592736837004d94f8ed6801696742c10ce3c9269f3a8bb9815ce39f6571e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_sisim_gs.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_sisim_gs.cpp",
       "sha256_at_import": "b1e4bd460c779f8972072a77be1f4f0bd18191b301e8688332df9e7b6bcb3e97",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_sisim_lm.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_sisim_lm.cpp",
       "sha256_at_import": "84f28259d51123783cd670563925e747fbc05e003dfb392ecb94de12e379f9fc",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_trans.cpp",
       "source": "wingslib",
       "source_path": "tests/test_schema_trans.cpp",
       "sha256_at_import": "b3210192a49a0b83dcebd4909649ce21505739c30aa1c558fc2a23ad6bde260b",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_vargplt.cpp",
@@ -3437,8 +3530,9 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_varmap.cpp",
       "sha256_at_import": "e6cb8f04ec7f24e9a8ab959229ae6fee9b80b849e369087c1d52e454ac40fce0",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
     },
     {
       "path": "tests/imported/wingslib/test_schema_varscale.cpp",
@@ -3453,8 +3547,9 @@
       "source": "wingslib",
       "source_path": "tests/test_schema_vmodel.cpp",
       "sha256_at_import": "69e409e29aa6aa062744da8439bfdee3674e8e111fbb5567437617bad1936b32",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt. Expected counts follow smoke_test/vmodel.par (1 direction, 1 structure)."
     },
     {
       "path": "tests/imported/wingslib/test_settingsdialog.cpp",
@@ -5119,6 +5214,105 @@
       "sha256_at_import": "7aba78ed8384ee988827a999cc0b5c3d73ae87ae8aeff684e6c752318621a85f",
       "status": "verbatim",
       "notices": []
+    },
+    {
+      "path": "schemas/gslib/addcoord2.json",
+      "source": "gslib-reborn",
+      "source_path": "addcoord/addcoord2.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of addcoord/addcoord2.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "schemas/gslib/backtr2.json",
+      "source": "gslib-reborn",
+      "source_path": "backtr/backtr2.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of backtr/backtr2.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "schemas/gslib/dssim.json",
+      "source": "gslib-reborn",
+      "source_path": "dssim/dssim.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of dssim/dssim.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "schemas/gslib/dual3d.json",
+      "source": "gslib-reborn",
+      "source_path": "dual3d/dual.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of dual3d/dual.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "schemas/gslib/fluvsim.json",
+      "source": "gslib-reborn",
+      "source_path": "fluvsim/fluvsim.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of fluvsim/fluvsim.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "schemas/gslib/iksim.json",
+      "source": "gslib-reborn",
+      "source_path": "iksim/iksim.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of iksim/iksim.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "schemas/gslib/newcokb3d.json",
+      "source": "gslib-reborn",
+      "source_path": "newcokb3d/newcokb3d.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of newcokb3d/newcokb3d.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "schemas/gslib/postsim2.json",
+      "source": "gslib-reborn",
+      "source_path": "postsim/postsim2.f",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3) from the readparm routine of postsim/postsim2.f; WinGslib had no schema for this program. Contains no GSLIB code."
+    },
+    {
+      "path": "tests/imported/wingslib/check_schema_bindings.py",
+      "source": "geostat-workbench",
+      "source_path": "tests/imported/wingslib/check_schema_bindings.py",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3); lives beside the imported WinGslib tests it extends. Not imported code."
+    },
+    {
+      "path": "tests/imported/wingslib/test_programschema_gw.cpp",
+      "source": "geostat-workbench",
+      "source_path": "tests/imported/wingslib/test_programschema_gw.cpp",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3); lives beside the imported WinGslib tests it extends. Not imported code."
+    },
+    {
+      "path": "tests/imported/wingslib/test_processrunner_tree.cpp",
+      "source": "geostat-workbench",
+      "source_path": "tests/imported/wingslib/test_processrunner_tree.cpp",
+      "sha256_at_import": "",
+      "status": "adapted",
+      "notices": [],
+      "note": "Written for the Workbench (WS3); lives beside the imported WinGslib tests it extends. Not imported code."
     }
   ]
 }

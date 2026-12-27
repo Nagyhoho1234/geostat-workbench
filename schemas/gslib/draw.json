@@ -21,5 +21,9 @@
         {"kind": "line", "fields": ["tmin", "tmax"]},
         {"kind": "line", "fields": ["seed", "ndraw"]},
         {"kind": "line", "fields": ["outfile"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "trim": ["tmin", "tmax"]},
+        "seed": "seed"
+    }
 }

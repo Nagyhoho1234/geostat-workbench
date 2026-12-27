@@ -169,7 +169,7 @@ void TestSchemaNewvarmap::runsRealExecutableIfAvailable() {
     // (its companion newvarmap.out already exists alongside it from a prior
     // successful run, non-trivial at 37607 bytes; its datafl "data.dat" is
     // in the same directory).
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/newvarmap.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/newvarmap.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference newvarmap.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -188,7 +188,7 @@ void TestSchemaNewvarmap::runsRealExecutableIfAvailable() {
     // read(lin,'(a40)') format -- a hard 40-character limit -- so long
     // absolute paths silently truncate. Copy the referenced input file into
     // the isolated work dir under a short local name.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafl"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafl does not exist: " + dataSrc));
 

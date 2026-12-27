@@ -285,7 +285,7 @@ void TestSchemaScatsmth::runsRealExecutableIfAvailable() {
     // do-loop then reads zero lines and falls back to an internal
     // +/-1e20 bounding box, so this reference exercises the repeat group's
     // zero-count boundary against the real executable.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/scatsmth.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/scatsmth.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference scatsmth.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -304,16 +304,34 @@ void TestSchemaScatsmth::runsRealExecutableIfAvailable() {
     // read(lin,'(a80)') format for names, but chknam/other GSLIB readers
     // downstream and the general codebase convention still truncates long
     // absolute paths — use short relative filenames in an isolated work dir.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafl"].toString()));
     QString xsmthSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["xsmthfl"].toString()));
     QString ysmthSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["ysmthfl"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafl does not exist: " + dataSrc));
-    QVERIFY2(QFile::exists(xsmthSrc), qPrintable("Resolved xsmthfl does not exist: " + xsmthSrc));
-    QVERIFY2(QFile::exists(ysmthSrc), qPrintable("Resolved ysmthfl does not exist: " + ysmthSrc));
 
     QTemporaryDir workDir;
     QVERIFY(workDir.isValid());
+    // GW-ADAPT: smoke_test ships no histsmth.out (WinGslib's gslib2_opt tree
+    // had one left over from an earlier run). Produce it here by running
+    // histsmth on smoke_test/histsmth.par, as the GSLIB smoke chain does.
+    if (!QFile::exists(xsmthSrc) || !QFile::exists(ysmthSrc)) {
+        const QString histsmthExe = QString(WINGSLIB_GSLIB_REBORN_BIN_OPT_DIR) + "/histsmth.exe";
+        if (!QFile::exists(histsmthExe))
+            QSKIP("histsmth.exe (needed to produce the smoothed distributions) not found — skipping");
+        QTemporaryDir histDir;
+        QVERIFY(QFile::copy(referenceDir.filePath("histsmth.par"), histDir.filePath("histsmth.par")));
+        QVERIFY(QFile::copy(referenceDir.filePath("data.dat"), histDir.filePath("data.dat")));
+        QProcess histsmth;
+        histsmth.setWorkingDirectory(histDir.path());
+        histsmth.start(histsmthExe, {"histsmth.par"});
+        QVERIFY2(histsmth.waitForFinished(60000), "histsmth.exe did not exit within 60s");
+        const QString produced = histDir.filePath("histsmth_run.out");
+        QVERIFY2(QFile::exists(produced), "histsmth.exe wrote no histsmth_run.out");
+        xsmthSrc = workDir.filePath("hist_src.out");
+        ysmthSrc = xsmthSrc;
+        QVERIFY(QFile::copy(produced, xsmthSrc));
+    }
     QVERIFY(QFile::copy(dataSrc, workDir.filePath("biv.dat")));
     QVERIFY(QFile::copy(xsmthSrc, workDir.filePath("hist.out")));
     // Same reference file supplies both smoothed X and Y distributions.

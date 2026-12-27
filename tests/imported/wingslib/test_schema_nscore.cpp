@@ -128,7 +128,7 @@ void TestSchemaNscore::runsRealExecutableIfAvailable() {
     // prior successful run). It selects columns 3 and 5 (Primary and
     // Declustering Weight) out of ../data/cluster.dat, with ismooth=0 (no
     // reference-distribution file actually opened).
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/nscore.par";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/nscore.par";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar))
         QSKIP("No reference nscore.par found in gslib2_opt/smoke_test — skipping integration test");
 
@@ -148,7 +148,7 @@ void TestSchemaNscore::runsRealExecutableIfAvailable() {
     // the isolated work dir under a short local name and point the
     // regenerated .par at that name instead, keeping every path well under
     // 40 chars.
-    QDir referenceDir("C:/Codename_EpicFury/gslib2_opt/smoke_test");
+    QDir referenceDir(WINGSLIB_GSLIB_SMOKE_DIR);  // GW-ADAPT: reference files from third_party/gslib
     QString dataSrc = QDir::cleanPath(referenceDir.absoluteFilePath((*values)["datafile"].toString()));
     QVERIFY2(QFile::exists(dataSrc), qPrintable("Resolved datafile does not exist: " + dataSrc));
 

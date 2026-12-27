@@ -2,6 +2,7 @@
 #include <QString>
 #include <QVector>
 #include <QVariant>
+#include <QJsonObject>  // GW-ADAPT: raw "bindings" block (docs/schema-grammar.md section 5)
 #include <optional>
 
 enum class FieldType { Int, Float, String, FilePath };
@@ -90,6 +91,13 @@ struct ProgramSchema {
     QVector<ParameterField> fields;
     QVector<SequenceEntry> sequence;
     InvocationMode invocation = InvocationMode::Argv;
+    // GW-ADAPT: Workbench extensions (docs/schema-grammar.md section 1). The .par
+    // engine ignores both. backend is "gslib" (default, key absent) or
+    // "native"; native schemas have no executable and no sequence.
+    // bindings is the raw "bindings" object, kept verbatim for the binder
+    // (gw::gslib::parse_bindings); empty when the schema has none.
+    QString backend = QStringLiteral("gslib");
+    QJsonObject bindings;
 };
 
 // Loads a schema JSON file. On failure returns std::nullopt and, if errorOut

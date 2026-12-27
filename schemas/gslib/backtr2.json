@@ -1,0 +1,52 @@
+{
+    "program": "backtr2",
+    "executable": "backtr2",
+    "title": "BACKTR2",
+    "_note": "Follows the parameter reads in third_party/gslib/backtr/backtr2.f (main program, lines 94-123: eight read(lin,...) statements = eight .par lines); built from backtr2.f alone (CMakeLists.txt entry 'backtr2|backtr|backtr2.f'). invocation is argv (default): backtr2.f calls getarg(1,str) (line 67). The .par layout is identical to backtr.f, so field names follow schemas/gslib/backtr.json. Differences vs backtr.json/backtr.f: (1) backtr2 writes ONLY the back-transformed value: header 'Back Transform:<title>', 1 column 'Back Transform', one f12.5 value per input record in input order, without the input columns or coordinates (backtr writes each input line plus the value, nvari+1 columns). The output is bound as kind 'points' as requested; an importer has to join it to the input by record order. (2) Defaults: the data file is smoke_test/gaussian.out (column 1, standard normal values) instead of the smoke .par's sgsim.out, whose values are already in data units and all back-transform to the upper limit; zmax and the upper tail parameter are 60.0 (backtr.json/makepar values) instead of the smoke .par's 20.0, because backtr2 stops with 'zmax should be no less than the last entry in the transformation table' and the last entry of smoke_test/nscore.trn is 58.32. Quirks: a negative column number means the column holds cdf values, which are converted with gauinv before back-transforming (getrank, lines 99-103); tmin/tmax are read but never applied (every record is transformed, as in backtr.f); results are clamped to [zmin, zmax]; ltail must be 1 or 2, utail 1, 2 or 4 (utpar >= 1 for 4); zmin must be <= the first table entry; file names are read as a40.",
+    "fields": [
+        {"name": "nscorefile", "type": "FilePath", "label": "file with data (Gaussian values)", "default": "gaussian.out"},
+        {"name": "gaussianColumn", "type": "Int", "label": "column with Gaussian variable", "default": 1,
+         "help": "A negative value -k means column k holds cdf values (0-1); they are converted to normal scores first."},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21,
+         "help": "Read but not used by backtr2.f."},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21,
+         "help": "Read but not used by backtr2.f."},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "backtr.out"},
+        {"name": "transfile", "type": "FilePath", "label": "file with input transformation table", "default": "nscore.trn"},
+        {"name": "zmin", "type": "Float", "label": "minimum data value", "default": 0.0},
+        {"name": "zmax", "type": "Float", "label": "maximum data value", "default": 60.0},
+        {"name": "lowerTailOption", "type": "Int", "label": "lower tail option", "default": 1,
+         "options": [
+             {"value": 1, "label": "1: linear"},
+             {"value": 2, "label": "2: power model"}
+         ]},
+        {"name": "lowerTailParam", "type": "Float", "label": "lower tail parameter", "default": 0.0},
+        {"name": "upperTailOption", "type": "Int", "label": "upper tail option", "default": 1,
+         "options": [
+             {"value": 1, "label": "1: linear"},
+             {"value": 2, "label": "2: power model"},
+             {"value": 4, "label": "4: hyperbolic"}
+         ]},
+        {"name": "upperTailParam", "type": "Float", "label": "upper tail parameter", "default": 60.0}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["nscorefile"]},
+        {"kind": "line", "fields": ["gaussianColumn"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["transfile"]},
+        {"kind": "line", "fields": ["zmin", "zmax"]},
+        {"kind": "line", "fields": ["lowerTailOption", "lowerTailParam"]},
+        {"kind": "line", "fields": ["upperTailOption", "upperTailParam"]}
+    ],
+    "bindings": {
+        "data": {"file": "nscorefile", "variables": ["gaussianColumn"], "trim": ["tmin", "tmax"]},
+        "transform": {
+            "table_file": "transfile",
+            "tails": ["zmin", "zmax", "lowerTailOption", "lowerTailParam", "upperTailOption", "upperTailParam"]
+        },
+        "outputs": [
+            {"field": "outfile", "kind": "points"}
+        ]
+    }
+}

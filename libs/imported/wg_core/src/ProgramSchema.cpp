@@ -219,7 +219,22 @@ std::optional<ProgramSchema> loadProgramSchema(const QString &jsonPath, QString 
     schema.program = obj.value("program").toString();
     schema.executable = obj.value("executable").toString();
     schema.title = obj.value("title").toString();
-    if (schema.program.isEmpty() || schema.executable.isEmpty()) {
+    // GW-ADAPT: keep the Workbench "backend" and "bindings" keys; a native
+    // schema ("backend": "native") needs no executable.
+    schema.backend = obj.value("backend").toString(QStringLiteral("gslib"));
+    if (schema.backend != QLatin1String("gslib") && schema.backend != QLatin1String("native")) {
+        if (errorOut) *errorOut = "Schema has unknown 'backend' \"" + schema.backend + "\" in " + jsonPath;
+        return std::nullopt;
+    }
+    if (obj.contains("bindings")) {
+        if (!obj.value("bindings").isObject()) {
+            if (errorOut) *errorOut = "Schema 'bindings' is not an object in " + jsonPath;
+            return std::nullopt;
+        }
+        schema.bindings = obj.value("bindings").toObject();
+    }
+    const bool needsExecutable = schema.backend == QLatin1String("gslib");  // GW-ADAPT
+    if (schema.program.isEmpty() || (needsExecutable && schema.executable.isEmpty())) {
         if (errorOut) *errorOut = "Schema missing required 'program' or 'executable' in " + jsonPath;
         return std::nullopt;
     }

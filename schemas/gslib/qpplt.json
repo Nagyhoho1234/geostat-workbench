@@ -34,5 +34,8 @@
         {"kind": "line", "fields": ["yscmin", "yscmax"]},
         {"kind": "line", "fields": ["ilog"]},
         {"kind": "line", "fields": ["title"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl1", "variables": ["ivr1"], "weight": "iwt1", "trim": ["tmin", "tmax"]}
+    }
 }

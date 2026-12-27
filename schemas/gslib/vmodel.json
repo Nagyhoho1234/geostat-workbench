@@ -35,5 +35,11 @@
              {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
          ],
          "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]}
-    ]
+    ],
+    "bindings": {
+        "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
+        "outputs": [
+            {"field": "outfile", "kind": "model_curve"}
+        ]
+    }
 }

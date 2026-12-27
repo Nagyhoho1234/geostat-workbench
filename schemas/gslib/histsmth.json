@@ -58,5 +58,9 @@
              {"name": "zValue", "type": "Float", "label": "z value at that quantile", "default": 1.66}
          ],
          "itemLines": [["cdf", "zValue"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafile", "variables": ["varColumn"], "weight": "wtColumn", "trim": ["tmin", "tmax"]},
+        "seed": "seed"
+    }
 }

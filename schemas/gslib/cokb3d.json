@@ -123,5 +123,14 @@
              {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
          ],
          "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "x": "ixl", "y": "iyl", "z": "izl", "variables": ["ivrl1"], "trim": ["tmin", "tmax"]},
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "variogram": {"shape": "coreg-fixed", "secondary_structures": "secondaryStructures", "secondary_nst": "secNst", "secondary_nugget": "secC0", "residual_structures": "residualStructures", "residual_nst": "residNst", "residual_nugget": "residC0"},
+        "search": {"radii": ["radiusp", "pradius1", "pradius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
+        "outputs": [
+            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0}
+        ]
+    }
 }

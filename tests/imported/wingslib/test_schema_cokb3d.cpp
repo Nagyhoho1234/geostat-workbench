@@ -312,9 +312,9 @@ void TestSchemaCokb3d::runsRealExecutableIfAvailable() {
     // gslib2_opt/smoke_test/cokb3d.par is a genuinely working reference for
     // the CURRENT (imodel==2 / MM2) parameter format, paired with data.dat
     // and grid.dat in the same directory.
-    QString referencePar = "C:/Codename_EpicFury/gslib2_opt/smoke_test/cokb3d.par";
-    QString referenceData = "C:/Codename_EpicFury/gslib2_opt/smoke_test/data.dat";
-    QString referenceGrid = "C:/Codename_EpicFury/gslib2_opt/smoke_test/grid.dat";
+    QString referencePar = WINGSLIB_GSLIB_SMOKE_DIR "/cokb3d.par";  // GW-ADAPT: reference files from third_party/gslib
+    QString referenceData = WINGSLIB_GSLIB_SMOKE_DIR "/data.dat";  // GW-ADAPT: reference files from third_party/gslib
+    QString referenceGrid = WINGSLIB_GSLIB_SMOKE_DIR "/grid.dat";  // GW-ADAPT: reference files from third_party/gslib
     if (!QFile::exists(referencePar) || !QFile::exists(referenceData) || !QFile::exists(referenceGrid))
         QSKIP("No reference cokb3d.par/data.dat/grid.dat found in gslib2_opt/smoke_test — skipping integration test");
 

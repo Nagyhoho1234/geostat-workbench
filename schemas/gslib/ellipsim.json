@@ -41,5 +41,13 @@
              {"name": "weight", "type": "Float", "label": "weight", "default": 1.0}
          ],
          "itemLines": [["radius1", "radius2", "radius3", "angle1", "angle2", "angle3", "weight"]]}
-    ]
+    ],
+    "bindings": {
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "seed": "seed",
+        "count": "nsim",
+        "outputs": [
+            {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nsim", "back_transformed": true}
+        ]
+    }
 }

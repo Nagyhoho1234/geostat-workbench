@@ -31,5 +31,9 @@
         {"kind": "countedList", "name": "threshPri", "countField": "nThreshPri", "itemType": "Float", "itemLabel": "thresholds on primary"},
         {"kind": "line", "fields": ["nThreshSec"]},
         {"kind": "countedList", "name": "threshSec", "countField": "nThreshSec", "itemType": "Float", "itemLabel": "thresholds on secondary"}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "primaryFile", "variables": ["priCol"], "weight": "wtCol", "secondary": "secCol", "trim": ["tmin", "tmax"]},
+        "cutoffs": {"count": "nThreshPri", "thresholds": "threshPri"}
+    }
 }

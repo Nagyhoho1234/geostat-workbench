@@ -1,98 +1,104 @@
-function(add_wingslib_test name)
-    add_executable(${name} ${ARGN})
-    target_link_libraries(${name} PRIVATE wingslib_core wingslib_gui Qt6::Core Qt6::Widgets Qt6::Charts Qt6::Test)
-    target_compile_definitions(${name} PRIVATE
-        WINGSLIB_SCHEMAS_DIR="${CMAKE_SOURCE_DIR}/schemas"
-        WINGSLIB_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures"
-        WINGSLIB_GSLIB_REBORN_BIN_OPT_DIR="${WINGSLIB_GSLIB_REBORN_BIN_OPT_DIR}"
-    )
-    add_test(NAME ${name} COMMAND ${name})
+# =============================================================================
+#  WinGslib tests (QtTest, kept as imported). WS3 owns the non-GUI tests
+#  below; the GUI tests in this directory (ParameterFormWidget, charts,
+#  MainWindow, SettingsDialog, DataPreviewWidget) are registered by WS10 in
+#  the GW_BUILD_GUI block at the end.
+#
+#  Live tests run the GSLIB executables from GW_GSLIB_RUNTIME_DIR (see
+#  cmake/gw_gslib.cmake: GW_GSLIB_BIN_DIR or the ExternalProject build) and
+#  QSKIP when an executable is absent. Reference .par files and inputs that
+#  WinGslib read from a developer tree (C:/Codename_EpicFury/gslib2_opt/...)
+#  come from third_party/gslib (smoke_test/, data/) — see the GW-ADAPT notes
+#  in the test sources.
+# =============================================================================
+if(NOT TARGET wg_core OR NOT TARGET Qt6::Test)
+    message(STATUS "[gw] wg_core or Qt6::Test unavailable — skipping WinGslib tests")
+    return()
+endif()
 
-    # Test binaries link Qt6::Test, a module the main app doesn't use, so
-    # WinGslibQt.exe's own windeployqt run (see src/CMakeLists.txt) never
-    # pulls in Qt6Testd.dll. Deploy it here too so test exes are runnable
-    # standalone (no manual PATH/QT_PLUGIN_PATH setup needed).
-    if(WINDEPLOYQT_EXECUTABLE)
-        add_custom_command(TARGET ${name} POST_BUILD
-            COMMAND ${WINDEPLOYQT_EXECUTABLE} $<IF:$<CONFIG:Debug>,--debug,--release> $<TARGET_FILE:${name}>
-            COMMENT "Deploying Qt runtime DLLs next to ${name}.exe"
-        )
+get_filename_component(_wg_repo "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+if(NOT DEFINED GW_GSLIB_RUNTIME_DIR)
+    set(GW_GSLIB_RUNTIME_DIR "")
+endif()
+# An empty directory makes every "<dir>/<prog>.exe" lookup fail, so the live
+# parts skip; never point at a non-existent default.
+set(_wg_bin "${GW_GSLIB_RUNTIME_DIR}")
+if(_wg_bin AND NOT IS_DIRECTORY "${_wg_bin}")
+    message(STATUS "[gw] WinGslib live tests: ${_wg_bin} does not exist, live parts skip")
+endif()
+
+function(wg_add_test name)
+    cmake_parse_arguments(ARG "LIVE" "" "SOURCES" ${ARGN})
+    if(NOT ARG_SOURCES)
+        set(ARG_SOURCES ${name}.cpp)
+    endif()
+    set(_labels imported)
+    if(ARG_LIVE)
+        list(APPEND _labels gslib_live)
+    endif()
+    gw_add_qt_test(${name} SOURCES ${ARG_SOURCES} DEPS wg_core LABELS "${_labels}")
+    target_compile_definitions(${name} PRIVATE
+        WINGSLIB_SCHEMAS_DIR="${_wg_repo}/schemas/gslib"
+        WINGSLIB_BINDINGS_SCHEMA="${_wg_repo}/schemas/bindings.schema.json"
+        WINGSLIB_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        WINGSLIB_SOURCE_DIR="${_wg_repo}"
+        WINGSLIB_GSLIB_ROOT="${_wg_repo}/third_party/gslib"
+        WINGSLIB_GSLIB_SMOKE_DIR="${_wg_repo}/third_party/gslib/smoke_test"
+        WINGSLIB_GSLIB_REBORN_BIN_OPT_DIR="${_wg_bin}")
+    # Qt runtime DLLs for the test executables (Windows): put Qt's bin first.
+    if(WIN32 AND TARGET Qt6::Core)
+        get_target_property(_qtcore_loc Qt6::Core IMPORTED_LOCATION_RELEASE)
+        if(NOT _qtcore_loc)
+            get_target_property(_qtcore_loc Qt6::Core LOCATION)
+        endif()
+        get_filename_component(_qtbin "${_qtcore_loc}" DIRECTORY)
+        set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:${_qtbin}")
     endif()
 endfunction()
 
-add_wingslib_test(test_programschema test_programschema.cpp)
-add_wingslib_test(test_parfile_write test_parfile_write.cpp)
-add_wingslib_test(test_parfile_roundtrip test_parfile_roundtrip.cpp)
-add_wingslib_test(test_golden_par_roundtrip test_golden_par_roundtrip.cpp)
-target_compile_definitions(test_golden_par_roundtrip PRIVATE
-    WINGSLIB_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
-)
-add_wingslib_test(test_backendregistry test_backendregistry.cpp)
-add_wingslib_test(test_configmanager test_configmanager.cpp)
-add_wingslib_test(test_processrunner test_processrunner.cpp)
-add_wingslib_test(test_geoeasdata test_geoeasdata.cpp)
-add_wingslib_test(test_parameterformwidget test_parameterformwidget.cpp)
-add_wingslib_test(test_settingsdialog test_settingsdialog.cpp)
-add_wingslib_test(test_programschema_sequence test_programschema_sequence.cpp)
-add_wingslib_test(test_parfile_sequence test_parfile_sequence.cpp)
-add_wingslib_test(test_parameterformwidget_sequence test_parameterformwidget_sequence.cpp)
-add_wingslib_test(test_schema_backtr test_schema_backtr.cpp)
-add_wingslib_test(test_schema_anneal test_schema_anneal.cpp)
-add_wingslib_test(test_schema_bicalib test_schema_bicalib.cpp)
-add_wingslib_test(test_schema_gam test_schema_gam.cpp)
-add_wingslib_test(test_schema_declus test_schema_declus.cpp)
-add_wingslib_test(test_schema_draw test_schema_draw.cpp)
-add_wingslib_test(test_schema_kb2d test_schema_kb2d.cpp)
-add_wingslib_test(test_schema_nscore test_schema_nscore.cpp)
-add_wingslib_test(test_schema_rotcoord test_schema_rotcoord.cpp)
-add_wingslib_test(test_schema_postsim test_schema_postsim.cpp)
-add_wingslib_test(test_schema_trans test_schema_trans.cpp)
-add_wingslib_test(test_schema_postik test_schema_postik.cpp)
-add_wingslib_test(test_schema_gamv test_schema_gamv.cpp)
-add_wingslib_test(test_schema_bigaus test_schema_bigaus.cpp)
-add_wingslib_test(test_schema_ellipsim test_schema_ellipsim.cpp)
-add_wingslib_test(test_schema_histsmth test_schema_histsmth.cpp)
-add_wingslib_test(test_schema_lusim test_schema_lusim.cpp)
-add_wingslib_test(test_schema_scatsmth test_schema_scatsmth.cpp)
-add_wingslib_test(test_schema_locmap test_schema_locmap.cpp)
-add_wingslib_test(test_schema_gtsim test_schema_gtsim.cpp)
-add_wingslib_test(test_schema_sgsim test_schema_sgsim.cpp)
-add_wingslib_test(test_schema_vmodel test_schema_vmodel.cpp)
-add_wingslib_test(test_schema_pfsim test_schema_pfsim.cpp)
-add_wingslib_test(test_schema_varmap test_schema_varmap.cpp)
-add_wingslib_test(test_schema_getdata test_schema_getdata.cpp)
-add_wingslib_test(test_schema_histplt test_schema_histplt.cpp)
-add_wingslib_test(test_schema_probplt test_schema_probplt.cpp)
-add_wingslib_test(test_schema_bootavg test_schema_bootavg.cpp)
-add_wingslib_test(test_schema_bootcorr test_schema_bootcorr.cpp)
-add_wingslib_test(test_schema_gammabar test_schema_gammabar.cpp)
-add_wingslib_test(test_schema_qpplt test_schema_qpplt.cpp)
-add_wingslib_test(test_schema_scatplt test_schema_scatplt.cpp)
-add_wingslib_test(test_schema_kt3d test_schema_kt3d.cpp)
-add_wingslib_test(test_schema_histscale test_schema_histscale.cpp)
-add_wingslib_test(test_schema_ik3d test_schema_ik3d.cpp)
-add_wingslib_test(test_schema_sisim_lm test_schema_sisim_lm.cpp)
-add_wingslib_test(test_schema_sisim_gs test_schema_sisim_gs.cpp)
-add_wingslib_test(test_schema_sisim test_schema_sisim.cpp)
-add_wingslib_test(test_schema_plotem test_schema_plotem.cpp)
-add_wingslib_test(test_schema_varscale test_schema_varscale.cpp)
-add_wingslib_test(test_schema_maps test_schema_maps.cpp)
-add_wingslib_test(test_schema_accplt test_schema_accplt.cpp)
-add_wingslib_test(test_schema_sasim test_schema_sasim.cpp)
-add_wingslib_test(test_schema_cokb3d test_schema_cokb3d.cpp)
-add_wingslib_test(test_schema_bivplt test_schema_bivplt.cpp)
-add_wingslib_test(test_schema_newvarmap test_schema_newvarmap.cpp)
-add_wingslib_test(test_schema_sgsim_fc test_schema_sgsim_fc.cpp)
-add_wingslib_test(test_histogramchartview test_histogramchartview.cpp)
-add_wingslib_test(test_probabilitychartview test_probabilitychartview.cpp)
-add_wingslib_test(test_scatterchartview test_scatterchartview.cpp)
-add_wingslib_test(test_schema_pixelplt test_schema_pixelplt.cpp)
-add_wingslib_test(test_schema_vargplt test_schema_vargplt.cpp)
-add_wingslib_test(test_locationmapchartview test_locationmapchartview.cpp)
-add_wingslib_test(test_bivariateplotchartview test_bivariateplotchartview.cpp)
-add_wingslib_test(test_quantilechartview test_quantilechartview.cpp)
-add_wingslib_test(test_pixelmapchartview test_pixelmapchartview.cpp)
-add_wingslib_test(test_variogramchartview test_variogramchartview.cpp)
-add_wingslib_test(test_datapreviewwidget test_datapreviewwidget.cpp)
-add_wingslib_test(test_mainwindow_chart_integration test_mainwindow_chart_integration.cpp)
-add_wingslib_test(test_mainwindow_appconfig test_mainwindow_appconfig.cpp)
+# ---- core ---------------------------------------------------------------------
+wg_add_test(test_programschema)
+wg_add_test(test_programschema_sequence)
+wg_add_test(test_programschema_gw LIVE)       # Workbench: backend/bindings, new schemas
+wg_add_test(test_parfile_write)
+wg_add_test(test_parfile_roundtrip)
+wg_add_test(test_parfile_sequence)
+wg_add_test(test_golden_par_roundtrip LIVE)   # skips: needs the proprietary Statios/ tree
+wg_add_test(test_backendregistry)
+wg_add_test(test_configmanager)
+wg_add_test(test_processrunner LIVE)
+wg_add_test(test_processrunner_tree)        # Workbench: process-tree cancel
+wg_add_test(test_geoeasdata)
+
+# ---- one test per schema ----------------------------------------------------------
+set(_wg_live_schemas
+    anneal backtr bicalib bigaus cokb3d declus draw ellipsim gam gamv gtsim
+    histsmth ik3d kb2d kt3d lusim newvarmap nscore pfsim postik postsim rotcoord
+    sasim scatsmth sgsim sgsim_fc sisim sisim_gs sisim_lm trans varmap vmodel)
+set(_wg_offline_schemas
+    accplt bivplt bootavg bootcorr gammabar getdata histplt histscale locmap maps
+    pixelplt plotem probplt qpplt scatplt vargplt varscale)
+foreach(_s IN LISTS _wg_live_schemas)
+    wg_add_test(test_schema_${_s} LIVE)
+endforeach()
+foreach(_s IN LISTS _wg_offline_schemas)
+    wg_add_test(test_schema_${_s})
+endforeach()
+
+# ---- every "bindings" block validates against schemas/bindings.schema.json -------
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME wingslib_schema_bindings
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/check_schema_bindings.py"
+                "${_wg_repo}/schemas")
+    # Exit code 4: the jsonschema module is missing (structural checks still ran).
+    set_tests_properties(wingslib_schema_bindings PROPERTIES
+        LABELS "imported" SKIP_RETURN_CODE 4)
+endif()
+
+# ---- GUI tests (WS10) -------------------------------------------------------------
+if(GW_BUILD_GUI)
+    # WS10 registers test_parameterformwidget*, test_*chartview,
+    # test_datapreviewwidget, test_settingsdialog, test_mainwindow_* here.
+endif()

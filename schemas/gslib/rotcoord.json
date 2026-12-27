@@ -20,5 +20,11 @@
         {"kind": "line", "fields": ["xorig", "yorig"]},
         {"kind": "line", "fields": ["angle"]},
         {"kind": "line", "fields": ["ireverse"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "x": "icolx", "y": "icoly"},
+        "outputs": [
+            {"field": "outfile", "kind": "points"}
+        ]
+    }
 }
