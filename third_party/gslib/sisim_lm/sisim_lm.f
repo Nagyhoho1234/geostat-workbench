@@ -1,3 +1,12 @@
+c GW-ADAPT: primn (local prior means) lives in a module so that readparm,
+c sisim and krigeall share one array. In the snapshot it was declared
+c allocatable in sisim_lm.inc, so every routine had its own unallocated
+c copy and the prior means read by readparm were never used.
+      module sisim_lm_prior
+      real, allocatable :: primn(:,:)
+      end module sisim_lm_prior
+
+
       program main
 C%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 C                                                                      %
@@ -54,6 +63,8 @@ c                  Initialization and Read Parameters
 c                  **********************************
 c
 c-----------------------------------------------------------------------
+c GW-ADAPT: shared prior-mean array (module sisim_lm_prior).
+      use sisim_lm_prior
       include  'sisim_lm.inc'
       parameter(MV=20)
       real      var(MV)
@@ -183,7 +194,8 @@ c
             stop
       endif
 c
-c (primn and results allocation moved to sisim subroutine - allocatable not shared via include)
+c GW-ADAPT: primn is allocated below, before the prior means are read;
+c results is allocated in sisim.
 c
       read(lin,*,err=98) ixv(1)
       write(*,*) ' random number seed = ',ixv(1)
@@ -428,6 +440,12 @@ c
            write(*,*) 'ERROR nvari is not equal to ncut'
            stop
       end if
+c
+c GW-ADAPT: allocate the shared prior-mean array before it is filled
+c (the snapshot allocated a different, routine-local primn in sisim).
+c
+      allocate(primn(ncut,nxyz),stat=ierr)
+      if(ierr.ne.0) stop 'ERROR allocating primn'
 
       index = 0
       do iz=1,nz
@@ -509,6 +527,8 @@ c
 c OPTIMIZED: Multi-RHS kriging, OpenMP realization loop, I/O buffering
 c
 c-----------------------------------------------------------------------
+c GW-ADAPT: shared prior-mean array (module sisim_lm_prior).
+      use sisim_lm_prior
       include  'sisim_lm.inc'
       real      ntviol,atviol
       real      xmnsup,ymnsup,zmnsup,xsizsup,ysizsup,zsizsup
@@ -519,10 +539,9 @@ c-----------------------------------------------------------------------
       integer   nviolr(MAXCUT,nsim)
       real      aviolr(MAXCUT,nsim),xviolr(MAXCUT,nsim)
 c
-c Allocate arrays (must be here - allocatable not shared via include):
+c Allocate arrays. GW-ADAPT: primn is now allocated and filled in
+c readparm (module sisim_lm_prior); only results is allocated here.
 c
-      allocate(primn(ncut,nxyz),stat=ierr)
-      if(ierr.ne.0) stop 'ERROR allocating primn'
       allocate(results(nxyz,nsim),stat=ierr)
       if(ierr.ne.0) stop 'ERROR allocating results array'
 c
@@ -1029,7 +1048,11 @@ c
 c OUTPUT: ccdf(1..ncut) filled with kriged indicator estimates
 c
 c-----------------------------------------------------------------------
+c GW-ADAPT: shared prior-mean array (module sisim_lm_prior); gindex is
+c the INTEGER grid index passed by sisim (implicitly REAL in the snapshot).
+      use sisim_lm_prior
       include  'sisim_lm.inc'
+      integer   gindex
       integer   aclose(MAXKR1)
       real*8    afact(MAXKR2)
 c

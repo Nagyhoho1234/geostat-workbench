@@ -4530,16 +4530,18 @@
       "source": "gslib-reborn",
       "source_path": "sisim_lm/sisim_lm.f",
       "sha256_at_import": "ef47effc0da37cf4e5444e15bf7b29c411c9b3ca8bd0944dea1e3277c01f7af6",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: primn (local prior means) moved into module sisim_lm_prior at the top of the file and used by readparm, sisim and krigeall; readparm allocates it before reading the prior file (sisim no longer allocates a routine-local copy); krigeall declares gindex INTEGER (implicitly REAL in the snapshot). Before the fix the prior means were read into an unallocated routine-local array and never used. Verified with ifx /check:all (third_party/gslib/README.md, 'sisim_lm')."
     },
     {
       "path": "third_party/gslib/sisim_lm/sisim_lm.inc",
       "source": "gslib-reborn",
       "source_path": "sisim_lm/sisim_lm.inc",
       "sha256_at_import": "63b33da0d8efa5f3342e5f311debf09a0a608d2ac5dd95320a826d59dba4c2c5",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: 'real, allocatable :: primn(:,:)' removed (now in module sisim_lm_prior in sisim_lm.f), so routines no longer get their own unallocated copy."
     },
     {
       "path": "third_party/gslib/smoke_test/addcoord.par",

@@ -70,7 +70,7 @@ cmake -S third_party/gslib -B build/gslib -G Ninja -DCMAKE_Fortran_COMPILER=gfor
 cmake --build build/gslib -j 10
 ```
 
-With gfortran, `sisim_lm` is excluded by default (see [sisim_lm](#sisim_lm)). The gfortran configuration has **not been built yet**: there was no gfortran on the Windows development machine. The flags come from the FUSION_PLAN appendix A probe (GNU Fortran 13.3 on WSL), which built 48 of the 49 programs, all except `dssim`. The `dssim` error is fixed here.
+`sisim_lm` is no longer excluded with gfortran: its prior-mean defect is fixed in the source (see [sisim_lm](#sisim_lm)), but the fixed program has not been built with gfortran yet. The gfortran configuration has **not been built yet**: there was no gfortran on the Windows development machine. The flags come from the FUSION_PLAN appendix A probe (GNU Fortran 13.3 on WSL), which built 48 of the 49 programs, all except `dssim`. The `dssim` error is fixed here.
 
 ### Flags
 
@@ -88,7 +88,7 @@ CMake's own per-configuration flags are replaced, so the flags recorded in `gsli
 | Option | Default | Meaning |
 |---|---|---|
 | `GSLIB_OPENMP` | `OFF` | Compile the OpenMP directives. They are off because the programs have only been checked serially (see [OpenMP](#openmp)). |
-| `GSLIB_EXCLUDE` | empty; `sisim_lm` with gfortran | Semicolon-separated list of programs not to build |
+| `GSLIB_EXCLUDE` | empty | Semicolon-separated list of programs not to build |
 | `GSLIB_OUTPUT_DIR` | `<build>/bin` | Where executables and `gslib_build.json` go |
 | `GSLIB_STACK_RESERVE` | `17179869184` | Windows stack reserve in bytes. Empty means the linker default. |
 | `GSLIB_EXTRA_FLAGS` | empty | Extra Fortran flags, appended to the defaults |
@@ -143,7 +143,7 @@ All 49 programs **built**. 45 produced their declared outputs from the shipped i
 | sgsim_fc | OK | `sgsim_fc.par` | `sgsim_fc.out` (35,030 B) | yes |
 | sisim | OK | `sisim.par` | `sisim_run.out` (25,102 B) | yes |
 | sisim_gs | OK | `sisim_gs.par` | `sisim_gs.out` (25,102 B) | yes |
-| sisim_lm | OK | `sisim_lm.par` | `sisim_lm.out` (25,102 B) | yes, but **not valid**: see [sisim_lm](#sisim_lm) |
+| sisim_lm | OK | `sisim_lm.par` | `sisim_lm.out` (25,102 B) | yes, but **not valid** in the snapshot build (fixed since, see [sisim_lm](#sisim_lm)) |
 | dssim | OK | `dssim.par` | `dssim.out` (35,041 B) | yes |
 | lusim | OK | `lusim.par` | `lusim.out` (935 B) | yes |
 | gtsim | OK | `gtsim.par` | `gtsim.out` (20,067 B) | yes |
@@ -192,6 +192,7 @@ The smoke run checks only that output exists. It does not check values: the nume
 | Change | Files | Why |
 |---|---|---|
 | TAB indentation replaced by spaces | `dssim/dssim.f` (snapshot lines 428–430 and 439–441) | ifx counts a TAB as one character, so these statements stayed within 72 columns. With TABs expanded they ran past column 72, and gfortran failed with "Bad continuation line" at 429. One string literal is split at a different word; the printed message is unchanged. |
+| `primn` moved into module `sisim_lm_prior`, allocated in `readparm`; `gindex` declared `INTEGER` in `krigeall` | `sisim_lm/sisim_lm.f`, `sisim_lm/sisim_lm.inc` | The local prior means were read into an unallocated, routine-local array and never used. See [sisim_lm](#sisim_lm). |
 | `!$OMP THREADPRIVATE(/iaco/)` after every `COMMON /iaco/` | `gslib/acorni.f`, `anneal.inc`, `draw.f`, `dssim.inc`, `ellipsim.f`, `fluvsim.f` (2 units), `fluvsim.inc`, `histsmth.f`, `iksim.inc`, `iksim/trans.f`, `lusim.inc`, `nscore.f`, `sasim.inc`, `scatsmth.f`, `trans/trans.f` | `sgsim`, `sgsim_fc`, `sisim`, `sisim_gs` and `sisim_lm` declare the random-number state `/iaco/` THREADPRIVATE; the other declarations did not. OpenMP requires the directive in every scoping unit that declares the block, and gfortran `-fopenmp` failed at link with a TLS mismatch. Without OpenMP the directive is a comment. |
 
 ## OpenMP
@@ -206,11 +207,20 @@ The serial build is the validated configuration.
 
 ## sisim_lm
 
-`sisim_lm` (SISIM with locally varying prior means) has two defects in the source. Both were found with an ifx `/check:all` build:
+`sisim_lm` (SISIM with locally varying prior means) had two defects in the snapshot. Both were found with an ifx `/check:all` build:
 
-1. **The prior-mean grid is read into an unallocated array.** `primn` is declared `real, allocatable` in `sisim_lm.inc`, and that file is included in every routine, so each routine gets its *own* local `primn`. `readparm` stores the prior means into its unallocated copy, at `sisim_lm.f:439`. ifx reports "Subscript #2 of the array PRIMN has value 1 which is greater than the upper bound of -1". This is the segmentation fault in `readparm` that the gfortran probe saw. At `/O2`, ifx removes these dead stores, so the Release build does not crash.
-2. **`krigeall` reads its own unallocated `primn`,** with a subscript `gindex` that is implicitly `REAL` while the caller passes an `INTEGER` (`sisim_lm.f:753` → `:1015`). ifx reports "Attempt to fetch from allocatable variable PRIMN when it is not allocated".
+1. **The prior-mean grid was read into an unallocated array.** `primn` was declared `real, allocatable` in `sisim_lm.inc`, and that file is included in every routine, so each routine got its *own* local `primn`. `readparm` stored the prior means into its unallocated copy (snapshot `sisim_lm.f:439`). ifx reported "Subscript #2 of the array PRIMN has value 1 which is greater than the upper bound of -1". This was the segmentation fault in `readparm` that the gfortran probe saw. At `/O2`, ifx removed these dead stores, so the Release build did not crash.
+2. **`krigeall` read its own unallocated `primn`,** with a subscript `gindex` that was implicitly `REAL` while the caller passes an `INTEGER` (snapshot `sisim_lm.f:753` → `:1015`). ifx reported "Attempt to fetch from allocatable variable PRIMN when it is not allocated".
 
-So the Release build runs and writes output, but the local prior means are never used. The values come from uninitialised memory, or fall back to the global cdf when they lie outside [0, 1]. **`sisim_lm` results should not be trusted on any platform.**
+So the snapshot's Release build ran and wrote output, but the local prior means were never used.
 
-The program is excluded by default with gfortran, and it is built with ifx only so that the build matches gslib-reborn. A fix would move `primn` into a module (as `iksim_mod.f90` does for IKSIM) and declare `gindex` `INTEGER`. That is a real code change rather than a portability fix, so it was not made here.
+**Fix (GW-ADAPT).** `primn` now lives in the module `sisim_lm_prior` at the top of `sisim_lm.f` (as `iksim_mod.f90` does for IKSIM). `readparm`, `sisim` and `krigeall` use the module; `readparm` allocates `primn(ncut,nxyz)` before reading the prior file, and `sisim` no longer allocates its own copy. `krigeall` declares `gindex` `INTEGER`. `results` stays in the include file: only `sisim` uses it.
+
+**Verification (Windows, ifx 2025.3, `/O2 /check:all /traceback`).** The smoke-test `.par` runs with no runtime-check error. A 20 × 20 test with no conditioning data in the search radius and a prior cdf of (0.90, 0.95, 0.99) on the left half and (0.05, 0.10, 0.15) on the right half (thresholds 1, 2, 3; z in [0, 4]) gives these realization means:
+
+| Case | Fixed: left / right | Snapshot build: left / right |
+|---|---|---|
+| no previous nodes, full IK and median IK | 0.660 / 3.200 | 3.117 / 3.096 and 3.109 / 3.092 |
+| 12 previous nodes, full IK and median IK | 0.804 / 2.974 | 3.511 / 3.500 |
+
+The fixed program follows the local prior means; the snapshot build ignored them. `sisim_lm` is built by default with every compiler again. The gfortran build of the fixed source is still to be run on macOS CI.
