@@ -1,0 +1,29 @@
+{
+    "program": "probplt",
+    "executable": "probplt",
+    "title": "PROBPLT",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "ivr", "type": "Int", "label": "column for variable", "default": 3},
+        {"name": "iwt", "type": "Int", "label": "column for weight", "default": 5},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for PostScript output", "default": "probplt.ps"},
+        {"name": "npts", "type": "Int", "label": "number of points to plot (<0 for all)", "default": 0},
+        {"name": "ilog", "type": "Int", "label": "0=arithmetic, 1=log scaling", "default": 0},
+        {"name": "pmin", "type": "Float", "label": "min for labeling", "default": 0.0},
+        {"name": "pmax", "type": "Float", "label": "max for labeling", "default": 30.0},
+        {"name": "pinc", "type": "Float", "label": "increment for labeling", "default": 5.0},
+        {"name": "title", "type": "String", "label": "title", "default": "Probability plot"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["ivr", "iwt"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["npts"]},
+        {"kind": "line", "fields": ["ilog"]},
+        {"kind": "line", "fields": ["pmin", "pmax", "pinc"]},
+        {"kind": "line", "fields": ["title"]}
+    ]
+}

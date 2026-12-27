@@ -1,0 +1,35 @@
+{
+    "program": "vargplt",
+    "executable": "vargplt",
+    "title": "VARGPLT",
+    "fields": [
+        {"name": "outfile", "type": "FilePath", "label": "file for PostScript output", "default": "VP.ps"},
+        {"name": "nvarg", "type": "Int", "label": "number of variograms to plot", "default": 1},
+        {"name": "hmin", "type": "Float", "label": "distance minimum (from data if max<min)", "default": 0.0},
+        {"name": "hmax", "type": "Float", "label": "distance maximum (from data if max<min)", "default": -20.0},
+        {"name": "gmin", "type": "Float", "label": "variogram minimum (from data if max<min)", "default": 0.0},
+        {"name": "gmax", "type": "Float", "label": "variogram maximum (from data if max<min)", "default": -1.2},
+        {"name": "isill", "type": "Int", "label": "plot sill (0=no,1=yes)", "default": 1},
+        {"name": "sill", "type": "Float", "label": "sill value", "default": 1.0},
+        {"name": "title", "type": "String", "label": "title", "default": "Variogram plot"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["nvarg"]},
+        {"kind": "line", "fields": ["hmin", "hmax"]},
+        {"kind": "line", "fields": ["gmin", "gmax"]},
+        {"kind": "line", "fields": ["isill", "sill"]},
+        {"kind": "line", "fields": ["title"]},
+        {"kind": "repeatGroup", "name": "variograms", "countField": "nvarg",
+         "_note": "Statios/WinGslib/p5a2.par lines 904-915 (VARGPLT block) show START OF PARAMETERS followed by: outfile (VP.ps), nvarg (1 -number of variograms to plot), hmin/hmax (distance limits), gmin/gmax (variogram limits), isill/sill (plot sill flag & value), title (Variogram plot), then exactly one variogram entry spanning TWO physical lines -- 'gamv.out' (line 914) then '1 0 1 1 1 - variogram #, dash #, pts?, line?, color' (line 915) -- confirming the brief's structural hint (repeat group, count=nVariograms/nvarg, 2-line item: [file] then [vargNum dashNum points lines color]). No local vargplt.f source and no .exe under gslib2_opt exist (confirmed: brief states none exists), so this schema is derived solely from p5a2.par, cross-checked structurally against the same two-line-repeat-group shape already used by GAMMABAR/VARSCALE/VMODEL (those repeat a nested-structure record; this one repeats a variogram-file-plus-style record instead, but the write/read mechanics -- countField-driven repetition of a fixed multi-line item -- are identical).",
+         "itemFields": [
+             {"name": "vfile", "type": "FilePath", "label": "file with variogram values (gamv.out format)", "default": "gamv.out"},
+             {"name": "vargnum", "type": "Int", "label": "variogram number to plot from that file", "default": 1},
+             {"name": "dashnum", "type": "Int", "label": "dash number (0=solid)", "default": 0},
+             {"name": "ipoints", "type": "Int", "label": "plot points (0=no,1=yes)", "default": 1},
+             {"name": "ilines", "type": "Int", "label": "plot lines (0=no,1=yes)", "default": 1},
+             {"name": "icolor", "type": "Int", "label": "color code", "default": 1}
+         ],
+         "itemLines": [["vfile"], ["vargnum", "dashnum", "ipoints", "ilines", "icolor"]]}
+    ]
+}

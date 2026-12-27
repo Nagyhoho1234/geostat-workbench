@@ -1,0 +1,29 @@
+{
+    "program": "backtr",
+    "executable": "backtr",
+    "title": "BACKTR",
+    "fields": [
+        {"name": "nscorefile", "type": "FilePath", "label": "nscore-transformed data file", "default": "nscore.out"},
+        {"name": "gaussianColumn", "type": "Int", "label": "column with Gaussian variable", "default": 3},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "backtr.out"},
+        {"name": "transfile", "type": "FilePath", "label": "transformation table file", "default": "nscore.trn"},
+        {"name": "zmin", "type": "Float", "label": "minimum data value", "default": 0.0},
+        {"name": "zmax", "type": "Float", "label": "maximum data value", "default": 60.0},
+        {"name": "lowerTailOption", "type": "Int", "label": "lower tail option", "default": 1},
+        {"name": "lowerTailParam", "type": "Float", "label": "lower tail parameter", "default": 0.0},
+        {"name": "upperTailOption", "type": "Int", "label": "upper tail option", "default": 1},
+        {"name": "upperTailParam", "type": "Float", "label": "upper tail parameter", "default": 60.0}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["nscorefile"]},
+        {"kind": "line", "fields": ["gaussianColumn"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["transfile"]},
+        {"kind": "line", "fields": ["zmin", "zmax"]},
+        {"kind": "line", "fields": ["lowerTailOption", "lowerTailParam"]},
+        {"kind": "line", "fields": ["upperTailOption", "upperTailParam"]}
+    ]
+}

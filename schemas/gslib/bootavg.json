@@ -1,0 +1,22 @@
+{
+    "program": "bootavg",
+    "executable": "bootavg",
+    "title": "BOOTAVG",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "input file with data", "default": "2DWellData.dat"},
+        {"name": "icolvr", "type": "Int", "label": "column for value", "default": 4},
+        {"name": "icolwt", "type": "Int", "label": "column for declustering weight (0=equal weighted)", "default": 0},
+        {"name": "outfile", "type": "FilePath", "label": "output file", "default": "avg.dat"},
+        {"name": "ndraw", "type": "Int", "label": "number to draw", "default": 62},
+        {"name": "nset", "type": "Int", "label": "number of bootstrap sets", "default": 1000},
+        {"name": "cutoff", "type": "Float", "label": "cutoff", "default": 0.0},
+        {"name": "seed", "type": "Int", "label": "random number seed", "default": 69069}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["icolvr", "icolwt"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["ndraw", "nset", "cutoff"]},
+        {"kind": "line", "fields": ["seed"]}
+    ]
+}

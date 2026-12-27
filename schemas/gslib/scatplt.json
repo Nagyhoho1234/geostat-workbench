@@ -1,0 +1,38 @@
+{
+    "program": "scatplt",
+    "executable": "scatplt",
+    "title": "SCATPLT",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "ivr1", "type": "Int", "label": "column for X", "default": 4},
+        {"name": "ivr2", "type": "Int", "label": "column for Y", "default": 3},
+        {"name": "iwt", "type": "Int", "label": "column for wt", "default": 0},
+        {"name": "ivr3", "type": "Int", "label": "column for third var.", "default": 0},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for Postscript output", "default": "scatplt.ps"},
+        {"name": "xscmin", "type": "Float", "label": "X min", "default": 0.0},
+        {"name": "xscmax", "type": "Float", "label": "X max", "default": -20.0},
+        {"name": "ilogx", "type": "Int", "label": "X scaling (0=arith, 1=log)", "default": 0},
+        {"name": "yscmin", "type": "Float", "label": "Y min", "default": 0.0},
+        {"name": "yscmax", "type": "Float", "label": "Y max", "default": -20.0},
+        {"name": "ilogy", "type": "Int", "label": "Y scaling (0=arith, 1=log)", "default": 0},
+        {"name": "nth", "type": "Int", "label": "plot every nth data point", "default": 1},
+        {"name": "bsize", "type": "Float", "label": "bullet size: 0.1(sml)-1(reg)-10(big)", "default": 1.0},
+        {"name": "gmin", "type": "Float", "label": "limits for third variable gray scale: min", "default": 0.0},
+        {"name": "gmax", "type": "Float", "label": "limits for third variable gray scale: max", "default": 2.0},
+        {"name": "title", "type": "String", "label": "title", "default": "Scatterplot"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["ivr1", "ivr2", "iwt", "ivr3"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["xscmin", "xscmax", "ilogx"]},
+        {"kind": "line", "fields": ["yscmin", "yscmax", "ilogy"]},
+        {"kind": "line", "fields": ["nth"]},
+        {"kind": "line", "fields": ["bsize"]},
+        {"kind": "line", "fields": ["gmin", "gmax"]},
+        {"kind": "line", "fields": ["title"]}
+    ]
+}

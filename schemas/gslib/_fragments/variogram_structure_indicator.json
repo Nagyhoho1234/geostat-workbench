@@ -1,0 +1,14 @@
+{
+    "_comment": "Shared it/cc/ang1/ang2/ang3/aa/aa1/aa2 variogram-structure fragment for the two-line-per-structure repeat-group shape ('it,cc,ang1,ang2,ang3' then 'aa,aa1,aa2'), used by the per-threshold nested 'structures' repeatGroup of the indicator-simulation family (IK3D, SISIM, SISIM_GS, SISIM_LM). Confirmed byte-identical (same field names, types, labels, and defaults, same itemLines grouping) across all four schemas' original hand-transcribed versions before this fragment existed -- see feature-schema-fragment-reuse task notes. Do NOT point any other schema at this fragment without first verifying its own structures block matches this exact default set (cc=0.85, aa/aa1/aa2=10.0, unadorned 'structure type'/'structure contribution' labels); several superficially-similar schemas (kt3d, sasim, sgsim, sgsim_fc, cokb3d, vmodel, lusim, bigaus) were checked and genuinely differ in at least one default or label and were deliberately left unconverted.",
+    "itemFields": [
+        {"name": "it", "type": "Int", "label": "structure type", "default": 1},
+        {"name": "cc", "type": "Float", "label": "structure contribution", "default": 0.85},
+        {"name": "ang1", "type": "Float", "label": "angle 1", "default": 0.0},
+        {"name": "ang2", "type": "Float", "label": "angle 2", "default": 0.0},
+        {"name": "ang3", "type": "Float", "label": "angle 3", "default": 0.0},
+        {"name": "aa", "type": "Float", "label": "a_hmax (major horizontal range)", "default": 10.0},
+        {"name": "aa1", "type": "Float", "label": "a_hmin (minor horizontal range)", "default": 10.0},
+        {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
+    ],
+    "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]
+}

@@ -1,0 +1,42 @@
+{
+    "program": "locmap",
+    "executable": "locmap",
+    "title": "LOCMAP",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "icolx", "type": "Int", "label": "column for X", "default": 1},
+        {"name": "icoly", "type": "Int", "label": "column for Y", "default": 2},
+        {"name": "icolvr", "type": "Int", "label": "column for variable", "default": 3},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for PostScript output", "default": "locmap.ps"},
+        {"name": "xmn", "type": "Float", "label": "xmn", "default": 0.0},
+        {"name": "xmx", "type": "Float", "label": "xmx", "default": 50.0},
+        {"name": "ymn", "type": "Float", "label": "ymn", "default": 0.0},
+        {"name": "ymx", "type": "Float", "label": "ymx", "default": 50.0},
+        {"name": "icros", "type": "Int", "label": "0=data values, 1=cross validation", "default": 0},
+        {"name": "ilog", "type": "Int", "label": "0=arithmetic, 1=log scaling", "default": 0},
+        {"name": "icolor", "type": "Int", "label": "0=gray scale, 1=color scale", "default": 1},
+        {"name": "ilabel", "type": "Int", "label": "0=no labels, 1=label each location", "default": 0},
+        {"name": "gmin", "type": "Float", "label": "gray/color scale: min", "default": 0.0},
+        {"name": "gmax", "type": "Float", "label": "gray/color scale: max", "default": 10.0},
+        {"name": "ginc", "type": "Float", "label": "gray/color scale: increm", "default": 1.0},
+        {"name": "sizfac", "type": "Float", "label": "label size: 0.1(sml)-1(reg)-10(big)", "default": 0.5},
+        {"name": "title", "type": "String", "label": "title for output PostScript file", "default": "Location map"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["icolx", "icoly", "icolvr"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["xmn", "xmx"]},
+        {"kind": "line", "fields": ["ymn", "ymx"]},
+        {"kind": "line", "fields": ["icros"]},
+        {"kind": "line", "fields": ["ilog"]},
+        {"kind": "line", "fields": ["icolor"]},
+        {"kind": "line", "fields": ["ilabel"]},
+        {"kind": "line", "fields": ["gmin", "gmax", "ginc"]},
+        {"kind": "line", "fields": ["sizfac"]},
+        {"kind": "line", "fields": ["title"]}
+    ]
+}

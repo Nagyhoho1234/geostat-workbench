@@ -1,0 +1,24 @@
+{
+    "program": "postsim",
+    "executable": "postsim",
+    "title": "POSTSIM",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with simulated realizations", "default": "sgsim.out"},
+        {"name": "nsim", "type": "Int", "label": "number of realizations", "default": 50},
+        {"name": "tmin", "type": "Float", "label": "trimming limit (lower)", "default": -1e21},
+        {"name": "nx", "type": "Int", "label": "nx", "default": 20},
+        {"name": "ny", "type": "Int", "label": "ny", "default": 20},
+        {"name": "nz", "type": "Int", "label": "nz", "default": 1},
+        {"name": "outfile", "type": "FilePath", "label": "file for output array(s)", "default": "postsim.out"},
+        {"name": "iout", "type": "Int", "label": "output option (1=E-type,2=prob&mean>cutoff,3=Z-percentile,4=prob interval,5=cond variance)", "default": 2},
+        {"name": "outpar", "type": "Float", "label": "output parameter (cutoff, CDF value, or probability, per iout)", "default": 0.25}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["nsim"]},
+        {"kind": "line", "fields": ["tmin"]},
+        {"kind": "line", "fields": ["nx", "ny", "nz"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["iout", "outpar"]}
+    ]
+}

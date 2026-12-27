@@ -1,0 +1,28 @@
+{
+    "program": "nscore",
+    "executable": "nscore",
+    "title": "NSCORE",
+    "fields": [
+        {"name": "datafile", "type": "FilePath", "label": "file with data", "default": "dava3.dat"},
+        {"name": "variableColumn", "type": "Int", "label": "columns for variable and weight", "default": 1},
+        {"name": "weightColumn", "type": "Int", "label": "columns for variable and weight", "default": 0},
+        {"name": "tmin", "type": "Float", "label": "trimming limits", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limits", "default": 1e21},
+        {"name": "ismooth", "type": "Int", "label": "1=transform according to specified ref. dist.", "default": 0},
+        {"name": "refDistFile", "type": "FilePath", "label": "file with reference distribution", "default": "histsmth.out"},
+        {"name": "refVariableColumn", "type": "Int", "label": "columns for variable and weight", "default": 1},
+        {"name": "refWeightColumn", "type": "Int", "label": "columns for variable and weight", "default": 2},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "ns.out"},
+        {"name": "transfile", "type": "FilePath", "label": "file for output transformation table", "default": "ns.trn"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafile"]},
+        {"kind": "line", "fields": ["variableColumn", "weightColumn"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["ismooth"]},
+        {"kind": "line", "fields": ["refDistFile"]},
+        {"kind": "line", "fields": ["refVariableColumn", "refWeightColumn"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["transfile"]}
+    ]
+}

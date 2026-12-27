@@ -1,0 +1,38 @@
+{
+    "program": "qpplt",
+    "executable": "qpplt",
+    "title": "QPPLT",
+    "fields": [
+        {"name": "datafl1", "type": "FilePath", "label": "file with first set of data (X axis)", "default": "cluster.dat"},
+        {"name": "ivr1", "type": "Int", "label": "column for variable (first file)", "default": 3},
+        {"name": "iwt1", "type": "Int", "label": "column for weight (first file)", "default": 0},
+        {"name": "datafl2", "type": "FilePath", "label": "file with second set of data (Y axis)", "default": "data.dat"},
+        {"name": "ivr2", "type": "Int", "label": "column for variable (second file)", "default": 3},
+        {"name": "iwt2", "type": "Int", "label": "column for weight (second file)", "default": 0},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for PostScript output", "default": "qpplt.ps"},
+        {"name": "qqorpp", "type": "Int", "label": "0=Q-Q plot, 1=P-P plot", "default": 0},
+        {"name": "npoints", "type": "Int", "label": "number of points to plot (<0 for all)", "default": 0},
+        {"name": "xscmin", "type": "Float", "label": "X minimum", "default": 0.0},
+        {"name": "xscmax", "type": "Float", "label": "X maximum", "default": -20.0},
+        {"name": "yscmin", "type": "Float", "label": "Y minimum", "default": 0.0},
+        {"name": "yscmax", "type": "Float", "label": "Y maximum", "default": -20.0},
+        {"name": "ilog", "type": "Int", "label": "0=arithmetic, 1=log scaling", "default": 0},
+        {"name": "title", "type": "String", "label": "title for output PostScript file", "default": "QQ plot"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl1"]},
+        {"kind": "line", "fields": ["ivr1", "iwt1"]},
+        {"kind": "line", "fields": ["datafl2"]},
+        {"kind": "line", "fields": ["ivr2", "iwt2"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["qqorpp"]},
+        {"kind": "line", "fields": ["npoints"]},
+        {"kind": "line", "fields": ["xscmin", "xscmax"]},
+        {"kind": "line", "fields": ["yscmin", "yscmax"]},
+        {"kind": "line", "fields": ["ilog"]},
+        {"kind": "line", "fields": ["title"]}
+    ]
+}

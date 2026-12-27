@@ -1,0 +1,45 @@
+{
+    "program": "ellipsim",
+    "executable": "ellipsim",
+    "invocation": "stdin",
+    "title": "ELLIPSIM",
+    "fields": [
+        {"name": "outfile", "type": "FilePath", "label": "file for output realizations", "default": "ellipsim.out"},
+        {"name": "nsim", "type": "Int", "label": "number of realizations", "default": 1},
+        {"name": "nx", "type": "Int", "label": "nx", "default": 100},
+        {"name": "xmn", "type": "Float", "label": "xmn", "default": 0.0},
+        {"name": "xsiz", "type": "Float", "label": "xsiz", "default": 1.0},
+        {"name": "ny", "type": "Int", "label": "ny", "default": 100},
+        {"name": "ymn", "type": "Float", "label": "ymn", "default": 0.0},
+        {"name": "ysiz", "type": "Float", "label": "ysiz", "default": 1.0},
+        {"name": "nz", "type": "Int", "label": "nz", "default": 1},
+        {"name": "zmn", "type": "Float", "label": "zmn", "default": 0.0},
+        {"name": "zsiz", "type": "Float", "label": "zsiz", "default": 1.0},
+        {"name": "seed", "type": "Int", "label": "random number seed", "default": 69069},
+        {"name": "targetProportion", "type": "Float", "label": "target proportion (in ellipsoids)", "default": 0.25},
+        {"name": "numEllipsoids", "type": "Int", "label": "number of ellipsoid geometries",
+         "_note": "UI-only field, deliberately never written as a 'line' in the sequence below. ellipsim.f reads ellipsoid geometry lines with 'read(lin,*,end=3,err=98) (tmp(i),i=1,7)' inside a do-while-not-EOF loop (label 2..3, ellipsim.f lines 114-129) with NO preceding count field anywhere in its parameter-reading section -- nelp starts at 0 and is simply incremented per line read until the read hits real end-of-file (label 3) or a parse failure (label 98, 'stop ERROR in data file'). It is bounded only by the compile-time array size MAXELP=25 (line 32), which is never itself read or checked against nelp in the loop -- so it is neither a fixed constant nor tied to an earlier count field; both hypotheses in the Task 14 brief are false. Confirmed identical (always exactly 3 ellipsoid lines, no count line) across FOUR independent real .par files: Statios/WinGslib/p5a2.par lines 146-159, gslib2_opt/ellipsim/ellipsim.par, gslib2_opt/ellipsim/test/ellipsim.par, and gslib2_opt/smoke_test/ellipsim.par. This is unlike every other repeatGroup in this plan (kb2d's nst, anneal's ndir, etc.), which all have a real count line read immediately before the group. This field exists purely so the UI/writeParFile know how many 'ellipsoids' rows to serialize -- it drives the repeatGroup's countField but is intentionally absent from 'sequence' as a line, so writeParFile emits zero count line, matching the real file format exactly. Consequence: readParFile's generic RepeatGroup reader cannot recover the ellipsoid count from a real ellipsim.par (it has no line to read numEllipsoids from, so it defaults to 0) -- reading a real file back requires the caller to know/set numEllipsoids externally, e.g. by counting non-blank lines to EOF. See Task 14 report for full detail.",
+         "default": 3}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["nsim"]},
+        {"kind": "line", "fields": ["nx", "xmn", "xsiz"]},
+        {"kind": "line", "fields": ["ny", "ymn", "ysiz"]},
+        {"kind": "line", "fields": ["nz", "zmn", "zsiz"]},
+        {"kind": "line", "fields": ["seed"]},
+        {"kind": "line", "fields": ["targetProportion"]},
+        {"kind": "repeatGroup", "name": "ellipsoids", "countField": "numEllipsoids",
+         "_note": "See the numEllipsoids field's _note above: this repeat group has no real count line in ellipsim.f's file format -- the Fortran loop reads ellipsoid lines until EOF, not until a stored count is exhausted. numEllipsoids is a UI-only field, not part of any 'line' entry, so no count line is ever written -- writeParFile output matches the real GSLIB format exactly (verified: outfile/nsim/.../targetProportion lines followed directly by N ellipsoid data lines, no count line between them).",
+         "itemFields": [
+             {"name": "radius1", "type": "Float", "label": "radius 1 (major)", "default": 10.0},
+             {"name": "radius2", "type": "Float", "label": "radius 2 (medium)", "default": 10.0},
+             {"name": "radius3", "type": "Float", "label": "radius 3 (minor)", "default": 4.0},
+             {"name": "angle1", "type": "Float", "label": "angle 1", "default": 0.0},
+             {"name": "angle2", "type": "Float", "label": "angle 2", "default": 0.0},
+             {"name": "angle3", "type": "Float", "label": "angle 3", "default": 0.0},
+             {"name": "weight", "type": "Float", "label": "weight", "default": 1.0}
+         ],
+         "itemLines": [["radius1", "radius2", "radius3", "angle1", "angle2", "angle3", "weight"]]}
+    ]
+}

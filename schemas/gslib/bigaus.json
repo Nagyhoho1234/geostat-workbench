@@ -1,0 +1,42 @@
+{
+    "program": "bigaus",
+    "executable": "bigaus",
+    "invocation": "stdin",
+    "title": "BIGAUS",
+    "fields": [
+        {"name": "outfile", "type": "FilePath", "label": "file for output of variograms", "default": "bigaus.out"},
+        {"name": "ncut", "type": "Int", "label": "number of thresholds", "default": 3},
+        {"name": "ndir", "type": "Int", "label": "number of directions", "default": 1},
+        {"name": "nlag", "type": "Int", "label": "number of lags", "default": 20},
+        {"name": "nst", "type": "Int", "label": "number of variogram structures", "default": 1},
+        {"name": "c0", "type": "Float", "label": "nugget effect", "default": 0.1}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["ncut"]},
+        {"kind": "countedList", "name": "cutoffs", "countField": "ncut", "itemType": "Float", "itemLabel": "threshold cdf values"},
+        {"kind": "line", "fields": ["ndir", "nlag"]},
+        {"kind": "repeatGroup", "name": "directions", "countField": "ndir",
+         "_note": "bigaus.f's readparm loop is 'do i=1,ndir / read(lin,*) azm,dip,xlag / end do' immediately after the ndir,nlag line — one line per direction, azm/dip/lag(distance).",
+         "itemFields": [
+             {"name": "azm", "type": "Float", "label": "azimuth", "default": 0.0},
+             {"name": "dip", "type": "Float", "label": "dip", "default": 0.0},
+             {"name": "lag", "type": "Float", "label": "lag distance", "default": 1.0}
+         ],
+         "itemLines": [["azm", "dip", "lag"]]},
+        {"kind": "line", "fields": ["nst", "c0"]},
+        {"kind": "repeatGroup", "name": "structures", "countField": "nst",
+         "_note": "bigaus.f's readparm loop is 'do i=1,nst(1) / read(lin,*) it(i),cc(i),ang1(i),ang2(i),ang3(i) / read(lin,*) aa(i),aa1,aa2 / end do' — a TWO-line item per structure (type/contribution/angles, then a_hmax/a_hmin/a_vert), unlike GAM/KB2D's single-line structure items.",
+         "itemFields": [
+             {"name": "it", "type": "Int", "label": "structure type (1=sph,2=exp,3=gau,4=pow)", "default": 1},
+             {"name": "cc", "type": "Float", "label": "structure contribution (c)", "default": 0.9},
+             {"name": "ang1", "type": "Float", "label": "ang1", "default": 0.0},
+             {"name": "ang2", "type": "Float", "label": "ang2", "default": 0.0},
+             {"name": "ang3", "type": "Float", "label": "ang3", "default": 0.0},
+             {"name": "ahmax", "type": "Float", "label": "a_hmax (major horizontal range)", "default": 10.0},
+             {"name": "ahmin", "type": "Float", "label": "a_hmin (minor horizontal range)", "default": 5.0},
+             {"name": "avert", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
+         ],
+         "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["ahmax", "ahmin", "avert"]]}
+    ]
+}

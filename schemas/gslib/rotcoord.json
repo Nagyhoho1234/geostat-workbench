@@ -1,0 +1,24 @@
+{
+    "program": "rotcoord",
+    "executable": "rotcoord",
+    "invocation": "stdin",
+    "title": "ROTCOORD",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "icolx", "type": "Int", "label": "column for original X coordinate", "default": 1},
+        {"name": "icoly", "type": "Int", "label": "column for original Y coordinate", "default": 2},
+        {"name": "outfile", "type": "FilePath", "label": "file for output with new coordinates", "default": "rotcoord.out"},
+        {"name": "xorig", "type": "Float", "label": "origin of rotated system: X", "default": 0.0},
+        {"name": "yorig", "type": "Float", "label": "origin of rotated system: Y", "default": 0.0},
+        {"name": "angle", "type": "Float", "label": "rotation angle (degrees clockwise)", "default": 30.0},
+        {"name": "ireverse", "type": "Int", "label": "0=convert to rotated coordinate system, 1=convert from rotated system to original system", "default": 0}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["icolx", "icoly"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["xorig", "yorig"]},
+        {"kind": "line", "fields": ["angle"]},
+        {"kind": "line", "fields": ["ireverse"]}
+    ]
+}

@@ -1,0 +1,14 @@
+{
+    "_comment": "Shared it/cc/ang1/ang2/ang3/aa/aa1/aa2 variogram-structure fragment for the two-line-per-structure repeat-group shape ('it,cc,ang1,ang2,ang3' then 'aa,aa1,aa2'), used by the top-level 'structures' repeatGroup of GAMMABAR and VARSCALE. Confirmed byte-identical (same field names, types, labels, and defaults, same itemLines grouping) between both schemas' original hand-transcribed versions before this fragment existed -- see feature-schema-fragment-reuse task notes. This fragment's defaults (cc=0.4, aa/aa1/aa2=15.0, parenthetical 'structure type (1=sph,2=exp,3=gau,4=pow)'/'contribution (c)' labels) are specific to GAMMABAR/VARSCALE's p5a2.par-derived block-averaging defaults and genuinely differ from the indicator-family fragment (variogram_structure_indicator.json) and from every other schema's own structures block that was checked (kt3d, sasim, sgsim, sgsim_fc, cokb3d, vmodel, lusim, bigaus) -- do not repoint another schema at this fragment without re-verifying the match field-by-field.",
+    "itemFields": [
+        {"name": "it", "type": "Int", "label": "structure type (1=sph,2=exp,3=gau,4=pow)", "default": 1},
+        {"name": "cc", "type": "Float", "label": "contribution (c)", "default": 0.4},
+        {"name": "ang1", "type": "Float", "label": "angle 1", "default": 0.0},
+        {"name": "ang2", "type": "Float", "label": "angle 2", "default": 0.0},
+        {"name": "ang3", "type": "Float", "label": "angle 3", "default": 0.0},
+        {"name": "aa", "type": "Float", "label": "a_hmax (major horizontal range)", "default": 15.0},
+        {"name": "aa1", "type": "Float", "label": "a_hmin (minor horizontal range)", "default": 15.0},
+        {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 15.0}
+    ],
+    "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]
+}

@@ -1,0 +1,35 @@
+{
+    "program": "declus",
+    "executable": "declus",
+    "invocation": "stdin",
+    "title": "DECLUS",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "icolx", "type": "Int", "label": "column for X", "default": 1},
+        {"name": "icoly", "type": "Int", "label": "column for Y", "default": 2},
+        {"name": "icolz", "type": "Int", "label": "column for Z", "default": 0},
+        {"name": "icolvr", "type": "Int", "label": "column for variable", "default": 3},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "sumfile", "type": "FilePath", "label": "file for summary output", "default": "declus.sum"},
+        {"name": "outfile", "type": "FilePath", "label": "file for output with data & weights", "default": "declus.out"},
+        {"name": "anisy", "type": "Float", "label": "Y cell anisotropy (Ysize=size*Yanis)", "default": 1.0},
+        {"name": "anisz", "type": "Float", "label": "Z cell anisotropy (Zsize=size*Zanis)", "default": 1.0},
+        {"name": "iminmax", "type": "Int", "label": "0=look for minimum declustered mean (1=max)", "default": 0},
+        {"name": "ncell", "type": "Int", "label": "number of cell sizes", "default": 50},
+        {"name": "cellmin", "type": "Float", "label": "minimum cell size", "default": 1.0},
+        {"name": "cellmax", "type": "Float", "label": "maximum cell size", "default": 25.0},
+        {"name": "noff", "type": "Int", "label": "number of origin offsets", "default": 5}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["icolx", "icoly", "icolz", "icolvr"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["sumfile"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["anisy", "anisz"]},
+        {"kind": "line", "fields": ["iminmax"]},
+        {"kind": "line", "fields": ["ncell", "cellmin", "cellmax"]},
+        {"kind": "line", "fields": ["noff"]}
+    ]
+}

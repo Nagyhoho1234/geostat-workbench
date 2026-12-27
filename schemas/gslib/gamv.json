@@ -1,0 +1,55 @@
+{
+    "program": "gamv",
+    "executable": "gamv",
+    "invocation": "stdin",
+    "title": "GAMV",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "ixl", "type": "Int", "label": "column for X coordinate", "default": 1},
+        {"name": "iyl", "type": "Int", "label": "column for Y coordinate", "default": 2},
+        {"name": "izl", "type": "Int", "label": "column for Z coordinate", "default": 0},
+        {"name": "nvar", "type": "Int", "label": "number of variables", "default": 1},
+        {"name": "column", "type": "Int", "label": "column number", "default": 1},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for variogram output", "default": "gamv.out"},
+        {"name": "nlag", "type": "Int", "label": "number of lags", "default": 10},
+        {"name": "xlag", "type": "Float", "label": "lag separation distance", "default": 5.0},
+        {"name": "xltol", "type": "Float", "label": "lag tolerance", "default": 3.0},
+        {"name": "ndir", "type": "Int", "label": "number of directions", "default": 1},
+        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 1},
+        {"name": "nvarg", "type": "Int", "label": "number of variograms", "default": 1}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["ixl", "iyl", "izl"]},
+        {"kind": "line", "fields": ["nvar", "column"],
+         "_note": "gamv.f reads nvar, then does a Fortran backspace and re-reads 'j,(ivar(i),i=1,nvar)' off the SAME physical line — nvar and its column numbers are one token stream, not a count-line followed by a separate list-line. The engine's countedList kind requires the count and the list on two separate physical lines, so it cannot represent this faithfully. Following the precedent set by schemas/gam.json (identical situation), this is modeled as two fixed Int fields covering the nvar=1 single-column case, which matches p5a2.par's own default ('1 1')."},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["nlag"]},
+        {"kind": "line", "fields": ["xlag"]},
+        {"kind": "line", "fields": ["xltol"]},
+        {"kind": "line", "fields": ["ndir"]},
+        {"kind": "repeatGroup", "name": "directions", "countField": "ndir",
+         "itemFields": [
+             {"name": "azm", "type": "Float", "label": "azimuth", "default": 0.0},
+             {"name": "atol", "type": "Float", "label": "azimuth tolerance", "default": 90.0},
+             {"name": "bandwh", "type": "Float", "label": "azimuth bandwidth", "default": 10000.0},
+             {"name": "dip", "type": "Float", "label": "dip", "default": 0.0},
+             {"name": "dtol", "type": "Float", "label": "dip tolerance", "default": 90.0},
+             {"name": "bandwd", "type": "Float", "label": "dip bandwidth", "default": 10000.0}
+         ],
+         "itemLines": [["azm", "atol", "bandwh", "dip", "dtol", "bandwd"]]},
+        {"kind": "line", "fields": ["isill"]},
+        {"kind": "line", "fields": ["nvarg"]},
+        {"kind": "repeatGroup", "name": "variograms", "countField": "nvarg",
+         "_note": "Indicator variogram types (9, 10) are not modeled here: gamv.f's read() for types 9/10 pulls an extra 'cutoff' token via a backspace/re-read on the same line, which this itemFields/itemLines shape does not represent. Only tailVar/headVar/variogramType are read, matching the scope established for the same situation in schemas/gam.json (see Task 9 report).",
+         "itemFields": [
+             {"name": "tailVar", "type": "Int", "label": "tail variable", "default": 1},
+             {"name": "headVar", "type": "Int", "label": "head variable", "default": 1},
+             {"name": "variogramType", "type": "Int", "label": "variogram type", "default": 1}
+         ],
+         "itemLines": [["tailVar", "headVar", "variogramType"]]}
+    ]
+}

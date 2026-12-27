@@ -1,0 +1,19 @@
+{
+    "program": "plotem",
+    "executable": "plotem",
+    "title": "PLOTEM",
+    "_note": "Low-confidence, best-effort schema. plotem is not present in gslib2_opt -- no .f source exists to disambiguate this block. Transcribed verbatim from Statios/WinGslib/p5a2.par lines 956-962: 'plotem.ps' / '1 2 -number of plots in X and Y' / two literal '----EMPTY----' placeholder lines. Their true semantics (e.g. per-slot empty/unused plot markers in an nx-by-ny grid) are unknown; modeled here as two literal optional String fields per the task brief's explicit instruction. Revisit if plotem is ever ported into gslib2_opt with real source.",
+    "fields": [
+        {"name": "outfile", "type": "FilePath", "label": "output PostScript file", "default": "plotem.ps"},
+        {"name": "nplotx", "type": "Int", "label": "number of plots in X", "default": 1},
+        {"name": "nploty", "type": "Int", "label": "number of plots in Y", "default": 2},
+        {"name": "empty1", "type": "String", "label": "placeholder line (meaning unknown, no Fortran source available)", "default": "----EMPTY----"},
+        {"name": "empty2", "type": "String", "label": "placeholder line (meaning unknown, no Fortran source available)", "default": "----EMPTY----"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["nplotx", "nploty"]},
+        {"kind": "line", "fields": ["empty1"]},
+        {"kind": "line", "fields": ["empty2"]}
+    ]
+}

@@ -1,0 +1,40 @@
+{
+    "program": "histplt",
+    "executable": "histplt",
+    "title": "HISTPLT",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "ivr", "type": "Int", "label": "column for variable", "default": 3},
+        {"name": "iwt", "type": "Int", "label": "column for weight (0 if none)", "default": 0},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for PostScript output", "default": "histplt.ps"},
+        {"name": "hmin", "type": "Float", "label": "attribute minimum", "default": 0.0},
+        {"name": "hmax", "type": "Float", "label": "attribute maximum", "default": -20.0},
+        {"name": "fmax", "type": "Float", "label": "frequency maximum (<0 for automatic)", "default": -1.0},
+        {"name": "ncl", "type": "Int", "label": "number of classes", "default": 20},
+        {"name": "ilog", "type": "Int", "label": "0=arithmetic, 1=log scaling", "default": 0},
+        {"name": "icum", "type": "Int", "label": "0=frequency, 1=cumulative histogram", "default": 0},
+        {"name": "ncum", "type": "Int", "label": "number of cum. quantiles (<0 for all)", "default": 0},
+        {"name": "ndec", "type": "Int", "label": "number of decimal places (<0 for auto.)", "default": -2},
+        {"name": "title", "type": "String", "label": "title", "default": "Histogram"},
+        {"name": "spos", "type": "Float", "label": "positioning of stats (L to R: -1 to 1)", "default": 1.5},
+        {"name": "xref", "type": "Float", "label": "reference value for box plot", "default": -1.1e21}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["ivr", "iwt"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["hmin", "hmax"]},
+        {"kind": "line", "fields": ["fmax"]},
+        {"kind": "line", "fields": ["ncl"]},
+        {"kind": "line", "fields": ["ilog"]},
+        {"kind": "line", "fields": ["icum"]},
+        {"kind": "line", "fields": ["ncum"]},
+        {"kind": "line", "fields": ["ndec"]},
+        {"kind": "line", "fields": ["title"]},
+        {"kind": "line", "fields": ["spos"]},
+        {"kind": "line", "fields": ["xref"]}
+    ]
+}

@@ -1,0 +1,42 @@
+{
+    "program": "accplt",
+    "executable": "accplt",
+    "title": "ACCPLT",
+    "fields": [
+        {"name": "truefile", "type": "FilePath", "label": "file with true values", "default": "kriging.out"},
+        {"name": "icoltrue", "type": "Int", "label": "column number for true value", "default": 4},
+        {"name": "ccdftype", "type": "Int", "label": "ccdf type (0=sim, 1=IK-type, 2=Gaussian)", "default": 2},
+        {"name": "nsim", "type": "Int", "label": "number of realizations/thresholds", "default": 10},
+        {"name": "thresh1", "type": "Float", "label": "threshold 1 (ccdf type 1)", "default": 0.1},
+        {"name": "thresh2", "type": "Float", "label": "threshold 2 (ccdf type 1)", "default": 0.2},
+        {"name": "thresh3", "type": "Float", "label": "threshold 3 (ccdf type 1)", "default": 0.3},
+        {"name": "thresh4", "type": "Float", "label": "threshold 4 (ccdf type 1)", "default": 0.4},
+        {"name": "thresh5", "type": "Float", "label": "threshold 5 (ccdf type 1)", "default": 0.5},
+        {"name": "thresh6", "type": "Float", "label": "threshold 6 (ccdf type 1)", "default": 0.6},
+        {"name": "thresh7", "type": "Float", "label": "threshold 7 (ccdf type 1)", "default": 0.7},
+        {"name": "thresh8", "type": "Float", "label": "threshold 8 (ccdf type 1)", "default": 0.8},
+        {"name": "thresh9", "type": "Float", "label": "threshold 9 (ccdf type 1)", "default": 0.9},
+        {"name": "zmin", "type": "Float", "label": "zmin (ccdf type 1)", "default": 0.0},
+        {"name": "zmax", "type": "Float", "label": "zmax (ccdf type 1)", "default": 20000.0},
+        {"name": "icolmean", "type": "Int", "label": "column for mean (ccdf type 2)", "default": 5},
+        {"name": "icolvar", "type": "Int", "label": "column for var (ccdf type 2)", "default": 6},
+        {"name": "realfile", "type": "FilePath", "label": "file with realizations/distributions", "default": "kriging.out"},
+        {"name": "sumfile", "type": "FilePath", "label": "summary file (accuracy)", "default": "accplt.dat"},
+        {"name": "outfile", "type": "FilePath", "label": "output file for true quantiles", "default": "temp"},
+        {"name": "probinc", "type": "Float", "label": "probability increment", "default": 0.05}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["truefile"]},
+        {"kind": "line", "fields": ["icoltrue"]},
+        {"kind": "line", "fields": ["ccdftype"]},
+        {"kind": "line", "fields": ["nsim"]},
+        {"kind": "line", "fields": ["thresh1", "thresh2", "thresh3", "thresh4", "thresh5", "thresh6", "thresh7", "thresh8", "thresh9"],
+         "_note": "BRANCHING AMBIGUITY (see report): no local .f source exists for ACCPLT (none in the repo, no .exe in gslib2_opt), so the true field set cannot be resolved from source the way other branch-dependent programs (e.g. PFSIM, Task 29) were. p5a2.par lines 994-1007 show a fixed literal sequence with trailing comments indicating the real parameter set branches on `ccdftype` (0=sim, 1=IK-type, 2=Gaussian); the populated demo uses ccdftype=2, so per this task's brief only that branch's shape is modeled, transcribed verbatim from the demo. This line and the next (zmin/zmax) are commented '(ccdf type 1)' in the source .par -- i.e. they belong to the *inactive* branch in the demo -- but are still physically present as 9 and 2 tokens respectively in the fixed sequence p5a2.par shows, so they are modeled as fixed-width literal fields (not a countField-driven countedList, since nsim=10 does not match the 9 literal threshold tokens shown and no source exists to confirm the real relationship) to keep the round trip lossless. A schema/UI that also needs to drive ACCPLT in ccdf type 0 or 1 mode would need the real .f source to resolve how these lines actually vary."},
+        {"kind": "line", "fields": ["zmin", "zmax"]},
+        {"kind": "line", "fields": ["icolmean", "icolvar"]},
+        {"kind": "line", "fields": ["realfile"]},
+        {"kind": "line", "fields": ["sumfile"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["probinc"]}
+    ]
+}

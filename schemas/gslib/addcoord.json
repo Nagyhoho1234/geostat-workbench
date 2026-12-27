@@ -1,0 +1,27 @@
+{
+    "program": "addcoord",
+    "executable": "addcoord",
+    "title": "ADDCOORD",
+    "fields": [
+        {"name": "datafile", "type": "FilePath", "label": "file with data", "default": "addcoord.dat"},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "addcoord.out"},
+        {"name": "realization", "type": "Int", "label": "Realization number", "default": 0},
+        {"name": "nx", "type": "Int", "label": "nx", "default": 10},
+        {"name": "xmn", "type": "Float", "label": "xmn", "default": 2.5},
+        {"name": "xsiz", "type": "Float", "label": "xsiz", "default": 5.0},
+        {"name": "ny", "type": "Int", "label": "ny", "default": 10},
+        {"name": "ymn", "type": "Float", "label": "ymn", "default": 2.5},
+        {"name": "ysiz", "type": "Float", "label": "ysiz", "default": 5.0},
+        {"name": "nz", "type": "Int", "label": "nz", "default": 1},
+        {"name": "zmn", "type": "Float", "label": "zmn", "default": 0.0},
+        {"name": "zsiz", "type": "Float", "label": "zsiz", "default": 5.0}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafile"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["realization"]},
+        {"kind": "line", "fields": ["nx", "xmn", "xsiz"]},
+        {"kind": "line", "fields": ["ny", "ymn", "ysiz"]},
+        {"kind": "line", "fields": ["nz", "zmn", "zsiz"]}
+    ]
+}

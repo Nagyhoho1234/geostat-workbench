@@ -1,0 +1,56 @@
+{
+    "program": "gam",
+    "executable": "gam",
+    "invocation": "stdin",
+    "title": "GAM",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "true.dat"},
+        {"name": "nvar", "type": "Int", "label": "number of variables", "default": 1},
+        {"name": "column", "type": "Int", "label": "column number", "default": 1},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for variogram output", "default": "gam.out"},
+        {"name": "isim", "type": "Int", "label": "grid or realization number", "default": 1},
+        {"name": "nx", "type": "Int", "label": "nx", "default": 50},
+        {"name": "xmn", "type": "Float", "label": "xmn", "default": 0.5},
+        {"name": "xsiz", "type": "Float", "label": "xsiz", "default": 1.0},
+        {"name": "ny", "type": "Int", "label": "ny", "default": 50},
+        {"name": "ymn", "type": "Float", "label": "ymn", "default": 0.5},
+        {"name": "ysiz", "type": "Float", "label": "ysiz", "default": 1.0},
+        {"name": "nz", "type": "Int", "label": "nz", "default": 1},
+        {"name": "zmn", "type": "Float", "label": "zmn", "default": 0.5},
+        {"name": "zsiz", "type": "Float", "label": "zsiz", "default": 1.0},
+        {"name": "ndir", "type": "Int", "label": "number of directions", "default": 2},
+        {"name": "nlag", "type": "Int", "label": "number of lags", "default": 10},
+        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 1},
+        {"name": "nvarg", "type": "Int", "label": "number of variograms", "default": 1}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["nvar", "column"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["isim"]},
+        {"kind": "line", "fields": ["nx", "xmn", "xsiz"]},
+        {"kind": "line", "fields": ["ny", "ymn", "ysiz"]},
+        {"kind": "line", "fields": ["nz", "zmn", "zsiz"]},
+        {"kind": "line", "fields": ["ndir", "nlag"]},
+        {"kind": "repeatGroup", "name": "directions", "countField": "ndir",
+         "itemFields": [
+             {"name": "ixd", "type": "Int", "label": "ixd", "default": 1},
+             {"name": "iyd", "type": "Int", "label": "iyd", "default": 0},
+             {"name": "izd", "type": "Int", "label": "izd", "default": 0}
+         ],
+         "itemLines": [["ixd", "iyd", "izd"]]},
+        {"kind": "line", "fields": ["isill"]},
+        {"kind": "line", "fields": ["nvarg"]},
+        {"kind": "repeatGroup", "name": "variograms", "countField": "nvarg",
+         "_note": "Indicator variogram types (9, 10) are not modeled here: gam.f's read() for types 9/10 pulls an extra 'cutoff' token via a backspace/re-read on the same line, which this itemFields/itemLines shape does not represent. Only tailVar/headVar/variogramType are read, since gam.f's demo/reference data never exercises that branch. See Task 9 report for details.",
+         "itemFields": [
+             {"name": "tailVar", "type": "Int", "label": "tail variable", "default": 1},
+             {"name": "headVar", "type": "Int", "label": "head variable", "default": 1},
+             {"name": "variogramType", "type": "Int", "label": "variogram type", "default": 1}
+         ],
+         "itemLines": [["tailVar", "headVar", "variogramType"]]}
+    ]
+}

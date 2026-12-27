@@ -1,0 +1,25 @@
+{
+    "program": "varscale",
+    "executable": "varscale",
+    "title": "VARSCALE",
+    "fields": [
+        {"name": "xsizein", "type": "Float", "label": "input data size: X", "default": 1.0},
+        {"name": "ysizein", "type": "Float", "label": "input data size: Y", "default": 1.0},
+        {"name": "zsizein", "type": "Float", "label": "input data size: Z", "default": 1.0},
+        {"name": "xsizeout", "type": "Float", "label": "output/target size: X", "default": 10.0},
+        {"name": "ysizeout", "type": "Float", "label": "output/target size: Y", "default": 10.0},
+        {"name": "zsizeout", "type": "Float", "label": "output/target size: Z", "default": 10.0},
+        {"name": "nst", "type": "Int", "label": "number of nested structures (input scale)", "default": 2},
+        {"name": "c0", "type": "Float", "label": "nugget effect (input scale)", "default": 0.2},
+        {"name": "outfile", "type": "FilePath", "label": "file for output variogram", "default": "varscale.wgv"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["xsizein", "ysizein", "zsizein"]},
+        {"kind": "line", "fields": ["xsizeout", "ysizeout", "zsizeout"]},
+        {"kind": "line", "fields": ["nst", "c0"]},
+        {"kind": "repeatGroup", "name": "structures", "countField": "nst",
+         "_note": "Statios/WinGslib/p5a2.par lines 986-993 (VARSCALE block) show 'nst, nugget effect' as a real field (nst=2, c0=0.2 on line 988) immediately followed by nst=2 nested-structure blocks, each written as TWO physical lines -- 'it,cc,ang1,ang2,ang3' then 'a_hmax,a_hmin,a_vert' -- exactly the same shape as GAMMABAR (schemas/gammabar.json) and VMODEL (schemas/vmodel.json). The task-48 brief's hypothesis (fixed-2, no real count field) is contradicted by the file itself: nst is a genuine, user-adjustable token on line 988, not an invented field, so this is modeled as a real repeatGroup per the brief's own fallback instruction ('If you find an actual count field you missed, prefer the real repeatGroup construct'). No Fortran source or .exe exists locally for varscale (confirmed: no varscale.f/.exe anywhere under C:/Codename_EpicFury/gslib2_opt), so this schema is derived solely from p5a2.par, cross-checked structurally against VMODEL's identical repeat-group shape. The 'NOFILE' annotation on line 988's comment is p5a2.par's own note (of unclear origin, possibly indicating this field has no corresponding UI control in the legacy WinGslib front end) and has no bearing on the .par file's on-disk format. itemFields/itemLines resolved via itemFieldsRef (feature-schema-fragment-reuse task): confirmed byte-identical to GAMMABAR's own structures block (schemas/gammabar.json), which is the fragment's other user -- see schemas/_fragments/variogram_structure_blockavg15.json.",
+         "itemFieldsRef": "variogram_structure_blockavg15"},
+        {"kind": "line", "fields": ["outfile"]}
+    ]
+}

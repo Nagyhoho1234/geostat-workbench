@@ -1,0 +1,30 @@
+{
+    "program": "getdata",
+    "executable": "getdata",
+    "title": "GETDATA",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "sample.dat"},
+        {"name": "icolwell", "type": "Int", "label": "column for well ID", "default": 1},
+        {"name": "icoldepth", "type": "Int", "label": "column for depth", "default": 4},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "getdata.out"},
+        {"name": "nwells", "type": "Int", "label": "number of well IDs to process", "default": 5}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["icolwell", "icoldepth"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["nwells"]},
+        {"kind": "repeatGroup", "name": "wells", "countField": "nwells",
+         "itemFields": [
+             {"name": "wellID", "type": "Int", "label": "well ID", "default": 101},
+             {"name": "existTop", "type": "Float", "label": "existing top", "default": 0.0},
+             {"name": "existBase", "type": "Float", "label": "existing base", "default": 75.0},
+             {"name": "restTop", "type": "Float", "label": "restored top", "default": 0.0},
+             {"name": "restBase", "type": "Float", "label": "restored base", "default": 100.0}
+         ],
+         "itemLines": [["wellID", "existTop", "existBase", "restTop", "restBase"]]}
+    ]
+}

@@ -1,0 +1,22 @@
+{
+    "program": "bootcorr",
+    "executable": "bootcorr",
+    "title": "BOOTCORR",
+    "fields": [
+        {"name": "datafile", "type": "FilePath", "label": "input file with paired values", "default": "2DWellData.dat"},
+        {"name": "icolvr1", "type": "Int", "label": "column for first variable", "default": 4},
+        {"name": "icolvr2", "type": "Int", "label": "column for second variable", "default": 6},
+        {"name": "icolwt", "type": "Int", "label": "column for weight (0=none)", "default": 0},
+        {"name": "outfile", "type": "FilePath", "label": "output file", "default": "corr.dat"},
+        {"name": "num", "type": "Int", "label": "number to draw", "default": 62},
+        {"name": "nset", "type": "Int", "label": "number of bootstrap sets", "default": 1000},
+        {"name": "seed", "type": "Int", "label": "random number seed", "default": 69069}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafile"]},
+        {"kind": "line", "fields": ["icolvr1", "icolvr2", "icolwt"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["num", "nset"]},
+        {"kind": "line", "fields": ["seed"]}
+    ]
+}

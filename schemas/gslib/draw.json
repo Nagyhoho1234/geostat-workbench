@@ -1,0 +1,25 @@
+{
+    "program": "draw",
+    "executable": "draw",
+    "invocation": "stdin",
+    "title": "DRAW",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
+        {"name": "ncolkeep", "type": "Int", "label": "number of variables to keep", "default": 3},
+        {"name": "colprob", "type": "Int", "label": "column for probability (0=equal)", "default": 0},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "seed", "type": "Int", "label": "random number seed", "default": 69069},
+        {"name": "ndraw", "type": "Int", "label": "number to draw", "default": 100},
+        {"name": "outfile", "type": "FilePath", "label": "file for realizations", "default": "draw.out"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["ncolkeep"]},
+        {"kind": "countedList", "name": "colkeep", "countField": "ncolkeep", "itemType": "Int", "itemLabel": "columns to keep"},
+        {"kind": "line", "fields": ["colprob"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["seed", "ndraw"]},
+        {"kind": "line", "fields": ["outfile"]}
+    ]
+}

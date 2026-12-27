@@ -1,0 +1,42 @@
+{
+    "program": "anneal",
+    "executable": "anneal",
+    "invocation": "stdin",
+    "title": "ANNEAL",
+    "fields": [
+        {"name": "simFile1", "type": "FilePath", "label": "input realization file 1", "default": "sisim.out"},
+        {"name": "simFile2", "type": "FilePath", "label": "input realization file 2", "default": "ellipsim.out"},
+        {"name": "debugLevel", "type": "Int", "label": "debug level", "default": 0},
+        {"name": "reportInterval", "type": "Int", "label": "reporting interval", "default": 10},
+        {"name": "dbgfile", "type": "FilePath", "label": "debug output file", "default": "anneal.dbg"},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "anneal.out"},
+        {"name": "nreal", "type": "Int", "label": "number of realizations", "default": 1},
+        {"name": "nx", "type": "Int", "label": "nx", "default": 25},
+        {"name": "ny", "type": "Int", "label": "ny", "default": 25},
+        {"name": "nz", "type": "Int", "label": "nz", "default": 1},
+        {"name": "seed", "type": "Int", "label": "random number seed", "default": 69069},
+        {"name": "maxIterations", "type": "Int", "label": "maximum iterations", "default": 5},
+        {"name": "tolerance", "type": "Float", "label": "tolerance", "default": 0.000001},
+        {"name": "ndir", "type": "Int", "label": "number of directions", "default": 4}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["simFile1"]},
+        {"kind": "line", "fields": ["simFile2"]},
+        {"kind": "line", "fields": ["debugLevel", "reportInterval"]},
+        {"kind": "line", "fields": ["dbgfile"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["nreal"]},
+        {"kind": "line", "fields": ["nx", "ny", "nz"]},
+        {"kind": "line", "fields": ["seed"]},
+        {"kind": "line", "fields": ["maxIterations", "tolerance"]},
+        {"kind": "line", "fields": ["ndir"]},
+        {"kind": "repeatGroup", "name": "directions", "countField": "ndir",
+         "itemFields": [
+             {"name": "ixl", "type": "Int", "label": "ixl", "default": 1},
+             {"name": "iyl", "type": "Int", "label": "iyl", "default": 0},
+             {"name": "izl", "type": "Int", "label": "izl", "default": 0},
+             {"name": "nlag", "type": "Int", "label": "nlag", "default": 1}
+         ],
+         "itemLines": [["ixl", "iyl", "izl", "nlag"]]}
+    ]
+}

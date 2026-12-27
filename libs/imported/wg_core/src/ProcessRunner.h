@@ -1,0 +1,45 @@
+#pragma once
+#include <QObject>
+#include <QProcess>
+#include <QString>
+#include <QStringList>
+#include <QTemporaryFile>
+#include <memory>
+
+// Runs an external GSLIB executable, streaming stdout/stderr as they arrive
+// and reporting the exit code when done. Replaces the original WinGslib's
+// conspawn.exe mechanism.
+class ProcessRunner : public QObject {
+    Q_OBJECT
+public:
+    explicit ProcessRunner(QObject *parent = nullptr);
+
+    // Non-blocking. exePath must be an absolute path. args are passed as-is
+    // (e.g. {"addcoord.par"}). cwd is the working directory the process runs
+    // in — relative paths inside the .par file resolve against it. Use this
+    // for the common case: backends that read their .par filename as a CLI
+    // argument (ProgramSchema::InvocationMode::Argv).
+    void run(const QString &exePath, const QStringList &args, const QString &cwd);
+
+    // Non-blocking, for backends that prompt-and-read their .par filename
+    // from stdin instead of taking it as a CLI argument (no `getarg` call in
+    // their Fortran source — ProgramSchema::InvocationMode::Stdin). exePath
+    // must be absolute; parFileName is the bare filename (e.g. "anneal.par",
+    // resolved against cwd, matching what the prompt expects) written to a
+    // real temp file plus a trailing newline and wired up via
+    // QProcess::setStandardInputFile() — an anonymous pipe does not
+    // reliably satisfy these Fortran runtimes' unit-5 reads, a real file
+    // handle does (see tests/test_schema_anneal.cpp / test_schema_bicalib.cpp
+    // for the pattern this mirrors). cwd is the working directory the
+    // process runs in.
+    void runViaStdin(const QString &exePath, const QString &parFileName, const QString &cwd);
+
+signals:
+    void outputLine(const QString &line);
+    void finished(int exitCode);
+    void failedToStart(const QString &reason);
+
+private:
+    QProcess m_process;
+    std::unique_ptr<QTemporaryFile> m_stdinFile;
+};

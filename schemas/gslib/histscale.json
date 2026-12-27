@@ -1,0 +1,27 @@
+{
+    "program": "histscale",
+    "executable": "histscale",
+    "title": "HISTSCALE",
+    "_note": "No Fortran source or gslib2_opt example exists locally for HISTSCALE (confirmed: C:/Codename_EpicFury/gslib2_opt has no histscale dir/exe, and the plan spec docs list HISTSCALE among the 10 not-yet-ported programs). Derived solely from Statios/WinGslib/p5a2.par lines 973-982 (identical block also present in p5a8.par). Structural hint 'Flat' confirmed: 7 physical parameter lines, no counted lists or repeat groups. One genuine ambiguity: line 977 '4   0   0   -  columns for variable, weight' carries THREE numeric tokens even though the comment only names two concepts (variable, weight). Cross-checked against HISTPLT's directly analogous line in the same file (p5a2.par line 257: '3 0 - columns for variable and weight', exactly TWO tokens) -- so HISTSCALE's extra third token is not a copy/paste artifact of the comment style, it is a real third value present only here. Modeled as varColumn/wtColumn plus a third 'extraColumn' field (default 0) to keep the round trip lossless, since no Fortran source is available to name its true semantics.",
+    "fields": [
+        {"name": "datafile", "type": "FilePath", "label": "file with data", "default": "red.dat"},
+        {"name": "varColumn", "type": "Int", "label": "column for variable", "default": 4},
+        {"name": "wtColumn", "type": "Int", "label": "column for weight", "default": 0},
+        {"name": "extraColumn", "type": "Int", "label": "reserved column (present in template, semantics unknown -- no Fortran source)", "default": 0},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1.0},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1.0e21},
+        {"name": "avgVariogramStart", "type": "Float", "label": "average variogram at starting scale", "default": 1.0},
+        {"name": "avgVariogramTarget", "type": "Float", "label": "average variogram at target scale", "default": 0.57},
+        {"name": "shape", "type": "Int", "label": "shape 1: affine, 2: indirect logn, 3: DGM", "default": 1},
+        {"name": "outfile", "type": "FilePath", "label": "file for scaled data", "default": "histscale.out"}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafile"]},
+        {"kind": "line", "fields": ["varColumn", "wtColumn", "extraColumn"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["avgVariogramStart"]},
+        {"kind": "line", "fields": ["avgVariogramTarget"]},
+        {"kind": "line", "fields": ["shape"]},
+        {"kind": "line", "fields": ["outfile"]}
+    ]
+}

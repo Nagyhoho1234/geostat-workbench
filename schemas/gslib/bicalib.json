@@ -1,0 +1,35 @@
+{
+    "program": "bicalib",
+    "executable": "bicalib",
+    "invocation": "stdin",
+    "title": "BICALIB",
+    "fields": [
+        {"name": "secondaryFile", "type": "FilePath", "label": "file with secondary variable", "default": "ydata.dat"},
+        {"name": "secondaryColumn", "type": "Int", "label": "column for secondary variable", "default": 1},
+        {"name": "primaryFile", "type": "FilePath", "label": "file with primary/secondary/weight", "default": "cluster.dat"},
+        {"name": "priCol", "type": "Int", "label": "column for primary", "default": 1},
+        {"name": "secCol", "type": "Int", "label": "column for secondary", "default": 2},
+        {"name": "wtCol", "type": "Int", "label": "column for weight", "default": 0},
+        {"name": "tmin", "type": "Float", "label": "trimming limit min", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit max", "default": 1e21},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "bicalib.out"},
+        {"name": "calFile", "type": "FilePath", "label": "calibration output file", "default": "bicalib.cal"},
+        {"name": "repFile", "type": "FilePath", "label": "report output file", "default": "bicalib.rep"},
+        {"name": "nThreshPri", "type": "Int", "label": "number of thresholds on primary", "default": 2},
+        {"name": "nThreshSec", "type": "Int", "label": "number of thresholds on secondary", "default": 2}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["secondaryFile"]},
+        {"kind": "line", "fields": ["secondaryColumn"]},
+        {"kind": "line", "fields": ["primaryFile"]},
+        {"kind": "line", "fields": ["priCol", "secCol", "wtCol"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["calFile"]},
+        {"kind": "line", "fields": ["repFile"]},
+        {"kind": "line", "fields": ["nThreshPri"]},
+        {"kind": "countedList", "name": "threshPri", "countField": "nThreshPri", "itemType": "Float", "itemLabel": "thresholds on primary"},
+        {"kind": "line", "fields": ["nThreshSec"]},
+        {"kind": "countedList", "name": "threshSec", "countField": "nThreshSec", "itemType": "Float", "itemLabel": "thresholds on secondary"}
+    ]
+}

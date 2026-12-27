@@ -1,0 +1,1381 @@
+{
+  "format": "gw-provenance",
+  "version": 1,
+  "sources": {
+    "wingslib": {
+      "url": "https://github.com/Nagyhoho1234/WinGslib-heritage",
+      "commit": "766c7ec4d3c8072e5acdd3e631cfe8790fb31e49",
+      "license": "MIT"
+    }
+  },
+  "files": [
+    {
+      "path": "libs/imported/wg_core/LICENSE",
+      "source": "wingslib",
+      "source_path": "LICENSE",
+      "sha256_at_import": "8567121033789eea75e441414e29ca6f5b71945a2223b5ac832cd490a1ed2b29",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/reference/ARCHITECTURE.md",
+      "source": "wingslib",
+      "source_path": "ARCHITECTURE.md",
+      "sha256_at_import": "18ae1e95794eccde7bd78184ce12920a970fc94eddc3483cf036e1bfd1731a92",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/BackendRegistry.cpp",
+      "source": "wingslib",
+      "source_path": "src/core/BackendRegistry.cpp",
+      "sha256_at_import": "130a96a3c44adfbc03b4500ccdf3cdd4549e945836289dd2e821b4d060f22693",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/BackendRegistry.h",
+      "source": "wingslib",
+      "source_path": "src/core/BackendRegistry.h",
+      "sha256_at_import": "e16ac29a7b1ce9d2ec77d5e3af458a05766a29a309e0331b98d8de8cb4334add",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ConfigManager.cpp",
+      "source": "wingslib",
+      "source_path": "src/core/ConfigManager.cpp",
+      "sha256_at_import": "a9af98d3d0d4630a61d8e6bcfef212a465c284156885f014f7677bc93ecfcc68",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ConfigManager.h",
+      "source": "wingslib",
+      "source_path": "src/core/ConfigManager.h",
+      "sha256_at_import": "f8b60d69283a344858297b5d3a83aee8998de13fde5af2aeba3919b7a8ad4f8d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/GeoEasData.cpp",
+      "source": "wingslib",
+      "source_path": "src/data/GeoEasData.cpp",
+      "sha256_at_import": "2fb78a67b02ac498aadb53d0bfb60789705a6b0d44da0697150c65b91113f90c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/GeoEasData.h",
+      "source": "wingslib",
+      "source_path": "src/data/GeoEasData.h",
+      "sha256_at_import": "0f640a281a297a11621b5357ce255b072dc2e64871f84d2c7d51d016e0d899fc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ParFile.cpp",
+      "source": "wingslib",
+      "source_path": "src/core/ParFile.cpp",
+      "sha256_at_import": "1dedc6f7afedfac5606cd09cd50a56f843c61a9c4f514effca358516a59499cb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ParFile.h",
+      "source": "wingslib",
+      "source_path": "src/core/ParFile.h",
+      "sha256_at_import": "61903a4baff31b8f2061dfd856d00c5c9e277d5121e41a40f3838d8619062ec9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ProcessRunner.cpp",
+      "source": "wingslib",
+      "source_path": "src/core/ProcessRunner.cpp",
+      "sha256_at_import": "c5f619c8df85d32e46e6028189d6f0a7c9f8f5c4807f2b891f5393c1d469a715",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ProcessRunner.h",
+      "source": "wingslib",
+      "source_path": "src/core/ProcessRunner.h",
+      "sha256_at_import": "5f7cd1f34be0191ac89617228950e7565309d1840186ef31c301edbab4b9eee6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ProgramSchema.cpp",
+      "source": "wingslib",
+      "source_path": "src/core/ProgramSchema.cpp",
+      "sha256_at_import": "9957cfa4bfc51032b1600df41b4035d7356ea006ad0fe71d4c9d710080e83d9b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_core/src/ProgramSchema.h",
+      "source": "wingslib",
+      "source_path": "src/core/ProgramSchema.h",
+      "sha256_at_import": "9186f0c3d8e7ff37e86e90a6f2cda56a0cc1d45adb0b6aebf05ccff34709b276",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/reference/CMakeLists.txt",
+      "source": "wingslib",
+      "source_path": "CMakeLists.txt",
+      "sha256_at_import": "ff5869d5977b470901d6393a1f0eed5d2fbe92d6c8ecaef1ef321a79b8be6adf",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/reference/MainWindow.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/MainWindow.cpp",
+      "sha256_at_import": "437d23337b35666fd6dbd6f8af520d3c5b991b295746e33a026c03b49a8316c7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/reference/MainWindow.h",
+      "source": "wingslib",
+      "source_path": "src/gui/MainWindow.h",
+      "sha256_at_import": "4b18c8c0b31999ac8ad17cf79cfb9583d58c313c37ddc1edaebaf42b2dd47079",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/reference/SettingsDialog.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/SettingsDialog.cpp",
+      "sha256_at_import": "3bcd4a411b0017104ff91563d06bbf032911a914ff34cb84a46f506e7c93f3d8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/reference/SettingsDialog.h",
+      "source": "wingslib",
+      "source_path": "src/gui/SettingsDialog.h",
+      "sha256_at_import": "2039c6b46d91e8b04ff87e5ce27c7ea9e6cb0eee068de84ad7c4912697c0ec1e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/reference/main.cpp",
+      "source": "wingslib",
+      "source_path": "src/main.cpp",
+      "sha256_at_import": "3ad7a70de88e876150a782b99d34ab1916d544ab18fcc4c36f0e36993c3d4d06",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/DataPreviewWidget.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/DataPreviewWidget.cpp",
+      "sha256_at_import": "f5e8b0fb229be58fb6f85095947ea12f352d34d29626faf328b29ae3fba91775",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/DataPreviewWidget.h",
+      "source": "wingslib",
+      "source_path": "src/gui/DataPreviewWidget.h",
+      "sha256_at_import": "471d8a888802438b5d8ea3546ef45b52ff3664c463fdab433a53ea9c04f5ec41",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/ParameterFormWidget.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/ParameterFormWidget.cpp",
+      "sha256_at_import": "7fdce32a5f7c62e500fb56e842907a92d5bb7598222a63acbe409fcf707ceca3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/ParameterFormWidget.h",
+      "source": "wingslib",
+      "source_path": "src/gui/ParameterFormWidget.h",
+      "sha256_at_import": "d15c49a32b2d1d4b54efa1df1496486d70bb01ac160db7f81bd5a49d247cc87b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/BivariatePlotChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/BivariatePlotChartView.cpp",
+      "sha256_at_import": "adddf532ce52e60ae3e7dc21f3f16edfec38f5a1a60c35a48ac8e249cd1f92bd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/BivariatePlotChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/BivariatePlotChartView.h",
+      "sha256_at_import": "3f7d1e9c7c4db7430c93de0268d031e5abdbfa682bb67b9c103cfe965ea9809f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/ChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/ChartView.cpp",
+      "sha256_at_import": "d509c4314dad0ac15eef4898fad4c696d0afb1c655b4743c98f0a239695f269a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/ChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/ChartView.h",
+      "sha256_at_import": "9955dbe4f12e03063629b9a4238bdb274f4042ecd453edb082e572025abb07ac",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/HistogramChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/HistogramChartView.cpp",
+      "sha256_at_import": "e44aedad0ce252f162d16be8f76a04feca1cb430e2e77cbbe2320414c0552caa",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/HistogramChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/HistogramChartView.h",
+      "sha256_at_import": "3f22ae12ef492838890cb4f6bfa4d8bf165c6a8181b54d61abb39e9f9c837e21",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/LocationMapChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/LocationMapChartView.cpp",
+      "sha256_at_import": "10f6153a1f42da90c46a889f04f803d4d5d6a49ffa18b9bc81c24639f57711e6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/LocationMapChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/LocationMapChartView.h",
+      "sha256_at_import": "65de84b3ef815610f8cff427c91f19e2a662206cd093d6614cf48b5ff863b6c5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/PixelMapChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/PixelMapChartView.cpp",
+      "sha256_at_import": "81495d5a1d4f4a9a4194304f6f7117e4daaf00e87e36529e09065822cef9f255",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/PixelMapChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/PixelMapChartView.h",
+      "sha256_at_import": "c69031caaa966e0a24ab4414c30811e5074759a797a9162b7d949dce8ab874de",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/ProbabilityChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/ProbabilityChartView.cpp",
+      "sha256_at_import": "f66a5d3c613dc6d4e1428ee16e468cde186c38ae8d86e138a05fda8fb116ed22",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/ProbabilityChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/ProbabilityChartView.h",
+      "sha256_at_import": "9be062abd26902aa47daffee61fb238dab8626e435159f64db03d96e52d15918",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/QuantileChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/QuantileChartView.cpp",
+      "sha256_at_import": "34be9444ebb43c0b5b056aeb7610fc84bd858834470a5c02cbccb74aa902507c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/QuantileChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/QuantileChartView.h",
+      "sha256_at_import": "74f9037f278228a60563794c7477bd0f1fd36f311e774085dfb03c6829c26685",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/ScatterChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/ScatterChartView.cpp",
+      "sha256_at_import": "117daad7557de895efe3267b210f99d5864b89cde9a1a48dfa06a921118896f7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/ScatterChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/ScatterChartView.h",
+      "sha256_at_import": "c660ee93a6cc1a75c2ae2059830edc259e454286be29efb712d54ce60cd3a7b6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/VariogramChartView.cpp",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/VariogramChartView.cpp",
+      "sha256_at_import": "aea760c49b760f4f305ca4438534255b4b16ee9b43305408e4b1b4655ac1bd12",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/wg_gui/src/charts/VariogramChartView.h",
+      "source": "wingslib",
+      "source_path": "src/gui/charts/VariogramChartView.h",
+      "sha256_at_import": "30030be52014b6188e4752cb3a5039a0e5a6dc2a427c7d7cc71a17f9dd70dea0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/_fragments/variogram_structure_blockavg15.json",
+      "source": "wingslib",
+      "source_path": "schemas/_fragments/variogram_structure_blockavg15.json",
+      "sha256_at_import": "1086d2083f807a6105fc88b90f5b471200d65e74beb089e3c06391c6395ec16f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/_fragments/variogram_structure_indicator.json",
+      "source": "wingslib",
+      "source_path": "schemas/_fragments/variogram_structure_indicator.json",
+      "sha256_at_import": "d633be37a590bae1a503506adb8779cbc0df58f6009aa98a530e06ae6df86898",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/accplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/accplt.json",
+      "sha256_at_import": "c0b2936e87f80a6e4f3b7f39e31d4c8ddcf6071ebe3b765988f5d200602ecaa3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/addcoord.json",
+      "source": "wingslib",
+      "source_path": "schemas/addcoord.json",
+      "sha256_at_import": "eec308e8043d2b475169903f2dbe63ab5349d57610386fb261b6eaa06ef06d1a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/anneal.json",
+      "source": "wingslib",
+      "source_path": "schemas/anneal.json",
+      "sha256_at_import": "052904b1e2550fe1faa75e625ab0ae6d3ecc4239c374ff9c427db5f5e96e4245",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/backtr.json",
+      "source": "wingslib",
+      "source_path": "schemas/backtr.json",
+      "sha256_at_import": "d480f20b85b378e7cb0716eb64742b7465792d9ca3e65e2343fd2c00843c1932",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/bicalib.json",
+      "source": "wingslib",
+      "source_path": "schemas/bicalib.json",
+      "sha256_at_import": "3b3906e80f4f71416ea6198cd0db39c037f0aad9f7b4266d192516316920038c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/bigaus.json",
+      "source": "wingslib",
+      "source_path": "schemas/bigaus.json",
+      "sha256_at_import": "e42108fb86232dbffffb285085999671ab7da82124133e648841045a9fecc250",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/bivplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/bivplt.json",
+      "sha256_at_import": "7e6c8adb593f985c79fe4ee295a3219199bb3e29c21b7e95c84393f91a9399d0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/bootavg.json",
+      "source": "wingslib",
+      "source_path": "schemas/bootavg.json",
+      "sha256_at_import": "a957719f6e11721342a57ace1d80a0f191f1f41914531c5f03d16117c876d70f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/bootcorr.json",
+      "source": "wingslib",
+      "source_path": "schemas/bootcorr.json",
+      "sha256_at_import": "355521e77a34a7bc35f94dac281662cd5a0991b77de02fde20968992afcbf9ad",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/cokb3d.json",
+      "source": "wingslib",
+      "source_path": "schemas/cokb3d.json",
+      "sha256_at_import": "d0270c61607bbdc7bfd375c86bfc729a8e62d839d6e604099a936852b4e917f0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/declus.json",
+      "source": "wingslib",
+      "source_path": "schemas/declus.json",
+      "sha256_at_import": "2fc727f867fb796308aa774b1659645088820aa5df0feff789160e1f45fb650d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/draw.json",
+      "source": "wingslib",
+      "source_path": "schemas/draw.json",
+      "sha256_at_import": "76965c94b0e73f544ae3648935a12af27bcd85f838869e2ef3a35045b9766a4a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/ellipsim.json",
+      "source": "wingslib",
+      "source_path": "schemas/ellipsim.json",
+      "sha256_at_import": "49b7c83dd8c2787a2d5aa433544ad12df5b91fabcd77f91b4d2ffff8c8bb86e4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/gam.json",
+      "source": "wingslib",
+      "source_path": "schemas/gam.json",
+      "sha256_at_import": "465ba1805a90c379702d924bbe7164373a515f2c7b67d338fbca0a66969ce02d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/gammabar.json",
+      "source": "wingslib",
+      "source_path": "schemas/gammabar.json",
+      "sha256_at_import": "84225d46a0b069a93b704244fe0addc6bd7d41171de436751f90aef38b0d423f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/gamv.json",
+      "source": "wingslib",
+      "source_path": "schemas/gamv.json",
+      "sha256_at_import": "821c7795c9748b0306e1604c4d95a070a07c592a629ae5a3d6a61507f450b47d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/getdata.json",
+      "source": "wingslib",
+      "source_path": "schemas/getdata.json",
+      "sha256_at_import": "9b703211a2462cdd8478e4d81e37f1873597ff2302ed9c8db32f598d5b8dcf96",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/gtsim.json",
+      "source": "wingslib",
+      "source_path": "schemas/gtsim.json",
+      "sha256_at_import": "b95e34b4e3a5b6b8f51576c7133df62793dce360091b2c2017a419f6d0761f72",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/histplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/histplt.json",
+      "sha256_at_import": "752127f2decbe6767900edf26e8520cd49a5c1892438a4728d7c661f25edf7ef",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/histscale.json",
+      "source": "wingslib",
+      "source_path": "schemas/histscale.json",
+      "sha256_at_import": "7ca50079eed1e98bd3742d1be73c7f2237d57ffa1cc19cd3ef7377ba150b1f8c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/histsmth.json",
+      "source": "wingslib",
+      "source_path": "schemas/histsmth.json",
+      "sha256_at_import": "4b26c214c4c584043a02691577f4d46aac48e299719cbf46b694f112977a2121",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/ik3d.json",
+      "source": "wingslib",
+      "source_path": "schemas/ik3d.json",
+      "sha256_at_import": "941c9b34d99fbf28a9a94436a4b07a9daeb166557fcac3f239f900ca58f676c2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/kb2d.json",
+      "source": "wingslib",
+      "source_path": "schemas/kb2d.json",
+      "sha256_at_import": "efe79ada5f2e3c0f0a2372cf37cd4ab2444a37d78839bf73b177b4432b2b906b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/kt3d.json",
+      "source": "wingslib",
+      "source_path": "schemas/kt3d.json",
+      "sha256_at_import": "571d2280e9aee90c2569d9d255c0bc58d6a710f30fac12d21622c08d1aff038c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/locmap.json",
+      "source": "wingslib",
+      "source_path": "schemas/locmap.json",
+      "sha256_at_import": "56cf752c4bdd1d9759e1da8a5ae756d24ac92cc1a3966ca6cf79a27237ee9d80",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/lusim.json",
+      "source": "wingslib",
+      "source_path": "schemas/lusim.json",
+      "sha256_at_import": "a1749d8e0d06edbbf248b1b74a7d56c9126c2c44a40ceba22a744b4f35d5471c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/maps.json",
+      "source": "wingslib",
+      "source_path": "schemas/maps.json",
+      "sha256_at_import": "d5493b58b4ed992eb5c8293dc7504d41c708612928c7dd9888070338afed879c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/newvarmap.json",
+      "source": "wingslib",
+      "source_path": "schemas/newvarmap.json",
+      "sha256_at_import": "641d3e7e002e0e0ae7c6e53329112b971cc6d45d14a36b1572f795be0ed694c5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/nscore.json",
+      "source": "wingslib",
+      "source_path": "schemas/nscore.json",
+      "sha256_at_import": "54cb72cfa520ef8a90a436ef5a47b0486ff8ed480e47f370ebe7bf090cc72cda",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/pfsim.json",
+      "source": "wingslib",
+      "source_path": "schemas/pfsim.json",
+      "sha256_at_import": "24a09e27b22570efdccdf031c5f3341bb8bc45a2e3552730462dcdf3ec88545d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/pixelplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/pixelplt.json",
+      "sha256_at_import": "fba774a308a0a1475f58e6cfa41224c005585ae8a24d9b9bfebeb641bd34d705",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/plotem.json",
+      "source": "wingslib",
+      "source_path": "schemas/plotem.json",
+      "sha256_at_import": "bc28d83ff23a5dfbec546f1be9a5022355550c0f0f51f8787f4961042bfc643b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/postik.json",
+      "source": "wingslib",
+      "source_path": "schemas/postik.json",
+      "sha256_at_import": "b3cac253b90820d93cfafa5abea5864c0c71c0645ee3b5dd4d09bb8e96f66ee8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/postsim.json",
+      "source": "wingslib",
+      "source_path": "schemas/postsim.json",
+      "sha256_at_import": "a4817394ecaf6875db51d2acdb8adadbf6da578cf038601d50b7ca890c5f6ecd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/probplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/probplt.json",
+      "sha256_at_import": "bb3b3b218ba9d4c6384c668c8a1dfcecc15ce03e560ea5ff0bda8824cf6cfb8e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/qpplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/qpplt.json",
+      "sha256_at_import": "032428605efa41e4698d71a37242370a6da1919713595fdbdd2f042d17a6e9e8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/rotcoord.json",
+      "source": "wingslib",
+      "source_path": "schemas/rotcoord.json",
+      "sha256_at_import": "fae4bc8e32c478d77cf8ce3dde9fe8f93e5b6fb3ca61a590cd6086afdfe1a3f1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/sasim.json",
+      "source": "wingslib",
+      "source_path": "schemas/sasim.json",
+      "sha256_at_import": "de472d5d77325bf0df9984d1382cfddbedc9642d291e5166489f860618d6b53c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/scatplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/scatplt.json",
+      "sha256_at_import": "7f522ae4da38f5ff304e11a5b2127f24b042ee70b79065e7c7c797874184d8f9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/scatsmth.json",
+      "source": "wingslib",
+      "source_path": "schemas/scatsmth.json",
+      "sha256_at_import": "26eca3dd2160468385574cbb26377fd34963ad970359865def6ef0609353c7a2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/sgsim.json",
+      "source": "wingslib",
+      "source_path": "schemas/sgsim.json",
+      "sha256_at_import": "c499ba7c06a6ada5acb44944650853fa6134684a4116253f768a856446897065",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/sgsim_fc.json",
+      "source": "wingslib",
+      "source_path": "schemas/sgsim_fc.json",
+      "sha256_at_import": "db943c78fc15a2c98fda8dc6134fac49f43e4741a120b01f5e50ff59bbeda7d6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/sisim.json",
+      "source": "wingslib",
+      "source_path": "schemas/sisim.json",
+      "sha256_at_import": "4f56300b29c407e37190983e41ab39579a850b8ecbed94991820467b45c3489b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/sisim_gs.json",
+      "source": "wingslib",
+      "source_path": "schemas/sisim_gs.json",
+      "sha256_at_import": "95ffe5101de46f4dee6ead0eda3472edd2c1d63fe8f43e0fa3e82647931ff277",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/sisim_lm.json",
+      "source": "wingslib",
+      "source_path": "schemas/sisim_lm.json",
+      "sha256_at_import": "836b47a8cce1c55c1926b4e14353fb59a2082435b2c81087767029065a44fe17",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/trans.json",
+      "source": "wingslib",
+      "source_path": "schemas/trans.json",
+      "sha256_at_import": "6c067ae1824359379256c0608ab6a09412058d8f60a073ac15a646edee4c5bec",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/vargplt.json",
+      "source": "wingslib",
+      "source_path": "schemas/vargplt.json",
+      "sha256_at_import": "59ac86aa0186987f4d01ba13ad1e6d887f04a6e93ed3830b99c722a5e77b29a2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/varmap.json",
+      "source": "wingslib",
+      "source_path": "schemas/varmap.json",
+      "sha256_at_import": "0ee5eadb75e6b022108087ebc18baf6e2674d5da484c2038c033cd4ca79da07c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/varscale.json",
+      "source": "wingslib",
+      "source_path": "schemas/varscale.json",
+      "sha256_at_import": "2898974b20fb803402752b4f5e958502b1c577eea1095a0e36be4b7a2b48f683",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "schemas/gslib/vmodel.json",
+      "source": "wingslib",
+      "source_path": "schemas/vmodel.json",
+      "sha256_at_import": "c08aedea64edabfc457aa3b2ac26f5223d68bd751e1cd88384b5f0671a3520a2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/CMakeLists.txt",
+      "source": "wingslib",
+      "source_path": "tests/CMakeLists.txt",
+      "sha256_at_import": "c6ca45b841b440d2f1985a543987b38dc6f262bd521820c86c6c42404c60a317",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/fixtures/addcoord.dat",
+      "source": "wingslib",
+      "source_path": "tests/fixtures/addcoord.dat",
+      "sha256_at_import": "d9f07ab17a0c946352bdbeeaed39b0f77f0578fcf2235bfddb7a98e77eea9c34",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/fixtures/sample_gamv.out",
+      "source": "wingslib",
+      "source_path": "tests/fixtures/sample_gamv.out",
+      "sha256_at_import": "545b56e8a259d7779f15175c76d1a7aea87c5535b6ae75e1ad91e55436c00c40",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/fixtures/sample_geoeas.dat",
+      "source": "wingslib",
+      "source_path": "tests/fixtures/sample_geoeas.dat",
+      "sha256_at_import": "c69a821a06eaceb79df5559f2194d51b48b3625ceab9ab9eb429b9a7a9a4c108",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_backendregistry.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_backendregistry.cpp",
+      "sha256_at_import": "4ddd5ba7f27725ffa9dda4bc1f1e33b4e6cf98b18a0ab6b14c9decf4db2329bf",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_bivariateplotchartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_bivariateplotchartview.cpp",
+      "sha256_at_import": "7ebab0e19e5ce91e722810be6fdd0e6f8f9275f11e3201971ab40de8ea26b19c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_configmanager.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_configmanager.cpp",
+      "sha256_at_import": "2d473ea25da3bb0e2a11c4d77d28e4843a2c6630328bbc478882266ec7ab1520",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_datapreviewwidget.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_datapreviewwidget.cpp",
+      "sha256_at_import": "a20fe7e19352a8155857e930f36a120e073a53082dba60bc81234479114f1912",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_geoeasdata.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_geoeasdata.cpp",
+      "sha256_at_import": "05ed91d62b48d6f320b11bc9f2a1635669fd55c41b5a203445640085d2e12465",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_golden_par_roundtrip.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_golden_par_roundtrip.cpp",
+      "sha256_at_import": "c5d95e75c0a7d8360d5cbac718ec08a2cb4eb1e21fbc931511fe6236bf0acee1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_histogramchartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_histogramchartview.cpp",
+      "sha256_at_import": "cd454b66074e912afa04ad718e1ffd7d5958942ef63f72821840e62f70c62429",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_locationmapchartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_locationmapchartview.cpp",
+      "sha256_at_import": "9ed5de2110ad3e052b0d4ae321118fc6a803dc011d9b29abd6d18f5cdee55424",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_mainwindow_appconfig.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_mainwindow_appconfig.cpp",
+      "sha256_at_import": "a1e6f3d7ef40e312f537ff736aee1aed5d0e9258b760617f9dc9186c4e79cbf4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_mainwindow_chart_integration.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_mainwindow_chart_integration.cpp",
+      "sha256_at_import": "6a514e08a38c140539da7123542a863c7f9a8b716b56f946eac96a93c56d9bf4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_parameterformwidget.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_parameterformwidget.cpp",
+      "sha256_at_import": "254a87276a3daaac6160c3b783f1854e7a083604831ed199209aef5b0318f8bc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_parameterformwidget_sequence.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_parameterformwidget_sequence.cpp",
+      "sha256_at_import": "10b5f6f71547cc9a027f1dbbdad3ba60edef000d6ed68d50751f0ec4adecdc03",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_parfile_roundtrip.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_parfile_roundtrip.cpp",
+      "sha256_at_import": "2c94e49c411f939f02b4eec6247da7a20ddc78a3e492e1f0053980ff2201cb1e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_parfile_sequence.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_parfile_sequence.cpp",
+      "sha256_at_import": "33db8168fd58bcad4ce3b29a69e99364354212c60c84f8eb4ceb97e71b1c838e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_parfile_write.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_parfile_write.cpp",
+      "sha256_at_import": "2c48c35cdc8e06d7be1ca08e8d0a0bd1ab1b14366b24f183abe1085183ac0b51",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_pixelmapchartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_pixelmapchartview.cpp",
+      "sha256_at_import": "15bfd983a53354453fac8523beb04dff432524a1ac9f82edd4816932cc396096",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_probabilitychartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_probabilitychartview.cpp",
+      "sha256_at_import": "56edbe04844e2ea1341bc608489aec5022b903b7f3181871a7c83f0defe34a80",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_processrunner.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_processrunner.cpp",
+      "sha256_at_import": "cfddbfd07a518d61b4f2a1223c3c34f4045c139a22d266f74a15a39a6e1a0134",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_programschema.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_programschema.cpp",
+      "sha256_at_import": "6fffdd61a4b7cf076c762b7cb5f0445c675693fb1ff72e196f15aa27b07f0571",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_programschema_sequence.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_programschema_sequence.cpp",
+      "sha256_at_import": "944fa20bbeca0db9162cc04fbf8b87ff01ca9e6be676de260eb9cc5ed27e1ceb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_quantilechartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_quantilechartview.cpp",
+      "sha256_at_import": "9cca4f84888a9b4e64b11f9fedf9499b7fc7dc4c555a04c7e8e8500a3683c076",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_scatterchartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_scatterchartview.cpp",
+      "sha256_at_import": "9801dcaa38f47810e054d2e3429ea63347fdc8f2ac6ac5ffa1d613c4f2b5629a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_accplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_accplt.cpp",
+      "sha256_at_import": "d804f43b18a56620a02a2297c8b4f90f3ea1394143603ee1293a3bc437f20416",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_anneal.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_anneal.cpp",
+      "sha256_at_import": "28c7657d8e7c6111df8c1b296a518253645fb40fe5b035bd83af67b7ba7656be",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_backtr.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_backtr.cpp",
+      "sha256_at_import": "8fd68195e16c5ff4e89f006d5cb8bedc051cf23f43d2660d42813953553703d3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_bicalib.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_bicalib.cpp",
+      "sha256_at_import": "d4cb219222d526965fc328e7c1fd848fecc19e8a5bcaed29799fca3e3c0c2e39",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_bigaus.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_bigaus.cpp",
+      "sha256_at_import": "1a9db5aaa6883aa4433bad25aee60ce6531c5196f2906610fa2d60951cf994f5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_bivplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_bivplt.cpp",
+      "sha256_at_import": "eebba0820429c43eed7cf75bd897d2420968d5883dbc96c7431236da3734c809",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_bootavg.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_bootavg.cpp",
+      "sha256_at_import": "60976e1caeb70f4883b2154a15a05ca70f87b736e326646953f7092947624877",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_bootcorr.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_bootcorr.cpp",
+      "sha256_at_import": "84927ad1ab8fb4239e595cb2f1ae014d5158d99d4a033570709f8ba6fc367287",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_cokb3d.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_cokb3d.cpp",
+      "sha256_at_import": "caaacc4d752aa4a9273a1133f09576953d2e83c2812960eee2dca011dca0f439",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_declus.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_declus.cpp",
+      "sha256_at_import": "7610d2e0fcd40ef04d0cd6b1581c20f002beb9f14819f96e4718bc9d34f9fa0a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_draw.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_draw.cpp",
+      "sha256_at_import": "17c533da121e1858bbfa25d3e8bbfa5491be9992c0024e592a8c4bc219039b99",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_ellipsim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_ellipsim.cpp",
+      "sha256_at_import": "825f8c574309cea45734679adef5c775a55d07c32308fb2c0ad8abe320ecca0d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_gam.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_gam.cpp",
+      "sha256_at_import": "825fd6f139c2453787f2a94675e30d47018087a66cc4230771f346df0e7bd66e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_gammabar.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_gammabar.cpp",
+      "sha256_at_import": "d9dd9136059dbbc543bb89ac3ad769b78633ad7a603c81763d517b5c5895ab41",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_gamv.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_gamv.cpp",
+      "sha256_at_import": "ec5f3f0cf07694c6b9d0352bfe14f3e1a8cf6dae20193b79a00d0698b66ed9bd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_getdata.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_getdata.cpp",
+      "sha256_at_import": "950ef95749b5411a0e2b88a6e674cc1ed4be44ec56e4c2198e2d7f6857bf0053",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_gtsim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_gtsim.cpp",
+      "sha256_at_import": "e6dd700e50419d82cbef8e27689764807ff3530e45c1fd01bcca69738382b263",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_histplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_histplt.cpp",
+      "sha256_at_import": "b6da406770e75d6082ee9b35ee909f620706a0e1ddddbaf5701320f3454d44d7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_histscale.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_histscale.cpp",
+      "sha256_at_import": "fbd8852b855a996557924ad89be7583a6e1218eefc1f1bb6b5ce01bae9fe31fc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_histsmth.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_histsmth.cpp",
+      "sha256_at_import": "1caae4ac65307b7eee5b5c39d18f35027ade3c7a34870a56121015e3b116f07a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_ik3d.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_ik3d.cpp",
+      "sha256_at_import": "40511993aa59ec0f2b8aa8269d0479049d6a96c833833c371cba3b4731ff5137",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_kb2d.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_kb2d.cpp",
+      "sha256_at_import": "e27da43a8c43b71615d732b5f7d84797d8f7f5ef84d0cb54bf071fb45fad8c1e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_kt3d.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_kt3d.cpp",
+      "sha256_at_import": "7d44f2ae80582632ea505a8573f46a83091528a571684267b62c6cde95583412",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_locmap.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_locmap.cpp",
+      "sha256_at_import": "fc6da956334d6a93923aa1e1fbeec4fb23bc79288b17170e9f2b22442e1f7f99",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_lusim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_lusim.cpp",
+      "sha256_at_import": "ebc7ab57624ca6652750f0c941648a6d7c4b04f310b9218940604205647291f3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_maps.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_maps.cpp",
+      "sha256_at_import": "7545c1d0f25ce2aaa9d7013f6ccc4bda50358b7d2df39aba0ac92f17a9ed12c0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_newvarmap.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_newvarmap.cpp",
+      "sha256_at_import": "470c211edc45206d591c493a0cb25da0fdb95c64e9eea8668875869c0d062eb5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_nscore.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_nscore.cpp",
+      "sha256_at_import": "6b889dc49f85368cad6f2d36e65337d0ee950a77ce056e7097aa2f52f7198423",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_pfsim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_pfsim.cpp",
+      "sha256_at_import": "82b572511e15a9fd403a1e125b140c3227b892eb3a846c1eadcada987306d0c7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_pixelplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_pixelplt.cpp",
+      "sha256_at_import": "e21aab10335c1f17acf5674b6532c5357f6b513d3f6a1a7d3d1fa58f22cfee61",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_plotem.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_plotem.cpp",
+      "sha256_at_import": "a7a7d4f2a923ae9d72a01c18787ee39585f644f7266d615960c1562b593a97d5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_postik.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_postik.cpp",
+      "sha256_at_import": "cf7c1b53b32770cc59fec978fcf913af4b6d34ae7c8707866ab99521c54ff127",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_postsim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_postsim.cpp",
+      "sha256_at_import": "384d0e9da7fb80f3b13ceeb17b511d1e925e20576392fbbde35cfd301f7d06b6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_probplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_probplt.cpp",
+      "sha256_at_import": "6eda4079a143d34c1c33dcf0c37be1eaa47dbb0375aca6a835fa01b0045ff620",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_qpplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_qpplt.cpp",
+      "sha256_at_import": "c40066864fe4591e4b4f263f36c5fded893ec37692b9784ce644a04996a2253b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_rotcoord.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_rotcoord.cpp",
+      "sha256_at_import": "a5aa4c8e51a1c79d3794720468337a5a0b248b4193aa3cd235f9b81ff47ed388",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_sasim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_sasim.cpp",
+      "sha256_at_import": "003c6cc9950d42f6d131d90554becbd6acfdf896ce4f94522227309324368a10",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_scatplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_scatplt.cpp",
+      "sha256_at_import": "96250fbe559ad555bfaceb96494eb4e7924558fc75eb46a8aac8769c18abd21f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_scatsmth.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_scatsmth.cpp",
+      "sha256_at_import": "b07aaa71be5c303d1e0e3e650e6ff7888498911d35f87c3fc660ef183db53a90",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_sgsim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_sgsim.cpp",
+      "sha256_at_import": "443bd9596d3efce842e581b38ab1f3cc56329217729be2de49260f4871ab6219",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_sgsim_fc.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_sgsim_fc.cpp",
+      "sha256_at_import": "863d40e08ec6388017829f6c1d102f7d4fd7d7d823fa5e2ea424fa523719cdc0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_sisim.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_sisim.cpp",
+      "sha256_at_import": "1a76592736837004d94f8ed6801696742c10ce3c9269f3a8bb9815ce39f6571e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_sisim_gs.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_sisim_gs.cpp",
+      "sha256_at_import": "b1e4bd460c779f8972072a77be1f4f0bd18191b301e8688332df9e7b6bcb3e97",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_sisim_lm.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_sisim_lm.cpp",
+      "sha256_at_import": "84f28259d51123783cd670563925e747fbc05e003dfb392ecb94de12e379f9fc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_trans.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_trans.cpp",
+      "sha256_at_import": "b3210192a49a0b83dcebd4909649ce21505739c30aa1c558fc2a23ad6bde260b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_vargplt.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_vargplt.cpp",
+      "sha256_at_import": "e75e575fe8e7b5199e82f10b536773ad97b0eb4b046432d21c0b48e153a90861",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_varmap.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_varmap.cpp",
+      "sha256_at_import": "e6cb8f04ec7f24e9a8ab959229ae6fee9b80b849e369087c1d52e454ac40fce0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_varscale.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_varscale.cpp",
+      "sha256_at_import": "e79472873de9fea248c3ad361568021f53fae7f1243746504b7a3e5f3a7b2813",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_schema_vmodel.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_schema_vmodel.cpp",
+      "sha256_at_import": "69e409e29aa6aa062744da8439bfdee3674e8e111fbb5567437617bad1936b32",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_settingsdialog.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_settingsdialog.cpp",
+      "sha256_at_import": "e7c1a6eb4c1c875fb92c946bb1d3b20a3076431458bb908bce21be16d05de722",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/wingslib/test_variogramchartview.cpp",
+      "source": "wingslib",
+      "source_path": "tests/test_variogramchartview.cpp",
+      "sha256_at_import": "c5eb002917319ba7824d64e1bc998f7f5773bed07e23f26beda980e438f26d61",
+      "status": "verbatim",
+      "notices": []
+    }
+  ]
+}
