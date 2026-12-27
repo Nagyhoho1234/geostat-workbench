@@ -1,44 +1,350 @@
-// gw/model/persistence.hpp — stubs (contract C6). WS6 replaces the bodies.
+// gw/model/persistence.hpp — .gwproj v1 codec (contract C6, docs/gwproj-v1.md):
+// project header, object files with per-object schema versions, binary
+// sidecars (.gwcol, .gwgrid), atomic writes.
 #include "gw/model/persistence.hpp"
+
+#include "file_io.hpp"
+#include "json_codec.hpp"
+#include "persistence_internal.hpp"
+#include "run_log_io.hpp"
+
+#include <cstring>
+#include <limits>
+#include <utility>
 
 namespace gw::persistence {
 
-nlohmann::json encode_header(const ProjectHeader& h) {
-    return nlohmann::json{{"format", h.format}, {"version", h.version}};
-}
-Result<ProjectHeader> decode_header(const nlohmann::json&) { return not_implemented("decode_header"); }
+using nlohmann::json;
+using detail::corrupt;
 
+namespace {
+
+constexpr std::string_view kAppVersion = "0.1.0";
+
+Error decode_failure(const std::string& where, const std::exception& e) {
+    return make_gw_error(ErrorCode::ParseError, kCorruptFile, where + ": " + e.what());
+}
+
+std::uint64_t checked_cells(std::uint64_t a, std::uint64_t b) {
+    if (a != 0 && b > std::numeric_limits<std::uint64_t>::max() / a) return std::numeric_limits<std::uint64_t>::max();
+    return a * b;
+}
+
+}  // namespace
+
+// ---- project.json ------------------------------------------------------------------------
+json encode_header(const ProjectHeader& h) {
+    json objs = json::array();
+    for (const auto& id : h.objects) objs.push_back(id.to_string());
+    return json{{"format", h.format},
+                {"version", h.version},
+                {"app", h.app_version.empty() ? std::string(kAppVersion) : h.app_version},
+                {"name", h.name},
+                {"objects", std::move(objs)},
+                {"active", codec::encode_active(h.active)},
+                {"seeds", json{{"next", h.next_seed}}}};
+}
+
+Result<ProjectHeader> decode_header(const json& j) {
+    if (!j.is_object() || !j.contains("format") || !j["format"].is_string() ||
+        j["format"].get<std::string>() != kFormatName)
+        return make_gw_error(ErrorCode::UnsupportedFormat, kNotAProject, "project.json is not a gwproj header");
+    try {
+        ProjectHeader h;
+        h.format = j["format"].get<std::string>();
+        const auto& v = codec::at(j, "version");
+        if (!v.is_number_integer()) throw codec::DecodeError("'version' is not an integer");
+        h.version = v.get<int>();
+        if (h.version > kFormatVersion)
+            return make_gw_error(ErrorCode::UnsupportedFormat, kNewerFormat,
+                                 "project format version " + std::to_string(h.version) +
+                                     " is newer than this application supports (" +
+                                     std::to_string(kFormatVersion) + ")");
+        if (h.version < 1) throw codec::DecodeError("format version < 1");
+        if (auto it = j.find("app"); it != j.end() && it->is_string()) h.app_version = it->get<std::string>();
+        if (auto it = j.find("name"); it != j.end() && it->is_string()) h.name = it->get<std::string>();
+        if (auto it = j.find("objects"); it != j.end()) {
+            if (!it->is_array()) throw codec::DecodeError("'objects' is not an array");
+            for (const auto& e : *it) h.objects.push_back(codec::get_id(e));
+        }
+        if (auto it = j.find("active"); it != j.end()) h.active = codec::decode_active(*it);
+        if (auto it = j.find("seeds"); it != j.end() && it->is_object())
+            if (auto n = it->find("next"); n != it->end() && n->is_number_integer())
+                h.next_seed = n->get<std::int64_t>();
+        return h;
+    } catch (const std::exception& e) {
+        return decode_failure("project.json", e);
+    }
+}
+
+// ---- objects ------------------------------------------------------------------------------
 int current_schema_version(ObjectKind) noexcept { return 1; }
 
-nlohmann::json encode_object(const ObjectInfo&, const ObjectValue&) { return nlohmann::json::object(); }
-Result<std::pair<ObjectInfo, ObjectValue>> decode_object(const nlohmann::json&, const Layout&) {
-    return not_implemented("decode_object");
-}
-Result<nlohmann::json> migrate_payload(ObjectKind, nlohmann::json, int) {
-    return not_implemented("migrate_payload");
+json encode_object(const ObjectInfo& info, const ObjectValue& value) {
+    json deps = json::array();
+    for (const auto& d : info.dependencies) deps.push_back(json{{"id", d.id.to_string()}, {"rev", d.rev}});
+    const ObjectKind kind = kind_of(value);
+    return json{{"id", info.id.to_string()},
+                {"kind", object_kind_name(kind)},
+                {"name", info.name},
+                {"schema_version", current_schema_version(kind)},
+                {"revision", info.rev},
+                {"dependencies", std::move(deps)},
+                {"payload", codec::encode_payload(info.id, value)}};
 }
 
-Result<void> write_gwcol(const std::filesystem::path&, std::span<const Column>) {
-    return not_implemented("write_gwcol");
+Result<json> migrate_payload(ObjectKind kind, json payload, int from_version) {
+    const int cur = current_schema_version(kind);
+    if (from_version > cur)
+        return make_gw_error(ErrorCode::UnsupportedFormat, kNewerObject,
+                             std::string(object_kind_name(kind)) + " schema version " + std::to_string(from_version) +
+                                 " is newer than supported (" + std::to_string(cur) + ")");
+    if (from_version < 1)
+        return make_gw_error(ErrorCode::ParseError, kCorruptFile, "schema_version must be >= 1");
+    // One step per (kind, version) is added here when a payload changes:
+    //   for (int v = from_version; v < cur; ++v) payload = step(kind, v, std::move(payload));
+    return payload;
 }
-Result<std::vector<Column>> read_gwcol(const std::filesystem::path&) { return not_implemented("read_gwcol"); }
-Result<void> write_gwgrid(const std::filesystem::path&, const Grid&) { return not_implemented("write_gwgrid"); }
-Result<Grid> read_gwgrid(const std::filesystem::path&) { return not_implemented("read_gwgrid"); }
 
-Result<void> write_file_atomic(const std::filesystem::path&, std::span<const std::byte>) {
-    return not_implemented("write_file_atomic");
+Result<std::pair<ObjectInfo, ObjectValue>> decode_object(const json& j, const Layout& layout) {
+    std::string where = "object";
+    try {
+        ObjectInfo info;
+        info.id = codec::get_id(codec::at(j, "id"));
+        if (info.id.is_null()) throw codec::DecodeError("object id is null");
+        where = "objects/" + info.id.to_string() + ".json";
+        const auto& kj = codec::at(j, "kind");
+        if (!kj.is_string()) throw codec::DecodeError("'kind' is not a string");
+        auto kind = object_kind_from_name(kj.get<std::string>());
+        if (!kind) throw codec::DecodeError("unknown object kind '" + kj.get<std::string>() + "'");
+        info.kind = *kind;
+        if (auto it = j.find("name"); it != j.end() && it->is_string()) info.name = it->get<std::string>();
+        int sv = 1;
+        if (auto it = j.find("schema_version"); it != j.end()) {
+            if (!it->is_number_integer()) throw codec::DecodeError("'schema_version' is not an integer");
+            sv = it->get<int>();
+        }
+        if (auto it = j.find("revision"); it != j.end()) {
+            if (!it->is_number_integer()) throw codec::DecodeError("'revision' is not an integer");
+            info.rev = it->get<Revision>();
+        }
+        if (auto it = j.find("dependencies"); it != j.end() && it->is_array())
+            for (const auto& d : *it) {
+                Dependency dep;
+                dep.id = codec::get_id(codec::at(d, "id"));
+                const auto& r = codec::at(d, "rev");
+                if (!r.is_number_integer()) throw codec::DecodeError("dependency 'rev' is not an integer");
+                dep.rev = r.get<Revision>();
+                info.dependencies.push_back(dep);
+            }
+        auto payload = migrate_payload(info.kind, codec::at(j, "payload"), sv);
+        if (!payload) return payload.error();
+        const json& p = *payload;
+
+        auto sidecar = [&](const char* key, const std::filesystem::path& fallback) {
+            if (auto it = p.find(key); it != p.end() && it->is_string())
+                return layout.root / std::filesystem::path(it->get<std::string>());
+            return fallback;
+        };
+        // A sidecar newer than its object file (crash between the two renames)
+        // carries its own revision and wins.
+        auto sidecar_revision = [](const json& header) -> Revision {
+            auto it = header.find("revision");
+            return (it != header.end() && it->is_number_integer()) ? it->get<Revision>() : 0;
+        };
+
+        switch (info.kind) {
+            case ObjectKind::Dataset: {
+                auto content = detail::read_gwcol_ex(sidecar("columns_file", layout.column_file(info.id)));
+                if (!content) return content.error();
+                Dataset ds;
+                ds.columns = std::move(content->columns);
+                const Revision srev = sidecar_revision(content->header);
+                if (srev > info.rev && content->header.contains("meta")) {
+                    codec::decode_dataset_meta(content->header["meta"], ds);
+                    info.rev = srev;
+                } else {
+                    codec::decode_dataset_meta(p, ds);
+                }
+                return std::pair<ObjectInfo, ObjectValue>{std::move(info), ObjectValue{std::move(ds)}};
+            }
+            case ObjectKind::Grid: {
+                auto content = detail::read_gwgrid_ex(sidecar("file", layout.grid_file(info.id)));
+                if (!content) return content.error();
+                const Revision srev = sidecar_revision(content->header);
+                if (srev > info.rev) info.rev = srev;
+                return std::pair<ObjectInfo, ObjectValue>{std::move(info), ObjectValue{std::move(content->grid)}};
+            }
+            case ObjectKind::GridStack: {
+                auto gs = GridStack::open(sidecar("file", layout.grid_file(info.id)));
+                if (!gs) return gs.error();
+                return std::pair<ObjectInfo, ObjectValue>{std::move(info), ObjectValue{std::move(*gs)}};
+            }
+            default:
+                return std::pair<ObjectInfo, ObjectValue>{std::move(info), codec::decode_inline_payload(info.kind, p)};
+        }
+    } catch (const std::exception& e) {
+        return decode_failure(where, e);
+    }
 }
-Result<void> write_json_atomic(const std::filesystem::path&, const nlohmann::json&) {
-    return not_implemented("write_json_atomic");
+
+// ---- .gwcol -----------------------------------------------------------------------------------
+Result<void> detail::write_gwcol_ex(const std::filesystem::path& path, std::span<const Column> cols,
+                                    const json& extra) {
+    const std::size_t rows = cols.empty() ? 0 : cols.front().values.size();
+    json names = json::array();
+    for (const auto& c : cols) {
+        if (c.values.size() != rows)
+            return make_gw_error(ErrorCode::InvalidArgument, "gw.persist.ragged_columns",
+                                 "column '" + c.name + "' has " + std::to_string(c.values.size()) + " rows, expected " +
+                                     std::to_string(rows));
+        names.push_back(json{{"name", c.name}});
+    }
+    json header = extra.is_object() ? extra : json::object();
+    header["rows"] = rows;
+    header["dtype"] = "f64le";
+    header["columns"] = std::move(names);
+    std::string buf = make_sidecar_prefix(kGwcolMagic, header, kGwcolAlign);
+    const std::size_t off = buf.size();
+    buf.resize(off + rows * cols.size() * sizeof(double));
+    std::size_t pos = off;
+    for (const auto& c : cols) {
+        if (rows) std::memcpy(buf.data() + pos, c.values.data(), rows * sizeof(double));
+        pos += rows * sizeof(double);
+    }
+    return write_file_atomic(path, std::as_bytes(std::span<const char>(buf.data(), buf.size())));
 }
-Result<void> pack_gwpz(const std::filesystem::path&, const std::filesystem::path&, bool) {
-    return not_implemented("pack_gwpz");
+
+Result<detail::GwcolContent> detail::read_gwcol_ex(const std::filesystem::path& path) {
+    auto h = read_sidecar_header(path, kGwcolMagic, kGwcolAlign);
+    if (!h) return h.error();
+    GwcolContent out;
+    out.header = std::move(h->header);
+    const json& hd = out.header;
+    try {
+        if (hd.value("dtype", std::string{}) != "f64le") return corrupt(path, "unsupported dtype");
+        const auto& rj = codec::at(hd, "rows");
+        if (!rj.is_number_unsigned() && !rj.is_number_integer()) return corrupt(path, "bad row count");
+        const auto rows = rj.get<std::uint64_t>();
+        const auto& cj = codec::at(hd, "columns");
+        if (!cj.is_array()) return corrupt(path, "'columns' is not an array");
+        const std::uint64_t need = checked_cells(checked_cells(rows, cj.size()), sizeof(double));
+        if (h->file_size < h->data_offset || h->file_size - h->data_offset != need)
+            return corrupt(path, "data size does not match the header");
+        auto bytes = read_file(path);
+        if (!bytes) return bytes.error();
+        std::size_t pos = static_cast<std::size_t>(h->data_offset);
+        for (const auto& c : cj) {
+            Column col;
+            col.name = c.is_object() ? c.value("name", std::string{}) : std::string{};
+            col.values.resize(static_cast<std::size_t>(rows));
+            if (rows) std::memcpy(col.values.data(), bytes->data() + pos, static_cast<std::size_t>(rows) * sizeof(double));
+            pos += static_cast<std::size_t>(rows) * sizeof(double);
+            out.columns.push_back(std::move(col));
+        }
+    } catch (const std::exception& e) {
+        return corrupt(path, e.what());
+    }
+    return out;
 }
-Result<std::filesystem::path> unpack_gwpz(const std::filesystem::path&, const std::filesystem::path&) {
-    return not_implemented("unpack_gwpz");
+
+Result<void> write_gwcol(const std::filesystem::path& path, std::span<const Column> cols) {
+    return detail::write_gwcol_ex(path, cols, json::object());
 }
-Result<std::vector<ObjectId>> import_vwproj(Project&, const std::filesystem::path&) {
-    return not_implemented("import_vwproj");
+
+Result<std::vector<Column>> read_gwcol(const std::filesystem::path& path) {
+    auto c = detail::read_gwcol_ex(path);
+    if (!c) return c.error();
+    return std::move(c->columns);
+}
+
+// ---- .gwgrid ----------------------------------------------------------------------------------
+json detail::stack_header(const GridDef& def, std::int64_t nreal) {
+    return json{{"grid", codec::encode_griddef(def)}, {"dtype", "f32le"}, {"bands", json::array({"value"})},
+                {"nreal", nreal}};
+}
+
+Result<void> detail::write_gwgrid_ex(const std::filesystem::path& path, const Grid& g, const json& extra) {
+    if (auto v = g.validate(); !v) return v;
+    json header = extra.is_object() ? extra : json::object();
+    header["grid"] = codec::encode_griddef(g.def);
+    header["dtype"] = "f64le";
+    header["bands"] = g.band_names;
+    header["nreal"] = 0;
+    std::string buf = make_sidecar_prefix(kGwgridMagic, header, kGwgridAlign);
+    const std::size_t off = buf.size();
+    const auto cells = static_cast<std::size_t>(g.def.cell_count());
+    buf.resize(off + cells * g.bands.size() * sizeof(double));
+    std::size_t pos = off;
+    for (const auto& b : g.bands) {
+        if (cells) std::memcpy(buf.data() + pos, b.data(), cells * sizeof(double));
+        pos += cells * sizeof(double);
+    }
+    return write_file_atomic(path, std::as_bytes(std::span<const char>(buf.data(), buf.size())));
+}
+
+Result<detail::GwgridContent> detail::read_gwgrid_ex(const std::filesystem::path& path) {
+    auto h = read_sidecar_header(path, kGwgridMagic, kGwgridAlign);
+    if (!h) return h.error();
+    GwgridContent out;
+    out.header = std::move(h->header);
+    const json& hd = out.header;
+    try {
+        if (hd.value("dtype", std::string{}) != "f64le")
+            return corrupt(path, "not a float64 grid (realization stacks open through GridStack::open)");
+        out.grid.def = codec::decode_griddef(codec::at(hd, "grid"));
+        const auto& bj = codec::at(hd, "bands");
+        if (!bj.is_array()) return corrupt(path, "'bands' is not an array");
+        for (const auto& b : bj) out.grid.band_names.push_back(b.is_string() ? b.get<std::string>() : std::string{});
+        const auto cells = static_cast<std::uint64_t>(out.grid.def.cell_count());
+        const std::uint64_t need = checked_cells(checked_cells(cells, bj.size()), sizeof(double));
+        if (h->file_size < h->data_offset || h->file_size - h->data_offset != need)
+            return corrupt(path, "data size does not match the header");
+        auto bytes = read_file(path);
+        if (!bytes) return bytes.error();
+        std::size_t pos = static_cast<std::size_t>(h->data_offset);
+        for (std::size_t i = 0; i < bj.size(); ++i) {
+            std::vector<double> band(static_cast<std::size_t>(cells));
+            if (cells) std::memcpy(band.data(), bytes->data() + pos, static_cast<std::size_t>(cells) * sizeof(double));
+            pos += static_cast<std::size_t>(cells) * sizeof(double);
+            out.grid.bands.push_back(std::move(band));
+        }
+    } catch (const std::exception& e) {
+        return corrupt(path, e.what());
+    }
+    return out;
+}
+
+Result<void> write_gwgrid(const std::filesystem::path& path, const Grid& g) {
+    return detail::write_gwgrid_ex(path, g, json::object());
+}
+
+Result<Grid> read_gwgrid(const std::filesystem::path& path) {
+    auto c = detail::read_gwgrid_ex(path);
+    if (!c) return c.error();
+    return std::move(c->grid);
+}
+
+// ---- utilities ----------------------------------------------------------------------------------
+Result<void> write_file_atomic(const std::filesystem::path& path, std::span<const std::byte> bytes) {
+    return detail::write_bytes_atomic(path, bytes);
+}
+
+Result<void> write_json_atomic(const std::filesystem::path& path, const json& j) {
+    const std::string text = j.dump(2) + "\n";
+    return write_file_atomic(path, std::as_bytes(std::span<const char>(text.data(), text.size())));
 }
 
 }  // namespace gw::persistence
+
+namespace gw::detail {
+
+Result<void> write_run_json(const std::filesystem::path& root, const ObjectId& id, const RunRecord& rec) {
+    const persistence::Layout layout{root};
+    std::error_code ec;
+    std::filesystem::create_directories(layout.run_dir(id), ec);
+    if (ec) return persistence::detail::io_error(layout.run_dir(id), "cannot create run directory");
+    return persistence::write_json_atomic(layout.run_dir(id) / "run.json", codec::encode_run_record(rec));
+}
+
+}  // namespace gw::detail

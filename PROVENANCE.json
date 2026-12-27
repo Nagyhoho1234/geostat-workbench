@@ -5835,6 +5835,15 @@
       "status": "adapted",
       "notices": [],
       "note": "Written for the Workbench (WS3); lives beside the imported WinGslib tests it extends. Not imported code."
+    },
+    {
+      "path": "libs/gw_model/src/import/vwproj.cpp",
+      "source": "variowin",
+      "source_path": "VarioWinReborn/src/gui/Project.cpp",
+      "sha256_at_import": "379b92539cf28773fba79265558520df80db5eed113e0d4b12d6ea06425ab5a8",
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: reading side of Project::loadFromFile() (.vwproj keys, defaults for pre-3D/pre-phase-2 files, type names) rewritten as a Qt-free one-way importer into gw::Project: nlohmann_json instead of QJson, GeoEAS via the gw_model codec, model through convention::from_gslib, decluster/transform/variogram recipes stored as ParameterSets instead of being replayed; one undoable macro command."
     }
   ]
 }
