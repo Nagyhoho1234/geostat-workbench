@@ -1,0 +1,326 @@
+#pragma once
+// =============================================================================
+//  gw/engines/services.hpp — contract C4: service interfaces and the registry
+// =============================================================================
+//  Native algorithms are reached through these interfaces. Implementations are
+//  adapters around the copied libraries (gs_gridding, vw_core) or new native
+//  code (gw_estim); GslibGamv is a GSLIB run behind IExperimentalEngine
+//  (registered by gw_gslib). Callers never see the copied libraries' types.
+//
+//  Threading: compute()/run()/fit() of the typed services are pure functions
+//  of their arguments (snapshots), callable on a worker thread; they never
+//  touch a Project. IOperation splits a run into prepare (UI thread, reads the
+//  project) → compute (worker) → commit (UI thread, writes via commands).
+//
+//  All services honour JobContext: report progress, return
+//  ErrorCode::Cancelled promptly once is_cancelled().
+// =============================================================================
+
+#include "gw/model/dataset.hpp"
+#include "gw/model/experimental.hpp"
+#include "gw/model/grid.hpp"
+#include "gw/model/ids.hpp"
+#include "gw/model/project.hpp"
+#include "gw/model/results.hpp"
+#include "gw/model/variogram.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace gw::engines {
+
+// Detail codes (gw::detail_code). Unsupported options: gw::kNotImplemented.
+inline constexpr std::string_view kDuplicateService = "gw.engines.duplicate_service";
+inline constexpr std::string_view kUnknownService = "gw.engines.unknown_service";
+
+// ---- parameter structs ------------------------------------------------------------------
+
+// Experimental variogram request (all engines).
+struct VariablePair {
+    std::string head, tail;                  // column names; equal for direct variograms
+    Estimator est = Estimator::Semivariogram;
+    double cutoff = 0.0;                     // Indicator only
+};
+struct ExpVarParams {
+    std::vector<VariablePair> variables;     // at least one
+    std::vector<Direction3> directions;      // GSLIB convention; omnidirectional = az_tol 90, dip_tol 90
+    double lag_spacing = 1.0;
+    double lag_tol = 0.5;                    // GSLIB xltol; <= 0 means lag_spacing / 2
+    int nlags = 10;
+    std::optional<std::string> weight_set;   // declustering weights for pairs
+    double tmin = -1e21, tmax = 1e21;        // trimming limits
+    bool standardize_sill = false;           // GSLIB isill
+    // Polar-grid engine (Gridding Studio): angular sectors over 180°.
+    int polar_angle_sectors = 0;             // 0 = engine default
+};
+
+// Variogram fitting (Powell = default, LM = VarioWin).
+struct FitSpec {
+    enum class Weighting : std::uint8_t { Equal, Pairs, PairsOverDistance, Cressie };
+    Weighting weighting = Weighting::Pairs;
+    std::vector<std::size_t> curves;         // indices into ExperimentalVariogram::curves; empty = all
+    double max_lag = 0.0;                    // 0 = all lags
+    bool fix_nugget = false;
+    bool fix_angles = true;                  // anisotropy angles held at the start model's values
+    bool fix_anisotropy_ratios = false;
+    bool fix_types = true;                   // structure types never change (only parameters)
+    int max_iterations = 500;
+    double tolerance = 1e-8;
+};
+struct FitResult {
+    VariogramModel model;
+    double objective = 0.0;                  // weighted sum of squares at the optimum
+    int iterations = 0;
+    bool converged = false;
+    std::vector<std::string> notes;
+};
+
+// Declustering (cell = VarioWin/GSLIB declus semantics, polygon = VarioWin).
+struct DeclusParams {
+    enum class Method : std::uint8_t { Cell, Polygon };
+    Method method = Method::Cell;
+    std::string variable;
+    std::string weight_set_name = "declus";  // name of the produced WeightSet
+    double tmin = -1e21, tmax = 1e21;
+    // Cell: GSLIB declus parameters.
+    double anis_y = 1.0, anis_z = 1.0;       // cell anisotropy factors (y/x, z/x)
+    int ncell = 24;
+    double cmin = 1.0, cmax = 25.0;
+    int noff = 8;                            // origin offsets
+    bool minimize_mean = true;               // GSLIB iminmax: 0 = max, 1 = min
+    double fixed_cell_size = 0.0;            // > 0: use this size, skip the search
+};
+struct DeclusOutput {
+    WeightSet weights;                       // normalised to mean 1
+    DeclusterResult summary;
+};
+
+// Score transforms (normal score forward + back-transform with tails).
+struct NscoreParams {
+    std::string variable;
+    std::optional<std::string> weight_set;
+    std::string output_column = "";          // "" = "<variable>_ns"
+    double tmin = -1e21, tmax = 1e21;
+    // Tails used by the back-transform (stored in the table; GSLIB backtr semantics).
+    TransformTable::Tail lower{1, 1.0}, upper{1, 1.0};
+    std::optional<double> zmin, zmax;        // default: data min/max
+};
+struct NscoreOutput {
+    TransformTable table;
+    Column scores;                           // one value per dataset row; NaN where trimmed
+};
+
+// Search neighbourhood (GSLIB conventions: radii along the rotated axes).
+struct SearchParams {
+    std::array<double, 3> radii{1e21, 1e21, 1e21};   // major, minor, vertical
+    std::array<double, 3> angles{0.0, 0.0, 0.0};     // sang1..3, GSLIB setrot
+    int min_data = 1;
+    int max_data = 32;
+    int max_per_octant = 0;                  // 0 = not used
+};
+
+struct KrigeParams {
+    enum class Type : std::uint8_t { Simple, Ordinary, NonStationarySimple, ExternalDrift, UniversalDrift };
+    Type type = Type::Ordinary;
+    std::string variable;
+    double simple_mean = 0.0;                // Simple only
+    std::array<bool, 9> drift_terms{};       // GSLIB idrif: x y z xx yy zz xy xz yz
+    std::optional<std::string> external_drift_variable;   // data column (ExternalDrift)
+    std::shared_ptr<const Grid> drift_grid;  // snapshot; band "drift" (or the first) at the target nodes
+    SearchParams search;
+    std::array<int, 3> block_discretization{1, 1, 1};     // 1,1,1 = point kriging
+    double tmin = -1e21, tmax = 1e21;
+    bool output_variance = true;
+    // Surfer convention (decision "Std-dev", DEFAULT): the reported kriging
+    // variance / standard deviation includes VariogramModel::nugget_error.
+    // false = noise-free surface convention (error nugget excluded).
+    // Point kriging: sigma2_reported = sigma2_noise_free + nugget_error (§10.3).
+    // Block kriging: open investigation (docs/decisions.md); until settled,
+    // estimators add nothing for blocks and say so in a run note.
+    bool variance_includes_error_nugget = true;
+    bool report_stddev = false;              // band "stddev" instead of "variance"
+};
+
+struct SimParams {
+    enum class Method : std::uint8_t { SequentialGaussian, SequentialIndicator };
+    Method method = Method::SequentialGaussian;
+    KrigeParams kriging;                     // type, search, variable
+    std::int64_t realizations = 1;
+    std::int64_t seed = 69069;               // from Project::next_seed (odd)
+    bool assign_data_to_nodes = true;
+    int multiple_grid_levels = 0;            // 0 = no multiple-grid search
+    bool back_transform = true;              // SGSIM on normal scores: back-transform via the table
+};
+// What a simulator conditions on; pointers stay owned by the caller (snapshots).
+struct SimInputs {
+    const Dataset* data = nullptr;
+    const VariogramModel* model = nullptr;              // SequentialGaussian
+    const IndicatorModelSet* indicator_models = nullptr; // SequentialIndicator
+    const TransformTable* transform = nullptr;          // normal-score table, if any
+};
+
+// ---- service interfaces ----------------------------------------------------------------------
+enum class ServiceKind : std::uint8_t {
+    Operation, ExperimentalEngine, VariogramFitter, Declusterer, Transform, Estimator, Simulator,
+};
+[[nodiscard]] std::string_view service_kind_name(ServiceKind) noexcept;
+
+class IService {
+public:
+    virtual ~IService() = default;
+    [[nodiscard]] virtual std::string_view id() const = 0;   // stable id, e.g. "vw.directional"
+};
+
+class IExperimentalEngine : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::ExperimentalEngine;
+    [[nodiscard]] virtual Result<ExperimentalVariogram> compute(const Dataset&, const ExpVarParams&,
+                                                                JobContext&) = 0;
+};
+
+class IVariogramFitter : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::VariogramFitter;
+    [[nodiscard]] virtual Result<FitResult> fit(const ExperimentalVariogram&, const VariogramModel& start,
+                                                const FitSpec&, JobContext&) = 0;
+};
+
+class IDeclusterer : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::Declusterer;
+    [[nodiscard]] virtual Result<DeclusOutput> run(const Dataset&, const DeclusParams&, JobContext&) = 0;
+};
+
+class ITransform : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::Transform;
+    [[nodiscard]] virtual Result<NscoreOutput> forward(const Dataset&, const NscoreParams&, JobContext&) = 0;
+    // Back-transform of normal scores y using the table and its tails.
+    [[nodiscard]] virtual Result<std::vector<double>> back(const TransformTable&, std::span<const double> y,
+                                                           JobContext&) = 0;
+};
+
+class IEstimator : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::Estimator;
+    // Bands: "estimate" and, if requested, "variance" (or "stddev").
+    [[nodiscard]] virtual Result<Grid> run(const Dataset&, const VariogramModel&, const KrigeParams&,
+                                           const GridDef&, JobContext&) = 0;
+    // Leave-one-out cross-validation at the data points. Default: not implemented.
+    [[nodiscard]] virtual Result<CrossValidation> cross_validate(const Dataset&, const VariogramModel&,
+                                                                 const KrigeParams&, JobContext&) {
+        return not_implemented("cross-validation for this estimator");
+    }
+};
+
+class ISimulator : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::Simulator;
+    // Writes realizations to 'storage' (a .gwgrid file inside the project).
+    [[nodiscard]] virtual Result<GridStack> run(const SimInputs&, const SimParams&, const GridDef&,
+                                                const std::filesystem::path& storage, JobContext&) = 0;
+};
+
+// An operation prepared on the UI thread; computed on a worker; committed on the UI thread.
+class IPreparedRun {
+public:
+    virtual ~IPreparedRun() = default;
+    // Worker thread. Must not touch the Project.
+    [[nodiscard]] virtual Result<void> compute(JobContext&) = 0;
+    // UI thread. Adds results through commands; returns the created object ids
+    // (recorded in the RunRecord's outputs).
+    [[nodiscard]] virtual Result<std::vector<ObjectId>> commit(Project&) = 0;
+};
+
+// A schema-described operation ("native.declus.cell", "native.vario.directional",
+// "native.krige3d", …). bound_values are the binder's output for the operation's
+// schema (field name -> value, as in ParameterSet::values).
+class IOperation : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::Operation;
+    // UI thread: resolves inputs and takes snapshots.
+    [[nodiscard]] virtual Result<std::unique_ptr<IPreparedRun>> prepare(const Project&,
+                                                                        const nlohmann::json& bound_values) = 0;
+    // Synchronous convenience: prepare + compute + commit on the calling thread
+    // (CLI, tests). Does not write a RunRecord; callers do (Project::begin_run).
+    [[nodiscard]] Result<std::vector<ObjectId>> run(Project&, const nlohmann::json& bound_values, JobContext&);
+};
+
+// ---- registry ---------------------------------------------------------------------------------
+struct ServiceInfo {
+    std::string id;                          // "gs.polar_grid", "vw.lm", …
+    ServiceKind kind = ServiceKind::Operation;
+    std::string title;                       // UI label
+    bool is_default = false;                 // default service of its kind (e.g. Powell fitter)
+};
+
+// Stable ids of the services planned for v1 (registered by their owners).
+namespace ids {
+inline constexpr std::string_view kPolarGrid       = "gs.polar_grid";      // IExperimentalEngine (WS7a)
+inline constexpr std::string_view kDirectional     = "vw.directional";     // IExperimentalEngine (WS4)
+inline constexpr std::string_view kGslibGamv       = "gslib.gamv";         // IExperimentalEngine (WS8)
+inline constexpr std::string_view kGridded         = "native.gridded";     // IExperimentalEngine (WS12)
+inline constexpr std::string_view kPowell          = "gs.powell";          // IVariogramFitter, default (WS7a)
+inline constexpr std::string_view kLevenbergMarquardt = "vw.lm";           // IVariogramFitter (WS4)
+inline constexpr std::string_view kCellDeclus      = "vw.declus.cell";     // IDeclusterer (WS4)
+inline constexpr std::string_view kPolygonDeclus   = "vw.declus.polygon";  // IDeclusterer (WS4)
+inline constexpr std::string_view kNormalScore     = "vw.nscore";          // ITransform (WS4)
+inline constexpr std::string_view kGsKriging       = "gs.kriging2d";       // IEstimator, 2D (WS7a)
+inline constexpr std::string_view kKrige3D         = "native.krige3d";     // IEstimator, 3D (WS7b)
+inline constexpr std::string_view kSgsim           = "native.sgsim";       // ISimulator (WS11)
+inline constexpr std::string_view kSisim           = "native.sisim";       // ISimulator (WS11)
+}  // namespace ids
+
+class ServiceRegistry {
+public:
+    using Factory = std::function<std::unique_ptr<IService>()>;
+
+    ServiceRegistry();
+    ~ServiceRegistry();
+    ServiceRegistry(const ServiceRegistry&) = delete;
+    ServiceRegistry& operator=(const ServiceRegistry&) = delete;
+
+    // Fails with InvalidArgument (detail "gw.engines.duplicate_service") if the id exists.
+    Result<void> add(ServiceInfo, Factory);
+    [[nodiscard]] std::vector<ServiceInfo> list(ServiceKind) const;
+    [[nodiscard]] std::optional<ServiceInfo> info(std::string_view id) const;
+    [[nodiscard]] std::optional<std::string> default_id(ServiceKind) const;
+    // nullptr if unknown or of another kind.
+    [[nodiscard]] std::unique_ptr<IService> create(ServiceKind, std::string_view id) const;
+
+    template <class I>
+    [[nodiscard]] std::unique_ptr<I> create(std::string_view id) const {
+        auto s = create(I::kKind, id);
+        return std::unique_ptr<I>(static_cast<I*>(s.release()));  // kind checked by create()
+    }
+    template <class I>
+    [[nodiscard]] std::unique_ptr<I> create_default() const {
+        auto d = default_id(I::kKind);
+        return d ? create<I>(*d) : nullptr;
+    }
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// Registration entry points; each owning workstream implements its own in its
+// own source directory (libs/gw_engines/src/gs/, src/vw/). gw_estim and
+// gw_gslib provide their own register functions in their libraries.
+void register_gs_services(ServiceRegistry&);   // WS7a
+void register_vw_services(ServiceRegistry&);   // WS4
+// Calls every register_* function of gw_engines.
+void register_engine_services(ServiceRegistry&);
+
+}  // namespace gw::engines
