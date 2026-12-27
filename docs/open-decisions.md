@@ -26,3 +26,8 @@ Agents append new items here; the lead keeps this list current.
 | E18 | Unbound outputs: dual3d (no header), fluvsim (Z axis), nx/ny/nz-only grids; iksim binds lower limit only | accepted | WS3 |
 | E19 | Process-tree cancel on Linux/macOS untested | test on CI at the end | WS3 |
 | E20 | test_golden_par_roundtrip needs proprietary Statios/ tree — skipped | keep skipped | WS3 |
+| E21 | C3 CCRs from WS5: promote par_variogram.hpp to public include; split normalize_sill_to_one into require_unit_sill / rescale_to_unit_sill; document LMC layout | apply as additive contracts-v2 at integration I1 | WS5 |
+| E22 | VarioWin: anisotropic Power/Linear refused; VarioWin Nugget-type structure dropped with warning | accepted | WS5 |
+| E23 | GS Nugget component → nugget_micro; kb2d refuses HoleEffectCos | accepted | WS5 |
+| E24 | Practical range: RationalQuadratic √19·A (95%), Wave/HoleEffectCos = A; GS angles reduced to [0,180) | accepted | WS5 |
+| E25 | Parity skipped for models with >1 power structure (GSLIB quirk) | accepted | WS5 |

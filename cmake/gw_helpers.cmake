@@ -70,7 +70,7 @@ function(_gw_register_catch2 name workdir labels)
         catch_discover_tests(${name}
             TEST_PREFIX "${name}:"
             TEST_LIST ${name}_TESTS
-            PROPERTIES ENVIRONMENT "${GW_TEST_ENV}"
+            PROPERTIES ENVIRONMENT "${GW_TEST_ENV}" SKIP_RETURN_CODE 4
             WORKING_DIRECTORY "${workdir}"
             DISCOVERY_MODE PRE_TEST)
         if(labels)
