@@ -1,6 +1,10 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "base",
@@ -16,7 +20,11 @@
       "name": "msvc-release",
       "displayName": "Windows MSVC RelWithDebInfo",
       "inherits": "base",
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_C_COMPILER": "cl",
@@ -30,14 +38,20 @@
       "name": "msvc-debug",
       "displayName": "Windows MSVC Debug",
       "inherits": "msvc-release",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     },
     {
       "name": "linux-gcc",
       "displayName": "Linux GCC RelWithDebInfo",
       "generator": "Ninja",
       "binaryDir": "$env{GW_BUILD_ROOT}/${presetName}",
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "CMAKE_CXX_COMPILER": "g++"
@@ -58,18 +72,71 @@
       "displayName": "macOS AppleClang RelWithDebInfo",
       "generator": "Ninja",
       "binaryDir": "$env{GW_BUILD_ROOT}/${presetName}",
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
+      "name": "msvc-local",
+      "displayName": "Windows MSVC, prebuilt vcpkg tree (no manifest install)",
+      "inherits": "msvc-release",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_INSTALL": "OFF"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "msvc-release", "configurePreset": "msvc-release", "jobs": 10 },
-    { "name": "msvc-debug", "configurePreset": "msvc-debug", "jobs": 10 },
-    { "name": "linux-gcc", "configurePreset": "linux-gcc", "jobs": 10 },
-    { "name": "macos-clang", "configurePreset": "macos-clang" }
+    {
+      "name": "msvc-release",
+      "configurePreset": "msvc-release",
+      "jobs": 10
+    },
+    {
+      "name": "msvc-debug",
+      "configurePreset": "msvc-debug",
+      "jobs": 10
+    },
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc",
+      "jobs": 10
+    },
+    {
+      "name": "macos-clang",
+      "configurePreset": "macos-clang"
+    },
+    {
+      "name": "msvc-local",
+      "configurePreset": "msvc-local",
+      "jobs": 10
+    }
   ],
   "testPresets": [
-    { "name": "msvc-release", "configurePreset": "msvc-release", "execution": { "jobs": 8 } },
-    { "name": "linux-gcc", "configurePreset": "linux-gcc", "execution": { "jobs": 8 } }
+    {
+      "name": "msvc-release",
+      "configurePreset": "msvc-release",
+      "execution": {
+        "jobs": 8
+      }
+    },
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc",
+      "execution": {
+        "jobs": 8
+      }
+    },
+    {
+      "name": "msvc-local",
+      "configurePreset": "msvc-local",
+      "execution": {
+        "jobs": 8
+      }
+    }
   ]
 }

@@ -31,3 +31,7 @@ Agents append new items here; the lead keeps this list current.
 | E23 | GS Nugget component → nugget_micro; kb2d refuses HoleEffectCos | accepted | WS5 |
 | E24 | Practical range: RationalQuadratic √19·A (95%), Wave/HoleEffectCos = A; GS angles reduced to [0,180) | accepted | WS5 |
 | E25 | Parity skipped for models with >1 power structure (GSLIB quirk) | accepted | WS5 |
+| E26 | New bounded Powell fitter (GS Powell not separable from its objective); Powell keeps nugget_error fixed | accepted | WS7a |
+| E27 | Polar grid: fixed bins [k·lag,(k+1)·lag), lag_tol ignored; 3D datasets and weights refused | accepted | WS7a |
+| E28 | Kriging adapter: max_data ≥ n → global solve; block kriging = GS 3×3 rule; error nugget only for point kriging | accepted | WS7a |
+| E29 | vcpkg GDAL features png, expat, netcdf, openjpeg (4 gs_io tests fail without them) | add at integration I1 (WS1) | WS7a |
