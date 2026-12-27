@@ -981,8 +981,9 @@
       "source": "gridding-software",
       "source_path": "libs/gs_io/src/db_import.cpp",
       "sha256_at_import": "2b7aad5911b348f75025dbb6f0fb145674cea21c4f305e05c5929f9bbaf596b0",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (WS7a, MSVC): SQLDescribeColA column-size argument passed as SQLULEN* under _MSC_VER (Windows SDK signature); the SQLUINTEGER* cast is kept for MinGW"
     },
     {
       "path": "libs/imported/gs_io/src/db_import.hpp",
