@@ -1,0 +1,18 @@
+# GSLIB executables: prebuilt directory, or the separate Fortran project via
+# ExternalProject (owned by WS2). Exposes GW_GSLIB_RUNTIME_DIR for tests/apps.
+include_guard(GLOBAL)
+if(GW_GSLIB_BIN_DIR)
+    set(GW_GSLIB_RUNTIME_DIR "${GW_GSLIB_BIN_DIR}")
+elseif(NOT GW_BUILD_GSLIB STREQUAL "OFF" AND EXISTS "${CMAKE_SOURCE_DIR}/third_party/gslib/CMakeLists.txt")
+    include("${CMAKE_SOURCE_DIR}/third_party/gslib/gw_external.cmake" OPTIONAL RESULT_VARIABLE _gw_gslib_ext)
+    if(NOT _gw_gslib_ext)
+        set(GW_GSLIB_RUNTIME_DIR "")
+    endif()
+else()
+    set(GW_GSLIB_RUNTIME_DIR "")
+endif()
+if(GW_GSLIB_RUNTIME_DIR)
+    message(STATUS "[gw] GSLIB executables: ${GW_GSLIB_RUNTIME_DIR}")
+else()
+    message(STATUS "[gw] GSLIB executables: not available (gslib_live tests are skipped)")
+endif()
