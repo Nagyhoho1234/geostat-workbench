@@ -5,8 +5,29 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
+#include <QStandardPaths>  // GW-ADAPT
+#include <QCoreApplication>  // GW-ADAPT
 
 ConfigManager::ConfigManager(QString configPath) : m_configPath(std::move(configPath)) {}
+
+// GW-ADAPT: default location for the Workbench (see ConfigManager.h).
+ConfigManager::ConfigManager() : m_configPath(defaultConfigPath()) {}
+
+QString ConfigManager::defaultConfigPath() {
+    const QString overridePath = qEnvironmentVariable("GW_GSLIB_TOOLBOX_CONFIG");
+    if (!overridePath.isEmpty())
+        return overridePath;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+           + QStringLiteral("/GeostatWorkbench/gslib-toolbox.json");
+}
+
+QString ConfigManager::bundledGslibPath() {
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/gslib");
+}
+
+QString ConfigManager::resolvedGslibPath(const AppConfig &config) {
+    return config.gslibPath.isEmpty() ? bundledGslibPath() : config.gslibPath;
+}
 
 AppConfig ConfigManager::load() const {
     AppConfig config;
