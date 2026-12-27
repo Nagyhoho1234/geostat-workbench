@@ -7,3 +7,6 @@ target_include_directories(vw_variogram PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_link_libraries(vw_variogram PUBLIC vw_types)
+# GW-ADAPT: Workbench imported-code flags; SYSTEM include directories.
+target_link_libraries(vw_variogram PRIVATE GW::ImportedFlags)
+set_target_properties(vw_variogram PROPERTIES SYSTEM ON)
