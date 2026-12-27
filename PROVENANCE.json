@@ -1526,8 +1526,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_types/include/vw/types/experimental_variogram.hpp",
       "sha256_at_import": "094fa1db779c2466247ddfa626080ee95c29f44b5e1eae4a4bdb2442b631d2ed",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: VariogramLagBin::pairWeightSum (sum of pair weights) appended"
     },
     {
       "path": "libs/imported/vw_core/vw_types/include/vw/types/grid2d.hpp",
@@ -1610,8 +1611,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_variogram/include/vw/variogram/experimental_variogram.hpp",
       "sha256_at_import": "6b1eb5185b6f8789324cc0a098d217671ca115f00adc3f42748f25117907987a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: DirectionalParams bandwidthH/bandwidthV/dipToleranceDeg; ComputeParams isCancelled/progress hooks; ComputationCancelled; computeExperimentalVariogramGslib declaration"
     },
     {
       "path": "libs/imported/vw_core/vw_variogram/include/vw/variogram/variogram_surface.hpp",
@@ -1626,8 +1628,11 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_variogram/src/experimental_variogram.cpp",
       "sha256_at_import": "4d9db9405e076845bf5c4da8211eda5c2e05f7b238cb992cb7a97703edbca1b1",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [
+        "stanford-gslib"
+      ],
+      "note": "GW-ADAPT: bandwidths, cancellation/progress and pairWeightSum in the 2D/3D paths (unchanged with defaults); new computeExperimentalVariogramGslib with gamv.f pair selection (Stanford notice)"
     },
     {
       "path": "libs/imported/vw_core/vw_variogram/src/variogram_surface.cpp",

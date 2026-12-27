@@ -26,6 +26,11 @@ struct VariogramLagBin {
     double correlogramValue = 0.0;
     // Mean absolute difference, same 1/2N convention as variogramValue:
     double madogramValue = 0.0;
+
+    // GW-ADAPT: sum of the pair weights w_i*w_j accumulated in this bin
+    // (equals pairCount for unweighted data). Placed last so existing
+    // aggregate initialisations keep their meaning.
+    double pairWeightSum = 0.0;
 };
 
 struct DirectionalVariogram {
