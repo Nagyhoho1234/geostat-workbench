@@ -375,22 +375,29 @@ vw::ExperimentalVariogram computeExperimentalVariogramGslib(const Dataset& datas
         double uvxazm, uvyazm, csatol, uvzdec, uvhdec, csdtol, bandh, bandv;
         bool omni, testAzimuth, testDip;
     };
+    // The direction cosines are computed in single precision with gamv's
+    // PI = 3.14159265, exactly as gamv.f does: e.g. cos(90 deg) is then
+    // -4.37e-8 instead of 0, which decides pairs lying exactly on a
+    // bandwidth limit (common with regularly spaced drill-hole samples).
+    const auto rad = [](double deg) {
+        return static_cast<float>(deg) * 3.14159265F / 180.0F;
+    };
     std::vector<DirGeom> geom;
     for (const auto& d : params.directions) {
         DirGeom g{};
-        const double azmuth = d.directionDeg * kPi / 180.0;  // math angle = 90 - gamv azm
+        const float azmuth = rad(d.directionDeg);  // math angle = 90 - gamv azm
         g.uvxazm = std::cos(azmuth);
         g.uvyazm = std::sin(azmuth);
         const double atol = (d.angleToleranceDeg <= 0.0) ? 45.0 : d.angleToleranceDeg;
-        g.csatol = std::cos(atol * kPi / 180.0);
+        g.csatol = std::cos(rad(atol));
         g.testAzimuth = atol < 90.0;
         g.omni = d.angleToleranceDeg >= 90.0;
         const double dip = d.dipDeg.value_or(0.0);
-        const double declin = (90.0 - dip) * kPi / 180.0;
+        const float declin = rad(90.0 - dip);
         g.uvzdec = std::cos(declin);
         g.uvhdec = std::sin(declin);
         const double dtol = (d.dipToleranceDeg <= 0.0) ? 45.0 : d.dipToleranceDeg;
-        g.csdtol = std::cos(dtol * kPi / 180.0);
+        g.csdtol = std::cos(rad(dtol));
         g.testDip = dtol < 90.0;
         g.bandh = d.bandwidthH;
         g.bandv = d.bandwidthV;
