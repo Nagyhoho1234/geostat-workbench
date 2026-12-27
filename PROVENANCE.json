@@ -2569,6 +2569,526 @@
       "notices": []
     },
     {
+      "path": "tests/imported/gridding/gs_gridding/test_f29_gridding.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/gs_gridding/test_f29_gridding.cpp",
+      "sha256_at_import": "dbf3327bfd7c913780e93b9faa438951e8259f62e0953f63f67492e57df31f89",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/gs_gridding/test_review_fixes.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/gs_gridding/test_review_fixes.cpp",
+      "sha256_at_import": "f9f29c1a09b77d6dd6275909e4240c8b0d9aaf5730d2d52443e37c87d6eaedd7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/gs_gridding/test_review_round3_gridding.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/gs_gridding/test_review_round3_gridding.cpp",
+      "sha256_at_import": "4496f309c8f8ff775bca114a10e0963ea64ef139fc6e58104682a4dbedbe7172",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/gs_gridding/test_review_round4_gridding.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/gs_gridding/test_review_round4_gridding.cpp",
+      "sha256_at_import": "f4756cea8a0c24b765cb963cf4dabd6d77999614d7f7073700d0353cf0f55e1f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/gs_io/test_f32_io.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/gs_io/test_f32_io.cpp",
+      "sha256_at_import": "deb385bb8966504ed1efbc4a02e7151ee90f14e4a482b344d5051d6a2cf29ac3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/gs_io/test_f33_formats.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/gs_io/test_f33_formats.cpp",
+      "sha256_at_import": "ebbe16c00d224e28a1cdf7be32d9a5120ce20394d7b9d500b76bd95ebbad7c19",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/gs_io/test_review_io_hardening.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/gs_io/test_review_io_hardening.cpp",
+      "sha256_at_import": "79f27b791d758a2bd34c3bb8f857347e7431fff2bfa82a5844f7a94b98571cb6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/timing_budget.hpp",
+      "source": "gridding-software",
+      "source_path": "tests/timing_budget.hpp",
+      "sha256_at_import": "7a269bfcc7ee2a19005181d1547939c647c123636532aa6a3e94c254348407a3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_charconv_fallback.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_charconv_fallback.cpp",
+      "sha256_at_import": "5f8bba2d63d6e447b6582b2cd8bb9fc7300be93ec526cf686c96713e0f7f0bcc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_core_scheduler.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_core_scheduler.cpp",
+      "sha256_at_import": "fe9e56b057df2ccdfdfe5ca0cc8a0bf5a7a1f2ae5952c481aebeec5db39ba57e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_core_types.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_core_types.cpp",
+      "sha256_at_import": "47e87e6439b80218bff05f77288c3ec42d6626718fd7e43efc4f693bbbde21e7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_crs_axis_order.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_crs_axis_order.cpp",
+      "sha256_at_import": "8f05057712c9953d12ab64f154dc2827ad2bd114e9b090814ba24b29da7ff5e8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_review_expr_hardening.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_review_expr_hardening.cpp",
+      "sha256_at_import": "5b221d7e0da42096051751b25c20dca517187dfc663c1db5863b31fa730d3875",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_review_round3_io.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_review_round3_io.cpp",
+      "sha256_at_import": "33cde31423e3deaec8836634b5b086cbe234f30a8dd49e84744b8e5783915fd3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_special_math_boost.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_special_math_boost.cpp",
+      "sha256_at_import": "7c7d3f95784fd9401c9599f02e8613a74a24b5d87098bc93a6f12d05106ac5f4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-003.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-003.cpp",
+      "sha256_at_import": "2a72034ee667127cbbc461d0031730d2251ea5afef68ad1ab71146fc0bbc24ae",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-004.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-004.cpp",
+      "sha256_at_import": "28d67b6b63dd2c5dd41a1b3e684aedd67ff864417c094d372cf0b520a4561584",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-005.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-005.cpp",
+      "sha256_at_import": "9eb9546dac16d59b4bd63b0446fb4ad3fc081ac70aedabad13fcb640e25851d0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-006.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-006.cpp",
+      "sha256_at_import": "9553b8439253307a6b62d394ee9684adef215255574ca39cd1b6b5391748fdd0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-009.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-009.cpp",
+      "sha256_at_import": "26b52308d73c7d08f514212ab90bb376509b8f0813a16e98f5d7fb22b563beb5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-010.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-010.cpp",
+      "sha256_at_import": "b75b5b29652cffa8d0e1acd7885f41fa6c55de7455f8cc9759561e9d5ace7cce",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-011.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-011.cpp",
+      "sha256_at_import": "6c60e349178d15f6b1426dccc15e2abcc82777137913daee9d41d830c85a599e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-012.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-012.cpp",
+      "sha256_at_import": "4831e6eaec1255fda1142701855d3279b41cd8cc4e46f1aa29ee24cdad29f9c2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-013.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-013.cpp",
+      "sha256_at_import": "b1e10456f3fa4b850017420f385bbad0ecbbbacbfbb905600d0274ae84191076",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-014.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-014.cpp",
+      "sha256_at_import": "6fa69704aa60b904158b3f1c6d00502f67b55e20b40f94cbc0ef3015d28fbae6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-015.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-015.cpp",
+      "sha256_at_import": "cd52699c575458c540b9e988e92816b1f4fadd394e193eaa9be77b32f073a9ae",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-016.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-016.cpp",
+      "sha256_at_import": "078af98604902d79a8137b1135cf2ef7d6ec3f1944cd5110c8e56dde583eed40",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-017.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-017.cpp",
+      "sha256_at_import": "67d926d67a4f2154b98a549105240f9f09342d2139efa1af87350f3c08918971",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-018.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-018.cpp",
+      "sha256_at_import": "de020dc7e23f8ba40770b0811706232fd830df28c19694796d4bb0a2ae248154",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-019.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-019.cpp",
+      "sha256_at_import": "1301486193bfe3cab284ccff83b484cace2048710d782efa6cd03dfe3ac2d6f5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-020.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-020.cpp",
+      "sha256_at_import": "8aabd0c9b00c45c583ede3204c2cecf85f47510ab482944f4317222a1edeb432",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-021.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-021.cpp",
+      "sha256_at_import": "d2429500fc226a73890813777616406018c4673f9dd8bca3499f9587574e35bb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-022.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-022.cpp",
+      "sha256_at_import": "f3025be065cd4d2bced2ce288aa723034dba86edcd01f8532d833cef1fd7dafb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-023.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-023.cpp",
+      "sha256_at_import": "f884d99118be71db7f9e603a7f1ba71042de8304a9b3606c11bc3803c49c1e75",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-024.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-024.cpp",
+      "sha256_at_import": "764e2413d7f8f5722640e912c4e84906c191e76fbfe53e17d92da72072cd6560",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-025.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-025.cpp",
+      "sha256_at_import": "27ae6168dce4d9fbb080834d77bc015f255a28e70df6518d274bd08a85a78cd5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-026.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-026.cpp",
+      "sha256_at_import": "6dc35acf9fa0f59f89edf78bf7ef3310d03b9d65b7ddd8f49b22d2deb2e93f18",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-027.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-027.cpp",
+      "sha256_at_import": "51182496a13f0f16774dc3bc1ceba07280e7f40f483a34c5a648fb0a7d17e80c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-028.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-028.cpp",
+      "sha256_at_import": "88a0b368f97644e7f6e8eebd2a8b414ae6ca0f7269ad87b29d7a3e3c8ec4db63",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-029.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-029.cpp",
+      "sha256_at_import": "3929d4af142b9d660a9e24f259884d0611055899898a047ed09051c8ef18e1aa",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-030.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-030.cpp",
+      "sha256_at_import": "cc99b3730e157b2a59a9c25028d3f3c0cc9646c210ac4a1badeffb6d84bafc05",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-031.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-031.cpp",
+      "sha256_at_import": "d9cf596d30799e5b27efcd217b5d69d3a57922e27859e011b8f92d7f70a4ab1a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-032.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-032.cpp",
+      "sha256_at_import": "fbe0a4ecd074644c8da4179b6a49fd692692d38ba60f666a2daee5b92455bccc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-033.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-033.cpp",
+      "sha256_at_import": "26925a9d1023267a1e403b910a8b6fd592d3cbfa1a7549d96a099b4be8b225da",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-034.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-034.cpp",
+      "sha256_at_import": "d9cd65ec1106fe8890c89448fbbaf4d4d69fa5365897414690d08213a29a70b8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-035.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-035.cpp",
+      "sha256_at_import": "48cbc829caa2c134dfc7fd237b2b2c672c384bcb97b4af0a00846939afde5a26",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-036.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-036.cpp",
+      "sha256_at_import": "f9b59c61ba63966f4306b43aa9cd267a7a50bfa7c893b8ea92b717a49f5c065d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-037.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-037.cpp",
+      "sha256_at_import": "3487dd56dcc9c9d87a219d6d363308ea88a2007a337a82f3d8bbc42e908c650c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-038.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-038.cpp",
+      "sha256_at_import": "5cebf6523b69854c5bf223b67f1e6f95440f20836f3c77074829e5ddf340cc25",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-039.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-039.cpp",
+      "sha256_at_import": "ea1be0fa2d8b552447df1e3ee119d356e51c7a31ac4e8977a33b59de3ff35220",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-040.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-040.cpp",
+      "sha256_at_import": "8cca216538459e04b0da99d9d7c1fc4f257018f3ba991f132f92a45ce29567bb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-041.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-041.cpp",
+      "sha256_at_import": "5d97db2f38134452000cdee9c0658141d82f46891a1756d85db204124f8b1421",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-042.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-042.cpp",
+      "sha256_at_import": "1a6abb9f84591452c715c26f46183a07fddde991a46697cfe02a79d225b8c799",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-043.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-043.cpp",
+      "sha256_at_import": "564df5b429764657565d187e0b61af620646a1a9bef740e9bca4270407b11924",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-044.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-044.cpp",
+      "sha256_at_import": "899b273df298f0832828ef1a537c69eb6c67c3db08623cf55fb283049deee08d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-045.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-045.cpp",
+      "sha256_at_import": "32653986893222bcfba6da6ddc97124db0e07b30ce7facd4c210e81e225b90b6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-046.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-046.cpp",
+      "sha256_at_import": "a72bc2aa1e605396f0881d2870a0388fa1a8bffa442bb1924953f711538f57af",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-057.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-057.cpp",
+      "sha256_at_import": "563089489929a12a6d1343e0fc69dae2683a5366a942a50ddddc26d4fbe590e3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-058.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-058.cpp",
+      "sha256_at_import": "0b6d5fb06be237f4db318a460f3b3143a10542a7b377dc0f5a75285a09725f65",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-059.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-059.cpp",
+      "sha256_at_import": "4072e1bcab7111d3ec0b52b188c4f2ef8eadd79d1d289e64621eae5179b51647",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-060.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-060.cpp",
+      "sha256_at_import": "fcb867064a7cdc8b690a9e51709658b05e78ba41ba97f9cbc66fb25a7be13efe",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-061.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-061.cpp",
+      "sha256_at_import": "38bf3efbb7db67c06cfcb35c74b8d1b2119a52089dbef2d8aeb653f2d79efcb1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-062.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-062.cpp",
+      "sha256_at_import": "2e9d05d759f86a12327c86952a19458cafae4fd5fb2b0f0fdf8cb92169d30fb4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-063.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-063.cpp",
+      "sha256_at_import": "5e6c0e7c9f7ceac4e3e85c7dcbbaecdc7a80b5cfe2228d9b586e291a9413bda0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/unit/test_t-064.cpp",
+      "source": "gridding-software",
+      "source_path": "tests/unit/test_t-064.cpp",
+      "sha256_at_import": "7153f52cde28c9538dc85f30ef2ef2b4e934f373091f5201a6798d0581856461",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
       "path": "tests/imported/variowin/CMakeLists.txt",
       "source": "variowin",
       "source_path": "VarioWinReborn/tests/CMakeLists.txt",
