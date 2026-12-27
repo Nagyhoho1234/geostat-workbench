@@ -41,6 +41,7 @@ inline constexpr std::string_view kTooManyStructures    = "gw.convert.too_many_s
 inline constexpr std::string_view kNot2D                = "gw.convert.not_2d";
 inline constexpr std::string_view kSillNotNormalized    = "gw.convert.sill_not_normalized";
 inline constexpr std::string_view kInvalidModel         = "gw.convert.invalid_model";
+inline constexpr std::string_view kLmcNotPsd            = "gw.convert.lmc_not_psd";  // CoregionalizationModel
 
 struct ToGslibOptions {
     bool fold_error_nugget_into_c0 = false;   // approximation: estimate at data changes
@@ -66,18 +67,28 @@ struct GslibModel {
 [[nodiscard]] Result<Converted<VariogramModel>> from_gslib(const GslibModel&, bool is_2d = false);
 [[nodiscard]] Result<Converted<GslibModel>> to_gslib(const VariogramModel&, const ToGslibOptions& = {});
 
-// ---- VarioWin --------------------------------------------------------------------
-[[nodiscard]] Result<Converted<VariogramModel>> from_variowin(const vw::VariogramModel&);
-[[nodiscard]] Result<Converted<vw::VariogramModel>> to_variowin(const VariogramModel&,
-                                                                bool fold_error_nugget = false);
+// ---- VarioWin and Gridding Studio ---------------------------------------------------
+// These converters touch the copied libraries' types, which gw_model must not
+// link (gw_model depends only on gs_core + nlohmann_json). They are DECLARED
+// here, so every conversion rule lives in one contract header, and DEFINED in
+// gw_engines (libs/gw_engines/src/convention/, owned by WS5), which links
+// vw_core and gs_gridding. The "to" direction writes through an out-parameter
+// so this header compiles with forward declarations only; on error 'out' is
+// left unchanged.
 
-// ---- Gridding Studio (2D) ----------------------------------------------------------
-// GS → unified: exact; vertical_defined = false.
+// VarioWin → unified (§3.4.2): nugget → nugget_micro, az = 90° − angleDeg.
+[[nodiscard]] Result<Converted<VariogramModel>> from_variowin(const vw::VariogramModel&);
+// unified → VarioWin. Refused for types outside {Sph, Exp, Gau, Pow, Linear→Pow}
+// and for nugget_error > 0 unless fold_error_nugget (recorded as an approximation).
+[[nodiscard]] Result<std::vector<ConversionNote>> to_variowin(const VariogramModel&, vw::VariogramModel& out,
+                                                              bool fold_error_nugget = false);
+
+// Gridding Studio 2D → unified (§3.4.3): exact; vertical_defined = false.
 [[nodiscard]] Result<Converted<VariogramModel>> from_gs2d(const gs::gridding::VariogramModel&);
-// unified → GS: horizontal section of each structure's anisotropy ellipsoid
-// (exact for every separation with dz = 0, including dipping/plunging models).
-// Refused for HoleEffectCos (no GS equivalent).
-[[nodiscard]] Result<Converted<gs::gridding::VariogramModel>> to_gs2d(const VariogramModel&);
+// unified → Gridding Studio 2D: horizontal section of each structure's anisotropy
+// ellipsoid (exact for every separation with dz = 0, including dipping/plunging
+// models). Refused for HoleEffectCos (no GS equivalent).
+[[nodiscard]] Result<std::vector<ConversionNote>> to_gs2d(const VariogramModel&, gs::gridding::VariogramModel& out);
 
 // ---- Indicator / coregionalization sets: the rules above, per member -------------------
 [[nodiscard]] Result<Converted<std::vector<GslibModel>>> to_gslib(const IndicatorModelSet&,

@@ -84,10 +84,18 @@ struct Dependency {
 };
 
 // ---- Workbench error codes (carried in Error::detail) ------------------------------
+// Error::detail = "<gw_code>" or "<gw_code>: <extra text>". The code is dotted,
+// lower-case, stable across versions, and is what tests and callers compare.
+//
 // Returns the dotted code at the start of Error::detail ("gw.convert.too_many_structures")
 // or an empty view when the error carries none.
 [[nodiscard]] std::string_view detail_code(const Error&) noexcept;
 [[nodiscard]] Error make_gw_error(ErrorCode code, std::string_view gw_code, std::string message);
+
+// Returned by stub implementations and by services asked for an unsupported option.
+inline constexpr std::string_view kNotImplemented = "gw.not_implemented";
+// make_gw_error(ErrorCode::InvalidArgument, kNotImplemented, "<what> is not implemented").
+[[nodiscard]] Error not_implemented(std::string_view what);
 
 }  // namespace gw
 

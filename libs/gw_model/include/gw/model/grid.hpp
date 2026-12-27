@@ -7,6 +7,9 @@
 //  x varies fastest, then y, then z (then realization). A 2D grid has nz = 1.
 //  Conversions to Gridding Studio's 2D GridGeometry are exact: node (i, j) of
 //  gs::core::GridGeometry = cell centre (i, j) here.
+//
+//  Provenance (what a grid was computed from) is stored by the Project per
+//  object (Project::dependencies_of), not inside the value types.
 // =============================================================================
 
 #include "gw/model/ids.hpp"
@@ -46,7 +49,6 @@ struct Grid {
     GridDef def;
     std::vector<std::string> band_names;          // e.g. {"estimate", "variance"}
     std::vector<std::vector<double>> bands;       // each def.cell_count() long; NaN = no data
-    std::vector<Dependency> inputs;               // model, dataset, … it was computed from
 
     [[nodiscard]] Result<void> validate() const;  // band count/sizes consistent
     [[nodiscard]] const std::vector<double>* band(std::string_view name) const noexcept;
@@ -71,8 +73,6 @@ public:
     [[nodiscard]] Result<void> write(std::int64_t ireal, std::span<const float> values);
     // Per-node ensemble statistics (cached after first computation).
     [[nodiscard]] Result<Grid> summary(JobContext&) const;   // bands: mean, variance
-
-    std::vector<Dependency> inputs;
 
 private:
     GridDef def_;

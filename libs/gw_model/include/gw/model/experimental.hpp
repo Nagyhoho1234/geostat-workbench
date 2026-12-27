@@ -69,7 +69,6 @@ struct ExperimentalVariogram {
     std::vector<DirectionalCurve> curves;
     double lag_spacing = 0.0, lag_tol = 0.0;
     int nlags = 0;
-    std::vector<Dependency> inputs;   // dataset (+ weight set, transform) revisions
 };
 
 // Variogram map / volume (GSLIB varmap; native 2D/3D lag-grid map).
@@ -79,7 +78,6 @@ struct VariogramMap {
     std::string head, tail;
     std::vector<double> values;       // lag_grid.cell_count(); NaN = no pairs
     std::vector<std::int64_t> pairs;
-    std::vector<Dependency> inputs;
 };
 
 }  // namespace gw
