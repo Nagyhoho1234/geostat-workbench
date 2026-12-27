@@ -2934,8 +2934,9 @@
       "source": "gridding-software",
       "source_path": "tests/unit/test_t-035.cpp",
       "sha256_at_import": "48cbc829caa2c134dfc7fd237b2b2c672c384bcb97b4af0a00846939afde5a26",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (WS7a, MSVC): corrected two-pass mean in the brute-force reference (ref_stats); with long double == double the reference variance of constant head/tail sets was ~1e-30 instead of 0"
     },
     {
       "path": "tests/imported/gridding/unit/test_t-036.cpp",

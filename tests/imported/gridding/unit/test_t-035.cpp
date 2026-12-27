@@ -137,6 +137,20 @@ RefStats ref_stats(const RefCell& c) {
     }
     mh /= static_cast<long double>(n);
     mt /= static_cast<long double>(n);
+    // GW-ADAPT: corrected two-pass mean. Where long double is double (MSVC),
+    // sum/n can miss the exact value of a constant head/tail set by one ulp;
+    // the reference variance then becomes ~1e-30 instead of 0 and the
+    // standardized/correlation references explode (the library correctly
+    // reports 0). One correction pass makes constant sets exact again.
+    {
+        long double ch = 0.0L, ct = 0.0L;
+        for (std::size_t i = 0; i < n; ++i) {
+            ch += static_cast<long double>(c.head[i]) - mh;
+            ct += static_cast<long double>(c.tail[i]) - mt;
+        }
+        mh += ch / static_cast<long double>(n);
+        mt += ct / static_cast<long double>(n);
+    }
     long double vh = 0.0L, vt = 0.0L, g = 0.0L, cov = 0.0L;
     for (std::size_t i = 0; i < n; ++i) {
         const long double h = static_cast<long double>(c.head[i]);

@@ -182,3 +182,27 @@ if(MSVC AND TARGET gs_expr_tests AND CMAKE_BUILD_TYPE STREQUAL "Debug")
         "endforeach()\n")
     set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_gw_dbg_file}")
 endif()
+
+# GDAL resolves proj.db through its own PROJ context, which looks at PROJ_DATA
+# (gs_crs's proj_env only configures gs_crs's own context). Point the imported
+# tests at the PROJ data of the toolchain found at configure time.
+set(_gw_proj_data "")
+if(TARGET PROJ::proj)
+    get_target_property(_gw_proj_incs PROJ::proj INTERFACE_INCLUDE_DIRECTORIES)
+    foreach(_inc IN LISTS _gw_proj_incs)
+        if(NOT _inc MATCHES "\\$<" AND EXISTS "${_inc}/../share/proj/proj.db")
+            get_filename_component(_gw_proj_data "${_inc}/../share/proj" ABSOLUTE)
+            break()
+        endif()
+    endforeach()
+endif()
+if(_gw_proj_data)
+    set(_gw_env_file "${CMAKE_CURRENT_BINARY_DIR}/gw_proj_data_env.cmake")
+    file(WRITE "${_gw_env_file}"
+        "foreach(_s IN ITEMS gs_crs_tests gs_io_tests gs_gridding_tests gs_geom_tests)\n"
+        "  foreach(_t IN LISTS \${_s}_TESTS)\n"
+        "    set_tests_properties(\"\${_t}\" PROPERTIES ENVIRONMENT_MODIFICATION \"PROJ_DATA=set:${_gw_proj_data}\")\n"
+        "  endforeach()\n"
+        "endforeach()\n")
+    set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_gw_env_file}")
+endif()
