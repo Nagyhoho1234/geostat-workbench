@@ -16,6 +16,11 @@
       "url": "https://github.com/Nagyhoho1234/gridding-software",
       "commit": "4570c17202b6f6c5dee42a1f8127312b514a3585",
       "license": "LessStrict-Proprietary"
+    },
+    "gslib-reborn": {
+      "url": "https://github.com/Nagyhoho1234/gslib-reborn",
+      "commit": "7a2f144aeffe991403786b08754fe0e67e0770c1",
+      "license": "GSLIB-Stanford-1996"
     }
   },
   "files": [
@@ -3464,6 +3469,1630 @@
       "source": "wingslib",
       "source_path": "tests/test_variogramchartview.cpp",
       "sha256_at_import": "c5eb002917319ba7824d64e1bc998f7f5773bed07e23f26beda980e438f26d61",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/addcoord/addcoord.f",
+      "source": "gslib-reborn",
+      "source_path": "addcoord/addcoord.f",
+      "sha256_at_import": "54608e82239f550352f75c15a30fa5d6a3553733cd05041705a60e3e6b634f6f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/addcoord/addcoord2.f",
+      "source": "gslib-reborn",
+      "source_path": "addcoord/addcoord2.f",
+      "sha256_at_import": "d27ba16bd9656d1a2ca66a71b0547e175d967ea5e0f6ab22bf177c3981cae6c4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/anneal/anneal.f",
+      "source": "gslib-reborn",
+      "source_path": "anneal/anneal.f",
+      "sha256_at_import": "e82a4d26b919d5dc50579de0dff8d3f58bd7e00a03ac669883501605946bdef8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/anneal/anneal.inc",
+      "source": "gslib-reborn",
+      "source_path": "anneal/anneal.inc",
+      "sha256_at_import": "1a0fc44cb92c0fc57040acf000cbee0539da46f1416ee9f99707bc4006fe5ca7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/anneal/anneal_mod.f90",
+      "source": "gslib-reborn",
+      "source_path": "anneal/anneal_mod.f90",
+      "sha256_at_import": "98b95fe1958abf2eeca732faae7ac9466131d10292c5a8296d05ebbf0511e0d4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/backtr/backtr.f",
+      "source": "gslib-reborn",
+      "source_path": "backtr/backtr.f",
+      "sha256_at_import": "dfc263bf0c12e94cbc580359b6a5391c0aa4d8357c12da1323d8835e7c34018b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/backtr/backtr2.f",
+      "source": "gslib-reborn",
+      "source_path": "backtr/backtr2.f",
+      "sha256_at_import": "9fe7eadf13c35cb5b28b297c7f62abd6f76147ee0a34aa7925fa9f499d965d6a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/bicalib/bicalib.f",
+      "source": "gslib-reborn",
+      "source_path": "bicalib/bicalib.f",
+      "sha256_at_import": "8d8c1f610a834ffe8bec04569bfa1fdf1cbd5092c7efb2dfda5a029ee00b4df7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/bigaus/bigaus.f",
+      "source": "gslib-reborn",
+      "source_path": "bigaus/bigaus.f",
+      "sha256_at_import": "a675b11da4cdfd271e346f1230487e088a494983abe58d836ab22082c95e123e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/bivplt/bivplt.f",
+      "source": "gslib-reborn",
+      "source_path": "bivplt/bivplt.f",
+      "sha256_at_import": "c0455596eef456d4df4a5b29a303fa1f8bae2904578dd26349a7e8934f2ba36a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/bivplt/bivplt.par",
+      "source": "gslib-reborn",
+      "source_path": "bivplt/bivplt.par",
+      "sha256_at_import": "86b3434f5d37b1e0716435388ae39d266eb8037c3353bfaa8cbf0665e5933dd8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/bivplt/histsmth.per",
+      "source": "gslib-reborn",
+      "source_path": "bivplt/histsmth.per",
+      "sha256_at_import": "6f672a2d5df0e457ec68955c7f15df5224cb6fcde22995ad362885f1d3860a54",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/bivplt/histsmth.por",
+      "source": "gslib-reborn",
+      "source_path": "bivplt/histsmth.por",
+      "sha256_at_import": "52a4a16be787f39f9859e8052d4e30326a9e8581d30c3e27694cb4f76468c98b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/bivplt/txperm.dat",
+      "source": "gslib-reborn",
+      "source_path": "bivplt/txperm.dat",
+      "sha256_at_import": "b866a50375dc077f018464dbaf6846103e3c73fba91fd10908622c4f2d6659d2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/cokb3d/newcokb3d.f",
+      "source": "gslib-reborn",
+      "source_path": "cokb3d/newcokb3d.f",
+      "sha256_at_import": "7093f3156605ff3b27930c2007c0614a49211c41cb01b5356d4ef34fa2811daf",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/cokb3d/newcokb3d.inc",
+      "source": "gslib-reborn",
+      "source_path": "cokb3d/newcokb3d.inc",
+      "sha256_at_import": "1d00585d850037a2fe3e7edaad5543a3b708c8db2edfb11cf0fe274d28b33ab8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/97data.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/97data.dat",
+      "sha256_at_import": "b49f12b93ff7f07422e957c6fcf7777c52d263f16d0a315caa5a0a16e4f9b3c6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/cluster.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/cluster.dat",
+      "sha256_at_import": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/data.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/data.dat",
+      "sha256_at_import": "ef7b62de4048268468bb29be5a6a8531ac6a011ab01017781c5ed4eb08068053",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/ipcdat.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/ipcdat.dat",
+      "sha256_at_import": "9ccbde5de95ad7a0a8e123c8c40f5d07193263c7a702bd1648fe716889ca1c48",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/parta.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/parta.dat",
+      "sha256_at_import": "1f8bcd8a33b8d661c2c74a87984da17463e1418147b6682437f1396a8a41a8d3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/partb.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/partb.dat",
+      "sha256_at_import": "f71c66109e5ef7e7a9dbd916846fb4cc07de4c528e3a0339ce68b9d4c27d3be9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/partc.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/partc.dat",
+      "sha256_at_import": "7cc2de994af189f54f3091b63dfdcc39283ec0f63b3affb14a48f93523413440",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/true.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/true.dat",
+      "sha256_at_import": "1982731756ade01976da7f2bfc8b29bc1a5796d6b3241bab286ae786550507e2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/data/ydata.dat",
+      "source": "gslib-reborn",
+      "source_path": "data/ydata.dat",
+      "sha256_at_import": "a1931fa590cbdc011037a318b8f7645400fe184a203e65e2e80ed6b6548c47ea",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/declus/declus.f",
+      "source": "gslib-reborn",
+      "source_path": "declus/declus.f",
+      "sha256_at_import": "7e8aa8711f4cdc1579b6038e26f9f75d71256ea9067723525d45fb33c84dee7e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/draw/draw.f",
+      "source": "gslib-reborn",
+      "source_path": "draw/draw.f",
+      "sha256_at_import": "ca8cbeaa7ec2d2ff43a769102f76605f34ff62d09a683d1777e3f3bb16888b20",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/dssim/dssim.f",
+      "source": "gslib-reborn",
+      "source_path": "dssim/dssim.f",
+      "sha256_at_import": "9be453780c439f92cf235b9ffa5e81e8275aef5db3e7f7e1595bbb2cb5f08230",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/dssim/dssim.inc",
+      "source": "gslib-reborn",
+      "source_path": "dssim/dssim.inc",
+      "sha256_at_import": "8e873f53345ecd3d59190236e685eb7353e5c6a13663af86c7638b506857b134",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/dual3d/dual.f",
+      "source": "gslib-reborn",
+      "source_path": "dual3d/dual.f",
+      "sha256_at_import": "03e861f5b0b015d6121dc198b0b3cb0a8d5e63d17dee6e4cf74237a56a9402ef",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/dual3d/dual.inc",
+      "source": "gslib-reborn",
+      "source_path": "dual3d/dual.inc",
+      "sha256_at_import": "247afe4ffe59a209fa6ef9dd8c02c34dae9bfe3d8d249d93ff360a1ede9afa35",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/ellipsim/ellipsim.f",
+      "source": "gslib-reborn",
+      "source_path": "ellipsim/ellipsim.f",
+      "sha256_at_import": "51b2a8a1cbc7c81d283ab9540ab5c90f928a94ff98e2975de3fbc6ef24152599",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/fluvsim/fluvsim.f",
+      "source": "gslib-reborn",
+      "source_path": "fluvsim/fluvsim.f",
+      "sha256_at_import": "d2608803abfd2b41bef3ed4f5c2e050e41d45d3ec50c9bf71186623e68ff210e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/fluvsim/fluvsim.inc",
+      "source": "gslib-reborn",
+      "source_path": "fluvsim/fluvsim.inc",
+      "sha256_at_import": "6e73f329b0407495c1763db94c4709aba2526ce1a142185bad456a41e008e9d0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gam/gam.f",
+      "source": "gslib-reborn",
+      "source_path": "gam/gam.f",
+      "sha256_at_import": "066e638c92a97bd70d5bab54c7349044e2191a39f7a44952858b1608c2795c40",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gam/gam.inc",
+      "source": "gslib-reborn",
+      "source_path": "gam/gam.inc",
+      "sha256_at_import": "e7de1d0a58d052472e9e264e497852f257bb8414c9d6a588116e215494f50e0c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gamv/gamv.f",
+      "source": "gslib-reborn",
+      "source_path": "gamv/gamv.f",
+      "sha256_at_import": "8a979ca0f9f6b6cab33e8fdc87a9c092a7d0aa68c63c2f72bf7a8f07b79eae0b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gamv/gamv.inc",
+      "source": "gslib-reborn",
+      "source_path": "gamv/gamv.inc",
+      "sha256_at_import": "63f45fbb58e5f2fc644d45361bd8263e6d5d0cc515819388d77279286409a72c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/acorni.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/acorni.f",
+      "sha256_at_import": "7b42b645c7429e8754563d4c36858df3f017ed4320f76db92b34a31910e47097",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/backtr.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/backtr.f",
+      "sha256_at_import": "567a0b72df83f3a76fda845b99e0d28f76fd657e895afb80db0428b2f4af79fa",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/beyond.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/beyond.f",
+      "sha256_at_import": "e9c87ef5413087a1665045c810c182663c9bcc2014cd3f4aca497f7c019c1156",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/blue.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/blue.f",
+      "sha256_at_import": "cca35229765fc19cbeb14c3881476c9d730d419f958625df0cb521587bab430d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/chknam.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/chknam.f",
+      "sha256_at_import": "d01435de0e76945964b21204ac7ed3b284485c78983753a3c2b365260107a302",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/chktitle.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/chktitle.f",
+      "sha256_at_import": "ff8648ff06c98481681882f95a441f2c98e88274d0c7cd4b430469ae4895d4bd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/cova3.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/cova3.f",
+      "sha256_at_import": "c2b730683c244303cdd4214000622c4653a65d25a8f067f15ca50d828dffffbe",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/dlocate.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/dlocate.f",
+      "sha256_at_import": "5e4a072006d7aea38f026fefc64029f11fd0a76617102de971d092a4c838181b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/dpowint.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/dpowint.f",
+      "sha256_at_import": "36047ab4f5b23125865b1153f33268a17391907df84f654708f9397ace236df3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/dsortem.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/dsortem.f",
+      "sha256_at_import": "b979d7739d0673fd4783aa46eb56256ef71fe338a84e001d65596b5f7ecaa339",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/gauinv.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/gauinv.f",
+      "sha256_at_import": "c76a56b15a376a0cb4b8f10a447cc18ba9c691b96a1f9d3059c24cd027f81290",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/gcum.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/gcum.f",
+      "sha256_at_import": "e1c62a8d3a4d8cad35da5416ba158087882cccef60dd95d1043433ca8d0ff287",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/getindx.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/getindx.f",
+      "sha256_at_import": "b5effab7dcf839ea643e2f316d96cb89d275c2faa3ab691b90a78550c6f76d2c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/getz.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/getz.f",
+      "sha256_at_import": "1cfd60f20e648213bffc689d3fd90e292f9611dcb78b721f0ca1a85b33f19d0a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/green.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/green.f",
+      "sha256_at_import": "59ec3b29d7ab628274cb9a6289acc8dc65757eb9e90012423303965f3c7aa8cc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/hexa.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/hexa.f",
+      "sha256_at_import": "97726920950409ee65bafd5503df0c1c9aca008a7e28fcde42351808f70758c4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/ksol.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/ksol.f",
+      "sha256_at_import": "f84683d3a5bba8949ef2eb82d74baa6ee46ae8bd5fd296ce9d7146ac928ea4ee",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/ktsol.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/ktsol.f",
+      "sha256_at_import": "65a852d28809a0cb9f09ebac44d0e3234d013d2774c64dc6567210e1bd69a27b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/locate.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/locate.f",
+      "sha256_at_import": "e4db6f5ef38dfc90ff7939896c7c0b2899853ae6cf452878dd2cd0463b29058a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/nscore.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/nscore.f",
+      "sha256_at_import": "9cd59536a6339ecabe76763866536e480546fafadaa5f84fc229ff402721a926",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/numtext.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/numtext.f",
+      "sha256_at_import": "a656e1a7df4967b850fd73afeb73b3776be2ad22747e1fe036cca0ac3d4f62f8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/ordrel.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/ordrel.f",
+      "sha256_at_import": "58368f310f724507fbb0b3ed25bc2549fd39102561bbf985446cc97e3b39ad2a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/picksupr.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/picksupr.f",
+      "sha256_at_import": "2c2930cd873429178c53b0dca2ad562b3157e22320a59697c3564cde2633a677",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/powint.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/powint.f",
+      "sha256_at_import": "8fd4bce4bc0111af796e46ea976a514c128071c8942a80102ecfec56392f3d41",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/psfill.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/psfill.f",
+      "sha256_at_import": "5b3cc83b2e5d58a19f456a78fcae0437724af92da5bf73128bcd41822e77638b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/psline.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/psline.f",
+      "sha256_at_import": "b96d55831072a576865c95f44ec9f55e223d071a0e9bf1899de4a75064ff4515",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/pstext.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/pstext.f",
+      "sha256_at_import": "d31faab2087af9ee55dc987d74365c4578e735926b5f5568ecc15faa48bb9211",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/rand.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/rand.f",
+      "sha256_at_import": "aa7ccca64caa8b3f6b364718d1ec681a608fb022393c5bf69517bb04dd387da2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/red.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/red.f",
+      "sha256_at_import": "84cdd0e8b98ebd741b819591a80ba9b7d667415216f0d6199cf11f4844aeb90f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/resc.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/resc.f",
+      "sha256_at_import": "8271d0a12df4972786cf589e675f696abac2e4f4e1e56cf27dfb1224fb78e0b7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/scal.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/scal.f",
+      "sha256_at_import": "a6a415a250a2b07e56f39e7280ae9e8c2d75d6d07bb79dc33946b571342b5f7b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/setrot.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/setrot.f",
+      "sha256_at_import": "306f91c012e78a953e56f934a1f7bc74f21467e245d56c32666a11d663317686",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/setsupr.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/setsupr.f",
+      "sha256_at_import": "87128fb229fe8aa229a1192a30e7052dd4a27c0f6892345502eaf8e0901e9dde",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/sortem.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/sortem.f",
+      "sha256_at_import": "5f83c1cb791ce0b32d7313eae986e5e5ca233cc801e7457b47ed6d6cbddadbe2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/sqdist.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/sqdist.f",
+      "sha256_at_import": "e91f26a6028b0885074ff34d0c345a75645604d8fc20b11137891dfcf76e984b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/srchsupr.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/srchsupr.f",
+      "sha256_at_import": "fbde0685ade9009e657d40de1e235dcc88fa00c6ea4b43c1e0849fe7cc108b88",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/srchsuprsisim.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/srchsuprsisim.f",
+      "sha256_at_import": "217326878364df7b9fc84a7bf0756716b978b62b46193328cea7caa7657550ac",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gslib/strlen.f",
+      "source": "gslib-reborn",
+      "source_path": "gslib/strlen.f",
+      "sha256_at_import": "fee35203b62e3865b9d70698e28a9395c19ea1d7094132165719007d03ab0f51",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/gtsim/gtsim.f",
+      "source": "gslib-reborn",
+      "source_path": "gtsim/gtsim.f",
+      "sha256_at_import": "216e3cd06acb0e0a6ab16d4b49b121a38ac7c68721028441a4e04d0da25227af",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/histplt/histplt.f",
+      "source": "gslib-reborn",
+      "source_path": "histplt/histplt.f",
+      "sha256_at_import": "50a3e494ed8fa47e11e0865207505f40d4897653ab4b649dfe3bdd9476dcdbda",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/histplt/histplt.par",
+      "source": "gslib-reborn",
+      "source_path": "histplt/histplt.par",
+      "sha256_at_import": "162a7ccda6b7962825a1cab13c48ac77a5d5b28b90440d1a0e4742890e3c790b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/histsmth/histsmth.f",
+      "source": "gslib-reborn",
+      "source_path": "histsmth/histsmth.f",
+      "sha256_at_import": "c024ce72eea374d4b99b02beb946f74709ed7b9918c3c8958bb4f0acea970167",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/histsmth/histsmth.inc",
+      "source": "gslib-reborn",
+      "source_path": "histsmth/histsmth.inc",
+      "sha256_at_import": "50606937815901dfd766339a1a296be5745ce8b3f135de7316a4b643c5dfa48d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/ik3d/ik3d.f",
+      "source": "gslib-reborn",
+      "source_path": "ik3d/ik3d.f",
+      "sha256_at_import": "e53e9c71f65a416f44f96eab82c40d3775eaa6a8dcf2c2b68191d3a758181d78",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/ik3d/ik3d.inc",
+      "source": "gslib-reborn",
+      "source_path": "ik3d/ik3d.inc",
+      "sha256_at_import": "cbba214574e873e8373a33727e46f53e04f37c4041643644671e76ead7ea2595",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/iksim/iksim.f",
+      "source": "gslib-reborn",
+      "source_path": "iksim/iksim.f",
+      "sha256_at_import": "0db834d785897ef07a4065a48f05c1c30ca3fc50ffe1b7964d8b7aeea3076628",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/iksim/iksim.inc",
+      "source": "gslib-reborn",
+      "source_path": "iksim/iksim.inc",
+      "sha256_at_import": "92cf58e8b423b9521cf90fa6036ac325579c14624751f327dd4246ad38ba570a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/iksim/iksim_mod.f90",
+      "source": "gslib-reborn",
+      "source_path": "iksim/iksim_mod.f90",
+      "sha256_at_import": "67fbd5de5fd5ecc6e2738c374acfd294753252add3d7cf503d04c7ece5370643",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/iksim/pfsimfft.f",
+      "source": "gslib-reborn",
+      "source_path": "iksim/pfsimfft.f",
+      "sha256_at_import": "894677c3ed2dbc60f0b14f208b5142a4205dac5e254d8f82c2cf0a0879e67972",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/iksim/postik.f",
+      "source": "gslib-reborn",
+      "source_path": "iksim/postik.f",
+      "sha256_at_import": "fe7c8e5282b4065f733a961a8e7b982b2e91a798a7a4bfb2a4146a101c3ee237",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/iksim/trans.f",
+      "source": "gslib-reborn",
+      "source_path": "iksim/trans.f",
+      "sha256_at_import": "55af7c1924cf9d33eec0ff4bdf3e68cd9d5c431b92d4e4a301945d1953cabe41",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/kb2d/kb2d.f",
+      "source": "gslib-reborn",
+      "source_path": "kb2d/kb2d.f",
+      "sha256_at_import": "8084b6b7bebccc5a0c4907b397f3b09d17793d9880bd8c0c33073196ebd3e11f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/kb2d/kb2d.inc",
+      "source": "gslib-reborn",
+      "source_path": "kb2d/kb2d.inc",
+      "sha256_at_import": "cce97b2f74e58569671330b64d75fab6cd1e63f3b8f296d5f57648ad0259412e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/kt3d/kt3d.f",
+      "source": "gslib-reborn",
+      "source_path": "kt3d/kt3d.f",
+      "sha256_at_import": "ba7b754f63667cb00f0d0f1aaefa1cb3764129c0acd3df9116d5ff176f3e19f9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/kt3d/kt3d.inc",
+      "source": "gslib-reborn",
+      "source_path": "kt3d/kt3d.inc",
+      "sha256_at_import": "247afe4ffe59a209fa6ef9dd8c02c34dae9bfe3d8d249d93ff360a1ede9afa35",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/locmap/locmap.f",
+      "source": "gslib-reborn",
+      "source_path": "locmap/locmap.f",
+      "sha256_at_import": "e09b6d44069994e25e694dd6cb731644cc40f9fb68654446d0aeb34a3571f7a2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/locmap/locmap.par",
+      "source": "gslib-reborn",
+      "source_path": "locmap/locmap.par",
+      "sha256_at_import": "9228fbe6190056ac86b5384f10573334d28217de87134350a65d2c6770dc9bc1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/lusim/lusim.f",
+      "source": "gslib-reborn",
+      "source_path": "lusim/lusim.f",
+      "sha256_at_import": "1a8008d22475fcacf6af82ce2d980a9b4f910be93afdaa8e87b0e6f4ba22f1a5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/lusim/lusim.inc",
+      "source": "gslib-reborn",
+      "source_path": "lusim/lusim.inc",
+      "sha256_at_import": "7185520ced02491a8d5b050339e128e7ec971675ba0952a88bbfd15e5e0b249c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/newcokb3d/newcokb3d.f",
+      "source": "gslib-reborn",
+      "source_path": "newcokb3d/newcokb3d.f",
+      "sha256_at_import": "1d6f6551845cccfd97dd586dc7f53ca2810f0e92901c4ab1f77d707435bffe1a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/newcokb3d/newcokb3d.inc",
+      "source": "gslib-reborn",
+      "source_path": "newcokb3d/newcokb3d.inc",
+      "sha256_at_import": "1d00585d850037a2fe3e7edaad5543a3b708c8db2edfb11cf0fe274d28b33ab8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/newvarmap/newvarmap.f",
+      "source": "gslib-reborn",
+      "source_path": "newvarmap/newvarmap.f",
+      "sha256_at_import": "4d5533e5019975c6350277ca9a9afc9b488519affe1a47bc7c553ad141b211cb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/newvarmap/newvarmap.inc",
+      "source": "gslib-reborn",
+      "source_path": "newvarmap/newvarmap.inc",
+      "sha256_at_import": "991874181575f82b89027b7c1afd640e8505aa65a62e4c5c49b88ceaa8455aa3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/nscore/nscore.f",
+      "source": "gslib-reborn",
+      "source_path": "nscore/nscore.f",
+      "sha256_at_import": "44b51551f90c50552864bd9c4de26f0a59a6e42bf9eb9b35eb70992fad7c4700",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/pfsim/pfsim.f",
+      "source": "gslib-reborn",
+      "source_path": "pfsim/pfsim.f",
+      "sha256_at_import": "62b3b57bd302282419eca04b64dbe8e30a4daaddc84a114ec945bfe93ac6f90b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/pixelplt/pixelplt.f",
+      "source": "gslib-reborn",
+      "source_path": "pixelplt/pixelplt.f",
+      "sha256_at_import": "a93519b0d9de83a8ded01f7502a3ec472478e6c7a4a8e9038cae992082243d62",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/pixelplt/pixelplt.par",
+      "source": "gslib-reborn",
+      "source_path": "pixelplt/pixelplt.par",
+      "sha256_at_import": "678c04ea812544e47f6eee1b36beaf679d2a9940fbe787428456afb61456bac5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/postik/postik.f",
+      "source": "gslib-reborn",
+      "source_path": "postik/postik.f",
+      "sha256_at_import": "25dc67178aae082035ad03210b7bc47ed7599890e1cb20bdc85cfadd0012ac2d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/postsim/postsim.f",
+      "source": "gslib-reborn",
+      "source_path": "postsim/postsim.f",
+      "sha256_at_import": "ea06165d856b7988e7055e387282cd1919746ec12bf3c401a8198e5dca3f0304",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/postsim/postsim2.f",
+      "source": "gslib-reborn",
+      "source_path": "postsim/postsim2.f",
+      "sha256_at_import": "3cc538fa2b1cb91d7bd12cae82632a38ed8226e5589ca5bc7f2131e412b5cbb8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/probplt/probplt.f",
+      "source": "gslib-reborn",
+      "source_path": "probplt/probplt.f",
+      "sha256_at_import": "95cadffd3e16de69b20c59436eeaa95f4f51eb0f4488063146183d916015c512",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/probplt/probplt.par",
+      "source": "gslib-reborn",
+      "source_path": "probplt/probplt.par",
+      "sha256_at_import": "a05948815b16e363a4e1065e6a1b4c5478a2f5e4d4addc32c644d988de2e2d6c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/qpplt/qpplt.f",
+      "source": "gslib-reborn",
+      "source_path": "qpplt/qpplt.f",
+      "sha256_at_import": "930cee4cb8ccb752adba5363341220f37f2767176136afa319b550fd6fcd5d5f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/qpplt/qpplt.par",
+      "source": "gslib-reborn",
+      "source_path": "qpplt/qpplt.par",
+      "sha256_at_import": "55e572d75d75a21c272237a684bb731408755f35a3b46bc025ee40ae4fc2a6f5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/rotcoord/rotcoord.f",
+      "source": "gslib-reborn",
+      "source_path": "rotcoord/rotcoord.f",
+      "sha256_at_import": "06abf4710e3d487b6e1aa5bcc8d4138bdb4cd31bd4359695d56b8098df90427b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sasim/sasim.f",
+      "source": "gslib-reborn",
+      "source_path": "sasim/sasim.f",
+      "sha256_at_import": "a3d4eb643c4f5535a53e8a5029098bae023f71b89214440a0657a242f9460056",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sasim/sasim.inc",
+      "source": "gslib-reborn",
+      "source_path": "sasim/sasim.inc",
+      "sha256_at_import": "713d52d0c38d68e93838e3efcc09370ea1a9cfd29cda795a1c37dc2f3a8ca69c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/scatplt/scatplt.f",
+      "source": "gslib-reborn",
+      "source_path": "scatplt/scatplt.f",
+      "sha256_at_import": "558d0153ddf30946729e0fc82350464aaec4cbd336f622ad00c23686122b6c80",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/scatplt/scatplt.par",
+      "source": "gslib-reborn",
+      "source_path": "scatplt/scatplt.par",
+      "sha256_at_import": "ed3ee60b5c6619def2829acd30f8655d98e71ad0341db7e5ac925ea46bbeb176",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/scatsmth/scatsmth.f",
+      "source": "gslib-reborn",
+      "source_path": "scatsmth/scatsmth.f",
+      "sha256_at_import": "fbce83c8bae1f29110ba60876dce2593e6bbfa19a28297bb97d65d370ea7335a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/scatsmth/scatsmth.inc",
+      "source": "gslib-reborn",
+      "source_path": "scatsmth/scatsmth.inc",
+      "sha256_at_import": "0aba657eb17f4d73e84689521e25ce813756233ca4e08614b6cd542c1ebe7014",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sgsim/sgsim.f",
+      "source": "gslib-reborn",
+      "source_path": "sgsim/sgsim.f",
+      "sha256_at_import": "a39f21cb14743a52bea8c74e36455c20477efa62da3cae8b36c0a21e1be121f7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sgsim/sgsim.inc",
+      "source": "gslib-reborn",
+      "source_path": "sgsim/sgsim.inc",
+      "sha256_at_import": "0df57a6d12fa41452d7b0a424bfb37b8f149904673c2d29b7fe54c3f9cff8fe4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sgsim/sgsim2.f",
+      "source": "gslib-reborn",
+      "source_path": "sgsim/sgsim2.f",
+      "sha256_at_import": "5a9fefb93433d658935acf443206a5b146afaf78e9ca98687471081ee5a142c8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sgsim/sgsim2.inc",
+      "source": "gslib-reborn",
+      "source_path": "sgsim/sgsim2.inc",
+      "sha256_at_import": "7cd08194678922cee95fea878621e4d5c48630a91b84ce5ae502e9e9ad835f7e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sgsim_fc/sgsim_fc.f",
+      "source": "gslib-reborn",
+      "source_path": "sgsim_fc/sgsim_fc.f",
+      "sha256_at_import": "39543a10f3cb483b650a2cc67a96e347d67d352052212b27b4635c68bd12bda1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sgsim_fc/sgsim_fc.inc",
+      "source": "gslib-reborn",
+      "source_path": "sgsim_fc/sgsim_fc.inc",
+      "sha256_at_import": "6acbaa5d4ca99f8d79308d2b35828f1c37e15f3074f12b1588f9700e57693557",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sisim/sisim.f",
+      "source": "gslib-reborn",
+      "source_path": "sisim/sisim.f",
+      "sha256_at_import": "1c8a0f5855f5ba163c7b6a26e15c65525f8ce960ebea709412ff640dc8d9a835",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sisim/sisim.inc",
+      "source": "gslib-reborn",
+      "source_path": "sisim/sisim.inc",
+      "sha256_at_import": "5a03ffa9772fd37f5da961114f628b8fe0e5d248e739635c8b90abaab5dd088b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sisim_gs/sisim_gs.f",
+      "source": "gslib-reborn",
+      "source_path": "sisim_gs/sisim_gs.f",
+      "sha256_at_import": "340e7ef5a7d81f4197aa51534ccaecef9bfc921cf7e77ee842c91846a1c72739",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sisim_gs/sisim_gs.inc",
+      "source": "gslib-reborn",
+      "source_path": "sisim_gs/sisim_gs.inc",
+      "sha256_at_import": "49ea915dc2e857809aa731bd6d5d6def3f62f873edac4d72477b59f6d8062458",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sisim_lm/sisim_lm.f",
+      "source": "gslib-reborn",
+      "source_path": "sisim_lm/sisim_lm.f",
+      "sha256_at_import": "ef47effc0da37cf4e5444e15bf7b29c411c9b3ca8bd0944dea1e3277c01f7af6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/sisim_lm/sisim_lm.inc",
+      "source": "gslib-reborn",
+      "source_path": "sisim_lm/sisim_lm.inc",
+      "sha256_at_import": "63b33da0d8efa5f3342e5f311debf09a0a608d2ac5dd95320a826d59dba4c2c5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/addcoord.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/addcoord.par",
+      "sha256_at_import": "734bd04972076bc055bbd7c270ef810ae5f2cae852da25407673b4e0d6c7b5d5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/anneal.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/anneal.par",
+      "sha256_at_import": "ef0bebdd8ec40788ce4c50f3cea8f89662242976c21b16d27eb87ef44b907605",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/backtr.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/backtr.par",
+      "sha256_at_import": "430f0f76fa8dc76dc12dad43f192b4b984ef5e6c4dd817540e4fd265d992cdfb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/bicalib.cal",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/bicalib.cal",
+      "sha256_at_import": "cf97df4e0edf52665d14a4f4ac1da83cda93fdd1e9f2ad6e8d0b080600f87773",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/bicalib.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/bicalib.par",
+      "sha256_at_import": "5ae0a6bbf69f2d911df8986fb7b2ea66951521d1fc56500b89a933ab28233f94",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/bigaus.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/bigaus.par",
+      "sha256_at_import": "f69c576c16cbc37dd41e6c95395c689f5a1d2616705ad0dd973eebfa5d8c5269",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/binary_grid.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/binary_grid.dat",
+      "sha256_at_import": "c273caa19cb8bd7aefc4d86dbbbfc7f6ca6d6853fa39a1aebe15c6c5226c4196",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/bivariate.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/bivariate.dat",
+      "sha256_at_import": "bb26895bf1cb929f57bcdcddc8047bbe87b1e0515801f62a5808caa1e406c7ad",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/checkord.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/checkord.dat",
+      "sha256_at_import": "220cb6f03ea3d32cdb1cf0eecf843292adc4df0a2452270cf738659478443a7e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/cokb3d.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/cokb3d.par",
+      "sha256_at_import": "e3df103d9da2844a34c54f22133437ea5d95978b01aa190ef1a57cf5caba4744",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/cokb3d_nocoloc.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/cokb3d_nocoloc.par",
+      "sha256_at_import": "ba1f83933abaa34f7a9872df717d54bd27a03c58300eeeec53c0f55fb21a2724",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/cokb3d_old.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/cokb3d_old.par",
+      "sha256_at_import": "d86149615a15314c93de2d3b395ab8b6c938592eb75697543ae216bf9017789c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/data.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/data.dat",
+      "sha256_at_import": "8a137803bbf773685ba657aa1cc2a98dd43a365981345b7b2b134973ab5f6bca",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/declus.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/declus.par",
+      "sha256_at_import": "da4fa9bb88a8d079bb0b7ffbdacbdd4bddb65bab35255bed198155e020ec0b3c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/draw.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/draw.par",
+      "sha256_at_import": "bd00f4c3ccf444ef43f8e3949cc6fb08d65af42ddc816f8592052b4d8f5c5520",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/dssim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/dssim.par",
+      "sha256_at_import": "6d21f376eb3d5b56bbef6c044b061c4f6085bb68a67065c9d8a704e191737134",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/dual3d.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/dual3d.par",
+      "sha256_at_import": "d2cd8c91d03f96be9560f48b9996eb334b3ba81dce424a7eaafa95d8e2ca3e80",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/ellipsim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/ellipsim.par",
+      "sha256_at_import": "7aa1b4e6d327835597d9be7d377f55aa1e9ad1d78e88cce0f8389e2d8212dc79",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/fluvsim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/fluvsim.par",
+      "sha256_at_import": "0d0b472d9c1f7e1413efff580b12629411699c191554eb27c90f01e42ef36f8a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/gam.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/gam.par",
+      "sha256_at_import": "8a010ae8b790dbad051017c2b05a8be123875ca48292d6f929ec4528f4bc5155",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/gamv.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/gamv.par",
+      "sha256_at_import": "1bb64da7f498518c9813a80b82c4ef4964c0a1d23e2faa46a26418f37a37108d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/gaussian.out",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/gaussian.out",
+      "sha256_at_import": "05b37963ac189fad58a542924a3dc5b991f6dd09b751a031c1babe63d9e38afd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/grid.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/grid.dat",
+      "sha256_at_import": "493e432b25962dfb9616f63c20c6d1c41f92b88110fd52dac5f3cb9b76cfadb0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/gtsim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/gtsim.par",
+      "sha256_at_import": "1ef8eb041a758c9036e5c9ed698fee60391296a8476fd202fcd713c7313240aa",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/histsmth.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/histsmth.par",
+      "sha256_at_import": "bd2efc0936975c7ef1751b7b63f0b8f92c6e141994af9b8d50005e945c6f74e0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/ik3d.out",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/ik3d.out",
+      "sha256_at_import": "12d0ed341efe83372bb0a3c529b29955077868880cdd900836a3998986782bfe",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/ik3d.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/ik3d.par",
+      "sha256_at_import": "a8bfabd300145a4eaec9f139e3b5245397229c62ef6f00dd3f9f0e53ef96edc9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/ik3d_old.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/ik3d_old.par",
+      "sha256_at_import": "3fbc024c6c22a607a2c3244060f6bcab55d906481b9fa9e3128ec89e910d09df",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/iksim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/iksim.par",
+      "sha256_at_import": "bb1dd75a8924632c16bf49957381dfd5f29b37d2dc718e31c2fe010d6e770da6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/indicator.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/indicator.dat",
+      "sha256_at_import": "33137e6df48f3453707f66891fd64915079d48e70242883c46fbcfd9855ba82f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/kb2d.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/kb2d.par",
+      "sha256_at_import": "9202aa55d4a8951d931935885f6d198995b4e72783d26d6d26cdb3bfb5b258a1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/kt3d.out",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/kt3d.out",
+      "sha256_at_import": "022987d2a3664b4b0f80ae3e03628a33803ea27b988b6754e81fc7ad70f82698",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/kt3d.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/kt3d.par",
+      "sha256_at_import": "40ac3d00ee9f6fe8691822fbd836c8073d25a9c811524c0ec8b98a5c7b601c60",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/kt3d_old.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/kt3d_old.par",
+      "sha256_at_import": "e6788f7342d98b02d566f9e73d921033058edfee93f040b34d6c691cc1bec87b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/lusim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/lusim.par",
+      "sha256_at_import": "f1cb1c53c728122140ac2e125e3ad4cdfd13709908d2029bbff7f87c687db656",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/lusim_dbg.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/lusim_dbg.par",
+      "sha256_at_import": "e6212c9a8c3f1fc3a3253bf07c934201a8764715c456ff30120dfa3d9a497f4e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/multivar.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/multivar.dat",
+      "sha256_at_import": "c45c1ef4732d9a061172b9e7c24f2c4d4a74d4291f4f5681abad9fd6343586f8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/newcokb3d.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/newcokb3d.par",
+      "sha256_at_import": "a6ffa8bb4f3e308e8fc512da33fb1acd397651c82f0cf676b768d395f3cde73b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/newvarmap.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/newvarmap.par",
+      "sha256_at_import": "3db756f9824a457130144b1c1f2baa56ae63ab00af8fb8d59a8f82ba35c5aa10",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/nscore.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/nscore.dat",
+      "sha256_at_import": "3723b6e9dc9017c2d94b36988b2a78154652da661308d97fe400561249af4879",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/nscore.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/nscore.par",
+      "sha256_at_import": "ac62fc27f502c3b332aa4e76bc5b1fafc9bd157c0b60e62fe3feed0a999dd84e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/nscore.trn",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/nscore.trn",
+      "sha256_at_import": "4edf37458bc72fb05ef60cb677283a1630a78e08e04e7b3564f05d547cc76ea8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/pfsim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/pfsim.par",
+      "sha256_at_import": "e9f999da20e92ab1f4d63538b315b38e4369386478d46bf64a7edbb6a4f40591",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/pfsim_input.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/pfsim_input.dat",
+      "sha256_at_import": "028318d1ee36b43de42c6db7ed2707646d4a9d0d4c06ddd3e822a038bf1a66d7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/postik.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/postik.par",
+      "sha256_at_import": "094bd332849c6a45f4cdb011b3c8cd8af07d257c7f0f0bbbe53c9c4c2618b759",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/postsim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/postsim.par",
+      "sha256_at_import": "b8e7461c81c00e768f8727c833939c55e80420f41144d4fdb70589bb37b82e63",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/priorallcut.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/priorallcut.dat",
+      "sha256_at_import": "a9f5cf268315e51b5ad2a49f40e15596983d3e6b9a4192a32fcd5971186c2638",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/rotcoord.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/rotcoord.par",
+      "sha256_at_import": "212d5ac8eb2abd6dac070d88b192ca4e3d6aa7387cf683f3f4706000ba6e4e42",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/sasim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/sasim.par",
+      "sha256_at_import": "2cd3b0a023fdb064d32be74fa0c3e44add921f466efa02b2f264a810b5fa48b1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/scatsmth.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/scatsmth.par",
+      "sha256_at_import": "cf3b83291e8e3f310cb89788bc8e55aad1ed35ae5627e77b47337005ceebc966",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/sgsim.out",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/sgsim.out",
+      "sha256_at_import": "3bbb58e0fd4ebbc9c5e51a2d39c4fb21c59badc53164fd870366ccda13a516b6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/sgsim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/sgsim.par",
+      "sha256_at_import": "862e876a87ddc61ddf27d05bfd97e9ac8045fed9e0d0c82f3cf3a5e635755e5a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/sgsim_fc.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/sgsim_fc.par",
+      "sha256_at_import": "03d9118f9bfb512934403d8e0320c58d334b9944f362635a7b0603a238668fd0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/sisim.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/sisim.par",
+      "sha256_at_import": "ccf0e6e87ad0bda5b2e85250c65f7e4e0a727ef1a86e63ff1e5df43faf3a2a32",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/sisim_gs.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/sisim_gs.par",
+      "sha256_at_import": "c281d30804960c1fb94c0980fc0064750fa32674aa720a1065da1c2c91b35af5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/sisim_lm.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/sisim_lm.par",
+      "sha256_at_import": "13bb5943116be33d6fbce203f45185795e3a31e68db2ad15e73f064d31d47890",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/small_grid.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/small_grid.dat",
+      "sha256_at_import": "4d3a7fc5c318887f2f94d4f11235aed326cc8b80b3ea7616a9b0e7df9b0bf1e0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/smooth_cdf.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/smooth_cdf.dat",
+      "sha256_at_import": "561d0794d27286e9023e0cd6a75f484ba83d3f85d7c218fae7cc4b190fdb62d7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/tiny.dat",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/tiny.dat",
+      "sha256_at_import": "faab63027d95166ef373f42fdb6eeee12cc9e78b81f2cbab13c2f67514dcc6e2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/tiny_declus.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/tiny_declus.par",
+      "sha256_at_import": "954dae76e2ef70fc02180a060c548ad96ae0c01acdb7d1c274e7bcb47aed88ad",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/trans.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/trans.par",
+      "sha256_at_import": "9b30b72a41e554db469402866910a0d7e80b946d39ed720228768230d13289b2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/varmap.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/varmap.par",
+      "sha256_at_import": "29bd7761fc188216660fbedf5f5f5d19b6ef573761b4cad314d31deefea2b1b5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/smoke_test/vmodel.par",
+      "source": "gslib-reborn",
+      "source_path": "smoke_test/vmodel.par",
+      "sha256_at_import": "e4cb7d1d8047b589c7422186f375542e12f4e7adc1c8c7bbb265f2666ab0d172",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/trans/trans.f",
+      "source": "gslib-reborn",
+      "source_path": "trans/trans.f",
+      "sha256_at_import": "77aa2f2749400175ace2e875461d331b29e1eb5e18bcac247788649b135b6ae9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/upstream/CHANGELOG.md",
+      "source": "gslib-reborn",
+      "source_path": "CHANGELOG.md",
+      "sha256_at_import": "d0495f360fd6bf1a93d564cb977a7f31136862ead1e40a20b9e21e666b7945ab",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/upstream/CITATION.cff",
+      "source": "gslib-reborn",
+      "source_path": "CITATION.cff",
+      "sha256_at_import": "bbeabdb8cf001f97115687b1c4a96e55da3fabfed6b1015f4d225621a9a7c02b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/upstream/README.md",
+      "source": "gslib-reborn",
+      "source_path": "README.md",
+      "sha256_at_import": "4fcd59ae7280cafbf893ef6d73879c8ac9da9293900eb147f440b0e3b0462ca7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/upstream/WORKFLOWS.md",
+      "source": "gslib-reborn",
+      "source_path": "WORKFLOWS.md",
+      "sha256_at_import": "976f55a0027b7af0bb5ab68ea8c775093e6840b93ada4b88ed2fda044e411b0f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/vargplt/vargplt.f",
+      "source": "gslib-reborn",
+      "source_path": "vargplt/vargplt.f",
+      "sha256_at_import": "0705356b4def46a97cb0e8b9abe6dd2d2220049ccde6cde70afccf8659714ce1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/varmap/varmap.f",
+      "source": "gslib-reborn",
+      "source_path": "varmap/varmap.f",
+      "sha256_at_import": "2a66259c100451ecf76b25e97309cce3505a4b3d18a82ea8a78e91813619742c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/varmap/varmap.inc",
+      "source": "gslib-reborn",
+      "source_path": "varmap/varmap.inc",
+      "sha256_at_import": "c930f9e0fec16f42eb2729aa59cfb77ad1bfafbd3e76c29af63be33c70fbe00c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/gslib/vmodel/vmodel.f",
+      "source": "gslib-reborn",
+      "source_path": "vmodel/vmodel.f",
+      "sha256_at_import": "7aba78ed8384ee988827a999cc0b5c3d73ae87ae8aeff684e6c752318621a85f",
       "status": "verbatim",
       "notices": []
     }
