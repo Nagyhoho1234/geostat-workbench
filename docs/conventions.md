@@ -1,0 +1,109 @@
+# Conventions
+
+Binding for all new Workbench code (`libs/gw_*`, apps, schemas). Source: `docs/plan.md` §3 and `docs/decisions.md`. Code-level contract: `gw/model/variogram.hpp`, `gw/model/convention/convert.hpp`, `gw/engines/services.hpp`.
+
+## 1. Coordinates and units
+
+- Coordinates are Cartesian, `x` east, `y` north, `z` up, in the units of the data. The Workbench never converts length units. CRS handling (`gs_crs`) is for 2D import/export only.
+- Points are always 3D-capable. A dataset without a `Z` column role is 2D.
+- Missing values are NaN in memory and in project files. GSLIB trimming limits (`tmin`, `tmax`) and UNEST values (−999, −99, …) become NaN on import. Gridding Studio's blank value `1.70141e38` becomes NaN at the adapter boundary.
+- GeoEAS exports for GSLIB subtract `Dataset::origin_shift` from coordinates (GSLIB reads float32 in places), and imports add it back.
+
+## 2. Angles
+
+All angles are in **degrees**.
+
+| Where | Convention |
+|---|---|
+| Unified model (`Anisotropy3`) | GSLIB `setrot.f`: `azimuth` = ang1, clockwise from north (+Y); `dip` = ang2, positive tilts the major axis **upward** (`setrot` uses β = −ang2); `plunge` = ang3, rotation about the tilted major axis |
+| Experimental directions (`Direction3`) | GSLIB `gamv`: azimuth clockwise from north, dip positive up. **The gamv dip sign is confirmed by an oracle case in P1** (open item) |
+| Search ellipsoid (`SearchParams::angles`) | Same as the model (`sang1..3`) |
+
+Conversions at the adapter boundary:
+
+| Source | Rule |
+|---|---|
+| VarioWin model `angleDeg` (CCW from +X) | `azimuth = 90° − angleDeg`; `ang2`, `ang3` as GSLIB |
+| VarioWin experimental `directionDeg` (CCW from +X) | `azimuth = 90° − directionDeg` |
+| Gridding Studio 2D θ (CCW from +X), polar grid angle | `azimuth = 90° − θ`; dip = plunge = 0 |
+
+Azimuths are reduced to `[0°, 360°)`. Equivalent rotations are not normalised further; tests compare γ values, not parameters.
+
+## 3. Variogram model
+
+### 3.1 Lengths follow Gridding Studio
+
+`Structure::length` is the length parameter **A as used in the formula**, not the practical range. This keeps 2D kriging bit-identical with the Surfer-validated `gs_gridding` code.
+
+| Type | Formula (h = reduced distance / A) | GSLIB / VarioWin `a` → A |
+|---|---|---|
+| Spherical | `C(1.5h − 0.5h³)`, h < 1 | A = a |
+| Exponential | `C(1 − e^−h)` | A = a / 3 |
+| Gaussian | `C(1 − e^−h²)` | A = a / √3 |
+| Power | `C·h^p`, 0 < p < 2 | A = 1, p = GSLIB `aa` (VarioWin `rangeMajor`) |
+| Hole effect (GSLIB it=5) | `C(1 − cos πh)` | type `HoleEffectCos`, A = a |
+| Linear (GS) | `C·h` (slope C/A) | GSLIB/VarioWin: Power with p = 1, `cc = C/A` |
+
+The UI shows practical ranges (`VariogramModel::practical_range`: 3A exponential, √3·A Gaussian, A for compact types, none for unbounded types) and either angle convention through a units toggle.
+
+### 3.2 Anisotropy
+
+`anis1 = a_hmin / a_hmax`, `anis2 = a_vert / a_hmax` (GSLIB). Reduced distance for structure i:
+
+`h_i = ‖ diag(1, 1/anis1, 1/anis2) · R(az, dip, plunge) · d ‖ / A_i`
+
+where R is `setrot.f`'s rotation without the anisotropy factors. Values of `anis1 > 1` are allowed (axes swap).
+
+### 3.3 Nuggets
+
+| Field | Meaning | Maps to |
+|---|---|---|
+| `nugget_micro` | Micro-scale variance. Kriging stays **exact** at data points | GSLIB `c0`; VarioWin nugget; GS C_micro |
+| `nugget_error` | Measurement-error variance. Kriging **smooths** at data points | GS C_err; no GSLIB/VarioWin equivalent |
+
+γ(0) = 0; for d ≠ 0, γ(d) = `nugget_error + nugget_micro + Σ f_i(h_i)`.
+
+Converting a model with `nugget_error > 0` to GSLIB or VarioWin is **refused** (`gw.convert.error_nugget`) unless the caller asks to fold it into `c0`; the fold is recorded as an approximation, because the estimate at data points changes.
+
+### 3.4 Kriging variance and standard deviation (decision "Std-dev")
+
+**Default: the Surfer convention.** The reported kriging variance / standard deviation **includes the error nugget**: for point kriging `σ²_reported = σ²_noise-free + nugget_error`. `KrigeParams::variance_includes_error_nugget = true` by default; `false` selects the noise-free-surface convention (Gridding Studio's current output). The adjustment is made in the Workbench adapter; the copied `gs_gridding` is not modified. Block kriging is under separate investigation: until it is settled, nothing is added for blocks and the run carries a note.
+
+### 3.5 Refusals
+
+A conversion that cannot be exact returns an error, never a silent approximation. Detail codes (`gw::detail_code(error)`):
+
+| Code | When |
+|---|---|
+| `gw.convert.unsupported_type` | Target has no such type (GSLIB/VarioWin: Logarithmic, Quadratic, RationalQuadratic, Wave, Cubic, Pentaspherical; GS: HoleEffectCos) |
+| `gw.convert.error_nugget` | `nugget_error > 0` and no fold requested |
+| `gw.convert.too_many_structures` | More than 4 structures for GSLIB (`MAXNST`) |
+| `gw.convert.not_2d` | kb2d target with dip/plunge ≠ 0 |
+| `gw.convert.sill_not_normalized` | SGSIM/SISIM on normal scores with total sill ≠ 1 and no rescale requested |
+| `gw.convert.invalid_model` | Parameters out of range |
+| `gw.convert.lmc_not_psd` | Coregionalization model not positive semi-definite (reported, never auto-fixed) |
+
+Unified → GS 2D uses the horizontal section of each structure's ellipsoid, which is exact for every separation with dz = 0, dipping and plunging models included.
+
+## 4. Grids
+
+- `GridDef` is GSLIB-compatible: `(xmn, ymn, zmn)` is the **centre of the first cell**; `xsiz/ysiz/zsiz` are cell sizes.
+- Linear order: x fastest, then y, then z, then realization: `index = ix + nx·(iy + ny·iz)`, zero-based. This is GeoEAS grid order.
+- A 2D grid has `nz = 1`. `GridDef::to_gs2d()` maps cell centres to Gridding Studio nodes one to one (`cols = nx`, `rows = ny`, `xmax = xmn + (nx−1)·xsiz`).
+- `azimuth` (rotated grids) is reserved and must be 0 in v1.
+- Bands are float64 in memory and in `.gwgrid`; realization stacks are float32.
+
+## 5. Data columns in GSLIB forms
+
+GSLIB column numbers are **1-based**, 0 = not used. The binder writes column indices of the GeoEAS file it exports, never indices of the in-memory dataset.
+
+## 6. Weights, transforms, seeds
+
+- Declustering weights are normalised to mean 1 (GSLIB convention) and live on the dataset as a `WeightSet`.
+- A `TransformTable` is the content of a GSLIB `.trn` file: `(z, y)` pairs sorted by z, plus tail options (`ltail/ltpar/utail/utpar`) and `zmin/zmax`.
+- Random seeds come from `Project::next_seed()`: odd, distinct per call, recorded in the RunRecord.
+
+## 7. Errors and identifiers
+
+- Errors are `gs::core::Error`. Workbench codes are dotted, lower-case strings at the start of `Error::detail` (`"gw.convert.error_nugget"` or `"gw.convert.error_nugget: <text>"`). Unimplemented paths return `gw.not_implemented`.
+- Object ids are random RFC 4122 version-4 UUIDs, written as lower-case `8-4-4-4-12` hex.

@@ -1,0 +1,199 @@
+# =============================================================================
+#  gw_helpers.cmake — build conventions for Geostatistics Workbench (contract C7)
+# =============================================================================
+#  Two flag sets:
+#    GW::BuildFlags     new Workbench code (libs/gw_*, apps): strict warnings,
+#                       warnings as errors (GW_WARNINGS_AS_ERRORS, default ON).
+#    GW::ImportedFlags  copied code (libs/imported/*): same language settings,
+#                       relaxed warnings, never -Werror. Imported code is not
+#                       reformatted or cleaned up beyond what porting needs.
+#
+#  Helpers for new code:
+#    gw_add_library(<name> [SOURCES ...] [HEADERS ...] [DEPS ...] [PRIVATE_DEPS ...])
+#    gw_add_catch2_test(<name> SOURCES ... [DEPS ...] [LABELS ...] [WORKING_DIRECTORY dir])
+#    gw_add_qt_test(<name> SOURCES ... [DEPS ...] [LABELS ...])
+#
+#  Compatibility for imported Gridding Studio CMakeLists (unchanged files):
+#    gs_add_library / gs_add_catch2_test / gs_discover_catch2_tests and the
+#    GS::BuildFlags target map onto the imported flag set.
+# =============================================================================
+include_guard(GLOBAL)
+
+option(GW_WARNINGS_AS_ERRORS "Treat warnings as errors in new Workbench code" ON)
+
+# ---- flag targets ------------------------------------------------------------
+add_library(gw_common_flags INTERFACE)
+target_compile_features(gw_common_flags INTERFACE cxx_std_23)
+if(MSVC)
+    target_compile_options(gw_common_flags INTERFACE
+        /permissive- /utf-8 /Zc:__cplusplus /Zc:preprocessor /EHsc /bigobj
+        $<$<CONFIG:Release,RelWithDebInfo>:/Gy /Gw>)
+    target_compile_definitions(gw_common_flags INTERFACE
+        NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS
+        _SILENCE_ALL_CXX23_DEPRECATION_WARNINGS)
+endif()
+
+add_library(gw_build_flags INTERFACE)
+target_link_libraries(gw_build_flags INTERFACE gw_common_flags)
+if(MSVC)
+    target_compile_options(gw_build_flags INTERFACE /W4
+        $<$<BOOL:${GW_WARNINGS_AS_ERRORS}>:/WX>)
+else()
+    target_compile_options(gw_build_flags INTERFACE
+        -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion
+        -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual
+        $<$<BOOL:${GW_WARNINGS_AS_ERRORS}>:-Werror>)
+endif()
+add_library(GW::BuildFlags ALIAS gw_build_flags)
+
+add_library(gw_imported_flags INTERFACE)
+target_link_libraries(gw_imported_flags INTERFACE gw_common_flags)
+if(MSVC)
+    target_compile_options(gw_imported_flags INTERFACE /W3
+        /wd4100 /wd4127 /wd4244 /wd4267 /wd4305 /wd4996)
+else()
+    target_compile_options(gw_imported_flags INTERFACE -Wall -Wno-unused-parameter)
+endif()
+add_library(GW::ImportedFlags ALIAS gw_imported_flags)
+# Imported Gridding Studio CMakeLists link GS::BuildFlags.
+add_library(GS::BuildFlags ALIAS gw_imported_flags)
+
+# ---- test registration (shared by both helper families) ------------------------
+include(CTest)
+set(GW_TEST_ENV "OMP_NUM_THREADS=1")
+
+function(_gw_register_catch2 name workdir labels)
+    if(NOT COMMAND catch_discover_tests)
+        include(Catch OPTIONAL)
+    endif()
+    if(COMMAND catch_discover_tests)
+        catch_discover_tests(${name}
+            TEST_PREFIX "${name}:"
+            TEST_LIST ${name}_TESTS
+            PROPERTIES ENVIRONMENT "${GW_TEST_ENV}"
+            WORKING_DIRECTORY "${workdir}"
+            DISCOVERY_MODE PRE_TEST)
+        if(labels)
+            # Labels are applied from a separate include file: passing a ;-list
+            # through catch_discover_tests(PROPERTIES) flattens it (see the
+            # Gridding Studio helper this replaces).
+            set(_f "${CMAKE_CURRENT_BINARY_DIR}/${name}_labels.cmake")
+            file(WRITE "${_f}"
+                "string(ASCII 2 _o)\nstring(ASCII 3 _c)\n"
+                "foreach(_t IN LISTS ${name}_TESTS)\n"
+                "  string(REPLACE \"\${_o}\" \"[\" _t \"\${_t}\")\n"
+                "  string(REPLACE \"\${_c}\" \"]\" _t \"\${_t}\")\n"
+                "  set_tests_properties(\"\${_t}\" PROPERTIES LABELS \"${labels}\")\n"
+                "endforeach()\n")
+            set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_f}")
+        endif()
+    else()
+        add_test(NAME ${name} COMMAND ${name} WORKING_DIRECTORY "${workdir}")
+        set_tests_properties(${name} PROPERTIES ENVIRONMENT "${GW_TEST_ENV}" SKIP_RETURN_CODE 4)
+        if(labels)
+            set_tests_properties(${name} PROPERTIES LABELS "${labels}")
+        endif()
+    endif()
+endfunction()
+
+# ---- new-code helpers ------------------------------------------------------------
+function(gw_add_library name)
+    cmake_parse_arguments(ARG "" "" "SOURCES;HEADERS;DEPS;PRIVATE_DEPS" ${ARGN})
+    if(ARG_SOURCES)
+        add_library(${name} STATIC ${ARG_SOURCES} ${ARG_HEADERS})
+        target_link_libraries(${name} PRIVATE GW::BuildFlags)
+        target_link_libraries(${name} PUBLIC gw_common_flags ${ARG_DEPS})
+        target_include_directories(${name} PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+        target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    else()  # header-only (contracts with stub implementation)
+        add_library(${name} INTERFACE ${ARG_HEADERS})
+        target_link_libraries(${name} INTERFACE gw_common_flags ${ARG_DEPS})
+        target_include_directories(${name} INTERFACE
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+    endif()
+    if(ARG_PRIVATE_DEPS)
+        target_link_libraries(${name} PRIVATE ${ARG_PRIVATE_DEPS})
+    endif()
+    add_library(GW::${name} ALIAS ${name})
+endfunction()
+
+function(gw_add_catch2_test name)
+    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    if(NOT TARGET Catch2::Catch2WithMain)
+        message(STATUS "[gw] Catch2 not found — skipping ${name}")
+        return()
+    endif()
+    if(NOT ARG_WORKING_DIRECTORY)
+        set(ARG_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+    add_executable(${name} ${ARG_SOURCES})
+    target_link_libraries(${name} PRIVATE GW::BuildFlags ${ARG_DEPS} Catch2::Catch2WithMain)
+    _gw_register_catch2(${name} "${ARG_WORKING_DIRECTORY}" "${ARG_LABELS}")
+endfunction()
+
+function(gw_add_qt_test name)
+    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    if(NOT TARGET Qt6::Test)
+        message(STATUS "[gw] Qt6::Test not found — skipping ${name}")
+        return()
+    endif()
+    if(NOT ARG_WORKING_DIRECTORY)
+        set(ARG_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+    add_executable(${name} ${ARG_SOURCES})
+    set_target_properties(${name} PROPERTIES AUTOMOC ON)
+    target_link_libraries(${name} PRIVATE GW::ImportedFlags ${ARG_DEPS} Qt6::Test)
+    add_test(NAME ${name} COMMAND ${name} WORKING_DIRECTORY "${ARG_WORKING_DIRECTORY}")
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "${GW_TEST_ENV};QT_QPA_PLATFORM=offscreen")
+    if(ARG_LABELS)
+        set_tests_properties(${name} PROPERTIES LABELS "${ARG_LABELS}")
+    endif()
+endfunction()
+
+# ---- compatibility for imported Gridding Studio CMakeLists -------------------------
+function(gs_add_library name)
+    cmake_parse_arguments(ARG "RUNTIME" "OUTPUT_NAME;SCOPE" "SOURCES;HEADERS;DEPS" ${ARGN})
+    add_library(${name} STATIC ${ARG_SOURCES} ${ARG_HEADERS})
+    if(ARG_OUTPUT_NAME)
+        set_target_properties(${name} PROPERTIES OUTPUT_NAME "${ARG_OUTPUT_NAME}")
+    endif()
+    target_link_libraries(${name} PRIVATE GW::ImportedFlags)
+    target_link_libraries(${name} PUBLIC gw_common_flags)
+    if(ARG_DEPS)
+        if(ARG_SCOPE STREQUAL "PRIVATE")
+            target_link_libraries(${name} PRIVATE ${ARG_DEPS})
+        else()
+            target_link_libraries(${name} PUBLIC ${ARG_DEPS})
+        endif()
+    endif()
+    target_include_directories(${name} PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+endfunction()
+
+function(gs_add_catch2_test name)
+    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    if(NOT ARG_WORKING_DIRECTORY)
+        set(ARG_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+    add_executable(${name} ${ARG_SOURCES})
+    target_link_libraries(${name} PRIVATE GW::ImportedFlags ${ARG_DEPS})
+    _gw_register_catch2(${name} "${ARG_WORKING_DIRECTORY}" "${ARG_LABELS};imported")
+endfunction()
+
+function(gs_discover_catch2_tests name)
+    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "LABELS" ${ARGN})
+    if(NOT ARG_WORKING_DIRECTORY)
+        set(ARG_WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+    _gw_register_catch2(${name} "${ARG_WORKING_DIRECTORY}" "${ARG_LABELS};imported")
+endfunction()
+
+# gw_add_optional_subdirectory(<dir>): directories are pre-registered by the
+# skeleton and only built once a workstream has added their CMakeLists.txt.
+function(gw_add_optional_subdirectory dir)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${dir}/CMakeLists.txt")
+        add_subdirectory(${dir})
+    endif()
+endfunction()

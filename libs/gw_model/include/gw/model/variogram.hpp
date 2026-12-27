@@ -1,0 +1,124 @@
+#pragma once
+// =============================================================================
+//  gw/model/variogram.hpp — contract C3: the unified 3D variogram model (D6)
+// =============================================================================
+//  One model type for the whole Workbench. It covers
+//    * Gridding Studio: 11 transition/unbounded types + error and micro nugget,
+//    * VarioWin: spherical, exponential, gaussian, power (+ linear via power),
+//    * GSLIB: it = 1..5 with ang1/ang2/ang3 and anis1/anis2, c0 nugget,
+//  with full 3D geometric anisotropy per structure.
+//
+//  Conventions (docs/plan.md §3; docs/conventions.md):
+//    LENGTHS follow Gridding Studio: Structure::length is the length parameter
+//      A exactly as used in the formula (exponential 1 - exp(-h/A), so the
+//      practical range is 3A). This keeps 2D kriging bit-identical with the
+//      Surfer-validated gs_gridding code. practical_range() gives display values.
+//    ANGLES follow GSLIB setrot.f: azimuth = ang1 clockwise from north (+Y),
+//      dip = ang2 (positive tilts the major axis upward), plunge = ang3;
+//      anis1 = minor/major, anis2 = vertical/major (horizontal ranges a_hmax,
+//      a_hmin = anis1*a_hmax, a_vert = anis2*a_hmax).
+//
+//  gamma(d) = [d != 0](nugget_error + nugget_micro) + Σ_i f_type(h_i),
+//  h_i = ‖ diag(1, 1/anis1, 1/anis2) · R(az, dip, plunge) · d ‖ / A_i.
+//  R is setrot.f's rotation without the anisotropy factors.
+//
+//  Nuggets (Cressie §3.2.1, as verified against Surfer — docs/decisions.md):
+//    nugget_micro: micro-scale variance; kriging stays exact at data points.
+//                  = GSLIB c0, = VarioWin nugget.
+//    nugget_error: measurement-error variance; kriging smooths at data points.
+//                  Kriging variance reports include it by default (Surfer
+//                  convention, decision "Std-dev"); see engines KrigeParams.
+// =============================================================================
+
+#include "gw/model/ids.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace gw {
+
+enum class StructureType : std::uint8_t {
+    Spherical,          // C(1.5h - 0.5h³), h<1; C
+    Exponential,        // C(1 - e^-h)
+    Gaussian,           // C(1 - e^-h²)
+    Linear,             // S·h·A = C·h (slope S = C/A per unit distance), unbounded
+    Power,              // C·h^p, 0 < p < 2, unbounded (A conventionally 1)
+    Logarithmic,        // C·ln(h + 1), unbounded
+    Quadratic,          // C(2h - h²), h<1; C
+    RationalQuadratic,  // C·h²/(1 + h²)
+    Wave,               // C(1 - sin h / h)   (Gridding Studio "Wave")
+    Cubic,              // C(7h² - 35/4 h³ + 7/2 h⁵ - 3/4 h⁷), h<1; C
+    Pentaspherical,     // C(15/8 h - 5/4 h³ + 3/8 h⁵), h<1; C
+    HoleEffectCos,      // C(1 - cos(π h))    (GSLIB it = 5)
+};
+inline constexpr int kStructureTypeCount = 12;
+[[nodiscard]] std::string_view structure_type_name(StructureType) noexcept;
+[[nodiscard]] std::optional<StructureType> structure_type_from_name(std::string_view) noexcept;
+[[nodiscard]] bool is_bounded(StructureType) noexcept;
+
+struct Anisotropy3 {
+    double azimuth = 0.0;  // ang1, degrees CW from north
+    double dip = 0.0;      // ang2, degrees
+    double plunge = 0.0;   // ang3, degrees
+    double anis1 = 1.0;    // a_hmin / a_hmax, (0, ∞) — values > 1 are allowed (axes swap)
+    double anis2 = 1.0;    // a_vert / a_hmax
+    [[nodiscard]] bool is_isotropic() const noexcept {
+        return anis1 == 1.0 && anis2 == 1.0;
+    }
+    friend bool operator==(const Anisotropy3&, const Anisotropy3&) = default;
+};
+
+struct Structure {
+    StructureType type = StructureType::Spherical;
+    double sill = 0.0;     // C (partial sill / scale); Linear: C = S·A
+    double length = 1.0;   // A > 0, the formula's length parameter (see header comment)
+    double power = 1.5;    // Power only, 0 < p < 2
+    Anisotropy3 aniso;
+    friend bool operator==(const Structure&, const Structure&) = default;
+};
+
+struct VariogramModel {
+    double nugget_error = 0.0;
+    double nugget_micro = 0.0;
+    std::vector<Structure> structures;
+    // False when the model came from a 2D-only source (Gridding Studio, kb2d);
+    // anis2/dip/plunge are then defaults, and 3D use warns.
+    bool vertical_defined = true;
+    std::string notes;
+
+    // Semivariogram for the separation vector (dx, dy, dz); gamma(0,0,0) = 0.
+    [[nodiscard]] double gamma(double dx, double dy, double dz) const noexcept;
+    // C(0) - gamma(d) for bounded models (all structures bounded); NaN otherwise.
+    [[nodiscard]] double covariance(double dx, double dy, double dz) const noexcept;
+    [[nodiscard]] double nugget() const noexcept { return nugget_error + nugget_micro; }
+    [[nodiscard]] double total_sill() const noexcept;           // nuggets + Σ sills (bounded part)
+    [[nodiscard]] bool bounded() const noexcept;
+    // Practical range of structure i along its major axis: 3A (exp), √3·A (gau),
+    // A (sph and other compact types); NaN for unbounded types.
+    [[nodiscard]] double practical_range(std::size_t i) const noexcept;
+    // Parameter validity (A > 0, sills ≥ 0, 0 < p < 2, finite angles, anis > 0).
+    [[nodiscard]] Result<void> validate() const;
+    friend bool operator==(const VariogramModel&, const VariogramModel&) = default;
+};
+
+// One model per cutoff (ik3d, sisim, postik).
+struct IndicatorModelSet {
+    std::vector<double> cutoffs;
+    std::vector<VariogramModel> models;   // same size as cutoffs (or 1 for median IK)
+    bool median_ik = false;
+};
+
+// Direct and cross models for cokriging (cokb3d). Linear model of coregionalization:
+// models[i][j] for variables i, j (symmetric; stored for i <= j).
+struct CoregionalizationModel {
+    std::vector<std::string> variables;
+    std::vector<std::vector<VariogramModel>> models;
+    // Positive semi-definiteness of the LMC is checked and reported, never auto-fixed.
+    [[nodiscard]] Result<void> check_positive_semidefinite() const;
+};
+
+}  // namespace gw
