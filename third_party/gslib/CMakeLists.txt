@@ -24,8 +24,16 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(GSLIB_OPENMP "Compile the OpenMP directives (off: serial programs, as validated)" OFF)
-set(GSLIB_EXCLUDE "" CACHE STRING
-    "Semicolon-separated list of programs not to build (e.g. sisim_lm on macOS)")
+# sisim_lm reads its prior-mean grid into an unallocated array (see
+# README.md, "sisim_lm"); with gfortran it crashes in readparm. Excluded by
+# default for gfortran (the macOS build).
+if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
+  set(_gslib_exclude_default "sisim_lm")
+else()
+  set(_gslib_exclude_default "")
+endif()
+set(GSLIB_EXCLUDE "${_gslib_exclude_default}" CACHE STRING
+    "Semicolon-separated list of programs not to build (default: sisim_lm with gfortran)")
 set(GSLIB_OUTPUT_DIR "${CMAKE_BINARY_DIR}/bin" CACHE PATH
     "Directory that receives all GSLIB executables and gslib_build.json")
 set(GSLIB_STACK_RESERVE "17179869184" CACHE STRING
