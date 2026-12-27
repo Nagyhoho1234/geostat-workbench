@@ -1,0 +1,310 @@
+{
+  "source": "gridding-software",
+  "url": "https://github.com/Nagyhoho1234/gridding-software",
+  "local_path": "C:/gridding/gridding-software",
+  "commit": "4570c17",
+  "license": "LessStrict-Proprietary",
+  "comment": "Catch2 tests of the seven imported gs_* libraries (WS7a). Registered by tests/imported/gridding/CMakeLists.txt, which mirrors tests/gs_*/CMakeLists.txt of the source.",
+  "map": [
+    {
+      "from": "tests/unit/test_core_types.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_core_scheduler.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-003.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-004.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-005.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-006.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-009.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-010.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-011.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_review_expr_hardening.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_charconv_fallback.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_special_math_boost.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-012.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-013.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-014.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-015.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-016.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-017.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-018.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-019.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-020.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-021.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-022.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_crs_axis_order.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-023.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-024.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-025.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-026.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-027.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-028.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-029.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-030.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-031.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-032.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_review_round3_io.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-057.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-058.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-059.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-060.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-061.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-062.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-063.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-064.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-033.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-034.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-035.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-036.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-037.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-038.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-039.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-040.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-041.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-042.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-043.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-044.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-045.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/unit/test_t-046.cpp",
+      "to": "tests/imported/gridding/unit",
+      "strip": "tests/unit/"
+    },
+    {
+      "from": "tests/gs_io/*.cpp",
+      "to": "tests/imported/gridding/gs_io",
+      "strip": "tests/gs_io/"
+    },
+    {
+      "from": "tests/gs_gridding/*.cpp",
+      "to": "tests/imported/gridding/gs_gridding",
+      "strip": "tests/gs_gridding/"
+    },
+    {
+      "from": "tests/timing_budget.hpp",
+      "to": "tests/imported/gridding",
+      "strip": "tests/"
+    }
+  ]
+}

@@ -1009,9 +1009,16 @@ Result<TabularTable> db_import_table(const DbConnectionSpec& spec,
             SQLULEN col_size = 0;
             SQLSMALLINT digits = 0;
             SQLSMALLINT nullable = 0;
+            // GW-ADAPT: the Windows SDK (MSVC) declares the parameter as
+            // SQLULEN* already and rejects the MinGW-only SQLUINTEGER* cast.
+#if defined(_MSC_VER)
+            SQLULEN* const col_size_arg = &col_size;
+#else
+            SQLUINTEGER* const col_size_arg = reinterpret_cast<SQLUINTEGER*>(&col_size);
+#endif
             SQLDescribeColA(stmt, static_cast<SQLUSMALLINT>(c + 1), name,
                             static_cast<SQLSMALLINT>(sizeof(name)), &name_len,
-                            &dtype, reinterpret_cast<SQLUINTEGER*>(&col_size), &digits,
+                            &dtype, col_size_arg, &digits,
                             &nullable);
             const std::string cname(reinterpret_cast<const char*>(name),
                                     static_cast<std::size_t>(name_len > 0 ? name_len : 0));
