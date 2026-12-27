@@ -18,3 +18,7 @@ Agents append new items here; the lead keeps this list current.
 | E10 | VS 2026 integration of ifx 2025.3 on CI runners | unverified | WS1 |
 | E11 | Block kriging difference vs Surfer (up to 0.13), minimum curvature, RBF, natural-neighbour hull edges | Surfer QA phases B-F | Surfer QA |
 | E12 | Merge PR #1 and push quick-wins PR #2 of gridding-software | waiting for the user | gridding |
+| E13 | gamv dip sign: positive dip = up (+z) along azimuth (settled by oracle) | settled; confirm | WS2 |
+| E14 | GSLIB cova3 power model γ = cmax − cc·h^aa (omits nugget/other sills, can go negative) — kept in fixtures; native code follows the method, not this quirk | keep fixture as-is, document | WS2 |
+| E15 | sisim_lm and macOS gfortran build untested (no gfortran here) | test on CI at the end | WS2 |
+| E16 | Oracle fixture tolerance: 1 unit in last printed digit, 1e-4 rel for summaries | accepted | WS2 |
