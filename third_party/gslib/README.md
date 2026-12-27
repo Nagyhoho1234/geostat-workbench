@@ -185,7 +185,7 @@ All 49 programs **built**. 45 produced their declared outputs from the shipped i
 
 `backtr2`, `postsim2` and `addcoord2` have no smoke-test `.par` of their own. Their `readparm` reads exactly the same lines as `backtr`, `postsim` and `addcoord`, so they ran on those programs' `.par` files.
 
-The smoke run checks only that output exists. It does not check values: the numeric oracle (`tools/generate_gslib_oracle.py`, `tests/oracle/`) is a separate WS2 deliverable.
+The smoke run checks only that output exists. It does not check values: that is the numeric oracle, `tools/generate_gslib_oracle.py` and the fixtures in `tests/oracle/` (see `tests/oracle/README.md`).
 
 ## Source changes
 

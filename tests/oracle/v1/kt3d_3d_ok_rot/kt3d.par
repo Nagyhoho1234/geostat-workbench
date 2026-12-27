@@ -1,0 +1,31 @@
+                  Parameters for KT3D
+                  *******************
+
+START OF PARAMETERS:
+pts3d.dat                         \file with data
+1  2  3  4  0                     \columns for X, Y, Z, var, sec var
+-1.0e21  1.0e21                   \trimming limits
+0                                 \option: 0=grid, 1=cross, 2=jackknife
+nojack.dat                        \file with jackknife data
+1  2  0  3  0                     \columns for X,Y,Z,vr and sec var
+0                                 \debugging level: 0,1,2,3
+kt3d.dbg                          \file for debugging output
+kt3d.out                          \file for kriged output
+20  2.5  5.0                      \nx,xmn,xsiz
+20  2.5  5.0                      \ny,ymn,ysiz
+10  2.0  4.0                      \nz,zmn,zsiz
+1  1  1                           \x,y and z block discretization
+4  24                             \min, max data for kriging
+2                                 \max per octant (0-> not used)
+80.0  40.0  16.0                  \maximum search radii
+30.0  20.0  10.0                  \angles for search ellipsoid
+1  10.0                           \0=SK,1=OK,2=non-st SK,3=exdrift
+0 0 0 0 0 0 0 0 0                 \drift: x,y,z,xx,yy,zz,xy,xz,zy
+0                                 \0, variable; 1, estimate trend
+nodrift.dat                       \gridded file with drift/mean
+4                                 \column number in gridded file
+2  0.5                            \nst, nugget effect
+1  3  30  20  10                  \it,cc,ang1,ang2,ang3
+   60  30  12                     \a_hmax, a_hmin, a_vert
+2  2  30  20  10                  \it,cc,ang1,ang2,ang3
+   90  45  18                     \a_hmax, a_hmin, a_vert
