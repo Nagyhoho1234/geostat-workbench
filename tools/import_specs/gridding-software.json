@@ -1,0 +1,17 @@
+{
+  "source": "gridding-software",
+  "url": "https://github.com/Nagyhoho1234/gridding-software",
+  "local_path": "C:/gridding/gridding-software",
+  "commit": "4570c17",
+  "license": "LessStrict-Proprietary",
+  "map": [
+    {"from": "libs/gs_core/**", "to": "libs/imported/gs_core", "strip": "libs/gs_core/"},
+    {"from": "libs/gs_expr/**", "to": "libs/imported/gs_expr", "strip": "libs/gs_expr/"},
+    {"from": "libs/gs_geom/**", "to": "libs/imported/gs_geom", "strip": "libs/gs_geom/"},
+    {"from": "libs/gs_gridding/**", "to": "libs/imported/gs_gridding", "strip": "libs/gs_gridding/"},
+    {"from": "libs/gs_io/**", "to": "libs/imported/gs_io", "strip": "libs/gs_io/"},
+    {"from": "libs/gs_crs/**", "to": "libs/imported/gs_crs", "strip": "libs/gs_crs/"},
+    {"from": "libs/gs_mathtext/**", "to": "libs/imported/gs_mathtext", "strip": "libs/gs_mathtext/"},
+    {"from": "LICENSE", "to": "libs/imported/gs_core", "strip": ""}
+  ]
+}

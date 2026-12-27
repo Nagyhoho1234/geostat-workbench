@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "geostat-workbench",
+  "version-string": "0.1.0",
+  "description": "Geostatistics Workbench",
+  "dependencies": [
+    "catch2",
+    "cgal",
+    "eigen3",
+    { "name": "gdal", "default-features": false, "features": [ "geos", "sqlite3" ] },
+    "geos",
+    "libzip",
+    "nlohmann-json",
+    "proj",
+    "sqlite3"
+  ],
+  "builtin-baseline": "d7d5eee2611cd25a114e65ac4d148738f206be81"
+}

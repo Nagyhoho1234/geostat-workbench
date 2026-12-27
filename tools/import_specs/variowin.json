@@ -1,0 +1,20 @@
+{
+  "source": "variowin",
+  "url": "https://github.com/Nagyhoho1234/variowin-heritage",
+  "local_path": "C:/gridding/fusion/variowin-heritage",
+  "commit": "8931e6b",
+  "license": "MIT",
+  "map": [
+    {"from": "VarioWinReborn/src/core/**", "to": "libs/imported/vw_core", "strip": "VarioWinReborn/src/core/"},
+    {"from": "VarioWinReborn/src/io/legacy/**", "to": "libs/imported/vw_io/legacy", "strip": "VarioWinReborn/src/io/legacy/"},
+    {"from": "VarioWinReborn/src/io/gslib/**", "to": "libs/imported/vw_io/gslib", "strip": "VarioWinReborn/src/io/gslib/"},
+    {"from": "VarioWinReborn/src/gui/*", "to": "libs/imported/vw_gui/src", "strip": "VarioWinReborn/src/gui/",
+     "exclude": ["VarioWinReborn/src/gui/MainWindow.*", "VarioWinReborn/src/gui/main.cpp", "VarioWinReborn/src/gui/CMakeLists.txt"]},
+    {"from": "VarioWinReborn/src/gui/MainWindow.*", "to": "libs/imported/vw_gui/reference", "strip": "VarioWinReborn/src/gui/"},
+    {"from": "VarioWinReborn/src/gui/main.cpp", "to": "libs/imported/vw_gui/reference", "strip": "VarioWinReborn/src/gui/", "optional": true},
+    {"from": "VarioWinReborn/CMakeLists.txt", "to": "libs/imported/vw_core/reference", "strip": "VarioWinReborn/"},
+    {"from": "VarioWinReborn/src/**/CMakeLists.txt", "to": "libs/imported/vw_core/reference/cmake", "strip": "VarioWinReborn/src/", "optional": true},
+    {"from": "VarioWinReborn/tests/**", "to": "tests/imported/variowin", "strip": "VarioWinReborn/tests/"},
+    {"from": "LICENSE", "to": "libs/imported/vw_core", "strip": ""}
+  ]
+}

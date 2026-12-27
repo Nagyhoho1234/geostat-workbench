@@ -1,0 +1,56 @@
+# Decision record: geostatistics fusion
+
+This file records your decisions, in the order you made them. It takes precedence over the recommendations in `FUSION_PLAN.md` §8 and `ROADMAP.md` §3 wherever they differ.
+
+## Round 1 (2026-12-27)
+
+| # | Decision | Consequence for the plan |
+|---|---|---|
+| U1 | **Keep the Statios files in gslib-reborn and reference them.** No removal and no history rewrite. | `sgsim/sgsim2.f` and `sgsim2.inc` stay, with an attribution or reference file. The fused software credits Statios. FUSION_PLAN §4.2 no longer drops them. |
+| D1 | **Hybrid.** GSLIB programs run as separate executables driven by `.par` files. Selected methods are native C++. Fortran is never linked into the application. | As planned. |
+| D9 | **Isolate the GSLIB code and keep its notices.** | GSLIB executables ship with their notices. Ported routines keep the Stanford notice in their own files. Get legal confirmation before a commercial release. |
+| D16 | **No new C++ port.** The existing WinGslib and VarioWin C++ are the two ports, and they must be fused properly. They need one **common interface**, with parameters passed directly between components ("intertwined"): nothing is re-entered by hand. | Replaces the "import selectively and rewrite" approach. Needs an interface design: a shared session/parameter model that VarioWin, the GSLIB toolbox and gridding all read and write. |
+| Links | **All four links are required.** (1) A VarioWin-fitted model fills the variogram section of every GSLIB program form. (2) GSLIB outputs (gamv/varmap, realizations) open in VarioWin. (3) Shared data and project: declustering weights and normal scores are shared, and one project holds the VarioWin session and the GSLIB runs. (4) Gridding uses the same model, and GSLIB grids open as normal grids. | Core requirement of the interface design. |
+| D19 | **Start now, in parallel** with PR #1 and the Surfer QA. | The fusion repository is started immediately. |
+| D3–D5 | **Intel ifx 2025.3.** gfortran was tried before and was a dead end. Install ifx carefully. | The GSLIB build uses ifx, which is what your existing `smoke_test` scripts already expect. **ifx does not support macOS**, so macOS builds come without bundled GSLIB executables unless you decide otherwise. CI needs an ifx install step (Intel publishes one for Windows and Linux). |
+| D10 | **A brand-new, separate repository**: a 4th piece of software, independent of gridding-software, gslib-reborn, WinGslib and VarioWin. | The new application is built from copies of all four sources and depends on none of them afterwards. Provenance is recorded per imported file. |
+
+## ifx installation
+
+- **Source:** the Intel oneAPI HPC Toolkit 2025.3.0.378 Windows offline installer. The URL comes from Intel's own CI repository, `oneapi-src/oneapi-ci`.
+- **Component:** only `intel.oneapi.win.ifort-compiler` (includes ifx).
+- **Visual Studio:** integration is turned off (`NEED_VS20xx_INTEGRATION=0`), so Visual Studio 2026 is not touched.
+- **Location:** the default `C:\Program Files (x86)\Intel\oneAPI`. The existing MPI install there is left as it is.
+
+## Round 2 (2026-12-27)
+
+| # | Decision | Consequence |
+|---|---|---|
+| Name | **Geostatistics Workbench**, repository `geostat-workbench` | New, separate repository. |
+| macOS | **gfortran on macOS only**; ifx on Windows and Linux. | macOS gets GSLIB executables built with gfortran. The known gfortran issues (the `dssim.f` syntax error, the `/iaco/` OpenMP mismatch, the `sisim_lm` crash) must be fixed or excluded for macOS. Other platforms are unaffected. |
+| D11 | **Statistical parity** for native SGSIM/SISIM. | Exact legacy results come from the GSLIB executables. |
+| D12 | **3D from the start.** | Every native component (data model, variogram model, experimental variograms, declustering, kriging, simulation, I/O, views) is designed for 3D now. This is a large scope increase: Gridding Studio's gridding core is 2D, so 3D kriging and 3D grids are new. |
+| D6 | **A new unified variogram model** for the Workbench. It covers Gridding Studio (12 types, error and micro nugget), VarioWin (5 types) and GSLIB (`it/cc/aa/ang1-3/anis1-2`), with 3D anisotropy. | Converters to and from all three conventions, with round-trip tests. |
+| D7 / D8 | **Both engines and both fitters behind one API.** VarioWin's directional engine and the polar-grid engine share one result type. Powell is the default fitter; VarioWin's Levenberg–Marquardt can be selected. | |
+| D14 / D15 | **WinGslib's forms and its 9 Qt Charts views are kept.** | Adds the Qt Charts module as a dependency. |
+| D17 / D20 | **Keep the VarioWin sample files**: you confirm you have the right to redistribute them. **Add the Stanford notice** to every C++ file translated from GSLIB Fortran. | |
+
+ifx 2025.3.0 (Build 20251010) is installed: Fortran compiler only, Visual Studio integration off, VS 2026 untouched. Build environment: `vcvars64.bat`, then `compiler\2025.3\env\vars.bat intel64`. A hello-world compile, link and run works.
+
+## Round 3 (2026-12-27), questions from WORKBENCH_PLAN.md
+
+| # | Decision | Consequence |
+|---|---|---|
+| Qt Charts | **Keep the Charts views now; settle licensing before any release.** | The Charts code stays isolated in its two directories, so a commercial Qt licence or a native replacement remains a contained change. Release blocker: licence. |
+| Windows toolchain | **MSVC (VS 2026) with ifx.** Linux: GCC with ifx. macOS: AppleClang with gfortran. | Gridding Studio's libraries must build with MSVC: a test compile on day 3, with clang-cl as the fallback. |
+| D13 | **Approved:** copied libraries in `libs/imported/` with their own namespaces, five new `gw_*` libraries, one GUI app, one CLI. | WORKBENCH_PLAN §4 |
+| D18 | **No back-flow.** The Workbench diverges freely, and the source repositories stay as they are. | No upstream patch tagging. Provenance records are still kept for licensing. |
+| Std-dev | **Surfer convention by default:** the error variance is included in the standard deviation. The current convention (noise-free surface) is available as an option. | Matches Surfer out of the box. Block kriging gets its own investigation. |
+| Licence | **Proprietary**, with MIT notices for the WinGslib/VarioWin code, the Stanford notice for GSLIB-derived code, and a Statios reference. | |
+| Visibility | **Private GitHub repository.** The Statios files are kept with a reference and left out of installers. | |
+| CI ifx | **CI may download Intel's ifx installer** (official URLs pinned to 2025.3), cached between runs. | |
+
+## Still open
+
+- Visual Studio version on CI runners (VS 2022 is fine if GitHub doesn't offer VS 2026).
+- Qt Charts licence: before release.

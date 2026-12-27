@@ -1,0 +1,10 @@
+Geostatistics Workbench: proprietary software.
+
+This product contains code copied from the following sources. Each is distributed under its own terms:
+
+- Gridding Studio: LessStrict Proprietary Software License. The text is in libs/imported/gs_core/LICENSE.
+- WinGslib: MIT License, (c) 2026 Zsolt Zoltán Fehér. The text is in libs/imported/wg_core/LICENSE.
+- VarioWin: MIT License, (c) 2026 Zsolt Zoltán Fehér. The text is in libs/imported/vw_core/LICENSE.
+- GSLIB: Stanford University notice. The text is in third_party/gslib/NOTICE. The GSLIB code ships as separate executables.
+
+The final licence text for the Workbench itself is still to be issued. Until then, the terms of the LessStrict Proprietary Software License apply to all code that is not covered by the notices above.

@@ -1,0 +1,22 @@
+{
+  "source": "wingslib",
+  "url": "https://github.com/Nagyhoho1234/WinGslib-heritage",
+  "local_path": "C:/gridding/fusion/WinGslib-heritage",
+  "commit": "766c7ec",
+  "license": "MIT",
+  "map": [
+    {"from": "src/core/*", "to": "libs/imported/wg_core/src", "strip": "src/core/"},
+    {"from": "src/data/*", "to": "libs/imported/wg_core/src", "strip": "src/data/"},
+    {"from": "src/gui/ParameterFormWidget.*", "to": "libs/imported/wg_gui/src", "strip": "src/gui/"},
+    {"from": "src/gui/DataPreviewWidget.*", "to": "libs/imported/wg_gui/src", "strip": "src/gui/"},
+    {"from": "src/gui/charts/*", "to": "libs/imported/wg_gui/src/charts", "strip": "src/gui/charts/"},
+    {"from": "src/gui/MainWindow.*", "to": "libs/imported/wg_gui/reference", "strip": "src/gui/"},
+    {"from": "src/gui/SettingsDialog.*", "to": "libs/imported/wg_gui/reference", "strip": "src/gui/"},
+    {"from": "src/main.cpp", "to": "libs/imported/wg_gui/reference", "strip": "src/"},
+    {"from": "CMakeLists.txt", "to": "libs/imported/wg_gui/reference", "strip": ""},
+    {"from": "schemas/**", "to": "schemas/gslib", "strip": "schemas/"},
+    {"from": "tests/**", "to": "tests/imported/wingslib", "strip": "tests/"},
+    {"from": "ARCHITECTURE.md", "to": "libs/imported/wg_core/reference", "strip": ""},
+    {"from": "LICENSE", "to": "libs/imported/wg_core", "strip": ""}
+  ]
+}
