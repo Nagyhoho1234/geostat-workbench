@@ -21,7 +21,9 @@ REPO = Path(__file__).resolve().parent.parent
 IMPORTED_AREAS = ["libs/imported", "schemas/gslib", "third_party/gslib", "samples", "tests/imported"]
 STATUSES = {"verbatim", "verbatim+notice", "adapted", "reference-only"}
 STANFORD_MARK = "Stanford Center for Reservoir Forecasting"
-IGNORED_NAMES = {"CMakeLists.txt", "README.md", ".gitkeep"}  # build glue written in the Workbench
+# Build glue and notices written in the Workbench (not imported). NOTICE and
+# STATIOS-REFERENCE.md: third_party/gslib notice files (WS2).
+IGNORED_NAMES = {"CMakeLists.txt", "README.md", ".gitkeep", "NOTICE", "STATIOS-REFERENCE.md"}
 
 
 def main() -> int:

@@ -1,0 +1,93 @@
+GSLIB programs and library routines in third_party/gslib
+=========================================================
+
+The Fortran sources in this directory are a verbatim snapshot of
+gslib-reborn (https://github.com/Nagyhoho1234/gslib-reborn, commit
+7a2f144aeffe991403786b08754fe0e67e0770c1), a 64-bit Intel ifx rebuild of
+GSLIB 2 by C.V. Deutsch and A.G. Journel. The few source changes made in
+the Geostatistics Workbench are marked "GW-ADAPT:" in the code and listed
+in PROVENANCE.json (status "adapted").
+
+Most program sources carry the following notice in their header, and it
+stays intact there:
+
+C%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+C                                                                      %
+C Copyright (C) 1996, The Board of Trustees of the Leland Stanford     %
+C Junior University.  All rights reserved.                             %
+C                                                                      %
+C The programs in GSLIB are distributed in the hope that they will be  %
+C useful, but WITHOUT ANY WARRANTY.  No author or distributor accepts  %
+C responsibility to anyone for the consequences of using them or for   %
+C whether they serve any particular purpose or work at all, unless he  %
+C says so in writing.  Everyone is granted permission to copy, modify  %
+C and redistribute the programs in GSLIB, but only under the condition %
+C that this notice and the above copyright notice remain intact.       %
+C                                                                      %
+C%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+newvarmap/newvarmap.f and newvarmap/newvarmap.inc carry the earlier
+notice of the second edition:
+
+C%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+C                                                                      %
+C Copyright (C) 1995 Stanford Center for Reservoir Forecasting.  All   %
+C rights reserved.  Distributed with: C.V. Deutsch and A.G. Journel.   %
+C ``GSLIB: Geostatistical Software Library and User's Guide,'' Oxford  %
+C University Press, New York, 1995. (Second Edition)                   %
+C                                                                      %
+C The programs in GSLIB are distributed in the hope that they will be  %
+C useful, but WITHOUT ANY WARRANTY.  No author or distributor accepts  %
+C responsibility to anyone for the consequences of using them or for   %
+C whether they serve any particular purpose or work at all, unless he  %
+C says so in writing.  Everyone is granted permission to copy, modify  %
+C and redistribute the programs in GSLIB, but only under the condition %
+C that this notice and the above copyright notice remain intact.       %
+C                                                                      %
+C%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+Files without a per-file notice
+-------------------------------
+
+The following files are part of the same GSLIB distribution (or, for the
+two Fortran 90 modules, were derived from it by gslib-reborn) but have no
+notice of their own. The 1996 Stanford notice above covers them:
+
+- gslib/*.f: the 38 GSLIB library routines (acorni, backtr, beyond, blue,
+  chknam, chktitle, cova3, dlocate, dpowint, dsortem, gauinv, gcum,
+  getindx, getz, green, hexa, ksol, ktsol, locate, nscore, numtext,
+  ordrel, picksupr, powint, psfill, psline, pstext, rand, red, resc,
+  scal, setrot, setsupr, sortem, sqdist, srchsupr, srchsuprsisim,
+  strlen);
+- anneal/anneal_mod.f90 and iksim/iksim_mod.f90 (Fortran 90 modules
+  written by gslib-reborn to replace the COMMON blocks of ANNEAL and
+  IKSIM).
+
+fluvsim/fluvsim.f and fluvsim/fluvsim.inc (FLUVSIM, C.V. Deutsch, with
+T.T. Tran, 1997) have no notice either. FLUVSIM was published separately
+from the GSLIB book (Deutsch and Tran, Computers & Geosciences 28, 2002),
+and the sources do not state its terms. It is treated like the GSLIB
+programs here, and this point is listed for the legal review.
+
+Data and parameter files
+------------------------
+
+data/*.dat are the sample data sets that ship with GSLIB. smoke_test/ and
+the sample .par files are gslib-reborn's test inputs.
+
+Not covered by this notice
+--------------------------
+
+sgsim/sgsim2.f and sgsim/sgsim2.inc carry a 2003 Statios notice and are
+kept only as reference sources. They are not built and are excluded from
+every installer and source package. See STATIOS-REFERENCE.md.
+
+Citation
+--------
+
+Deutsch, C.V. and Journel, A.G., 1998. GSLIB: Geostatistical Software
+Library and User's Guide, 2nd edition. Oxford University Press, New York.
+ISBN 978-0-19-510015-0.
+
+This file records what the sources say. It is not legal advice; a legal
+review is required before a commercial release (decision D9).

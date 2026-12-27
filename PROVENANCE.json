@@ -4445,16 +4445,22 @@
       "source": "gslib-reborn",
       "source_path": "sgsim/sgsim2.f",
       "sha256_at_import": "5a9fefb93433d658935acf443206a5b146afaf78e9ca98687471081ee5a142c8",
-      "status": "verbatim",
-      "notices": []
+      "status": "reference-only",
+      "notices": [
+        "statios-2003"
+      ],
+      "note": "Statios 2003 source ('for one developer only'). Kept as reference per decision U1; not built; excluded from every installer and source package. See third_party/gslib/STATIOS-REFERENCE.md."
     },
     {
       "path": "third_party/gslib/sgsim/sgsim2.inc",
       "source": "gslib-reborn",
       "source_path": "sgsim/sgsim2.inc",
       "sha256_at_import": "7cd08194678922cee95fea878621e4d5c48630a91b84ce5ae502e9e9ad835f7e",
-      "status": "verbatim",
-      "notices": []
+      "status": "reference-only",
+      "notices": [
+        "statios-2003"
+      ],
+      "note": "Statios 2003 source ('for one developer only'). Kept as reference per decision U1; not built; excluded from every installer and source package. See third_party/gslib/STATIOS-REFERENCE.md."
     },
     {
       "path": "third_party/gslib/sgsim_fc/sgsim_fc.f",
