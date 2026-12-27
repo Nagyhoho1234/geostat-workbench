@@ -1,0 +1,95 @@
+{
+    "program": "dual3d",
+    "executable": "dual3d",
+    "invocation": "stdin",
+    "title": "DUAL3D",
+    "_note": "Transcribed from third_party/gslib/dual3d/dual.f, subroutine readparm (lines 50-170): the .par name is read from stdin ('read (*,(a40)) str', line 89; no getarg), the reader skips to the line starting 'STAR' (line 107), then reads datafl (112), ixl,iyl,izl,ivrl (116), tmin,tmax (119), koption (122), jackfl (125), ixlj,iylj,izlj,ivrlj (129), idbg (132), dbgfl (135), outfl (139), nx/ny/nz grid triples (143-149), ktype,skmean (152), nst(1),c0(1) (155) and nst(1) two-line structures (166-167). Defaults follow third_party/gslib/smoke_test/dual3d.par. Dual kriging uses every datum (one global kriging system), so there is no search neighbourhood and no search binding. Output quirk (dual.f lines 272 and 380-440): outfl is opened without any GeoEAS header; koption=0 writes one estimate per grid node (list-directed, x fastest), koption>0 writes 'x y z estimate true' per jackknife datum. No UNEST is written for grid nodes (dual.inc UNEST=-999 is never used for output).",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "data.dat"},
+        {"name": "ixl", "type": "Int", "label": "column for X", "default": 1},
+        {"name": "iyl", "type": "Int", "label": "column for Y", "default": 2},
+        {"name": "izl", "type": "Int", "label": "column for Z", "default": 0},
+        {"name": "ivrl", "type": "Int", "label": "column for variable", "default": 3},
+        {"name": "tmin", "type": "Float", "label": "trimming limit (min)", "default": -1e21},
+        {"name": "tmax", "type": "Float", "label": "trimming limit (max)", "default": 1e21},
+        {"name": "koption", "type": "Int", "label": "option: 0=grid, 1=jackknife", "default": 0,
+         "help": "dual.f estimates the grid when koption=0; any koption>0 reads the jackknife file and writes x,y,z,estimate,true per jackknife location.",
+         "options": [
+             {"value": 0, "label": "0: Grid"},
+             {"value": 1, "label": "1: Jackknife"}
+         ]},
+        {"name": "jackfl", "type": "FilePath", "label": "file with jackknife data", "default": "data.dat"},
+        {"name": "ixlj", "type": "Int", "label": "jackknife column for X", "default": 1},
+        {"name": "iylj", "type": "Int", "label": "jackknife column for Y", "default": 2},
+        {"name": "izlj", "type": "Int", "label": "jackknife column for Z", "default": 0},
+        {"name": "ivrlj", "type": "Int", "label": "jackknife column for variable", "default": 3},
+        {"name": "idbg", "type": "Int", "label": "debugging level: 0,1,2,3", "default": 0},
+        {"name": "dbgfl", "type": "FilePath", "label": "file for debugging output", "default": "dual3d.dbg"},
+        {"name": "outfl", "type": "FilePath", "label": "file for kriged output", "default": "dual3d.out"},
+        {"name": "nx", "type": "Int", "label": "number of nodes in X", "default": 10},
+        {"name": "xmn", "type": "Float", "label": "origin of first node in X", "default": 0.5},
+        {"name": "xsiz", "type": "Float", "label": "node spacing in X", "default": 5.0},
+        {"name": "ny", "type": "Int", "label": "number of nodes in Y", "default": 10},
+        {"name": "ymn", "type": "Float", "label": "origin of first node in Y", "default": 0.5},
+        {"name": "ysiz", "type": "Float", "label": "node spacing in Y", "default": 5.0},
+        {"name": "nz", "type": "Int", "label": "number of nodes in Z", "default": 1},
+        {"name": "zmn", "type": "Float", "label": "origin of first node in Z", "default": 0.5},
+        {"name": "zsiz", "type": "Float", "label": "node spacing in Z", "default": 1.0},
+        {"name": "ktype", "type": "Int", "label": "kriging type: 0=SK, 1=OK", "default": 0,
+         "help": "dual.f adds skmean to every estimate when ktype=0 and the Lagrange term when ktype>=1.",
+         "options": [
+             {"value": 0, "label": "0: Simple Kriging (SK)"},
+             {"value": 1, "label": "1: Ordinary Kriging (OK)"}
+         ]},
+        {"name": "skmean", "type": "Float", "label": "simple kriging mean", "default": 5.0},
+        {"name": "nst", "type": "Int", "label": "number of nested structures", "default": 1,
+         "help": "dual.f stops if nst < 1."},
+        {"name": "c0", "type": "Float", "label": "nugget effect", "default": 0.2}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["ixl", "iyl", "izl", "ivrl"]},
+        {"kind": "line", "fields": ["tmin", "tmax"]},
+        {"kind": "line", "fields": ["koption"]},
+        {"kind": "line", "fields": ["jackfl"]},
+        {"kind": "line", "fields": ["ixlj", "iylj", "izlj", "ivrlj"]},
+        {"kind": "line", "fields": ["idbg"]},
+        {"kind": "line", "fields": ["dbgfl"]},
+        {"kind": "line", "fields": ["outfl"]},
+        {"kind": "line", "fields": ["nx", "xmn", "xsiz"]},
+        {"kind": "line", "fields": ["ny", "ymn", "ysiz"]},
+        {"kind": "line", "fields": ["nz", "zmn", "zsiz"]},
+        {"kind": "line", "fields": ["ktype", "skmean"]},
+        {"kind": "line", "fields": ["nst", "c0"]},
+        {"kind": "repeatGroup", "name": "structures", "countField": "nst",
+         "_note": "dual.f lines 165-168: 'do i=1,nst(1) / read(lin,*) it(i),cc(i),ang1(i),ang2(i),ang3(i) / read(lin,*) aa(i),aa1,aa2 / end do' -- two physical lines per structure, same shape as kt3d.json.",
+         "itemFields": [
+             {"name": "it", "type": "Int", "label": "structure type (1=sph,2=exp,3=gau,4=pow)", "default": 1},
+             {"name": "cc", "type": "Float", "label": "contribution (c)", "default": 0.8},
+             {"name": "ang1", "type": "Float", "label": "angle 1", "default": 0.0},
+             {"name": "ang2", "type": "Float", "label": "angle 2", "default": 0.0},
+             {"name": "ang3", "type": "Float", "label": "angle 3", "default": 0.0},
+             {"name": "aa", "type": "Float", "label": "a_hmax (major horizontal range)", "default": 10.0},
+             {"name": "aa1", "type": "Float", "label": "a_hmin (minor horizontal range)", "default": 10.0},
+             {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
+         ],
+         "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]}
+    ],
+    "bindings": {
+        "data": {
+            "file": "datafl",
+            "x": "ixl",
+            "y": "iyl",
+            "z": "izl",
+            "variables": ["ivrl"],
+            "trim": ["tmin", "tmax"]
+        },
+        "grid": {
+            "x": ["nx", "xmn", "xsiz"],
+            "y": ["ny", "ymn", "ysiz"],
+            "z": ["nz", "zmn", "zsiz"]
+        },
+        "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
+        "_note": "No output is bound: dual.f writes outfl without a GeoEAS header (bare values, or x y z est true rows when jackknifing), which the GeoEAS importers cannot parse."
+    }
+}

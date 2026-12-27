@@ -161,5 +161,15 @@
               ],
               "itemLines": [["iit", "icc", "iang1", "iang2", "iang3"], ["iaa", "iaa1", "iaa2"]]}
          ]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "condfl", "x": "ixloc", "y": "iyloc", "z": "izloc", "variables": ["ivrl"], "trim": ["tmin", "tmax"]},
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
+        "seed": "seed",
+        "count": "nsim",
+        "outputs": [
+            {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nsim", "back_transformed": true}
+        ]
+    }
 }

@@ -23,5 +23,8 @@
         {"kind": "line", "fields": ["avgVariogramTarget"]},
         {"kind": "line", "fields": ["shape"]},
         {"kind": "line", "fields": ["outfile"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafile", "variables": ["varColumn"], "weight": "wtColumn", "trim": ["tmin", "tmax"]}
+    }
 }

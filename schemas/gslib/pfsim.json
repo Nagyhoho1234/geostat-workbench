@@ -54,5 +54,11 @@
         {"kind": "line", "fields": ["outfile"]},
         {"kind": "line", "fields": ["nsim"]},
         {"kind": "line", "fields": ["nx", "ny", "nz"]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Grid has only nx/ny/nz, so realizations are not imported through a grid binding.",
+        "data": {"file": "globalDistFile", "variables": ["ivr"], "weight": "iwt"},
+        "cutoffs": {"count": "ncat", "thresholds": "thresholds"},
+        "count": "nsim"
+    }
 }

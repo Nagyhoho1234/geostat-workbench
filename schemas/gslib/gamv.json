@@ -51,5 +51,11 @@
              {"name": "variogramType", "type": "Int", "label": "variogram type", "default": 1}
          ],
          "itemLines": [["tailVar", "headVar", "variogramType"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "x": "ixl", "y": "iyl", "z": "izl", "variables": ["column"], "trim": ["tmin", "tmax"]},
+        "outputs": [
+            {"field": "outfile", "kind": "experimental"}
+        ]
+    }
 }

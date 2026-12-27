@@ -64,5 +64,9 @@
              {"name": "y", "type": "Float", "label": "y(i)", "default": 0.0}
          ],
          "itemLines": [["x", "y"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "variables": ["ivrx", "ivry"], "weight": "iwt"},
+        "seed": "seed"
+    }
 }

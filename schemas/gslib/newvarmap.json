@@ -59,5 +59,11 @@
              {"name": "variogramType", "type": "Int", "label": "variogram type", "default": 1}
          ],
          "itemLines": [["tailVar", "headVar", "variogramType"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "x": "icolx", "y": "icoly", "z": "icolz", "variables": ["column"], "trim": ["tmin", "tmax"]},
+        "outputs": [
+            {"field": "outfile", "kind": "varmap", "when": "igrid==0"}
+        ]
+    }
 }

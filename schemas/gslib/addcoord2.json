@@ -1,0 +1,36 @@
+{
+    "program": "addcoord2",
+    "executable": "addcoord2",
+    "title": "ADDCOORD2",
+    "_note": "Follows the parameter reads in third_party/gslib/addcoord/addcoord2.f (main program, lines 73-90: six read(lin,...) statements = six .par lines); built from addcoord2.f alone (CMakeLists.txt entry 'addcoord2|addcoord|addcoord2.f'). invocation is argv (default): addcoord2.f calls getarg(1,str) (line 46) and only prompts on stdin when no argument is given. The .par layout is identical to addcoord.f, so field names follow schemas/gslib/addcoord.json. Differences vs addcoord.json: (1) addcoord2 writes a proper GeoEAS header (title 'ADDCOORD Output', nvari+3, X, Y, Z, then the input labels), while addcoord writes a single non-GeoEAS line 'X Y Z label...'; hence the output is bound here as kind 'points'. (2) Defaults are taken from smoke_test/addcoord.par (sgsim.out, realization 1, 50x50x1 grid at 0.5/1.0) so a run works in smoke_test; addcoord.json's defaults (addcoord.dat, realization 0, 10x10 grid) do not match any smoke file. makepar (lines 198-235) writes addcoord.dat / 1 / 4 5.0 10.0 / 4 2.5 5.0 / 2 0.5 1.0. Quirks: realization numbers <= 1 all extract the first realization (the skip loop 'do i=1,isim-1' runs zero times); file names are read as a40 into 64-character variables; each data record is copied as at most 80 characters ('(a80)'), labels as 20. The input is a gridded realization file, not a point dataset, so no data.* binding is made.",
+    "fields": [
+        {"name": "datafile", "type": "FilePath", "label": "file with data", "default": "sgsim.out",
+         "help": "GSLIB gridded file (x fastest, then y, z, realization)."},
+        {"name": "outfile", "type": "FilePath", "label": "file for output", "default": "addcoord.out"},
+        {"name": "realization", "type": "Int", "label": "realization number", "default": 1,
+         "help": "1-based; values <= 1 extract the first realization."},
+        {"name": "nx", "type": "Int", "label": "nx", "default": 50},
+        {"name": "xmn", "type": "Float", "label": "xmn", "default": 0.5},
+        {"name": "xsiz", "type": "Float", "label": "xsiz", "default": 1.0},
+        {"name": "ny", "type": "Int", "label": "ny", "default": 50},
+        {"name": "ymn", "type": "Float", "label": "ymn", "default": 0.5},
+        {"name": "ysiz", "type": "Float", "label": "ysiz", "default": 1.0},
+        {"name": "nz", "type": "Int", "label": "nz", "default": 1},
+        {"name": "zmn", "type": "Float", "label": "zmn", "default": 0.5},
+        {"name": "zsiz", "type": "Float", "label": "zsiz", "default": 1.0}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafile"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["realization"]},
+        {"kind": "line", "fields": ["nx", "xmn", "xsiz"]},
+        {"kind": "line", "fields": ["ny", "ymn", "ysiz"]},
+        {"kind": "line", "fields": ["nz", "zmn", "zsiz"]}
+    ],
+    "bindings": {
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "outputs": [
+            {"field": "outfile", "kind": "points"}
+        ]
+    }
+}

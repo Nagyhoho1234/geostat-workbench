@@ -20,5 +20,9 @@
         {"kind": "line", "fields": ["nx", "ny", "nz"]},
         {"kind": "line", "fields": ["outfile"]},
         {"kind": "line", "fields": ["iout", "outpar"]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Grid has only nx/ny/nz.",
+        "count": "nsim"
+    }
 }

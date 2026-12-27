@@ -31,5 +31,11 @@
         {"kind": "line", "fields": ["iminmax"]},
         {"kind": "line", "fields": ["ncell", "cellmin", "cellmax"]},
         {"kind": "line", "fields": ["noff"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "x": "icolx", "y": "icoly", "z": "icolz", "variables": ["icolvr"], "trim": ["tmin", "tmax"]},
+        "outputs": [
+            {"field": "outfile", "kind": "points"}
+        ]
+    }
 }

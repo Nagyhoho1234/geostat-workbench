@@ -15,5 +15,8 @@
         {"kind": "line", "fields": ["nplotx", "nploty"]},
         {"kind": "line", "fields": ["empty1"]},
         {"kind": "line", "fields": ["empty2"]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Assembles PostScript plots; no session role applies."
+    }
 }

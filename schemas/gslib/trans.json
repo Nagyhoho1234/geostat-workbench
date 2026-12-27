@@ -53,5 +53,9 @@
              {"name": "seed", "type": "Int", "label": "random number seed", "default": 69069}
          ],
          "itemLines": [["localfl"], ["icoll"], ["wtfac"], ["seed"]]}
-    ]
+    ],
+    "bindings": {
+        "_note": "trans transforms point data or realizations (nsim); the output kind depends on the input, so it is not imported automatically.",
+        "data": {"file": "datafl", "variables": ["ivrd"], "weight": "iwtd", "trim": ["tmin", "tmax"]}
+    }
 }

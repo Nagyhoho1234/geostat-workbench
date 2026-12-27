@@ -31,5 +31,8 @@
              {"name": "icolor", "type": "Int", "label": "color code", "default": 1}
          ],
          "itemLines": [["vfile"], ["vargnum", "dashnum", "ipoints", "ilines", "icolor"]]}
-    ]
+    ],
+    "bindings": {
+        "_note": "Plots variogram files written by other runs; no session role applies."
+    }
 }

@@ -18,5 +18,9 @@
         {"kind": "line", "fields": ["outfile"]},
         {"kind": "line", "fields": ["num", "nset"]},
         {"kind": "line", "fields": ["seed"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafile", "variables": ["icolvr1", "icolvr2"], "weight": "icolwt"},
+        "seed": "seed"
+    }
 }

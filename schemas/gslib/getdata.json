@@ -26,5 +26,8 @@
              {"name": "restBase", "type": "Float", "label": "restored base", "default": 100.0}
          ],
          "itemLines": [["wellID", "existTop", "existBase", "restTop", "restBase"]]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "trim": ["tmin", "tmax"]}
+    }
 }

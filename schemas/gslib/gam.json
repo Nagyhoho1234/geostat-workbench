@@ -52,5 +52,12 @@
              {"name": "variogramType", "type": "Int", "label": "variogram type", "default": 1}
          ],
          "itemLines": [["tailVar", "headVar", "variogramType"]]}
-    ]
+    ],
+    "bindings": {
+        "_note": "gam reads a regular grid (datafl is a gridded file); the grid binding describes it, no point dataset is exported.",
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "outputs": [
+            {"field": "outfile", "kind": "experimental"}
+        ]
+    }
 }

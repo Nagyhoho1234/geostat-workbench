@@ -17,5 +17,8 @@
          "_note": "Statios/WinGslib/p5a2.par lines 966-972 (GAMMABAR block, comment marker '\\' instead of '-') show each nested structure as TWO physical lines -- 'it,cc,ang1,ang2,ang3' then 'a_hmax,a_hmin,a_vert' -- repeated nst=2 times, matching the brief's structural hint. No Fortran source or working .par exists locally for gammabar (confirmed: no gammabar.f/.exe/.par under C:/Codename_EpicFury/gslib2_opt, only gam/gamv), so this schema is derived solely from the p5a2.par block, cross-checked against the structurally identical VMODEL repeat group (schemas/vmodel.json) which reads the same two-line-per-structure pattern from its own vmodel.f source. itemFields/itemLines resolved via itemFieldsRef (feature-schema-fragment-reuse task): confirmed byte-identical to VARSCALE's own structures block (schemas/varscale.json), which is the fragment's other user -- see schemas/_fragments/variogram_structure_blockavg15.json.",
          "itemFieldsRef": "variogram_structure_blockavg15"},
         {"kind": "line", "fields": ["outfile"]}
-    ]
+    ],
+    "bindings": {
+        "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"}
+    }
 }

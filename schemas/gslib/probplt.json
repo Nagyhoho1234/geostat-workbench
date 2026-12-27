@@ -25,5 +25,8 @@
         {"kind": "line", "fields": ["ilog"]},
         {"kind": "line", "fields": ["pmin", "pmax", "pinc"]},
         {"kind": "line", "fields": ["title"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "variables": ["ivr"], "weight": "iwt", "trim": ["tmin", "tmax"]}
+    }
 }

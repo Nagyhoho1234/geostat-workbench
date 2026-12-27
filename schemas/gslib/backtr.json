@@ -25,5 +25,12 @@
         {"kind": "line", "fields": ["zmin", "zmax"]},
         {"kind": "line", "fields": ["lowerTailOption", "lowerTailParam"]},
         {"kind": "line", "fields": ["upperTailOption", "upperTailParam"]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "nscorefile", "variables": ["gaussianColumn"], "trim": ["tmin", "tmax"]},
+        "transform": {"table_file": "transfile", "tails": ["zmin", "zmax", "lowerTailOption", "lowerTailParam", "upperTailOption", "upperTailParam"]},
+        "outputs": [
+            {"field": "outfile", "kind": "points"}
+        ]
+    }
 }

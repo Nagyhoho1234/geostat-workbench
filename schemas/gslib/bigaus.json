@@ -38,5 +38,12 @@
              {"name": "avert", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
          ],
          "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["ahmax", "ahmin", "avert"]]}
-    ]
+    ],
+    "bindings": {
+        "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures", "normalize_sill": true, "item_fields": {"aa": "ahmax", "aa1": "ahmin", "aa2": "avert"}},
+        "cutoffs": {"count": "ncut", "thresholds": "cutoffs"},
+        "outputs": [
+            {"field": "outfile", "kind": "model_curve"}
+        ]
+    }
 }

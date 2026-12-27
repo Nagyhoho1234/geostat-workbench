@@ -140,5 +140,17 @@
               "itemFieldsRef": "variogram_structure_indicator",
               "_note": "Resolves to the exact same it/cc/ang1/ang2/ang3/aa/aa1/aa2 itemFields+itemLines this repeatGroup used before it was converted to reference schemas/_fragments/variogram_structure_indicator.json (feature-schema-fragment-reuse task) -- see that fragment file's own _comment for the cross-schema verification this relies on."}
          ]}
-    ]
+    ],
+    "bindings": {
+        "data": {"file": "datafl", "x": "ixl", "y": "iyl", "z": "izl", "variables": ["ivrl"], "trim": ["tmin", "tmax"]},
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "variogram": {"shape": "indicator-nested", "per_cutoff": "thresholds", "nst": "nst", "nugget": "c0", "structures": "structures"},
+        "search": {"radii": ["radius", "radius1", "radius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
+        "seed": "seed",
+        "count": "nsim",
+        "cutoffs": {"count": "ncut", "thresholds": "thres", "cdf": "cdf"},
+        "outputs": [
+            {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nsim", "unest": -99.0, "back_transformed": true}
+        ]
+    }
 }

@@ -27,5 +27,9 @@
          "itemLines": [["category", "proportion"]]},
         {"kind": "line", "fields": ["iprop"],
          "_note": "gtsim.f reads iprop unconditionally (do i=1,ncat / read(lin,*) cat(i),pdf(i) / end do, THEN read(lin,*) iprop). The proportion-curve file/column pairs that p5a2.par lists after this line (propc01.dat/1, propc02.dat/1, propc03.dat/1 — one pair per category) are read ONLY when iprop.eq.1, inside 'do i=1,ncat-1' (gtsim.f lines 111-128): a repeat count of ncat-1, not ncat, and this codebase's repeatGroup countField mechanism (ProgramSchema.cpp/ParFile.cpp) takes an existing int field's value directly as the count with no arithmetic support, so 'ncat-1' cannot be expressed. p5a2.par's own reference default ships with iprop=0, meaning gtsim.f's parameter reader never consumes those trailing lines at all in the default configuration (they are inert boilerplate in the file). Per the precedent set in gam.json/Task 9 (indicator variogram types 9/10 undocumented by this shape), this conditional, arithmetic-count block is intentionally not modeled here; iprop is exposed so a user/GUI could see the flag, but enabling local proportion curves (iprop=1) is out of scope for this schema. See Task 15 report for detail."}
-    ]
+    ],
+    "bindings": {
+        "_note": "Grid has only nx/ny/nz; input is a Gaussian realization file.",
+        "count": "nsim"
+    }
 }

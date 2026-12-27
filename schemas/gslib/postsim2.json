@@ -1,0 +1,39 @@
+{
+    "program": "postsim2",
+    "executable": "postsim2",
+    "title": "POSTSIM2",
+    "_note": "Follows the parameter reads in third_party/gslib/postsim/postsim2.f (main program, lines 94-111: six read(lin,...) statements = six .par lines); built from postsim2.f alone (CMakeLists.txt entry 'postsim2|postsim|postsim2.f'). invocation is argv (default): postsim2.f calls getarg(1,str) (line 67). The .par layout is identical to postsim.f, so field names follow schemas/gslib/postsim.json. Differences vs postsim.json/postsim.f: postsim2 writes a standard GeoEAS header (title, ncols, names) with only the requested statistic(s): iout=1 'mean', 2 'prob > cutoff','mean > cutoff','mean < cutoff', 3 'value', 4 'lower','upper', 5 'variance'; postsim writes 'ncols nx ny nz' on header line 2 and always appends a variance column. Defaults are taken from smoke_test/postsim.par (sgsim.out with 2 realizations of 50x50x1, iout=1, outpar=0.5); postsim.json's 50 realizations / 20x20 grid do not match smoke_test/sgsim.out. makepar (lines 332-375) writes sgsim.out / 50 / -0.001 1.0e21 / 20 20 1 / postsim.out / 2 0.25. Quirks: the trimming line in the .par files carries 'tmin tmax' but only tmin is read (line 101; the rest of the line is ignored, so the writer emits tmin alone); a node is set to UNEST=-999 when the largest simulated value there is < tmin (iout=2 also gives -999 for a mean over an empty class); iout=3 requires 0 <= outpar <= 1; only the first column of each data record is read; the file must hold at least nx*ny*nz*nsim records. The grid line reads only nx ny nz (no origin/size), so there is no grid binding and the output is bound as kind 'grid' without the 'grid' key.",
+    "fields": [
+        {"name": "datafl", "type": "FilePath", "label": "file with simulated realizations", "default": "sgsim.out"},
+        {"name": "nsim", "type": "Int", "label": "number of realizations", "default": 2},
+        {"name": "tmin", "type": "Float", "label": "trimming limit (lower)", "default": -1e21,
+         "help": "A node is set to -999 when all its simulated values are below tmin."},
+        {"name": "nx", "type": "Int", "label": "nx", "default": 50},
+        {"name": "ny", "type": "Int", "label": "ny", "default": 50},
+        {"name": "nz", "type": "Int", "label": "nz", "default": 1},
+        {"name": "outfile", "type": "FilePath", "label": "file for output array(s)", "default": "postsim.out"},
+        {"name": "iout", "type": "Int", "label": "output option", "default": 1,
+         "options": [
+             {"value": 1, "label": "1: E-type mean"},
+             {"value": 2, "label": "2: probability and means above/below cutoff (par)"},
+             {"value": 3, "label": "3: Z-percentile for CDF value (par)"},
+             {"value": 4, "label": "4: symmetric probability interval (par)"},
+             {"value": 5, "label": "5: conditional variance"}
+         ]},
+        {"name": "outpar", "type": "Float", "label": "output parameter (cutoff, CDF value, or probability, per iout)", "default": 0.5}
+    ],
+    "sequence": [
+        {"kind": "line", "fields": ["datafl"]},
+        {"kind": "line", "fields": ["nsim"]},
+        {"kind": "line", "fields": ["tmin"]},
+        {"kind": "line", "fields": ["nx", "ny", "nz"]},
+        {"kind": "line", "fields": ["outfile"]},
+        {"kind": "line", "fields": ["iout", "outpar"]}
+    ],
+    "bindings": {
+        "count": "nsim",
+        "outputs": [
+            {"field": "outfile", "kind": "grid", "unest": -999.0}
+        ]
+    }
+}
