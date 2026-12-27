@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://geostat-workbench.local/schemas/bindings.schema.json",
+  "title": "Operation schema bindings block (contract C5)",
+  "description": "The optional \"bindings\" object of an operation schema. Every string names a field (or repeat group / counted list) of the same schema. See docs/schema-grammar.md section 5. The role set is closed: unknown keys are rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": { "$ref": "#/$defs/field" },
+        "x": { "$ref": "#/$defs/field" },
+        "y": { "$ref": "#/$defs/field" },
+        "z": { "$ref": "#/$defs/field" },
+        "variables": { "type": "array", "items": { "$ref": "#/$defs/field" }, "minItems": 1 },
+        "weight": { "$ref": "#/$defs/field" },
+        "secondary": { "$ref": "#/$defs/field" },
+        "trim": { "$ref": "#/$defs/field2" }
+      }
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": { "$ref": "#/$defs/field3" },
+        "y": { "$ref": "#/$defs/field3" },
+        "z": { "$ref": "#/$defs/field3" }
+      }
+    },
+    "variogram": { "$ref": "#/$defs/variogram" },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "radii": { "$ref": "#/$defs/field3" },
+        "angles": { "$ref": "#/$defs/field3" },
+        "from": { "enum": ["variogram-major-structure", "session"] }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "flag": { "$ref": "#/$defs/field" },
+        "table_file": { "$ref": "#/$defs/field" },
+        "tails": { "type": "array", "items": { "$ref": "#/$defs/field" }, "minItems": 6, "maxItems": 6 }
+      }
+    },
+    "seed": { "$ref": "#/$defs/field" },
+    "count": { "$ref": "#/$defs/field" },
+    "cutoffs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "count": { "$ref": "#/$defs/field" },
+        "thresholds": { "$ref": "#/$defs/field" },
+        "cdf": { "$ref": "#/$defs/field" }
+      },
+      "required": ["thresholds"]
+    },
+    "outputs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/output" }
+    }
+  },
+  "patternProperties": { "^_": {} },
+  "$defs": {
+    "field": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+    "field2": { "type": "array", "items": { "$ref": "#/$defs/field" }, "minItems": 2, "maxItems": 2 },
+    "field3": { "type": "array", "items": { "$ref": "#/$defs/field" }, "minItems": 3, "maxItems": 3 },
+    "variogram": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": { "enum": ["gslib3d-2line", "gslib2d-1line", "indicator-nested", "coreg-fixed"] },
+        "nst": { "$ref": "#/$defs/field" },
+        "nugget": { "$ref": "#/$defs/field" },
+        "structures": { "$ref": "#/$defs/field" },
+        "per_cutoff": { "$ref": "#/$defs/field" },
+        "normalize_sill": { "type": "boolean" },
+        "item_fields": {
+          "type": "object",
+          "propertyNames": { "enum": ["it", "cc", "ang1", "ang2", "ang3", "aa", "aa1", "aa2", "ang", "a2"] },
+          "additionalProperties": { "$ref": "#/$defs/field" }
+        },
+        "secondary_structures": { "$ref": "#/$defs/field" },
+        "secondary_nst": { "$ref": "#/$defs/field" },
+        "secondary_nugget": { "$ref": "#/$defs/field" },
+        "residual_structures": { "$ref": "#/$defs/field" },
+        "residual_nst": { "$ref": "#/$defs/field" },
+        "residual_nugget": { "$ref": "#/$defs/field" }
+      },
+      "required": ["shape"],
+      "allOf": [
+        {
+          "if": { "properties": { "shape": { "enum": ["gslib3d-2line", "gslib2d-1line"] } } },
+          "then": { "required": ["nst", "nugget", "structures"] }
+        },
+        {
+          "if": { "properties": { "shape": { "const": "indicator-nested" } } },
+          "then": { "required": ["per_cutoff", "nst", "nugget", "structures"] }
+        },
+        {
+          "if": { "properties": { "shape": { "const": "coreg-fixed" } } },
+          "then": { "required": ["secondary_structures", "secondary_nst", "secondary_nugget",
+                                 "residual_structures", "residual_nst", "residual_nugget"] }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": { "$ref": "#/$defs/field" },
+        "kind": { "enum": ["points", "transform_table", "grid", "realizations", "experimental", "varmap", "model_curve"] },
+        "grid": { "const": "grid" },
+        "count": { "$ref": "#/$defs/field" },
+        "unest": { "type": "number" },
+        "back_transformed": { "type": "boolean" },
+        "when": { "type": "string" }
+      },
+      "required": ["field", "kind"],
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "realizations" } } },
+          "then": { "required": ["grid", "count"] }
+        }
+      ]
+    }
+  }
+}
