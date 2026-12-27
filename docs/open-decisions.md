@@ -22,3 +22,7 @@ Agents append new items here; the lead keeps this list current.
 | E14 | GSLIB cova3 power model γ = cmax − cc·h^aa (omits nugget/other sills, can go negative) — kept in fixtures; native code follows the method, not this quirk | keep fixture as-is, document | WS2 |
 | E15 | sisim_lm and macOS gfortran build untested (no gfortran here) | test on CI at the end | WS2 |
 | E16 | Oracle fixture tolerance: 1 unit in last printed digit, 1e-4 rel for summaries | accepted | WS2 |
+| E17 | GSLIB Toolbox config at <GenericConfigLocation>/GeostatWorkbench/gslib-toolbox.json; empty path = bundled <app>/gslib | accepted | WS3 |
+| E18 | Unbound outputs: dual3d (no header), fluvsim (Z axis), nx/ny/nz-only grids; iksim binds lower limit only | accepted | WS3 |
+| E19 | Process-tree cancel on Linux/macOS untested | test on CI at the end | WS3 |
+| E20 | test_golden_par_roundtrip needs proprietary Statios/ tree — skipped | keep skipped | WS3 |
