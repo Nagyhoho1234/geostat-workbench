@@ -35,3 +35,7 @@ Agents append new items here; the lead keeps this list current.
 | E27 | Polar grid: fixed bins [k·lag,(k+1)·lag), lag_tol ignored; 3D datasets and weights refused | accepted | WS7a |
 | E28 | Kriging adapter: max_data ≥ n → global solve; block kriging = GS 3×3 rule; error nugget only for point kriging | accepted | WS7a |
 | E29 | vcpkg GDAL features png, expat, netcdf, openjpeg (4 gs_io tests fail without them) | add at integration I1 (WS1) | WS7a |
+| E30 | Rename emits Modified without bumping revision; revisions never reused after undo; saves keep removed realization files for undo | accepted | WS6 |
+| E31 | .vwproj import: vector datasets skipped; settings stored as ParameterSets, not recomputed | accepted | WS6 |
+| E32 | C2 CCRs from WS6: public gw/model/geoeas.hpp; BecameStale → StalenessChanged (or add BecameFresh); document rename/revision rule; unsaved-project runs directory | apply as contracts-v2 at integration I1 | WS6 |
+| E33 | Linux/macOS mmap code of GridStack never compiled here | test on CI at the end | WS6 |
