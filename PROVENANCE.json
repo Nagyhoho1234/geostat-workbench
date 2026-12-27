@@ -1259,8 +1259,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/CMakeLists.txt",
       "sha256_at_import": "b094632d59e07f7c2bddb806eff1787fc1dd04f1a8c81a820a6e05d285ccc489",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: vw_core umbrella INTERFACE target (GW_HAVE_VW_CORE, GW_HAVE_VW_POLYGON_DECLUSTERING) and deferred link of vw_core into gw_engines"
     },
     {
       "path": "libs/imported/vw_core/LICENSE",
@@ -1371,8 +1372,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_geometry/CMakeLists.txt",
       "sha256_at_import": "8d7f07ea8d6d0ddb6fd420047d945ef92011a866e556d4d6d782f9f300263f77",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: polygon_declustering.cpp (GEOS) compiled only when GEOS::geos_c exists; Workbench flags; SYSTEM include dirs"
     },
     {
       "path": "libs/imported/vw_core/vw_geometry/include/vw/geometry/cell_declustering.hpp",
@@ -1417,8 +1419,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_model/CMakeLists.txt",
       "sha256_at_import": "9c8442ca84c394216fcdf4684bcea1fdfba4f5fd3b853996475d0f2fa9197087",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: Workbench imported-code flags, SYSTEM include dirs; Qt6::Core dropped where linked (no Qt use)"
     },
     {
       "path": "libs/imported/vw_core/vw_model/include/vw/model/auto_fit.hpp",
@@ -1473,8 +1476,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_transform/CMakeLists.txt",
       "sha256_at_import": "7be91989b0fa897c637259a033237a3827ae5d378826b6e4de6e960f69eb582e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: Workbench imported-code flags, SYSTEM include dirs; Qt6::Core dropped where linked (no Qt use)"
     },
     {
       "path": "libs/imported/vw_core/vw_transform/include/vw/transform/data_transform.hpp",
@@ -1497,8 +1501,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_types/CMakeLists.txt",
       "sha256_at_import": "54414ccf0f1fa23852f49c38170cd651168c829343f6cab38c7cdfd370d9c848",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: Workbench imported-code flags, SYSTEM include dirs; Qt6::Core dropped where linked (no Qt use)"
     },
     {
       "path": "libs/imported/vw_core/vw_types/include/vw/types/.gitkeep",
@@ -1596,8 +1601,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_variogram/CMakeLists.txt",
       "sha256_at_import": "ca57d4baab6df806c2e29589fb14b9f44c809cad52227a18b6ead1e914d1a85e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: Workbench imported-code flags, SYSTEM include dirs; Qt6::Core dropped where linked (no Qt use)"
     },
     {
       "path": "libs/imported/vw_core/vw_variogram/include/vw/variogram/experimental_variogram.hpp",
@@ -1772,8 +1778,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/io/gslib/CMakeLists.txt",
       "sha256_at_import": "eae5679dc3d9fb328e15b8d41ccd7aca32b95b33c976adf00ab2833d7eb5d6ad",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: Workbench imported-code flags; SYSTEM include dirs"
     },
     {
       "path": "libs/imported/vw_io/gslib/include/vw/io/gslib/variogram_export.hpp",
@@ -1796,8 +1803,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/io/legacy/CMakeLists.txt",
       "sha256_at_import": "c5d16be2c5e7b743e7a9b1a270595a8324485ab902d66330b744956336efd0db",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: Qt6::Core dropped (no Qt use); Workbench imported-code flags; SYSTEM include dirs"
     },
     {
       "path": "libs/imported/vw_io/legacy/include/vw/io/legacy/geoeas_reader.hpp",
@@ -3165,8 +3173,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/tests/CMakeLists.txt",
       "sha256_at_import": "64cfa4946fe4f184adbf41774d4612945b40843d0699bf23de1c8bee6dbee856",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: rewritten for the Workbench: core tests via gw_add_qt_test (label imported, vw_ target prefix), GDAL tests dropped, GUI tests delegated to gui_tests.cmake (WS9)"
     },
     {
       "path": "tests/imported/variowin/fixtures/GOSSAN.DAT",

@@ -9,5 +9,8 @@ add_library(vw_types STATIC
 target_include_directories(vw_types PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-target_link_libraries(vw_types PUBLIC Qt6::Core)
-set_target_properties(vw_types PROPERTIES LINKER_LANGUAGE CXX)
+# GW-ADAPT: Qt6::Core dropped (the core code uses no Qt, and gw_engines must
+# stay Qt-free); Workbench imported-code flags; SYSTEM so strict-warning
+# consumers (gw_engines) do not see warnings from these headers.
+target_link_libraries(vw_types PUBLIC gw_common_flags PRIVATE GW::ImportedFlags)
+set_target_properties(vw_types PROPERTIES LINKER_LANGUAGE CXX SYSTEM ON)

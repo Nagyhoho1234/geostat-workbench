@@ -8,3 +8,6 @@ target_include_directories(vw_model PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_link_libraries(vw_model PUBLIC vw_types)
+# GW-ADAPT: Workbench imported-code flags; SYSTEM include directories.
+target_link_libraries(vw_model PRIVATE GW::ImportedFlags)
+set_target_properties(vw_model PROPERTIES SYSTEM ON)
