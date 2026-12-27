@@ -1,0 +1,20 @@
+# Decisions to settle at the end (after all waves)
+
+The user said "implement all waves automatically" (2026-12-28). Items below were decided
+provisionally by the lead (the default is marked) and need the user's confirmation before release.
+Agents append new items here; the lead keeps this list current.
+
+| # | Item | Provisional choice | Raised by |
+|---|------|--------------------|-----------|
+| E1 | Contract deviations C2 (closed variant object store, caller-chosen ids, dependencies stored once per object in Project, results.hpp) | accepted as drafted | contracts |
+| E2 | C3: GS/VarioWin converters implemented in gw_engines, not gw_model; refusal codes in conventions.md §3.5 | accepted as drafted | contracts |
+| E3 | C4: three-phase operations (prepare/compute/commit); block kriging adds no error nugget, records a note | accepted as drafted | contracts |
+| E4 | C5: new binding keys (per_cutoff, secondary_*/residual_*, cutoffs.count), `when` grammar, strict schema | accepted as drafted | contracts |
+| E5 | gamv dip sign | settle with an oracle case (WS2) | plan |
+| E6 | sisim_lm upstream defects (allocatable primn, REAL index) | fix as GW-ADAPT | WS2 |
+| E7 | FLUVSIM licence (no notice, published separately) | flagged in NOTICE; legal review | WS2 |
+| E8 | Qt Charts licence (GPL/commercial) | keep for now | decisions |
+| E9 | CI: macOS minutes (10x billing), 10 GB cache limit, push/run CI at all | parked until all waves done | WS1 |
+| E10 | VS 2026 integration of ifx 2025.3 on CI runners | unverified | WS1 |
+| E11 | Block kriging difference vs Surfer (up to 0.13), minimum curvature, RBF, natural-neighbour hull edges | Surfer QA phases B-F | Surfer QA |
+| E12 | Merge PR #1 and push quick-wins PR #2 of gridding-software | waiting for the user | gridding |
