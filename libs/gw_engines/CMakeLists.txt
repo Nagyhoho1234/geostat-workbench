@@ -10,3 +10,10 @@ gw_add_library(gw_engines
     SOURCES ${GW_ENGINES_SOURCES}
     HEADERS ${GW_ENGINES_HEADERS}
     DEPS gw_model)
+
+# WS7a: Gridding Studio adapters (src/gs/). Compiled to no-ops when gs_gridding
+# is not built (GW_CONTRACTS_ONLY).
+if(TARGET gs_gridding)
+    target_link_libraries(gw_engines PRIVATE gs_gridding)
+    target_compile_definitions(gw_engines PRIVATE GW_HAVE_GS_GRIDDING=1)
+endif()

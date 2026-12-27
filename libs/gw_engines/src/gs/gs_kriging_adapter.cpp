@@ -1,0 +1,233 @@
+// gs.kriging2d — IEstimator around gs_gridding's Surfer-validated 2D kriging
+// (WS7a, plan §2.5 link 4). The unified model is converted to
+// gs::gridding::VariogramModel (exact horizontal section, §3.4.3) and the
+// copied KrigingSolver is called unchanged.
+//
+// Mapping of KrigeParams:
+//   Simple -> KrigingDrift::Simple (simple_mean), Ordinary -> Ordinary,
+//   UniversalDrift with x,y -> Linear, with x,y,xx,yy,xy -> Quadratic,
+//   ExternalDrift (drift_grid) -> External; z terms and NonStationarySimple
+//   are refused. block_discretization != 1,1,1 -> GS block kriging (3x3
+//   Gauss-Legendre over one grid cell; the count itself is not used).
+//   Search: radii[0]/radii[1] -> search ellipse (1e21 = unlimited),
+//   angles[0] (azimuth) -> ellipse angle, max_data/min_data -> neighbour
+//   limits (max_data >= sample count = global solve), max_per_octant > 0 ->
+//   8 sectors.
+//   Variance: GS reports the noise-free variance; with
+//   variance_includes_error_nugget (default) nugget_error is added for point
+//   kriging (§10.3). Blocks: nothing is added (open decision).
+#if defined(GW_HAVE_GS_GRIDDING)
+
+#include "gs_adapters.hpp"
+#include "gs_bridge.hpp"
+
+#include <cmath>
+#include <limits>
+
+namespace gw::engines::gsadapt {
+
+namespace {
+
+constexpr double kUnlimited = 1e20;   // GSLIB "no limit" radii are 1e21
+
+Result<gs::gridding::KrigingConfig> make_config(const Dataset&, const VariogramModel& model, const KrigeParams& p,
+                                                const GridDef& def, std::size_t nsamples) {
+    gs::gridding::KrigingConfig cfg;
+    auto gm = to_gs_model(model);
+    if (!gm) return gm.error();
+    cfg.model = std::move(*gm);
+
+    using T = KrigeParams::Type;
+    using D = gs::gridding::KrigingDrift;
+    switch (p.type) {
+        case T::Simple:
+            cfg.drift = D::Simple;
+            cfg.simple_mean = p.simple_mean;
+            break;
+        case T::Ordinary: cfg.drift = D::Ordinary; break;
+        case T::UniversalDrift: {
+            const auto& t = p.drift_terms;   // x y z xx yy zz xy xz yz
+            if (t[2] || t[5] || t[7] || t[8]) return not_implemented("vertical drift terms in 2D kriging");
+            const bool lin = t[0] && t[1];
+            const bool quad = t[3] && t[4] && t[6];
+            if (lin && quad) cfg.drift = D::Quadratic;
+            else if (lin && !t[3] && !t[4] && !t[6]) cfg.drift = D::Linear;
+            else if (!lin && !t[3] && !t[4] && !t[6]) cfg.drift = D::Ordinary;
+            else return not_implemented("this drift-term combination (GS supports linear and full quadratic)");
+            break;
+        }
+        case T::ExternalDrift: {
+            if (!p.drift_grid) return not_implemented("external drift from a data column (GS needs a drift grid)");
+            const Grid& g = *p.drift_grid;
+            const std::vector<double>* band = g.band("drift");
+            if (!band && !g.bands.empty()) band = &g.bands.front();
+            if (!band) return make_gw_error(ErrorCode::InvalidArgument, kNoData, "drift grid has no band");
+            auto geom = g.def.to_gs2d();
+            if (!geom) return geom.error();
+            gs::core::Grid2D dg;
+            dg.geom = *geom;
+            dg.z.resize(band->size());
+            for (std::size_t i = 0; i < band->size(); ++i)
+                dg.z[i] = std::isfinite((*band)[i]) ? (*band)[i] : gs::core::kNoDataValue;
+            dg.recompute_extents();
+            cfg.drift = D::External;
+            cfg.external_drift = std::move(dg);
+            break;
+        }
+        case T::NonStationarySimple: return not_implemented("non-stationary simple kriging in gs.kriging2d");
+    }
+
+    const auto& bd = p.block_discretization;
+    if (bd[0] > 1 || bd[1] > 1) {
+        cfg.kind = gs::gridding::KrigingKind::Block;
+        cfg.block_dx = def.xsiz;
+        cfg.block_dy = def.ysiz;
+    }
+
+    const auto& s = p.search;
+    double rmaj = s.radii[0], rmin = s.radii[1];
+    if (rmaj < kUnlimited) {
+        double az = s.angles[0];
+        if (rmin > rmaj) {   // minor > major: swap the axes
+            std::swap(rmaj, rmin);
+            az += 90.0;
+        }
+        cfg.search_radius = rmaj;
+        cfg.radius_minor = rmin < kUnlimited ? rmin : rmaj;
+        cfg.anisotropy = {rmaj / cfg.radius_minor, gs_angle_from_azimuth(az)};
+    }
+    if (s.max_data > 0 && static_cast<std::size_t>(s.max_data) < nsamples)
+        cfg.max_neighbors = static_cast<std::size_t>(s.max_data);
+    cfg.min_neighbors = static_cast<std::size_t>(std::max(1, s.min_data));
+    if (cfg.max_neighbors > 0 && cfg.min_neighbors > cfg.max_neighbors) cfg.min_neighbors = cfg.max_neighbors;
+    if (s.max_per_octant > 0) {
+        cfg.sectors = 8;
+        cfg.max_per_sector = static_cast<std::size_t>(s.max_per_octant);
+    }
+    cfg.solver_mode = p.output_variance ? gs::gridding::KrigingSolverMode::StdDev
+                                        : gs::gridding::KrigingSolverMode::Fast;
+    return cfg;
+}
+
+double reported_variance(double noise_free, const VariogramModel& m, const KrigeParams& p,
+                         const gs::gridding::KrigingConfig& cfg) noexcept {
+    if (p.variance_includes_error_nugget && cfg.kind == gs::gridding::KrigingKind::Point)
+        return noise_free + m.nugget_error;
+    return noise_free;
+}
+
+class GsKrigingAdapter final : public IEstimator {
+public:
+    std::string_view id() const override { return ids::kGsKriging; }
+
+    Result<Grid> run(const Dataset& data, const VariogramModel& model, const KrigeParams& p, const GridDef& def,
+                     JobContext& ctx) override {
+        if (auto v = def.validate(); !v) return v.error();
+        auto geom = def.to_gs2d();
+        if (!geom) return geom.error();
+        auto smp = extract_samples(data, p.variable, p.tmin, p.tmax);
+        if (!smp) return smp.error();
+        auto cfg = make_config(data, model, p, def, smp->points.size());
+        if (!cfg) return cfg.error();
+        auto solver = gs::gridding::KrigingSolver::create(smp->points, *cfg, &ctx);
+        if (!solver) return solver.error();
+
+        Grid out;
+        out.def = def;
+        auto est = solver->evaluate_grid(*geom, &ctx);
+        if (!est) return est.error();
+        std::vector<double> e(est->z.size());
+        for (std::size_t i = 0; i < e.size(); ++i) e[i] = nodata_to_nan(est->z[i]);
+        out.band_names.push_back("estimate");
+        out.bands.push_back(std::move(e));
+        if (p.output_variance) {
+            auto sd = solver->evaluate_grid_stddev(*geom, &ctx);
+            if (!sd) return sd.error();
+            std::vector<double> v(sd->z.size());
+            for (std::size_t i = 0; i < v.size(); ++i) {
+                const double s = nodata_to_nan(sd->z[i]);
+                const double var = std::isnan(s) ? s : reported_variance(s * s, model, p, *cfg);
+                v[i] = p.report_stddev ? std::sqrt(var) : var;
+            }
+            out.band_names.push_back(p.report_stddev ? "stddev" : "variance");
+            out.bands.push_back(std::move(v));
+        }
+        return out;
+    }
+
+    // Leave-one-out at the data points with the same configuration.
+    Result<CrossValidation> cross_validate(const Dataset& data, const VariogramModel& model, const KrigeParams& p,
+                                           JobContext& ctx) override {
+        auto smp = extract_samples(data, p.variable, p.tmin, p.tmax);
+        if (!smp) return smp.error();
+        GridDef unit;   // block size for block kriging: not meaningful at points
+        auto cfg = make_config(data, model, p, unit, smp->points.size() - 1);
+        if (!cfg) return cfg.error();
+        cfg->kind = gs::gridding::KrigingKind::Point;
+        cfg->solver_mode = gs::gridding::KrigingSolverMode::StdDev;
+
+        const std::size_t n = smp->points.size();
+        CrossValidation cv;
+        std::vector<gs::gridding::PipelinePoint> rest;
+        rest.reserve(n);
+        double se = 0.0, sse = 0.0, ssse = 0.0;
+        std::size_t used = 0;
+        for (std::size_t i = 0; i < n; ++i) {
+            if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+            rest.clear();
+            for (std::size_t j = 0; j < n; ++j)
+                if (j != i) rest.push_back(smp->points[j]);
+            const auto& q = smp->points[i];
+            auto r = gs::gridding::solve_kriging_node(rest, {q.x, q.y}, *cfg);
+            double est = std::numeric_limits<double>::quiet_NaN(), var = est;
+            if (r && r->valid) {
+                est = r->value;
+                var = reported_variance(r->variance, model, p, *cfg);
+            }
+            cv.rows.push_back(smp->rows[i]);
+            cv.true_value.push_back(q.z);
+            cv.estimate.push_back(est);
+            cv.variance.push_back(var);
+            if (std::isfinite(est)) {
+                const double err = est - q.z;
+                se += err;
+                sse += err * err;
+                if (var > 0.0) ssse += err * err / var;
+                ++used;
+            }
+            ctx.report_progress(static_cast<double>(i + 1) / static_cast<double>(n), "cross-validation");
+        }
+        if (used > 0) {
+            const double k = static_cast<double>(used);
+            cv.mean_error = se / k;
+            cv.mean_squared_error = sse / k;
+            cv.mean_standardized_squared_error = ssse / k;
+            double mt = 0.0, me = 0.0;
+            for (std::size_t i = 0; i < n; ++i)
+                if (std::isfinite(cv.estimate[i])) {
+                    mt += cv.true_value[i];
+                    me += cv.estimate[i];
+                }
+            mt /= k;
+            me /= k;
+            double cte = 0.0, ctt = 0.0, cee = 0.0;
+            for (std::size_t i = 0; i < n; ++i)
+                if (std::isfinite(cv.estimate[i])) {
+                    const double a = cv.true_value[i] - mt, b = cv.estimate[i] - me;
+                    cte += a * b;
+                    ctt += a * a;
+                    cee += b * b;
+                }
+            cv.correlation = (ctt > 0.0 && cee > 0.0) ? cte / std::sqrt(ctt * cee) : 0.0;
+        }
+        return cv;
+    }
+};
+
+}  // namespace
+
+std::unique_ptr<IService> make_gs_kriging() { return std::make_unique<GsKrigingAdapter>(); }
+
+}  // namespace gw::engines::gsadapt
+
+#endif  // GW_HAVE_GS_GRIDDING
