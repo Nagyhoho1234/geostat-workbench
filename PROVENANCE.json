@@ -3693,8 +3693,9 @@
       "source": "gslib-reborn",
       "source_path": "dssim/dssim.f",
       "sha256_at_import": "9be453780c439f92cf235b9ffa5e81e8275aef5db3e7f7e1595bbb2cb5f08230",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: lines 428-430 and 439-441 (snapshot numbering) re-indented with spaces instead of TABs so that no statement runs past column 72 when TABs are expanded; gfortran failed with 'Bad continuation line' at 429. One literal split differently, printed text unchanged. No code change for ifx."
     },
     {
       "path": "third_party/gslib/dssim/dssim.inc",

@@ -425,18 +425,25 @@ c
              write(*,*) 'If you want to create conditional simulation',   
      +                  'please check whether you have specified ', 
      +                  'the correct filename '
-	     write(*,*) 'If you want to create an unconditional simulation ',
-     +                  'please reset icond = 0'
-	      stop
+c GW-ADAPT: these lines were indented with a TAB and the WRITE ran past
+c column 72 (ifx counts the TAB as one character, gfortran does not:
+c "Bad continuation line"). Re-indented with spaces and the literal
+c split differently; the printed message is unchanged.
+             write(*,*) 'If you want to create an unconditional ',
+     +                  'simulation please reset icond = 0'
+              stop
         end if
       else
         inquire(file=datafl,exist=testfl) 
         datafl='nodata'
 	if(testfl) then
 	   write(*,*) 
+c GW-ADAPT: the two continuation lines below used TABs after the '+';
+c expanded to tab stops they ran past column 72 (gfortran). Indented
+c with spaces; the strings are unchanged.
 	   write(*,*) 'WARNING: You are doing unconditional simulation',
-     + 		      ' the filename of conditioning data has been reset',
-     +  	      ' to be nodata. Next time, please set it to nodata',
+     +      ' the filename of conditioning data has been reset',
+     +      ' to be nodata. Next time, please set it to nodata',
      +                ' if you are doing unconditioning simulation.' 
 	endif 
 	ndmin  = 0
