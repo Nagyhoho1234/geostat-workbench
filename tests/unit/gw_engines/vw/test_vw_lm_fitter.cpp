@@ -23,7 +23,6 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 
 std::unique_ptr<IVariogramFitter> lm() {
-    test_vw::install_variowin_converter_stub();
     ServiceRegistry r;
     register_vw_services(r);
     return r.create<IVariogramFitter>(ids::kLevenbergMarquardt);
@@ -183,22 +182,4 @@ TEST_CASE("vw.lm refusals and input errors", "[vw][lm]") {
     auto r3 = fitter->fit(ev, start_iso(), FitSpec{}, cancelled);
     REQUIRE_FALSE(r3);
     CHECK(r3.error().code == ErrorCode::Cancelled);
-}
-
-TEST_CASE("vw.lm without WS5 converters reports not implemented", "[vw][lm]") {
-    auto& c = vw_adapters::variowin_converters();
-    const auto saved = c;
-    c = vw_adapters::VariowinConverters{};   // the C3 functions (stubs until WS5 merges)
-    ExperimentalVariogram ev;
-    ev.curves.push_back(curve_from(truth_iso(), 0.0, 0.0, 10, 3.0));
-    ServiceRegistry r;
-    register_vw_services(r);
-    JobContext ctx;
-    auto res = r.create<IVariogramFitter>(ids::kLevenbergMarquardt)->fit(ev, start_iso(), FitSpec{}, ctx);
-    c = saved;
-    if (!res) {
-        CHECK(detail_code(res.error()) == kNotImplemented);
-    } else {
-        SUCCEED("WS5 converters are linked");
-    }
 }

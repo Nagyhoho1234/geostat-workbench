@@ -52,17 +52,8 @@ inline constexpr std::string_view kFitFailed = "gw.engines.fit_failed";
 [[nodiscard]] double back_transform_value(const TransformTable&, double y) noexcept;
 [[nodiscard]] double standard_normal_cdf(double y) noexcept;
 
-// ---- VarioWin model converters (contract C3, implemented by WS5) -------------------
-// The LM fitter converts through gw::convention::from_variowin / to_variowin.
-// Until WS5's implementations land the C3 functions are stubs, so tests can
-// install their own implementation here; production code never changes it.
-struct VariowinConverters {
-    Result<convention::Converted<VariogramModel>> (*from)(const ::vw::VariogramModel&) =
-        &convention::from_variowin;
-    Result<std::vector<convention::ConversionNote>> (*to)(const VariogramModel&, ::vw::VariogramModel&,
-                                                         bool fold_error_nugget) = &convention::to_variowin;
-};
-VariowinConverters& variowin_converters() noexcept;
+// The LM fitter converts models with the C3 VarioWin converters
+// gw::convention::to_variowin / from_variowin (WS5, src/convention/).
 
 // ---- service factories (nullptr when vw_core is not linked) -------------------------
 [[nodiscard]] std::unique_ptr<IExperimentalEngine> make_directional_engine();

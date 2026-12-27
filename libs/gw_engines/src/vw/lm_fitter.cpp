@@ -29,11 +29,6 @@
 
 namespace gw::engines::vw_adapters {
 
-VariowinConverters& variowin_converters() noexcept {
-    static VariowinConverters converters;
-    return converters;
-}
-
 namespace {
 
 using ::vw::NestedStructure;
@@ -101,7 +96,7 @@ public:
 
         // ---- start model -------------------------------------------------------
         ::vw::VariogramModel vstart;
-        auto conv = variowin_converters().to(start, vstart, false);
+        auto conv = convention::to_variowin(start, vstart, false);
         if (!conv) return conv.error();
         for (auto& n : *conv) out.notes.push_back(n.text);
         if (vstart.structures().empty()) return bad_input("vw.lm: the start model has no structure");
@@ -197,7 +192,7 @@ public:
         }
         if (ctx.is_cancelled()) return cancelled_error("vw.lm");
 
-        auto back = variowin_converters().from(r.model);
+        auto back = convention::from_variowin(r.model);
         if (!back) return back.error();
         out.model = std::move(back->value);
         out.model.nugget_error = 0.0;
@@ -221,10 +216,6 @@ std::unique_ptr<IVariogramFitter> make_lm_fitter() { return std::make_unique<LmF
 #else
 
 namespace gw::engines::vw_adapters {
-VariowinConverters& variowin_converters() noexcept {
-    static VariowinConverters converters;
-    return converters;
-}
 std::unique_ptr<IVariogramFitter> make_lm_fitter() { return nullptr; }
 }  // namespace gw::engines::vw_adapters
 
