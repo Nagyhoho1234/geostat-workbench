@@ -11,9 +11,1238 @@
       "url": "https://github.com/Nagyhoho1234/variowin-heritage",
       "commit": "8931e6ba91ef35cc75e702252d196a8a0263046e",
       "license": "MIT"
+    },
+    "gridding-software": {
+      "url": "https://github.com/Nagyhoho1234/gridding-software",
+      "commit": "4570c17202b6f6c5dee42a1f8127312b514a3585",
+      "license": "LessStrict-Proprietary"
     }
   },
   "files": [
+    {
+      "path": "libs/imported/gs_core/CMakeLists.txt",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/CMakeLists.txt",
+      "sha256_at_import": "ef13cb5fcea95511c4548c3a470e90d32f68a217b65bdb46a2af0eee7f8ba582",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/LICENSE",
+      "source": "gridding-software",
+      "source_path": "LICENSE",
+      "sha256_at_import": "c69cef25e153092a1351f9786ad3b7d8a70cbd318f1472a48eb23f11e15b5e5c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/charconv.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/charconv.hpp",
+      "sha256_at_import": "c7f431108de6d743d3512e46a796b26a2c2a06c65f7517affcc74a642c694aa6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/command.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/command.hpp",
+      "sha256_at_import": "8ae7c301f4d1e325daff92aab6152f11cb787410c6d13122b6ec12e9946a8ad4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/coords.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/coords.hpp",
+      "sha256_at_import": "2c7f65b884f47e12efa2137f1f1310872c223ea651e28f4fdc9d0f245bab56d6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/grid2d.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/grid2d.hpp",
+      "sha256_at_import": "84d8f936276c96814c1e698308582382b2cab9648932560028a830c2924d5990",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/job.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/job.hpp",
+      "sha256_at_import": "42d12f64531c5e25fd21c9ffc50afef8ec4df5b48255e14646f235556e1da519",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/layer_compat.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/layer_compat.hpp",
+      "sha256_at_import": "148c260012c738e6fd0093b9a126e321c7e69887a00281c39f57ce78c2be2d4c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/number_parse.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/number_parse.hpp",
+      "sha256_at_import": "bb3d4f43d8af2328583a2531459aa82bde65a69f7bbab7cc0b059c58139d0ad8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/scheduler.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/scheduler.hpp",
+      "sha256_at_import": "aa0df0270d308a661cfc6a19a3de05edad93474a5ac6ca17aeab2f26c5d37145",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/style.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/style.hpp",
+      "sha256_at_import": "0641ef5d55578078dc00a15806c19c4999cd4eede9bedce6e15520fbc459300a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/include/gs/core/types.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/include/gs/core/types.hpp",
+      "sha256_at_import": "2c0deb6158da49d1c8ee8c7aa79a5f2a26d050a37b50bb104ceb0ff37cff1b8c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/src/colormap.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/src/colormap.cpp",
+      "sha256_at_import": "81486a4164a826b5ec08834e61bac855b80cdb0b8019c369f9f76628ad435467",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/src/coords.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/src/coords.cpp",
+      "sha256_at_import": "38a6e7a7a2fe875f0b47114681c5ad7cd4b4cc9d895bcd1c269c8399f6c57ee6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/src/grid2d.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/src/grid2d.cpp",
+      "sha256_at_import": "f9a165b446b701886e0f487778ec296a477816297a10dce05b02f43320d4f7b5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/src/layer_compat.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/src/layer_compat.cpp",
+      "sha256_at_import": "6173378030234a35ea1dd7ace7bdc56ff23c879c784871c1cb0a251f6a6dd671",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_core/src/scheduler.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_core/src/scheduler.cpp",
+      "sha256_at_import": "48c6825b7e66cc1e9e48ac2ae5769231817e206ed4c650274ecd5a3d671750d2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/CMakeLists.txt",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/CMakeLists.txt",
+      "sha256_at_import": "a8e9a4547164cca6ac22c84fec41e7617401f42e5e73118381c8467ec40ad8af",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/catalog.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/catalog.cpp",
+      "sha256_at_import": "a2577a641dc3775947a86e066d99dbcf971ab452436ab9556d7740fe2da96ec5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/catalog.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/catalog.hpp",
+      "sha256_at_import": "2aa079cd98a0df360bc8d326c62690d8b7ea55b836d8a04cf7ce1bc3c7164c88",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/custom_crs.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/custom_crs.cpp",
+      "sha256_at_import": "fc808270671a79bcc46fe806d5d4e0198f87d5d7fb65e004de6af003868ccd68",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/custom_crs.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/custom_crs.hpp",
+      "sha256_at_import": "a44fa7566e122cf96159d78f56d96191f5123d89ea18ae491d66bcf32283047e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/georef_io.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/georef_io.cpp",
+      "sha256_at_import": "d98ca32f44111bbcc39ada4f4b8a81c1b69520b55b56ab17ab44b52180736a44",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/georef_io.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/georef_io.hpp",
+      "sha256_at_import": "4d8c2434d88cbfb6bfdb2dbf20800841807214d853a9e60267fca3624e9b38dd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/proj_env.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/proj_env.cpp",
+      "sha256_at_import": "8ef09f0962cd62e8ad0bf3f3860004360b35747df5db3d8b54caccd4ef1f1b01",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/proj_env.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/proj_env.hpp",
+      "sha256_at_import": "e626231a8cff6004bbf4da46944524cbccfb0d36f989ef314301f66fcdb41fcf",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/projections.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/projections.cpp",
+      "sha256_at_import": "9b33e93e32aade29292bad3ee00bf800ff253de3fc68cc7605055475ce063aa9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/projections.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/projections.hpp",
+      "sha256_at_import": "632908235ee7ead372178e5594676d1d37eb315355cc531864106df0416adcc9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/reproject_vector.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/reproject_vector.cpp",
+      "sha256_at_import": "3a18b94de504da976867f78f8f43601709cbccfc79a78c4e8d3a9d9e6e3615d6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/reproject_vector.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/reproject_vector.hpp",
+      "sha256_at_import": "11237dee598048ea02913bf89cad14856046baa31756b29448f141cce70db56e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/sidecars.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/sidecars.cpp",
+      "sha256_at_import": "103333336df84e87f1f13dcd41c653a907977b29fcde00a443f7e94bcbd08149",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/sidecars.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/sidecars.hpp",
+      "sha256_at_import": "e70c044180934d541ac2578be3de77af8e7f8da9100e58fb6f384ea7d0f7dfd3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/warp_poly.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/warp_poly.cpp",
+      "sha256_at_import": "a45c3bc4e46f1bfcaa5386fbeca3fd53cc7fc23056aa8c4629c0b04ac3cb6f64",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/warp_poly.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/warp_poly.hpp",
+      "sha256_at_import": "54ffdbf55de45457700fb6989466344cb0f3c2a15be1be6288d1746bf601468a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/warp_raster.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/warp_raster.cpp",
+      "sha256_at_import": "ad8c6204d5f5c1540f2f052a96b5fbc79977035a552136afc58be420b7dfe56f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/warp_raster.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/warp_raster.hpp",
+      "sha256_at_import": "94b7084d6fae10d9f46e8412ae9a119da0033c08e3ba4eeeb32454ecad831d9a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/warp_rbf.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/warp_rbf.cpp",
+      "sha256_at_import": "b6bda5ec59310fe0c08b4c3c84f47bf5c95d7e7002fa2a4b6fbebb4d8a8294d5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_crs/src/warp_rbf.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_crs/src/warp_rbf.hpp",
+      "sha256_at_import": "d8ff14d70812836adddd6cfd2596764e33355570ad61bfaf7f5174dbfa4dbb55",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/CMakeLists.txt",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/CMakeLists.txt",
+      "sha256_at_import": "a65eb0c68451cb096e8531c7275da1d604d87e706ca21110822b38e44b4fae48",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/ast.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/ast.cpp",
+      "sha256_at_import": "6b9b0232bbf25760e6e2a663dcf0cb305a3d9ada9007e38d0f7ba1d89b4535d0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/ast.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/ast.hpp",
+      "sha256_at_import": "fb75f906dc0644d0403b7ce406a4e1be2c03ff119fb8ab58ad720f9449bba8a8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/builtins.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/builtins.cpp",
+      "sha256_at_import": "2f6f2031fb18ecb00437be5d06d085a942aa5cf62fa7d44866332c01be5992e9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/builtins.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/builtins.hpp",
+      "sha256_at_import": "af021fc081af6cedae325cad7ffb76b6ee8d1413877d5a87ae57ecbd3ef15ce7",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/expr_safe_cast.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/expr_safe_cast.hpp",
+      "sha256_at_import": "eba17c21b4e047111d1fcf6242c137e96e4699301f035cf7b1fbda5889cff3a6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/grid_eval.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/grid_eval.cpp",
+      "sha256_at_import": "d4f97b21555129cbe598dc41379f28bfb900ee0b6a548139747fd333ebf44180",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/grid_eval.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/grid_eval.hpp",
+      "sha256_at_import": "f930cd2c0ae469ef19f32fde6110c8ee4f7247d6db0c39946b732262909dd185",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/interval_stats.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/interval_stats.cpp",
+      "sha256_at_import": "0c04e2cb044a435852a997eac359e483879975b0f1ed2931fbb698108c542879",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/interval_stats.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/interval_stats.hpp",
+      "sha256_at_import": "ac3e92bc869d22e4bb2dc215d6fdc81ec13bb8b915146a08de9c463d48f8cc60",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/lexer.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/lexer.cpp",
+      "sha256_at_import": "1aba8b4f4a476a50768cd83220c6582d4857e16f3b648af807811744e0329541",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/lexer.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/lexer.hpp",
+      "sha256_at_import": "22642ed4cbc3a499f38b5b68b56d356997b50995faf86e117a125d61d6958abb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/parser.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/parser.cpp",
+      "sha256_at_import": "b5a7432df5c0bf93fdc6163e75ec310045f5d9b6933cc4af55ec61cb6d46f573",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/parser.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/parser.hpp",
+      "sha256_at_import": "2890a70adaa99e7739e1a72f9d1b0e709feacab6669b23305af60f28d821f5e3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/special_math.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/special_math.hpp",
+      "sha256_at_import": "51b00360874b6c8eea13cfdc5e3d44f4f2a8075a17aeff241a3585de125e6474",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/vm.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/vm.cpp",
+      "sha256_at_import": "1e77a9b873febceb66a28e29e035e8a88bbaff501de110227e739c670a28a238",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_expr/src/vm.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_expr/src/vm.hpp",
+      "sha256_at_import": "fbb08ff5de0b060e15ddd7445056cc146f1952840f1f0a293f9a3d18194a4683",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/CMakeLists.txt",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/CMakeLists.txt",
+      "sha256_at_import": "7bb6f78cb10ca9e2dedf809c8b4cb21ec6cfa8801e0dd50ba85b0ef141d22232",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/convert.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/convert.cpp",
+      "sha256_at_import": "2cfbc63755058d5241ccb6613a438ddd0a46837ab75b2a8a0074acc9dad78c41",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/convert.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/convert.hpp",
+      "sha256_at_import": "c2a1e795155d370009dd62450138d9718522135b01303f6b1e3576b508d6f12c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/layout.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/layout.cpp",
+      "sha256_at_import": "3cbc1b1611e55fe4fcab2523a0948447229740e140ffe67ce29948adebc17a45",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/layout.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/layout.hpp",
+      "sha256_at_import": "1bdffeb1ac90272f1c9e0e7e6f088fd1d2e12e8cf4f7bc2aa347ca12e11b4a4c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/line_ops.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/line_ops.cpp",
+      "sha256_at_import": "2e4bbde5695668be628bb1bc7eb5adf98f3c60e1da0080c6a88a4fa39f4c0f6d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/line_ops.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/line_ops.hpp",
+      "sha256_at_import": "fe7927f72c794c7c017d1b5a8307c0195edc4f7846c8045a55b6dc0890a3606e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/measure.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/measure.cpp",
+      "sha256_at_import": "8fa3a1464230ac466ba47dc2e3918a291fdc1f5dd341c86c3b1e19d67af936c0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/measure.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/measure.hpp",
+      "sha256_at_import": "7134cedc3ce4ffa33730e3e381e3bd09ff7ffac7e11753bbd741e15b92d99206",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/polygon_ops.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/polygon_ops.cpp",
+      "sha256_at_import": "f9ff806599da884c4c176cac3efb09ee37981fa7cc482535952cb6baf1b0ce44",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/polygon_ops.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/polygon_ops.hpp",
+      "sha256_at_import": "8537511eebd88a9d9d5ab5fc76effd7617377ce6f95ae4c3b94a472807327af4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/primitives.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/primitives.cpp",
+      "sha256_at_import": "4726ff05c3e8799f4d4c71da125c9dff49da0adcdb666e1a729c2f35af8ac013",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/primitives.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/primitives.hpp",
+      "sha256_at_import": "b00e2be765db4d2452ff313e1f19bb947548e89bc0a20ac185d333f4f05d483d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/reshape.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/reshape.cpp",
+      "sha256_at_import": "3e4222d5aae843b3494832d063eab9647cd0ed6f726bba3a44e32f84b8ab1bbd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/reshape.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/reshape.hpp",
+      "sha256_at_import": "9d41dcd5292e5ecbce43b48fcf21fc8fb1b9b45a2c68e373f5ef42ddb409c088",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/thin.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/thin.cpp",
+      "sha256_at_import": "5482c3418dd3cbf14fbe5db9ed1477d347cfed4120b713302ce81aff354d34f4",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/thin.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/thin.hpp",
+      "sha256_at_import": "3186e832a46975871bbeda0133265a3a77d1530c7c8e7cb5f5ee525e433c4c16",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/triangulation.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/triangulation.cpp",
+      "sha256_at_import": "d84f1da7f0435f9c55c1b20d7e590b453c4a8bff3ef10e4b2f33ecd861499989",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/triangulation.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/triangulation.hpp",
+      "sha256_at_import": "01f02319dd485ca957a5f2f7f4dd57e1b1181c1bcc3c2e22823671cbdbda5e09",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/tspack.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/tspack.cpp",
+      "sha256_at_import": "70ac69576d80b1250222e2442937df411f26b38966789d4d296b84e358abd0e8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_geom/src/tspack.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_geom/src/tspack.hpp",
+      "sha256_at_import": "69477bf20d919c8c933f2a99841bcf5027e3cfbcfcd03072465b2daa4ee4f5f6",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/CMakeLists.txt",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/CMakeLists.txt",
+      "sha256_at_import": "efa358c9eccdfdf940110e6be89185878f5c05132966f2fd8d520bd28fe97cfc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/cross_val.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/cross_val.cpp",
+      "sha256_at_import": "84b79975d7147554605416b798a587aa46f7f584a961091a60089f466175af80",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/cross_val.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/cross_val.hpp",
+      "sha256_at_import": "06a93b38389d0c7bcaef1daaa829664e1e3a784b2f00e062ad2fbe2e5b1e5b4f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_cokriging.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_cokriging.cpp",
+      "sha256_at_import": "71f79aeb7df4b58394365a8f5e43b5f158ae39a3977f5e2714f46f2887572cc9",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_cokriging.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_cokriging.hpp",
+      "sha256_at_import": "3263c2702f15822d7b6c5db5f3961fbe6d44fc000cdc5a1ef257500332899530",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_contours.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_contours.cpp",
+      "sha256_at_import": "ba81266810f8afecae6abec90093df175e2a423aa6f36cd4dd80ab1711a7e7ae",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_contours.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_contours.hpp",
+      "sha256_at_import": "99cc32cd0b79f637799ffa605f7e22d1fda83d4f136ac19b2d9ab8d9dc8b9472",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_func.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_func.cpp",
+      "sha256_at_import": "5fb8de65cfb85e8cfecfcbedf2b101191ce0ae69aa5f5f87442f7ebc4e8cda04",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_func.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_func.hpp",
+      "sha256_at_import": "d634e0f1300d2b1186b490194577663d709e0ed87ce8e3f96217600861258779",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_idw.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_idw.cpp",
+      "sha256_at_import": "e54fcb353b61e6872aa3ce1a9405aa0a7410f3053ea3c22204661d5e04bc5757",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_idw.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_idw.hpp",
+      "sha256_at_import": "79a2ae69246d8a13b5974c5ab29c2024469667cebd88b74edec7b662248a8901",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_indicator.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_indicator.cpp",
+      "sha256_at_import": "35c9cf94f0f8382b24bb1249e7c370d18df70ece2e4f1e06a51e1ea3c8803312",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_indicator.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_indicator.hpp",
+      "sha256_at_import": "41fa97467d1e3794f049f1edeec4a860bc08c0d9406ae0b810ab6f624f91877a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_kriging.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_kriging.cpp",
+      "sha256_at_import": "cb7a042fb7f1e50c4ffb894ff686eeb29554bf5532b3432ff89120a04e513e90",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_kriging.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_kriging.hpp",
+      "sha256_at_import": "c2eafbb659e7406bf57e1567fd15d3ee5c1922e1463fbcb97e224d2051dedb24",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_metrics.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_metrics.cpp",
+      "sha256_at_import": "04adebbde403ce2e65d98192cae50ea4fbcee85d599cdbd5ae6229ae949eef3e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_metrics.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_metrics.hpp",
+      "sha256_at_import": "735c62bffe467f8fe7279562f0cbea3552406a46322100f51d626ffaa9d0f02d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_mincurv.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_mincurv.cpp",
+      "sha256_at_import": "54108c958af13a8e9dd95e4786abe36d97c659023cd96e44ec73552dae95e8cb",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_mincurv.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_mincurv.hpp",
+      "sha256_at_import": "921e7328ee4199c02a33b5dff96d591d763e6839ac4a016a21d775ddf0030c51",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_natneigh.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_natneigh.cpp",
+      "sha256_at_import": "492f3ae628dc34d3b718b2845053c80742b5750511333bec409b90d8f5c06cf1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_natneigh.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_natneigh.hpp",
+      "sha256_at_import": "ae12eae2d4b6938e1fdfafcccfa5ccb01c9ae6338c2cc0b125e9d784da9cf965",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_nn_ma_poly.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_nn_ma_poly.cpp",
+      "sha256_at_import": "892de1215148f3c38a8fc91e85857b0112de4ab3ef774d41a27fe25e582fc314",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_nn_ma_poly.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_nn_ma_poly.hpp",
+      "sha256_at_import": "5e7564a35ee3dfc721aa63a889e9efec78504c250032a42bb2820008b25c96cc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_rbf.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_rbf.cpp",
+      "sha256_at_import": "ee099e7c2d08a11703de3336a12821150706344cc413b4e62290ade544623091",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_rbf.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_rbf.hpp",
+      "sha256_at_import": "0deed32cfa67ff376dbd9848d95db98feba7ef848c110065255650235d95a063",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_shepard.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_shepard.cpp",
+      "sha256_at_import": "00bc60de7bad4d4fb4c8d19839a2a5f3a70aeca52ae99ef6828d08e97c79e4e3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_shepard.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_shepard.hpp",
+      "sha256_at_import": "ffa0b79fea0c2a80c52ab243f18167f795404d329d7aeba13fc206524d06ab70",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_triang.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_triang.cpp",
+      "sha256_at_import": "9ef2fdc80c4d6bdbe409ea948b0b8e70393b2bf9cd924ab970140148cd0ca8f2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/grid_triang.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/grid_triang.hpp",
+      "sha256_at_import": "1de0bd2c327cf006b3ee742d8eaa308bb2898306c3149790313d1e82cc623742",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/gridding.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/gridding.hpp",
+      "sha256_at_import": "0c6b8683b5326a0ab8535193ffdb88f24c679fe8771759bdcf526f0527161f86",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/pipeline_core.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/pipeline_core.cpp",
+      "sha256_at_import": "28e86b02322bfb05a69ce9b1d56e79f54a31e5aad7ca560b61628565dbd755b1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/pipeline_core.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/pipeline_core.hpp",
+      "sha256_at_import": "935dcf61cb58436ce136bc5da38faee79b35ebc698dc1ef349d8778d91336302",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/reports.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/reports.cpp",
+      "sha256_at_import": "53e7c56a2e460b262e7029149a0ca94752da6c9ac682d5b161df4d0bb1b08a6c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/reports.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/reports.hpp",
+      "sha256_at_import": "2164ffafaad2f66e2244ba0ae235961c0b294fb4753e3fbe9f5d4e4406fd2159",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/variogram_autofit.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/variogram_autofit.cpp",
+      "sha256_at_import": "9a17e63c36713ada93810a920ecdbe78d7258996eae53d349979ab5cafe9191d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/variogram_autofit.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/variogram_autofit.hpp",
+      "sha256_at_import": "efa3eef3065f160a60c065a08c2d376c965d7f56746ace0777936be87539f918",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/variogram_exp.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/variogram_exp.cpp",
+      "sha256_at_import": "542405b7fd3c72f367c2c597ef93052cd4797907c2b232d482e5b2404d03dded",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/variogram_exp.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/variogram_exp.hpp",
+      "sha256_at_import": "ce8d7d1cb078602ba100315e2fe4992984df29eb9c88c3d8734f079e12e1c4a5",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/variogram_models.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/variogram_models.cpp",
+      "sha256_at_import": "a79d4888f42e013a829cc249dc36061b15adc965ba4b945865ad4009b8aa41ab",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_gridding/src/variogram_models.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_gridding/src/variogram_models.hpp",
+      "sha256_at_import": "e384168885a6ad45bb2d4c1fbba3b5407f4e9161fa6c6737227de324582af3b2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/CMakeLists.txt",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/CMakeLists.txt",
+      "sha256_at_import": "6cc50eb576738df5190f1c3eea848975fe8bf263a457689f2312d44e647b45b8",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/bln_codec.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/bln_codec.cpp",
+      "sha256_at_import": "4422c59bda6ecae637e471dc983adbbbf26cef4c231b0e36480ca36d13b7efa3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/bln_codec.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/bln_codec.hpp",
+      "sha256_at_import": "c2104e182ac66ec80ec83bce4014a8ad68a39677bddc34c4c273d699038ce7ad",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/db_import.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/db_import.cpp",
+      "sha256_at_import": "2b7aad5911b348f75025dbb6f0fb145674cea21c4f305e05c5929f9bbaf596b0",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/db_import.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/db_import.hpp",
+      "sha256_at_import": "5b5cebcd052520d59b2d2d39db6973edc7038ea840b7c67411502e11faa206f2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/excel_codec.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/excel_codec.cpp",
+      "sha256_at_import": "9d1663db9881c66efaec1b541acbe64c670069981c541849e31ae0948bed963e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/excel_codec.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/excel_codec.hpp",
+      "sha256_at_import": "0eb6eb64d3fe1548d4e920f8a76bef3aad85bef0e2aa5699d8e9287c249b389e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/gdal_grids.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/gdal_grids.cpp",
+      "sha256_at_import": "035655543c75d3db6bcae7ac1645ebe7c75405f6889d9a29d55e98542e503440",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/gdal_grids.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/gdal_grids.hpp",
+      "sha256_at_import": "f8a920e0f3f36e3b825c36f834c9d25665537a0bef44840d2630c41b10f18a9e",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/gs_io_internal.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/gs_io_internal.hpp",
+      "sha256_at_import": "c245683068a728271628a39a3e5298dd815059b6c1c4c100e0882bc2249f1ef3",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/project_io.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/project_io.cpp",
+      "sha256_at_import": "c7d44d7383e72b1bfcd8595f58af922695dd2e6e9c790e06c63c246e469d7dc2",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/project_io.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/project_io.hpp",
+      "sha256_at_import": "ea393496bd294ea53b2d125469b8cfc2511fa11c73494fce0ee32c80d4b9738a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/raster_export.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/raster_export.cpp",
+      "sha256_at_import": "9e04f09000cf5ae593d25cc9a01af6881068defa1d2bcf92225b3799d122b525",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/raster_export.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/raster_export.hpp",
+      "sha256_at_import": "95e574022204d50a1b4019cbb798a79f3607d621e30be0bacf13babca9617428",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/style_codecs.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/style_codecs.cpp",
+      "sha256_at_import": "4979af89e1a0b37a5ce64abe1a76e579ed7e75f572df14f0b9edfa2202492b64",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/style_codecs.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/style_codecs.hpp",
+      "sha256_at_import": "92b0ae9f13e08f0fe91a5c22e611c9ff42da1ad1b69103bf00c0f9679c269ed1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/surfer_grd.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/surfer_grd.cpp",
+      "sha256_at_import": "099163299f10cdcfcbd328afdda4d7ef500f1220c3e55d2575b0ebea70b1dafd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/surfer_grd.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/surfer_grd.hpp",
+      "sha256_at_import": "a6a63db72d71d6848ce9d1f0e94899daf0e2e718f0bd1f10af9fed9874aa73af",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/tabular_text.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/tabular_text.cpp",
+      "sha256_at_import": "2b34c3eb2293165be1c2f0656be4a1eae22814deac873cc1063400c504285202",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/tabular_text.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/tabular_text.hpp",
+      "sha256_at_import": "077b81bb1444bfd908c17fcca08d051a03f4a3e3546dc43f379532512cdaac7a",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/tiled_raster.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/tiled_raster.cpp",
+      "sha256_at_import": "93e3a27664d9e82727cdf4ba8cbb84fc729eabc2eb20c77f8163398a3534f9f1",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/tiled_raster.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/tiled_raster.hpp",
+      "sha256_at_import": "e9e79b32e0bb9dc9f8d260f0bd515ad7391b4089b3dc8d1e5f80b2f4d7dfbe94",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/vector_codecs.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/vector_codecs.cpp",
+      "sha256_at_import": "e9fe363fefb06925f1058e05a3a8fcc78fc78a7777e0d394dc2d35be5ba70546",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_io/src/vector_codecs.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_io/src/vector_codecs.hpp",
+      "sha256_at_import": "e3567f15ed7a9c165187ece2c09adf8d520792437f820572a04b93d58639fc1d",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/CMakeLists.txt",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/CMakeLists.txt",
+      "sha256_at_import": "1f4c7b9eafbeb1603c5c37b343f960f4b2a64c1367112724750cf202643ebf77",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/datetime_format.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/datetime_format.cpp",
+      "sha256_at_import": "1e1ad642a31de0d3babb10a02beb8d0dfb899e3f8609e4346a38ef084d06f90f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/datetime_format.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/datetime_format.hpp",
+      "sha256_at_import": "db16bea00949d961d4931bc1ed08c99d344e8ace58bb954b8829e08e74cbb144",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/label_format.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/label_format.cpp",
+      "sha256_at_import": "99cdfaa5183bdd8ca057dc99844c5ac375800473eccd612fed0ab2073d1f9586",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/label_format.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/label_format.hpp",
+      "sha256_at_import": "b9448f2b593e6e31372986c236b957220a58529e92d445d4bf8e60de18d5459c",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/layout.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/layout.cpp",
+      "sha256_at_import": "e0f834f2a9f6edbb17d926380926a81d823baba325846c5ecb7b465fb03e5c11",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/layout.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/layout.hpp",
+      "sha256_at_import": "62c20ef08b8a850f08e465838877c2c5b2138f3ae581500eeed3ea1bd41a6f60",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/parser.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/parser.cpp",
+      "sha256_at_import": "3c06e65ed2db100ad678bfa547a2b96506367dfa84d86d29956bf967f3907313",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/parser.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/parser.hpp",
+      "sha256_at_import": "9044a01e84fe5ad2e6cadbd5fc8d8c4783275e73b32bf0c022184387ea96c3cc",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/serializer.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/serializer.cpp",
+      "sha256_at_import": "cec5cf510b3bb21e5c1eaa7730eaa0ed2107729f7ac57f2cb870f74743df9acd",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/serializer.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/serializer.hpp",
+      "sha256_at_import": "458c54721000f9570c7ebb77c463e524d9dcbde96921791ea38636857186c759",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/templates.cpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/templates.cpp",
+      "sha256_at_import": "02ae68a492c79932b89c5c8e8a54ccfa0d979baf4e0db6dd20f0c3c1a54a4c37",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "libs/imported/gs_mathtext/src/templates.hpp",
+      "source": "gridding-software",
+      "source_path": "libs/gs_mathtext/src/templates.hpp",
+      "sha256_at_import": "0fcbc9e4221517972dc27255bb055f267e42b947b5767bf4c8a4508cfd3e9f1b",
+      "status": "verbatim",
+      "notices": []
+    },
     {
       "path": "libs/imported/vw_core/CMakeLists.txt",
       "source": "variowin",

@@ -1,0 +1,52 @@
+LessStrict Proprietary Software License
+Copyright (c) 2026 LessStrict. All rights reserved.
+
+Gridding Studio — Scientific Gridding, 2D/3D Geospatial Mapping and CAD Workstation
+Website: https://lessstrict.com
+Contact: support@lessstrict.com
+
+1. LICENSE GRANT
+   Subject to the terms of your valid commercial, academic, or evaluation license
+   agreement with LessStrict, LessStrict grants you a non-exclusive,
+   non-transferable license to install and run Gridding Studio (including
+   gridding_studio, gridding-cli, and the accompanying Python automation SDK)
+   on authorized workstations.
+
+2. RESTRICTIONS
+   Except as expressly permitted by applicable law or a separate written
+   agreement with LessStrict, you may not:
+   (a) redistribute, sublicense, rent, lease, or lend the software or license
+       keys to third parties;
+   (b) remove or obscure any copyright, trademark, or proprietary notices; or
+   (c) reverse engineer, decompile, or disassemble proprietary components of
+       the software.
+
+3. DISCLAIMER OF WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+   LESSSTRICT OR ITS CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+   IN THE SOFTWARE.
+
+4. THIRD-PARTY OPEN-SOURCE COMPONENTS
+   Self-contained distributions of Gridding Studio bundle or dynamically link
+   open-source third-party libraries subject to their respective licenses,
+   including:
+   - Qt 6 (LGPL-3.0-only / GPL-3.0-only)
+   - VTK — Visualization Toolkit (BSD-3-Clause)
+   - GDAL / OGR (MIT)
+   - PROJ (MIT)
+   - GEOS (LGPL-2.1-or-later)
+   - CGAL (LGPL-3.0-or-later / GPL-3.0-or-later)
+   - GMP & MPFR (LGPL-3.0-or-later)
+   - Eigen3 (MPL-2.0)
+   - FFTW3 (GPL-2.0-or-later)
+   - PDAL (BSD-3-Clause) & LASzip (Apache-2.0)
+   - oneTBB (Apache-2.0)
+   - FFmpeg (LGPL-2.1-or-later)
+   - pybind11 (BSD-3-Clause)
+   - nlohmann/json (MIT)
+   - libcurl (curl License), libzip (BSD-3-Clause), SQLite3 (Public Domain)
+   - Catch2 (BSL-1.0, test suite only)
