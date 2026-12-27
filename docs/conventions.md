@@ -16,7 +16,7 @@ All angles are in **degrees**.
 | Where | Convention |
 |---|---|
 | Unified model (`Anisotropy3`) | GSLIB `setrot.f`: `azimuth` = ang1, clockwise from north (+Y); `dip` = ang2, positive tilts the major axis **upward** (`setrot` uses β = −ang2); `plunge` = ang3, rotation about the tilted major axis |
-| Experimental directions (`Direction3`) | GSLIB `gamv`: azimuth clockwise from north, dip positive up. **The gamv dip sign is confirmed by an oracle case in P1** (open item) |
+| Experimental directions (`Direction3`) | GSLIB `gamv`: azimuth clockwise from north, dip positive up: the direction (azimuth α, dip δ) is the unit vector (sin α cos δ, cos α cos δ, sin δ) with z up (`gamv.f` uses declination 90° − dip). **Confirmed by the oracle case `gamv_dipsign`** (`tests/oracle/v1`): on data constant along (0, cos 30°, +sin 30°), azimuth 0 / dip +30 gives γ = 0 at every lag and dip −30 gives γ > 0. `vmodel` builds its lag vectors the same way |
 | Search ellipsoid (`SearchParams::angles`) | Same as the model (`sang1..3`) |
 
 Conversions at the adapter boundary:

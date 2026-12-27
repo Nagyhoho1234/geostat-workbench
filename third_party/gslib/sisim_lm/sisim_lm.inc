@@ -94,9 +94,10 @@ c
       real    sim(MXYZ),order(MXYZ),tmp(MXYZ)
       real    covtab(MAXCTX,MAXCTY,MAXCTZ,MAXCUT)
 c
-c Dynamic arrays: primn and results (allocated at runtime)
+c Dynamic arrays (allocated at runtime). GW-ADAPT: primn moved to
+c module sisim_lm_prior (sisim_lm.f) so that all routines share it;
+c results is used only inside sisim.
 c
-      real, allocatable :: primn(:,:)
       real, allocatable :: results(:,:)
 c
 c I/O buffer for batched output:

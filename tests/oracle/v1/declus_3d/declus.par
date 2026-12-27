@@ -1,0 +1,13 @@
+                  Parameters for DECLUS
+                  *********************
+
+START OF PARAMETERS:
+pts3d.dat                         \file with data
+1 2 3 4                           \columns for X, Y, Z, and variable
+-1.0e21  1.0e21                   \trimming limits
+declus.sum                        \file for summary output
+declus.out                        \file for output with data & weights
+1.0 0.2                           \Y and Z cell anisotropy (Ysize=size*Yanis)
+0                                 \0=look for minimum declustered mean (1=max)
+20 5.0 50.0                       \number of cell sizes, min size, max size
+5                                 \number of origin offsets

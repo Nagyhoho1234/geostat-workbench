@@ -1,0 +1,10 @@
+                  Parameters for POSTSIM
+                  **********************
+
+START OF PARAMETERS:
+sgsim.out                         \file with simulated realizations
+10                                \number of realizations
+-1.0e21  1.0e21                   \trimming limits
+25  25  1                         \nx, ny, nz
+postsim.out                       \file for output array(s)
+3  0.9                            \output option, output parameter

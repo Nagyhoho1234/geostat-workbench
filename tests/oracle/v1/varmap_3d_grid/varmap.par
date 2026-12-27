@@ -1,0 +1,18 @@
+                  Parameters for VARMAP
+                  *********************
+
+START OF PARAMETERS:
+grid3d.dat                        \file with data
+1  1                              \number of variables: column numbers
+-1.0e21  1.0e21                   \trimming limits
+1                                 \1=regular grid, 0=scattered values
+20  20  5                         \if =1: nx, ny, nz
+5.0  5.0  4.0                     \xsiz, ysiz, zsiz
+1  2  3                           \if =0: columns for x,y, z coordinates
+varmap.out                        \file for variogram output
+6  6  2                           \nxlag, nylag, nzlag
+5.0  5.0  4.0                     \dxlag, dylag, dzlag
+1                                 \minimum number of pairs
+1                                 \standardize sill? (0=no, 1=yes)
+1                                 \number of variograms
+1  1  1                           \tail, head, variogram type

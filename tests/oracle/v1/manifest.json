@@ -1,0 +1,1543 @@
+{
+  "format": "gw-gslib-oracle",
+  "version": 1,
+  "generator": "tools/generate_gslib_oracle.py",
+  "gslib_build": {
+    "format": "gw-gslib-build",
+    "version": 1,
+    "source": {
+      "name": "gslib-reborn",
+      "url": "https://github.com/Nagyhoho1234/gslib-reborn",
+      "commit": "7a2f144aeffe991403786b08754fe0e67e0770c1",
+      "workbench_commit": "24b427ebc57c8312233e702018b36d6df29311d9"
+    },
+    "compiler": {
+      "id": "IntelLLVM",
+      "version": "2025.3.0",
+      "executable": "ifx.exe"
+    },
+    "system": "Windows-AMD64",
+    "build_type": "Release",
+    "fflags": [
+      "/nologo",
+      "/O2",
+      "/heap-arrays0",
+      "/libs:static",
+      "/threads"
+    ],
+    "ldflags": [
+      "/STACK:17179869184"
+    ],
+    "openmp": false,
+    "openmp_flags": "",
+    "programs": [
+      "kt3d",
+      "kb2d",
+      "ik3d",
+      "dual3d",
+      "cokb3d",
+      "newcokb3d",
+      "sgsim",
+      "sgsim_fc",
+      "sisim",
+      "sisim_gs",
+      "sisim_lm",
+      "dssim",
+      "lusim",
+      "gtsim",
+      "pfsim",
+      "sasim",
+      "ellipsim",
+      "fluvsim",
+      "iksim",
+      "anneal",
+      "backtr",
+      "backtr2",
+      "nscore",
+      "trans",
+      "histsmth",
+      "bicalib",
+      "bigaus",
+      "gamv",
+      "gam",
+      "varmap",
+      "newvarmap",
+      "vmodel",
+      "declus",
+      "postik",
+      "postsim",
+      "postsim2",
+      "addcoord",
+      "addcoord2",
+      "rotcoord",
+      "scatsmth",
+      "draw",
+      "histplt",
+      "probplt",
+      "qpplt",
+      "scatplt",
+      "locmap",
+      "pixelplt",
+      "vargplt",
+      "bivplt"
+    ],
+    "excluded": [],
+    "configured_utc": "2026-12-27T23:16:03Z"
+  },
+  "gslib_source_tree": {
+    "git_tree": "1646810515595e501b75c86ef5d81914ef145248",
+    "dirty": false
+  },
+  "os": "Windows 11 AMD64",
+  "line_endings": "LF (normalised; sha256 of stored bytes)",
+  "size_limit_bytes": 5242880,
+  "determinism": {
+    "runs": 2,
+    "identical": true
+  },
+  "cases": [
+    {
+      "id": "declus_2d",
+      "program": "declus",
+      "description": "Cell declustering of cluster.dat, minimum declustered mean, 24 cell sizes 1-25, 5 offsets",
+      "tags": [
+        "declustering"
+      ],
+      "stdin": "declus.par",
+      "par": {
+        "path": "tests/oracle/v1/declus_2d/declus.par",
+        "sha256": "356e8d438eac744c01cb84fdd5317bd4ee9481c6ec0ad04d083d67bb24edca87"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "declus.sum",
+          "sha256": "1cec2d645e576b899be3d1e981363521e8c4daa517b97f0e53b1ecd915833aa3",
+          "bytes": 928,
+          "stored": true,
+          "path": "tests/oracle/v1/declus_2d/declus.sum"
+        },
+        {
+          "name": "declus.out",
+          "sha256": "109bed9ebf251155f605f8a829327a5ec1dc459faa6d2ec8c527fbae0de6d201",
+          "bytes": 5730,
+          "stored": true,
+          "path": "tests/oracle/v1/declus_2d/declus.out"
+        }
+      ]
+    },
+    {
+      "id": "declus_3d",
+      "program": "declus",
+      "description": "3D cell declustering of pts3d.dat, Z cell anisotropy 0.2, 20 cell sizes 5-50",
+      "tags": [
+        "declustering"
+      ],
+      "stdin": "declus.par",
+      "par": {
+        "path": "tests/oracle/v1/declus_3d/declus.par",
+        "sha256": "75ba9051a561743f02227d974f5d4b426ad45dbe1ee4e6d93d13b1b0d30cff6d"
+      },
+      "inputs": [
+        {
+          "name": "pts3d.dat",
+          "source": "data:pts3d.dat",
+          "path": "tests/data/gslib/pts3d.dat",
+          "sha256": "fe10f0d24b6f542f7c1dc925a093f013928508c8797fe875560f9b76bba69311"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "declus.sum",
+          "sha256": "9051aa603ea01b9831509e24bea6e88c31cc87fe2a97058c5893a037bf9e5b17",
+          "bytes": 796,
+          "stored": true,
+          "path": "tests/oracle/v1/declus_3d/declus.sum"
+        },
+        {
+          "name": "declus.out",
+          "sha256": "0fd0e3ec92dea0b91a2e93ddc3983fe0db87936864a5a9c5576e7a8bdf562095",
+          "bytes": 19710,
+          "stored": true,
+          "path": "tests/oracle/v1/declus_3d/declus.out"
+        }
+      ]
+    },
+    {
+      "id": "nscore_cluster",
+      "program": "nscore",
+      "description": "Normal scores of cluster.dat primary, unweighted",
+      "tags": [
+        "transform"
+      ],
+      "stdin": "nscore.par",
+      "par": {
+        "path": "tests/oracle/v1/nscore_cluster/nscore.par",
+        "sha256": "f842b5920c84c74858f67149b783a936fc4caa43e0feaba429edc471aebb5c44"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "nscore.out",
+          "sha256": "d47da27a24f0eb39351b26dabc620d3f8da33a453524e1e136181559491c0832",
+          "bytes": 6031,
+          "stored": true,
+          "path": "tests/oracle/v1/nscore_cluster/nscore.out"
+        },
+        {
+          "name": "nscore.trn",
+          "sha256": "bc51905d996a9e46c2354a34c4cc3b7e3bd6a93d3180a8ceabd4f2bbc2d170f7",
+          "bytes": 3640,
+          "stored": true,
+          "path": "tests/oracle/v1/nscore_cluster/nscore.trn"
+        }
+      ]
+    },
+    {
+      "id": "nscore_cluster_wt",
+      "program": "nscore",
+      "description": "Normal scores of cluster.dat primary with declustering weights (column 5)",
+      "tags": [
+        "transform"
+      ],
+      "stdin": "nscore.par",
+      "par": {
+        "path": "tests/oracle/v1/nscore_cluster_wt/nscore.par",
+        "sha256": "98a1e271d1f708beadb3df3192d07bfa60c215e8d74989aef82d53df7618ae24"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "nscore.out",
+          "sha256": "c2abecb03691355317c7d0f5713e19ed0602827f54e103b5f23b9aa631d3b79e",
+          "bytes": 6031,
+          "stored": true,
+          "path": "tests/oracle/v1/nscore_cluster_wt/nscore.out"
+        },
+        {
+          "name": "nscore.trn",
+          "sha256": "4edf37458bc72fb05ef60cb677283a1630a78e08e04e7b3564f05d547cc76ea8",
+          "bytes": 3640,
+          "stored": true,
+          "path": "tests/oracle/v1/nscore_cluster_wt/nscore.trn"
+        }
+      ]
+    },
+    {
+      "id": "backtr_linear",
+      "program": "backtr",
+      "description": "Back-transform of gauss.dat with nscore_cluster_wt's table; linear tails, zmin 0, zmax 60",
+      "tags": [
+        "transform"
+      ],
+      "stdin": "backtr.par",
+      "par": {
+        "path": "tests/oracle/v1/backtr_linear/backtr.par",
+        "sha256": "abd19fc209e00e382e14872e06fc8811716a51d527c76fdbc4b6ad26fb559022"
+      },
+      "inputs": [
+        {
+          "name": "gauss.dat",
+          "source": "data:gauss.dat",
+          "path": "tests/data/gslib/gauss.dat",
+          "sha256": "82ce833b8f8cedfe5e24ab250f19933aa7188992f8c6c61033bb2824d0e294af"
+        },
+        {
+          "name": "nscore.trn",
+          "source": "case:nscore_cluster_wt/nscore.trn",
+          "path": "tests/oracle/v1/nscore_cluster_wt/nscore.trn",
+          "sha256": "4edf37458bc72fb05ef60cb677283a1630a78e08e04e7b3564f05d547cc76ea8"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "backtr.out",
+          "sha256": "69b7285b12db51b56d6413ff354b6c45452fbed33d0bb9bb50e08a680832d6fe",
+          "bytes": 6654,
+          "stored": true,
+          "path": "tests/oracle/v1/backtr_linear/backtr.out"
+        }
+      ]
+    },
+    {
+      "id": "backtr_power",
+      "program": "backtr",
+      "description": "Back-transform; power lower tail (w=2.5) and power upper tail (w=0.5)",
+      "tags": [
+        "transform"
+      ],
+      "stdin": "backtr.par",
+      "par": {
+        "path": "tests/oracle/v1/backtr_power/backtr.par",
+        "sha256": "44c39f7ef2d4a92341629b55c1489363c040999f935bdedeed65670ce3df36e8"
+      },
+      "inputs": [
+        {
+          "name": "gauss.dat",
+          "source": "data:gauss.dat",
+          "path": "tests/data/gslib/gauss.dat",
+          "sha256": "82ce833b8f8cedfe5e24ab250f19933aa7188992f8c6c61033bb2824d0e294af"
+        },
+        {
+          "name": "nscore.trn",
+          "source": "case:nscore_cluster_wt/nscore.trn",
+          "path": "tests/oracle/v1/nscore_cluster_wt/nscore.trn",
+          "sha256": "4edf37458bc72fb05ef60cb677283a1630a78e08e04e7b3564f05d547cc76ea8"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "backtr.out",
+          "sha256": "a4f3214b2d44af45caa5e0c36345c9f96aee22691447f52fd13b10e55a1cd0df",
+          "bytes": 6654,
+          "stored": true,
+          "path": "tests/oracle/v1/backtr_power/backtr.out"
+        }
+      ]
+    },
+    {
+      "id": "backtr_hyper",
+      "program": "backtr",
+      "description": "Back-transform; linear lower tail and hyperbolic upper tail (w=1.5)",
+      "tags": [
+        "transform"
+      ],
+      "stdin": "backtr.par",
+      "par": {
+        "path": "tests/oracle/v1/backtr_hyper/backtr.par",
+        "sha256": "5b0b6dbd0c61f81029e3c9d51c7606cb29e2020457a8317f495a9c4f5d2e5662"
+      },
+      "inputs": [
+        {
+          "name": "gauss.dat",
+          "source": "data:gauss.dat",
+          "path": "tests/data/gslib/gauss.dat",
+          "sha256": "82ce833b8f8cedfe5e24ab250f19933aa7188992f8c6c61033bb2824d0e294af"
+        },
+        {
+          "name": "nscore.trn",
+          "source": "case:nscore_cluster_wt/nscore.trn",
+          "path": "tests/oracle/v1/nscore_cluster_wt/nscore.trn",
+          "sha256": "4edf37458bc72fb05ef60cb677283a1630a78e08e04e7b3564f05d547cc76ea8"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "backtr.out",
+          "sha256": "2b3c8246da62209fd367b9b93571efd1f534a9dd9383033e867e4be6d50421df",
+          "bytes": 6654,
+          "stored": true,
+          "path": "tests/oracle/v1/backtr_hyper/backtr.out"
+        }
+      ]
+    },
+    {
+      "id": "gamv_2d",
+      "program": "gamv",
+      "description": "cluster.dat: omni + 4 directions (22.5 tol, bandh 10), 10 variogram types incl. cross and indicator, 10 lags of 2.5",
+      "tags": [
+        "variography"
+      ],
+      "stdin": "gamv.par",
+      "par": {
+        "path": "tests/oracle/v1/gamv_2d/gamv.par",
+        "sha256": "cbfc375da6051dabe1d7c19cdd17bb916c24b50da407dd7deb62bbbb3cb74b8b"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gamv.out",
+          "sha256": "503da3056bef422ad5c00a99fed44ca6f4f901933687b5fa8f2ed917bc3240a0",
+          "bytes": 47550,
+          "stored": true,
+          "path": "tests/oracle/v1/gamv_2d/gamv.out"
+        }
+      ]
+    },
+    {
+      "id": "gamv_3d",
+      "program": "gamv",
+      "description": "pts3d.dat: horizontal omni, azm 30/120, vertical, azm 30 dip +20 and -20, semivariogram and correlogram, 12 lags of 3",
+      "tags": [
+        "variography",
+        "3d"
+      ],
+      "stdin": "gamv.par",
+      "par": {
+        "path": "tests/oracle/v1/gamv_3d/gamv.par",
+        "sha256": "49dad934d7dad2c43a5d5f242cb7128db9689ceb879b76e0a6b8970069a6c3e3"
+      },
+      "inputs": [
+        {
+          "name": "pts3d.dat",
+          "source": "data:pts3d.dat",
+          "path": "tests/data/gslib/pts3d.dat",
+          "sha256": "fe10f0d24b6f542f7c1dc925a093f013928508c8797fe875560f9b76bba69311"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gamv.out",
+          "sha256": "96463e349f6a23cfda8df2e1716658f5a4c1f9f54e84aab6c65f41aaf070c26a",
+          "bytes": 15180,
+          "stored": true,
+          "path": "tests/oracle/v1/gamv_3d/gamv.out"
+        }
+      ]
+    },
+    {
+      "id": "gamv_dipsign",
+      "program": "gamv",
+      "description": "Dip sign convention: dipcheck.dat is constant along d+ = (0, cos30, +sin30) (z up) and varies across it. Direction 1 (azm 0, dip +30) must give gamma = 0, direction 2 (azm 0, dip -30) gamma > 0.",
+      "tags": [
+        "variography",
+        "3d",
+        "convention"
+      ],
+      "stdin": "gamv.par",
+      "par": {
+        "path": "tests/oracle/v1/gamv_dipsign/gamv.par",
+        "sha256": "1cb6fcb6bb2738f439b4270274616a70f7954b53e352bd2e5853905d7f756675"
+      },
+      "inputs": [
+        {
+          "name": "dipcheck.dat",
+          "source": "data:dipcheck.dat",
+          "path": "tests/data/gslib/dipcheck.dat",
+          "sha256": "e06b17ea1e028a02c63f36fb4b2653654d070bcdf6e088c6296d76483dd340c9"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "gamv.out",
+          "sha256": "ef87626902918afa1e7c5151c1705072337b57d3ea0096804e3042eab9d15b7c",
+          "bytes": 1130,
+          "stored": true,
+          "path": "tests/oracle/v1/gamv_dipsign/gamv.out"
+        }
+      ]
+    },
+    {
+      "id": "varmap_2d_scattered",
+      "program": "varmap",
+      "description": "Variogram map of cluster.dat (scattered), 10x10 lags of 2.5, semivariogram and cross semivariogram",
+      "tags": [
+        "variography"
+      ],
+      "stdin": "varmap.par",
+      "par": {
+        "path": "tests/oracle/v1/varmap_2d_scattered/varmap.par",
+        "sha256": "3c9430199b2ec89fd45d4d8b4e6edd251ed263ba78fe2e7207d535c0c31ff00b"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "varmap.out",
+          "sha256": "be38d6939b45163654ef6ecb6bbad74d728f61502371975a45ff1ba61354cd10",
+          "bytes": 74202,
+          "stored": true,
+          "path": "tests/oracle/v1/varmap_2d_scattered/varmap.out"
+        }
+      ]
+    },
+    {
+      "id": "varmap_3d_grid",
+      "program": "varmap",
+      "description": "Variogram map of the 20x20x5 grid in grid3d.dat (regular grid), 6x6x2 lags of one cell (5, 5, 4), standardized semivariogram",
+      "tags": [
+        "variography",
+        "3d"
+      ],
+      "stdin": "varmap.par",
+      "par": {
+        "path": "tests/oracle/v1/varmap_3d_grid/varmap.par",
+        "sha256": "dba7291ec37d1b17f3bdd24050a10268f64cc283ef599ab45c231a6ebdd2b993"
+      },
+      "inputs": [
+        {
+          "name": "grid3d.dat",
+          "source": "data:grid3d.dat",
+          "path": "tests/data/gslib/grid3d.dat",
+          "sha256": "f4fae0d9520dd8b42fa54cda21b67ee298eebb8fe36143c230efa3e7d3b02936"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "varmap.out",
+          "sha256": "28967f5921b51121951fd01a88373fc31ac4428ec90085478bbeee6a3e88debf",
+          "bytes": 71094,
+          "stored": true,
+          "path": "tests/oracle/v1/varmap_3d_grid/varmap.out"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_spherical",
+      "program": "vmodel",
+      "description": "spherical (it=1), c0 0.2, cc 0.8, a_hmax 10, a_hmin 5, a_vert 2, azm 0; N, E, NE, vertical; 25 lags",
+      "tags": [
+        "variogram-model"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_spherical/vmodel.par",
+        "sha256": "d174332c6a251cfbb9776ba48dfe158e842913963807d666b43380a03558e7b5"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "425ffe7295f068051997fad29c4f287c6d7c9881dc8f7a95bc39bb1e18fc12ef",
+          "bytes": 6724,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_spherical/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_exponential",
+      "program": "vmodel",
+      "description": "exponential (it=2), c0 0.2, cc 0.8, a_hmax 10, a_hmin 5, a_vert 2, azm 0; N, E, NE, vertical; 25 lags",
+      "tags": [
+        "variogram-model"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_exponential/vmodel.par",
+        "sha256": "a88ad6045f7ad05141a4c55b5a677637892be3c8eb50912f11b0852e304176e8"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "c45fde68bbd3d690063275e4eae1aa8c8b5143dee1d604952b3470d0fbab05c7",
+          "bytes": 6724,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_exponential/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_gaussian",
+      "program": "vmodel",
+      "description": "gaussian (it=3), c0 0.2, cc 0.8, a_hmax 10, a_hmin 5, a_vert 2, azm 0; N, E, NE, vertical; 25 lags",
+      "tags": [
+        "variogram-model"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_gaussian/vmodel.par",
+        "sha256": "003910b503e5ed694378a2318ca523d199d52ef8c88e7b9b32b5770ec7452fde"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "d6b102a637e967c1edfee91680e8e346d0949a8940dbfa45844792ed3030d062",
+          "bytes": 6724,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_gaussian/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_power",
+      "program": "vmodel",
+      "description": "power (it=4), c0 0.2, cc 0.05, a_hmax 1.5; N, E, NE, vertical; 25 lags. Legacy cova3 behaviour: the power structure is evaluated as cmax - cc*h^aa with cmax including c0 and the other sills, so gamma(h > 0) omits them (with a nugget, or nested, gamma differs from c0 + sum)",
+      "tags": [
+        "variogram-model"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_power/vmodel.par",
+        "sha256": "292aa81551a97479dfc093588f5144fe460227eab4c84bfd8e918b9c2f294dce"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "f18f852bcee08aac930035690113015ec2a2f8f515779ebea92ebb0c6c971996",
+          "bytes": 6724,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_power/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_hole_effect",
+      "program": "vmodel",
+      "description": "hole_effect (it=5), c0 0.2, cc 0.8, a_hmax 10, a_hmin 5, a_vert 2, azm 0; N, E, NE, vertical; 25 lags",
+      "tags": [
+        "variogram-model"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_hole_effect/vmodel.par",
+        "sha256": "fc4a16b6c1329e6f399a83cacd36a40254a4e2a15df88d11ba1c5f9214bb2a44"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "2408dd70ba03048facb90b634ecf09a350a280f4b62982bf61441977d738fc58",
+          "bytes": 6724,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_hole_effect/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_rot3d_nested",
+      "program": "vmodel",
+      "description": "Nested 3D model, ang1 30, ang2 20, ang3 10, anis 0.5/0.2: c0 0.1 + sph(0.4, 20) + exp(0.3, 40) + gau(0.2, 30); 6 directions incl. dip +/-20; 40 lags",
+      "tags": [
+        "variogram-model",
+        "3d"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_rot3d_nested/vmodel.par",
+        "sha256": "d3b650cb79f86033beaa38ae43902317e1a5c19ec5da99222725dca5105e5b26"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "fbf48323e57e1e4c4caf29a9cac665faefb7bf0b55f244e3e5bd2e0a641845ee",
+          "bytes": 15576,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_rot3d_nested/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_ang2_sign",
+      "program": "vmodel",
+      "description": "Model dip sign: one spherical structure, ang1 0, ang2 +30, a_hmax 40, a_hmin 40, a_vert 4. Directions azm 0 dip +30 and azm 0 dip -30 show which one is the long (major) axis.",
+      "tags": [
+        "variogram-model",
+        "3d",
+        "convention"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_ang2_sign/vmodel.par",
+        "sha256": "60cfbe024a1529900660cb840c8b175043c03a7b7f17d78118356450ec836608"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "6eeeaee548c993b33936bc21bcb9d2153a1cfa0d26f9450f0db920738dbd8474",
+          "bytes": 2752,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_ang2_sign/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "vmodel_all_types_nested",
+      "program": "vmodel",
+      "description": "All five GSLIB types nested in one isotropic model (sph, exp, gau, power, hole effect); N; 30 lags of 1. Legacy cova3 behaviour: the power structure is evaluated as cmax - cc*h^aa with cmax including c0 and the other sills, so gamma(h > 0) omits them (with a nugget, or nested, gamma differs from c0 + sum)",
+      "tags": [
+        "variogram-model"
+      ],
+      "stdin": "vmodel.par",
+      "par": {
+        "path": "tests/oracle/v1/vmodel_all_types_nested/vmodel.par",
+        "sha256": "48cf4c10d61d87ea060ea5123987e2c86359f2a71c44b35456a9dcbc50798cb4"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vmodel.var",
+          "sha256": "c0f5ece97ca10ae6e5a4a4e246793e5a9998092ca71e7bbd8cea17154ae9aaef",
+          "bytes": 1986,
+          "stored": true,
+          "path": "tests/oracle/v1/vmodel_all_types_nested/vmodel.var"
+        }
+      ]
+    },
+    {
+      "id": "kb2d_ok",
+      "program": "kb2d",
+      "description": "cluster.dat, 25x25 grid of 2.0; OK, isotropic spherical, point kriging",
+      "tags": [
+        "kriging"
+      ],
+      "stdin": "kb2d.par",
+      "par": {
+        "path": "tests/oracle/v1/kb2d_ok/kb2d.par",
+        "sha256": "4a54a23cfc63fa47ecf9f86cb788e50b81b8bdc4587cd5f661a55c849812c5c2"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kb2d.out",
+          "sha256": "5be0b28493f4417878b3f9b3bee9bce6e5953338285c3077cf44e276c6cb32a7",
+          "bytes": 11293,
+          "stored": true,
+          "path": "tests/oracle/v1/kb2d_ok/kb2d.out"
+        }
+      ]
+    },
+    {
+      "id": "kb2d_sk_aniso",
+      "program": "kb2d",
+      "description": "cluster.dat, 25x25 grid of 2.0; SK (mean 4.35), exponential azm 30, a 20/8",
+      "tags": [
+        "kriging"
+      ],
+      "stdin": "kb2d.par",
+      "par": {
+        "path": "tests/oracle/v1/kb2d_sk_aniso/kb2d.par",
+        "sha256": "4abf06ef7f45b8715837266e4224107dc23752d560030dabad7fa999dcfcf344"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kb2d.out",
+          "sha256": "a74a5b84186590b84eb6cd741d60168d30fd58affdc02b0a7fa5efd9250a6c9f",
+          "bytes": 11293,
+          "stored": true,
+          "path": "tests/oracle/v1/kb2d_sk_aniso/kb2d.out"
+        }
+      ]
+    },
+    {
+      "id": "kb2d_ok_block",
+      "program": "kb2d",
+      "description": "cluster.dat, 25x25 grid of 2.0; OK block kriging, 4x4 discretization",
+      "tags": [
+        "kriging"
+      ],
+      "stdin": "kb2d.par",
+      "par": {
+        "path": "tests/oracle/v1/kb2d_ok_block/kb2d.par",
+        "sha256": "96787e2afb03e703257e8191b340809cdf81c5496a0319201b9e7abf59b8335c"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kb2d.out",
+          "sha256": "dabce8a562464fd3506d144f47cbfd948f1a766a27b243a12bd2f18ef8a582bd",
+          "bytes": 11293,
+          "stored": true,
+          "path": "tests/oracle/v1/kb2d_ok_block/kb2d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_ok",
+      "program": "kt3d",
+      "description": "cluster.dat 2D, 25x25 grid of 2.0, OK, isotropic spherical",
+      "tags": [
+        "kriging"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_ok/kt3d.par",
+        "sha256": "92adac31a5ab727cda9a5d1f0e1a497256c3ad13e6c95a3fdde14c64c071571f"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "b107944710a4c53b6bf19ba7d162f7e75ab12f22adff3137df0a44b96f162256",
+          "bytes": 12611,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_ok/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_sk_aniso",
+      "program": "kt3d",
+      "description": "cluster.dat 2D, SK (mean 4.35), exponential azm 30, a 20/8, matching search ellipse",
+      "tags": [
+        "kriging"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_sk_aniso/kt3d.par",
+        "sha256": "025c2ff686db89cdd44c485515ef1a020efb1b062dd33c394153847052480086"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "aa8c0df845475af05160fa4ce7ec928d7382d816b0ff8098aace80521785d4a8",
+          "bytes": 12611,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_sk_aniso/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_ok_block",
+      "program": "kt3d",
+      "description": "cluster.dat 2D, OK block kriging, 4x4x1 discretization",
+      "tags": [
+        "kriging"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_ok_block/kt3d.par",
+        "sha256": "fe34617bce9dc2c3e5b32ce32542c726f397eb3d89fe947b05c4927dfefc061a"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "61d44aebccbb7fb199e28709dd2632ca793bbc2dee95e7fdb30f5a42a1f28045",
+          "bytes": 12611,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_ok_block/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_xval",
+      "program": "kt3d",
+      "description": "cluster.dat 2D, OK cross validation (option 1)",
+      "tags": [
+        "kriging",
+        "cross-validation"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_xval/kt3d.par",
+        "sha256": "80b35a1c72074c585f5e16b1287036eb3d800743eeb5cd7863dca49506c0f24d"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "01ea083e1aeb9f64ee85e1a5797ce24e827a2e453f41b57ae93ab61473cca798",
+          "bytes": 12878,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_xval/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_3d_ok_rot",
+      "program": "kt3d",
+      "description": "pts3d.dat, 20x20x10 grid; OK; rotated anisotropic model (ang 30/20/10, anis 0.5/0.2, sph+exp), octant search (2 per octant), search ellipsoid = model",
+      "tags": [
+        "kriging",
+        "3d"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_3d_ok_rot/kt3d.par",
+        "sha256": "7326a2f78513476eb9a23f31f57e3bdc93794f804952186f84e99ef21e430f45"
+      },
+      "inputs": [
+        {
+          "name": "pts3d.dat",
+          "source": "data:pts3d.dat",
+          "path": "tests/data/gslib/pts3d.dat",
+          "sha256": "fe10f0d24b6f542f7c1dc925a093f013928508c8797fe875560f9b76bba69311"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "869220b7bf91f529af5ca6d41fb7634dc29be0f4338c6996bd7b691764299e51",
+          "bytes": 80111,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_3d_ok_rot/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_3d_sk_rot",
+      "program": "kt3d",
+      "description": "pts3d.dat, 20x20x10 grid; SK (mean 10); rotated anisotropic model (ang 30/20/10, anis 0.5/0.2, sph+exp), octant search (2 per octant), search ellipsoid = model",
+      "tags": [
+        "kriging",
+        "3d"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_3d_sk_rot/kt3d.par",
+        "sha256": "26a7ecce71773a455f264e8bd51d63e76f2e75c798b753f0293524c71c4438fb"
+      },
+      "inputs": [
+        {
+          "name": "pts3d.dat",
+          "source": "data:pts3d.dat",
+          "path": "tests/data/gslib/pts3d.dat",
+          "sha256": "fe10f0d24b6f542f7c1dc925a093f013928508c8797fe875560f9b76bba69311"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "677fcf2130fd98984d2d3a21135e78a5888085ef58a7a97f67e611d6caa27321",
+          "bytes": 80111,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_3d_sk_rot/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_3d_ok_block",
+      "program": "kt3d",
+      "description": "pts3d.dat, 20x20x10 grid; OK block kriging 3x3x3; rotated anisotropic model (ang 30/20/10, anis 0.5/0.2, sph+exp), octant search (2 per octant), search ellipsoid = model",
+      "tags": [
+        "kriging",
+        "3d"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_3d_ok_block/kt3d.par",
+        "sha256": "c9c4d20616c039778ffb6f09ecdae32e4327a73eb3a4ceec37738db459bfcfa6"
+      },
+      "inputs": [
+        {
+          "name": "pts3d.dat",
+          "source": "data:pts3d.dat",
+          "path": "tests/data/gslib/pts3d.dat",
+          "sha256": "fe10f0d24b6f542f7c1dc925a093f013928508c8797fe875560f9b76bba69311"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "af5e6b7cd56a7188bce282bf4165903bd720c0c1c618914db86f55576376bdac",
+          "bytes": 80111,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_3d_ok_block/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "cokb3d_lmc_ok",
+      "program": "cokb3d",
+      "description": "cluster.dat primary + secondary (all at data points), full cokriging, OK (standardized), LMC sph 15; 50x50 grid",
+      "tags": [
+        "kriging",
+        "cokriging"
+      ],
+      "stdin": "cokb3d.par",
+      "par": {
+        "path": "tests/oracle/v1/cokb3d_lmc_ok/cokb3d.par",
+        "sha256": "b52ea827222ad352993524d1e2f9d6ef86e46eafa7e9a66521c2f99c88f3b0a8"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        },
+        {
+          "name": "true.dat",
+          "source": "gslib:data/true.dat",
+          "path": "third_party/gslib/data/true.dat",
+          "sha256": "1982731756ade01976da7f2bfc8b29bc1a5796d6b3241bab286ae786550507e2"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cokb3d.out",
+          "sha256": "c2b8773bff4fe4622a57aae7240e12cf5ae32d80ad7e5988551d92ee632e16ea",
+          "bytes": 65084,
+          "stored": true,
+          "path": "tests/oracle/v1/cokb3d_lmc_ok/cokb3d.out"
+        }
+      ]
+    },
+    {
+      "id": "cokb3d_lmc_oktrad",
+      "program": "cokb3d",
+      "description": "As cokb3d_lmc_ok with traditional OK constraints (ktype 2)",
+      "tags": [
+        "kriging",
+        "cokriging"
+      ],
+      "stdin": "cokb3d.par",
+      "par": {
+        "path": "tests/oracle/v1/cokb3d_lmc_oktrad/cokb3d.par",
+        "sha256": "e1ee8d0fc4d5762c2549c4e487e5baffecfce86db113470a9d8849c39ebc14d4"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        },
+        {
+          "name": "true.dat",
+          "source": "gslib:data/true.dat",
+          "path": "third_party/gslib/data/true.dat",
+          "sha256": "1982731756ade01976da7f2bfc8b29bc1a5796d6b3241bab286ae786550507e2"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cokb3d.out",
+          "sha256": "b6c73f4aa6d197b42309455a5e530cf081a32f82ae349a267eeeb24e26984721",
+          "bytes": 65084,
+          "stored": true,
+          "path": "tests/oracle/v1/cokb3d_lmc_oktrad/cokb3d.out"
+        }
+      ]
+    },
+    {
+      "id": "cokb3d_coloc_mm1",
+      "program": "cokb3d",
+      "description": "Colocated SK with Markov model 1 (rho 0.6), secondary = true.dat column 2 on the 50x50 grid",
+      "tags": [
+        "kriging",
+        "cokriging"
+      ],
+      "stdin": "cokb3d.par",
+      "par": {
+        "path": "tests/oracle/v1/cokb3d_coloc_mm1/cokb3d.par",
+        "sha256": "9cca4c6c18495348754405d65d0ad3684e860339420de41c7638743162c91e93"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        },
+        {
+          "name": "true.dat",
+          "source": "gslib:data/true.dat",
+          "path": "third_party/gslib/data/true.dat",
+          "sha256": "1982731756ade01976da7f2bfc8b29bc1a5796d6b3241bab286ae786550507e2"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cokb3d.out",
+          "sha256": "99fccdb24601168549ff2674ddc3723a51cb37fdd23a63cfdd584252995d40b5",
+          "bytes": 65084,
+          "stored": true,
+          "path": "tests/oracle/v1/cokb3d_coloc_mm1/cokb3d.out"
+        }
+      ]
+    },
+    {
+      "id": "ik3d_full_sk",
+      "program": "ik3d",
+      "description": "cluster.dat, 5 thresholds, full IK, SK with declustered global cdf; 25x25 grid",
+      "tags": [
+        "kriging",
+        "indicator"
+      ],
+      "stdin": "ik3d.par",
+      "par": {
+        "path": "tests/oracle/v1/ik3d_full_sk/ik3d.par",
+        "sha256": "72ce4270a1a9ab5fd7c81c7ce0af3e8cfe0f642b2c8c4fb7c3cbb67d3d9aff89"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "ik3d.out",
+          "sha256": "eec5d28c90b3bc74cdf8242d8fa4a9b17233ce3a03f4c0402242d21a2e633670",
+          "bytes": 25835,
+          "stored": true,
+          "path": "tests/oracle/v1/ik3d_full_sk/ik3d.out"
+        }
+      ]
+    },
+    {
+      "id": "ik3d_median_ok",
+      "program": "ik3d",
+      "description": "cluster.dat, 5 thresholds, median IK (threshold 3), OK, anisotropic exp azm 45",
+      "tags": [
+        "kriging",
+        "indicator"
+      ],
+      "stdin": "ik3d.par",
+      "par": {
+        "path": "tests/oracle/v1/ik3d_median_ok/ik3d.par",
+        "sha256": "e7325282d7f0484ff6421066e67262e7e9917e8c5ce0ec55b997bea6a0821165"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "ik3d.out",
+          "sha256": "ccaaf283a3b617878f226c0b01e404409a5554171428c782a0fd4948a9dc1c45",
+          "bytes": 25835,
+          "stored": true,
+          "path": "tests/oracle/v1/ik3d_median_ok/ik3d.out"
+        }
+      ]
+    },
+    {
+      "id": "sgsim_2d_1real",
+      "program": "sgsim",
+      "description": "cluster.dat with declustering weights, normal-score transform, SK, 50x50 grid of 1.0, 1 realization, seed 69069",
+      "tags": [
+        "simulation"
+      ],
+      "stdin": "sgsim.par",
+      "par": {
+        "path": "tests/oracle/v1/sgsim_2d_1real/sgsim.par",
+        "sha256": "54fe918d2c7550b32b77136c6b67d0e2f434053c6a09eb8271d91f1eba7eae4b"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sgsim.out",
+          "sha256": "8ebe5d734691ef6675bc0322f948950dbdc220f1d4672300e1f208d5fb0cf0c1",
+          "bytes": 32527,
+          "stored": true,
+          "path": "tests/oracle/v1/sgsim_2d_1real/sgsim.out"
+        },
+        {
+          "name": "sgsim.trn",
+          "sha256": "1cf112a12de4186177b9a066bb3848bfca606a80d38ad4bd612bc0547d6d1ca7",
+          "bytes": 3640,
+          "stored": true,
+          "path": "tests/oracle/v1/sgsim_2d_1real/sgsim.trn"
+        }
+      ]
+    },
+    {
+      "id": "sgsim_2d_10real",
+      "program": "sgsim",
+      "description": "As sgsim_2d_1real on a 25x25 grid of 2.0, 10 realizations, seed 112063 (input of the postsim cases)",
+      "tags": [
+        "simulation"
+      ],
+      "stdin": "sgsim.par",
+      "par": {
+        "path": "tests/oracle/v1/sgsim_2d_10real/sgsim.par",
+        "sha256": "933ab2f8cbbcea93ec0c9672462ff50fda453577c109be8b986956814f3dbd27"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sgsim.out",
+          "sha256": "4072c724b100c2806c740847a6e5fc171e33d7059f207fb5267e526ca9abd775",
+          "bytes": 81277,
+          "stored": true,
+          "path": "tests/oracle/v1/sgsim_2d_10real/sgsim.out"
+        },
+        {
+          "name": "sgsim.trn",
+          "sha256": "1cf112a12de4186177b9a066bb3848bfca606a80d38ad4bd612bc0547d6d1ca7",
+          "bytes": 3640,
+          "stored": true,
+          "path": "tests/oracle/v1/sgsim_2d_10real/sgsim.trn"
+        }
+      ]
+    },
+    {
+      "id": "sgsim_3d_1real",
+      "program": "sgsim",
+      "description": "pts3d.dat, transform (tails: linear to 0 and 25), SK, 30x30x6 grid over 100x100x40, rotated model (30/20/10, anis 0.5/0.2), search ellipsoid = model; 1 realization",
+      "tags": [
+        "simulation",
+        "3d"
+      ],
+      "stdin": "sgsim.par",
+      "par": {
+        "path": "tests/oracle/v1/sgsim_3d_1real/sgsim.par",
+        "sha256": "b81da3a4c7556580c324dc3c6ee1f7f073378dfac0e3367654c8df86b8f1ad70"
+      },
+      "inputs": [
+        {
+          "name": "pts3d.dat",
+          "source": "data:pts3d.dat",
+          "path": "tests/data/gslib/pts3d.dat",
+          "sha256": "fe10f0d24b6f542f7c1dc925a093f013928508c8797fe875560f9b76bba69311"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sgsim.out",
+          "sha256": "19120c013dcb18c3a41ce88804808e9305111162719ffd0274ff2f02bca0813b",
+          "bytes": 70227,
+          "stored": true,
+          "path": "tests/oracle/v1/sgsim_3d_1real/sgsim.out"
+        },
+        {
+          "name": "sgsim.trn",
+          "sha256": "64fc0988e407fb7698c9d84cc7c5cdd4e5fefe7e7e8f03eec22b5b667d96f807",
+          "bytes": 9360,
+          "stored": true,
+          "path": "tests/oracle/v1/sgsim_3d_1real/sgsim.trn"
+        }
+      ],
+      "summary": {
+        "path": "tests/oracle/v1/sgsim_3d_1real/summary.json",
+        "sha256": "9cf565367d6e7300440dee751933e40586e598d01da40eaee5c9ef6ece1c29a1"
+      }
+    },
+    {
+      "id": "sgsim_3d_100real",
+      "program": "sgsim",
+      "description": "pts3d.dat, transform (tails: linear to 0 and 25), SK, 30x30x6 grid over 100x100x40, rotated model (30/20/10, anis 0.5/0.2), search ellipsoid = model; 100 realizations (stored as summary statistics; first realization equals sgsim_3d_1real)",
+      "tags": [
+        "simulation",
+        "3d"
+      ],
+      "stdin": "sgsim.par",
+      "par": {
+        "path": "tests/oracle/v1/sgsim_3d_100real/sgsim.par",
+        "sha256": "a658b7c98e7d33acc32457832e9a587f3ba25dad3da0a888cf31d80d4648a735"
+      },
+      "inputs": [
+        {
+          "name": "pts3d.dat",
+          "source": "data:pts3d.dat",
+          "path": "tests/data/gslib/pts3d.dat",
+          "sha256": "fe10f0d24b6f542f7c1dc925a093f013928508c8797fe875560f9b76bba69311"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sgsim.out",
+          "sha256": "7fd83f26c8b7e9ccacb7b5b85dcf5866ade85886545a6a9b9c3c0e0853b29fee",
+          "bytes": 7020027,
+          "stored": false
+        },
+        {
+          "name": "sgsim.trn",
+          "sha256": "64fc0988e407fb7698c9d84cc7c5cdd4e5fefe7e7e8f03eec22b5b667d96f807",
+          "bytes": 9360,
+          "stored": true,
+          "path": "tests/oracle/v1/sgsim_3d_100real/sgsim.trn"
+        }
+      ],
+      "summary": {
+        "path": "tests/oracle/v1/sgsim_3d_100real/summary.json",
+        "sha256": "392952be035f1535c953b2ab50a293919dfa13695a5f0353dda0ec1333a47c8b"
+      }
+    },
+    {
+      "id": "sisim_full_sk",
+      "program": "sisim",
+      "description": "cluster.dat, 5 thresholds, full IK, SK, tabulated tails from cluster.dat with weights; 50x50; 1 realization",
+      "tags": [
+        "simulation",
+        "indicator"
+      ],
+      "stdin": "sisim.par",
+      "par": {
+        "path": "tests/oracle/v1/sisim_full_sk/sisim.par",
+        "sha256": "25bb89b0d5f939baf82ba974dd59fa1c5397cb5aae28a62dab433a5e681de3d7"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sisim.out",
+          "sha256": "7911a7bfc57028fe4bfe97f125152006650c6baf425518102fb944f1514f4e95",
+          "bytes": 22599,
+          "stored": true,
+          "path": "tests/oracle/v1/sisim_full_sk/sisim.out"
+        }
+      ]
+    },
+    {
+      "id": "sisim_median_5real",
+      "program": "sisim",
+      "description": "As sisim_full_sk with median IK (cutoff 2.5) and 5 realizations, seed 112063",
+      "tags": [
+        "simulation",
+        "indicator"
+      ],
+      "stdin": "sisim.par",
+      "par": {
+        "path": "tests/oracle/v1/sisim_median_5real/sisim.par",
+        "sha256": "e92b1e9a484252cecea1f83a70eb6df488ff1238c9404c65a0f97b8fca705418"
+      },
+      "inputs": [
+        {
+          "name": "cluster.dat",
+          "source": "gslib:data/cluster.dat",
+          "path": "third_party/gslib/data/cluster.dat",
+          "sha256": "417951465b271ffe3fafe526728dbb5862c19158b1df699dfb999e0fa6d81f34"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sisim.out",
+          "sha256": "c78d7c1cd073f93c3a81586c3dcf5b10d3ef9e6294ac0f326954ad17cf76126b",
+          "bytes": 112599,
+          "stored": true,
+          "path": "tests/oracle/v1/sisim_median_5real/sisim.out"
+        }
+      ]
+    },
+    {
+      "id": "postsim_etype",
+      "program": "postsim",
+      "description": "sgsim_2d_10real realizations, option 1: E-type mean and conditional variance",
+      "tags": [
+        "post-processing"
+      ],
+      "stdin": "postsim.par",
+      "par": {
+        "path": "tests/oracle/v1/postsim_etype/postsim.par",
+        "sha256": "7835653a667e97d4828e5f62623b2f0fc38eea1cbe16092209c1a80f0fd3d3fa"
+      },
+      "inputs": [
+        {
+          "name": "sgsim.out",
+          "source": "case:sgsim_2d_10real/sgsim.out",
+          "path": "tests/oracle/v1/sgsim_2d_10real/sgsim.out",
+          "sha256": "4072c724b100c2806c740847a6e5fc171e33d7059f207fb5267e526ca9abd775"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "postsim.out",
+          "sha256": "a8682917f3051f2430e9d9f95ff065ddd25faebf60c04d844c44c11bcfd1e466",
+          "bytes": 21315,
+          "stored": true,
+          "path": "tests/oracle/v1/postsim_etype/postsim.out"
+        }
+      ]
+    },
+    {
+      "id": "postsim_prob",
+      "program": "postsim",
+      "description": "sgsim_2d_10real realizations, option 2: probability and mean above/below threshold 2.5",
+      "tags": [
+        "post-processing"
+      ],
+      "stdin": "postsim.par",
+      "par": {
+        "path": "tests/oracle/v1/postsim_prob/postsim.par",
+        "sha256": "e89cb0af46a0b3992ab9d78054bee93a3e1d3125e1bc2b5571763853813363f8"
+      },
+      "inputs": [
+        {
+          "name": "sgsim.out",
+          "source": "case:sgsim_2d_10real/sgsim.out",
+          "path": "tests/oracle/v1/sgsim_2d_10real/sgsim.out",
+          "sha256": "4072c724b100c2806c740847a6e5fc171e33d7059f207fb5267e526ca9abd775"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "postsim.out",
+          "sha256": "c3f9a467dc4520f476731b4ec09adb40958db615d468fb29ef2a1c10dadc62e7",
+          "bytes": 29497,
+          "stored": true,
+          "path": "tests/oracle/v1/postsim_prob/postsim.out"
+        }
+      ]
+    },
+    {
+      "id": "postsim_quantile",
+      "program": "postsim",
+      "description": "sgsim_2d_10real realizations, option 3: z-value of the 0.9 quantile",
+      "tags": [
+        "post-processing"
+      ],
+      "stdin": "postsim.par",
+      "par": {
+        "path": "tests/oracle/v1/postsim_quantile/postsim.par",
+        "sha256": "618a6372ca0f976853616d11e90909dc283f80bcb9513b013f33f6f75a4bfa22"
+      },
+      "inputs": [
+        {
+          "name": "sgsim.out",
+          "source": "case:sgsim_2d_10real/sgsim.out",
+          "path": "tests/oracle/v1/sgsim_2d_10real/sgsim.out",
+          "sha256": "4072c724b100c2806c740847a6e5fc171e33d7059f207fb5267e526ca9abd775"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "postsim.out",
+          "sha256": "f84bc789ec6cb1694cbfdd8758579f1ed50831d1be1864789aa74c236618e340",
+          "bytes": 16333,
+          "stored": true,
+          "path": "tests/oracle/v1/postsim_quantile/postsim.out"
+        }
+      ]
+    },
+    {
+      "id": "postsim_interval",
+      "program": "postsim",
+      "description": "sgsim_2d_10real realizations, option 4: symmetric 80% probability interval",
+      "tags": [
+        "post-processing"
+      ],
+      "stdin": "postsim.par",
+      "par": {
+        "path": "tests/oracle/v1/postsim_interval/postsim.par",
+        "sha256": "d6c955a35070553389b5f5bcf3681c138ed8d3603f9f22618a14b5d04de80756"
+      },
+      "inputs": [
+        {
+          "name": "sgsim.out",
+          "source": "case:sgsim_2d_10real/sgsim.out",
+          "path": "tests/oracle/v1/sgsim_2d_10real/sgsim.out",
+          "sha256": "4072c724b100c2806c740847a6e5fc171e33d7059f207fb5267e526ca9abd775"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "postsim.out",
+          "sha256": "6116ee16370494de4ccf4a954162762bf4382cf7b91398ba07da111f78be37c2",
+          "bytes": 26331,
+          "stored": true,
+          "path": "tests/oracle/v1/postsim_interval/postsim.out"
+        }
+      ]
+    },
+    {
+      "id": "lusim_2d",
+      "program": "lusim",
+      "description": "Normal scores of cluster.dat (nscore_cluster_wt output, column 6), 10x10 grid of 5.0, 5 realizations",
+      "tags": [
+        "simulation"
+      ],
+      "stdin": "lusim.par",
+      "par": {
+        "path": "tests/oracle/v1/lusim_2d/lusim.par",
+        "sha256": "8fc7ed345db3927cad54d3f030a41f75a456cc9e8bb65f297152638b4dce82e3"
+      },
+      "inputs": [
+        {
+          "name": "nscore.out",
+          "source": "case:nscore_cluster_wt/nscore.out",
+          "path": "tests/oracle/v1/nscore_cluster_wt/nscore.out",
+          "sha256": "c2abecb03691355317c7d0f5713e19ed0602827f54e103b5f23b9aa631d3b79e"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "lusim.out",
+          "sha256": "e640aa54028927bdbebf91110266a6e0d03fd609f5572f8999e5c5b2feefa97f",
+          "bytes": 4032,
+          "stored": true,
+          "path": "tests/oracle/v1/lusim_2d/lusim.out"
+        }
+      ]
+    }
+  ]
+}
