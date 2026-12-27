@@ -21,6 +21,10 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 option(GW_BUILD_GUI "Build the Qt Widgets/Charts GUI (gw_ui, apps/workbench)" ON)
 option(GW_BUILD_TESTS "Build tests" ON)
+option(GW_CONTRACTS_ONLY "Build only gs_core, the gw_* contract libraries and the contract test" OFF)
+if(GW_CONTRACTS_ONLY)
+    set(GW_BUILD_GUI OFF CACHE BOOL "" FORCE)
+endif()
 set(GW_BUILD_GSLIB "AUTO" CACHE STRING "Build the GSLIB Fortran programs: ON, OFF or AUTO")
 set_property(CACHE GW_BUILD_GSLIB PROPERTY STRINGS ON OFF AUTO)
 set(GW_GSLIB_BIN_DIR "" CACHE PATH "Directory with prebuilt GSLIB executables (overrides GW_BUILD_GSLIB)")
@@ -32,9 +36,11 @@ include(gw_dependencies)
 add_subdirectory(libs)
 
 # ---- applications ----------------------------------------------------------------
-gw_add_optional_subdirectory(apps/gwb)
-if(GW_BUILD_GUI)
-    gw_add_optional_subdirectory(apps/workbench)
+if(NOT GW_CONTRACTS_ONLY)
+    gw_add_optional_subdirectory(apps/gwb)
+    if(GW_BUILD_GUI)
+        gw_add_optional_subdirectory(apps/workbench)
+    endif()
 endif()
 
 # ---- GSLIB (separate Fortran project) --------------------------------------------

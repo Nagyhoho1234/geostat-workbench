@@ -1,6 +1,9 @@
 # Copied code, original namespaces kept (see PROVENANCE.json). Build glue for
 # the WinGslib and VarioWin parts is added by WS3/WS4.
 gw_add_optional_subdirectory(gs_core)
+if(GW_CONTRACTS_ONLY)
+    return()   # gw_model needs only gs_core
+endif()
 gw_add_optional_subdirectory(gs_mathtext)
 gw_add_optional_subdirectory(gs_expr)
 gw_add_optional_subdirectory(gs_geom)
