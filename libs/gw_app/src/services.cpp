@@ -2,6 +2,7 @@
 
 #if defined(GW_APP_HAVE_ESTIM)
 #include "gw/estim/krige3d.hpp"
+#include "gw/estim/sim.hpp"
 #endif
 #if defined(GW_APP_HAVE_GSLIB)
 #include "gw/gslib/services.hpp"
@@ -13,6 +14,7 @@ void register_all_services(engines::ServiceRegistry& registry, [[maybe_unused]] 
     engines::register_engine_services(registry);
 #if defined(GW_APP_HAVE_ESTIM)
     estim::register_estim_services(registry);
+    estim::register_sim_services(registry);   // native.sgsim, native.sisim (WS11)
 #endif
 #if defined(GW_APP_HAVE_GSLIB)
     gslib::GslibEnvironment env;

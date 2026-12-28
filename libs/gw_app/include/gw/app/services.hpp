@@ -7,6 +7,7 @@
 //  (gw_ui Session) and the CLI (gwb) call register_all_services instead:
 //    engines::register_engine_services   gs.*, vw.*        (always)
 //    estim::register_estim_services      native.krige3d    (when gw_estim is built)
+//    estim::register_sim_services        native.sgsim, native.sisim (idem, WS11)
 //    gslib::register_gslib_services      gslib.gamv, gslib.varmap (when gw_gslib
 //                                        is built with Qt Core)
 //  Registering twice is harmless (duplicate ids are ignored).
