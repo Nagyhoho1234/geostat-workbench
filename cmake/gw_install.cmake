@@ -2,7 +2,8 @@
 #  gw_install.cmake — install rules and CPack packaging (WS1, plan §6.3)
 # =============================================================================
 #  Package layout (Windows; the code looks for schemas and GSLIB next to the
-#  executable, PROJ/GDAL look for their data in <exe dir>/../share):
+#  executable, PROJ/GDAL look for their data in <exe dir>/../share; Linux:
+#  see "Linux" below):
 #
 #    bin/GeostatWorkbench.exe, bin/gwb.exe     applications
 #    bin/*.dll, bin/<qt plugin dirs>/          vcpkg runtime DLLs, Qt (windeployqt),
@@ -15,8 +16,14 @@
 #    licenses/, THIRD-PARTY-NOTICES.txt        every component licence (generated)
 #    README.txt
 #
+#  Linux (tar.gz): bin/geostat-workbench, bin/gwb, bin/gslib/<programs>,
+#  bin/schemas, bin/qt.conf; lib/ the Qt libraries of the build's Qt and
+#  plugins/ its plugins (Qt's deployment script; RPATH $ORIGIN/../lib).
+#  GDAL, PROJ (and its data), GEOS, libzip, SQLite and libgfortran come from
+#  the system (docs/dev/linux.md lists the packages).
+#
 #  cmake --install <build> --prefix <dir>       staged install
-#  cmake --build <build> --target package       ZIP (+ NSIS / WiX when found)
+#  cmake --build <build> --target package       ZIP (+ NSIS / WiX when found); Linux: TGZ
 # =============================================================================
 include_guard(GLOBAL)
 
@@ -101,7 +108,65 @@ if(WIN32)
         message(WARNING "[gw] install: windeployqt not found; the package will lack the Qt runtime")
     endif()
 else()
+    # Linux: Qt from the package (lib/, plugins/), everything else from the
+    # system. Qt's deployment script copies the Qt libraries the applications
+    # load, their plugins and a qt.conf; it leaves system libraries alone.
+    # The deployment script finds the Qt libraries through the RPATH of the
+    # installed executables, so they keep the build's Qt lib directory until
+    # the script has run; then the RPATH is set to $ORIGIN/../lib alone.
+    set(GW_INSTALL_LIBDIR lib)
+    set(_gw_qt_libdir "")
+    if(DEFINED QT6_INSTALL_PREFIX AND DEFINED QT6_INSTALL_LIBS)
+        set(_gw_qt_libdir "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS}")
+    endif()
+    if(NOT APPLE)
+        set_target_properties(${_gw_apps} PROPERTIES INSTALL_RPATH "$ORIGIN/../${GW_INSTALL_LIBDIR};${_gw_qt_libdir}")
+    endif()
     install(TARGETS ${_gw_apps} RUNTIME DESTINATION ${GW_INSTALL_BINDIR})
+    if(NOT APPLE AND COMMAND qt_generate_deploy_script)
+        list(GET _gw_apps 0 _gw_main)
+        set(_gw_more "")
+        foreach(_t IN LISTS _gw_apps)
+            if(NOT _t STREQUAL _gw_main)
+                string(APPEND _gw_more " \"${GW_INSTALL_BINDIR}/$<TARGET_FILE_NAME:${_t}>\"")
+            endif()
+        endforeach()
+        set(_gw_more_arg "")
+        if(_gw_more)
+            set(_gw_more_arg "ADDITIONAL_EXECUTABLES ${_gw_more}")
+        endif()
+        qt_generate_deploy_script(TARGET ${_gw_main} OUTPUT_SCRIPT _gw_qt_deploy CONTENT "
+qt_deploy_runtime_dependencies(
+    EXECUTABLE \"${GW_INSTALL_BINDIR}/$<TARGET_FILE_NAME:${_gw_main}>\"
+    ${_gw_more_arg}
+    BIN_DIR ${GW_INSTALL_BINDIR}
+    LIB_DIR ${GW_INSTALL_LIBDIR}
+    GENERATE_QT_CONF
+    NO_TRANSLATIONS)")
+        # Besides the default xcb platform: offscreen (headless use, smoke tests,
+        # QT_QPA_PLATFORM=offscreen, as qoffscreen.dll on Windows) and the
+        # compose/ibus input contexts (dead keys, input methods).
+        set(_gw_extra_plugins "")
+        foreach(_p IN ITEMS QOffscreenIntegrationPlugin QComposePlatformInputContextPlugin
+                            QIbusPlatformInputContextPlugin)
+            if(TARGET Qt6::${_p})
+                list(APPEND _gw_extra_plugins Qt6::${_p})
+            endif()
+        endforeach()
+        if(_gw_extra_plugins)
+            qt_import_plugins(${_gw_main} INCLUDE ${_gw_extra_plugins})
+        endif()
+        # The plugin list of the script (<target>-plugins.cmake) is written when
+        # the target is finalized; plain add_executable targets are finalized here.
+        qt_finalize_target(${_gw_main})
+        install(SCRIPT "${_gw_qt_deploy}")
+        foreach(_t IN LISTS _gw_apps)
+            install(CODE "file(RPATH_SET FILE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_INSTALL_BINDIR}/$<TARGET_FILE_NAME:${_t}>\"
+                                   NEW_RPATH \"\$ORIGIN/../${GW_INSTALL_LIBDIR}\")")
+        endforeach()
+    elseif(NOT APPLE)
+        message(WARNING "[gw] install: qt_generate_deploy_script unavailable (Qt < 6.3); the package will lack the Qt runtime")
+    endif()
 endif()
 
 # ---- PROJ and GDAL data -------------------------------------------------------------------
@@ -131,13 +196,26 @@ endif()
 
 # ---- GSLIB executables ------------------------------------------------------------------
 if(GW_GSLIB_RUNTIME_DIR)
-    install(DIRECTORY "${GW_GSLIB_RUNTIME_DIR}/" DESTINATION ${GW_INSTALL_GSLIBDIR}
-        FILES_MATCHING
-        PATTERN "*.exe"
-        PATTERN "gslib_build.json"
-        PATTERN "sgsim2*" EXCLUDE)   # Statios reference: never shipped (plan §10.1)
+    if(WIN32)
+        install(DIRECTORY "${GW_GSLIB_RUNTIME_DIR}/" DESTINATION ${GW_INSTALL_GSLIBDIR}
+            FILES_MATCHING
+            PATTERN "*.exe"
+            PATTERN "gslib_build.json"
+            PATTERN "sgsim2*" EXCLUDE)   # Statios reference: never shipped (plan §10.1)
+        set(_gw_gx_glob "*.exe")
+    else()
+        # Programs have no suffix: every lower-case name without a dot.
+        install(DIRECTORY "${GW_GSLIB_RUNTIME_DIR}/" DESTINATION ${GW_INSTALL_GSLIBDIR}
+            USE_SOURCE_PERMISSIONS
+            FILES_MATCHING
+            REGEX "/[a-z0-9_]+$"
+            PATTERN "gslib_build.json"
+            PATTERN "sgsim2*" EXCLUDE)   # Statios reference: never shipped (plan §10.1)
+        set(_gw_gx_glob "[a-z]*")
+    endif()
     install(CODE "
-        file(GLOB _gw_gx \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_INSTALL_GSLIBDIR}/*.exe\")
+        file(GLOB _gw_gx \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_INSTALL_GSLIBDIR}/${_gw_gx_glob}\")
+        list(FILTER _gw_gx EXCLUDE REGEX \"\\\\.json$\")
         list(LENGTH _gw_gx _gw_ngx)
         message(STATUS \"[gw] GSLIB executables installed: \${_gw_ngx}\")
         if(_gw_ngx LESS 49)
@@ -158,7 +236,11 @@ install(FILES "${CMAKE_SOURCE_DIR}/packaging/samples/README.txt" DESTINATION sam
 if(GW_SAMPLE_PROJECT_DIR)
     install(DIRECTORY "${GW_SAMPLE_PROJECT_DIR}" DESTINATION samples)
 endif()
-install(FILES "${CMAKE_SOURCE_DIR}/packaging/README.txt" DESTINATION .)
+if(WIN32)
+    install(FILES "${CMAKE_SOURCE_DIR}/packaging/README.txt" DESTINATION .)
+else()
+    install(FILES "${CMAKE_SOURCE_DIR}/packaging/README.linux.txt" DESTINATION . RENAME README.txt)
+endif()
 
 # ---- licences and THIRD-PARTY-NOTICES.txt (last: it inventories bin/) -------------------
 if(NOT DEFINED Qt6_VERSION)
@@ -168,7 +250,17 @@ set(GW_HEADER_ONLY_PORTS cgal eigen3 nlohmann-json boost-headers)
 # Qt licence texts / attributions (E-P-5): LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt
 # is generated from the Qt SBOMs by tools/qt_attributions.py for one Qt version.
 option(GW_QT_ATTRIBUTION_CHECK "Fail the install step when the Qt attribution file is for another Qt version" ON)
-set(_gw_qt_attr "${CMAKE_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt")
+if(WIN32)
+    set(_gw_qt_attr "${CMAKE_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt")
+    set(_gw_platform windows)
+else()
+    set(_gw_qt_attr "${CMAKE_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS-linux.txt")
+    set(_gw_platform linux)
+endif()
+set(_gw_cgal_version "")
+if(DEFINED CGAL_VERSION)
+    set(_gw_cgal_version "${CGAL_VERSION}")
+endif()
 if(EXISTS "${_gw_qt_attr}" AND Qt6_VERSION)
     file(STRINGS "${_gw_qt_attr}" _gw_qa_first LIMIT_COUNT 1)
     string(REGEX REPLACE "^Qt version: *" "" _gw_qa_ver "${_gw_qa_first}")
@@ -188,7 +280,11 @@ install(CODE "
     set(GW_VERSION \"${PROJECT_VERSION}\")
     set(GW_HEADER_ONLY_PORTS \"${GW_HEADER_ONLY_PORTS}\")
     set(GW_GSLIB_DIR \"${GW_INSTALL_GSLIBDIR}\")
+    set(GW_GSLIB_GLOB \"${_gw_gx_glob}\")
     set(GW_QT_ATTRIBUTION_CHECK ${GW_QT_ATTRIBUTION_CHECK})
+    set(GW_QT_ATTRIBUTION_FILE \"${_gw_qt_attr}\")
+    set(GW_PLATFORM \"${_gw_platform}\")
+    set(GW_CGAL_VERSION \"${_gw_cgal_version}\")
     include(\"${CMAKE_SOURCE_DIR}/packaging/collect_licenses.cmake\")")
 
 # ---- CPack ----------------------------------------------------------------------------------
@@ -202,10 +298,11 @@ set(CPACK_PACKAGE_EXECUTABLES "GeostatWorkbench" "Geostatistics Workbench")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_BINARY_DIR}/packaging/LICENSE.txt")
 if(WIN32)
     set(CPACK_PACKAGE_FILE_NAME "GeostatWorkbench-${PROJECT_VERSION}-win64")
+    set(CPACK_GENERATOR ZIP)
 else()
-    set(CPACK_PACKAGE_FILE_NAME "GeostatWorkbench-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}")
+    set(CPACK_PACKAGE_FILE_NAME "GeostatWorkbench-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
+    set(CPACK_GENERATOR TGZ)
 endif()
-set(CPACK_GENERATOR ZIP)
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
 
 # Installers only when their tool is installed locally (no system software is

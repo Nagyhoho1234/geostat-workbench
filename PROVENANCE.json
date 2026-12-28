@@ -1030,8 +1030,9 @@
       "source": "gridding-software",
       "source_path": "libs/gs_io/src/gdal_grids.cpp",
       "sha256_at_import": "035655543c75d3db6bcae7ac1645ebe7c75405f6889d9a29d55e98542e503440",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: USGS DEMs written by write_usgs_dem (off-lattice origin) are read by the native reader, since the GDAL USGSDEM driver snaps the extent to the spacing lattice (GDAL 3.8: extra row with shifted values, 3.12: nodata); GDAL supplies the CRS and remains the fallback."
     },
     {
       "path": "libs/imported/gs_io/src/gdal_grids.hpp",

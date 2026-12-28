@@ -6,6 +6,7 @@ For people working on the Workbench code. State: tag `i3`, contracts `contracts-
 2. [Extending](extending.md): adding an engine, fitter, estimator, simulator or GSLIB schema binding.
 3. [Provenance and imported code](provenance.md): `PROVENANCE.json`, `GW-ADAPT`, notices, `check_provenance.py`.
 4. [Testing](testing.md): labels, oracle fixtures, live GSLIB tests, offscreen UI tests.
+5. [Linux](linux.md): dependencies (apt + Qt 6.8.3 from aqtinstall), the `linux-gcc` and `asan` presets, gfortran GSLIB, tests, the `.tar.gz` package.
 
 Background documents: [../plan.md](../plan.md) (design and parallel plan), [../decisions.md](../decisions.md) (the user's decisions), [../open-decisions.md](../open-decisions.md) (provisional decisions awaiting confirmation), [../schema-grammar.md](../schema-grammar.md), [../gwproj-v1.md](../gwproj-v1.md).
 

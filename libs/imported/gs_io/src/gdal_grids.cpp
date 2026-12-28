@@ -3040,7 +3040,23 @@ Result<Grid2D> load_gdal(const fs::path& path, GridFormat format, JobContext& jo
         }
     }
 
-    if (dc.ds) {
+    // GW-ADAPT: a USGS DEM written by write_usgs_dem (name field
+    // "GriddingStudio") keeps the grid's own origin, which need not lie on the
+    // spacing lattice. GDAL's USGSDEM driver snaps the extent to that lattice:
+    // GDAL 3.8 returns an extra row/column with shifted values, GDAL 3.12 only
+    // nodata. Such files are read by the native reader below (exact round
+    // trip); GDAL still supplies the CRS and is the fallback if that fails.
+    const bool gs_written_dem = format == GridFormat::UsgsDem && [&] {
+        std::ifstream f(path, std::ios::binary);
+        char name[14] = {};
+        return f.read(name, sizeof(name)) && std::memcmp(name, "GriddingStudio", sizeof(name)) == 0;
+    }();
+    const auto gdal_crs = [&]() -> std::string {
+        if (!dc.ds) return {};
+        const char* ref = GDALGetProjectionRef(dc.ds);
+        return (ref && ref[0] != '\0') ? proj_wkt2_from_wkt(ref) : std::string{};
+    };
+    if (dc.ds && !gs_written_dem) {
         std::string crs_source;
         auto g = read_gdal_dataset(dc.ds, job, &crs_source);
         if (g.has_value()) {
@@ -3318,6 +3334,10 @@ Result<Grid2D> load_gdal(const fs::path& path, GridFormat format, JobContext& jo
                     g.recompute_extents();
                     GridSidecarCrs side = probe_sidecars(path);
                     if (!side.crs_wkt.empty()) g.crs_wkt = side.crs_wkt;
+#if GS_IO_HAS_GDAL
+                    // GW-ADAPT: the UTM zone of the A record, as GDAL reads it.
+                    if (g.crs_wkt.empty()) g.crs_wkt = gdal_crs();
+#endif
                     if (report) {
                         report->format = format;
                         report->rows = g.geom.rows;
@@ -3329,6 +3349,10 @@ Result<Grid2D> load_gdal(const fs::path& path, GridFormat format, JobContext& jo
                 }
             }
         }
+#if GS_IO_HAS_GDAL
+        // GW-ADAPT: native read of a Workbench-written DEM failed: use GDAL.
+        if (gs_written_dem && dc.ds) return read_gdal_dataset(dc.ds, job);
+#endif
     }
 #if !GS_IO_HAS_GDAL
     return core::unexpected(make_error(ErrorCode::UnsupportedFormat,
