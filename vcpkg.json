@@ -7,7 +7,7 @@
     "catch2",
     "cgal",
     "eigen3",
-    { "name": "gdal", "default-features": false, "features": [ "geos", "sqlite3" ] },
+    { "name": "gdal", "default-features": false, "features": [ "expat", "geos", "gif", "hdf5", "jpeg", "netcdf", "openjpeg", "png", "sqlite3" ] },
     "geos",
     "libzip",
     "nlohmann-json",

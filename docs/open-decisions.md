@@ -26,7 +26,7 @@ Agents append new items here; the lead keeps this list current.
 | E18 | Unbound outputs: dual3d (no header), fluvsim (Z axis), nx/ny/nz-only grids; iksim binds lower limit only | accepted | WS3 |
 | E19 | Process-tree cancel on Linux/macOS untested | test on CI at the end | WS3 |
 | E20 | test_golden_par_roundtrip needs proprietary Statios/ tree — skipped | keep skipped | WS3 |
-| E21 | C3 CCRs from WS5: promote par_variogram.hpp to public include; split normalize_sill_to_one into require_unit_sill / rescale_to_unit_sill; document LMC layout | apply as additive contracts-v2 at integration I1 | WS5 |
+| E21 | C3 CCRs from WS5: promote par_variogram.hpp to public include; split normalize_sill_to_one into require_unit_sill / rescale_to_unit_sill; document LMC layout | applied in contracts-v2 (I1); normalize_sill_to_one kept as deprecated alias of rescale_to_unit_sill until contracts-v3; require_unit_sill tolerance 1e-6 | WS5 |
 | E22 | VarioWin: anisotropic Power/Linear refused; VarioWin Nugget-type structure dropped with warning | accepted | WS5 |
 | E23 | GS Nugget component → nugget_micro; kb2d refuses HoleEffectCos | accepted | WS5 |
 | E24 | Practical range: RationalQuadratic √19·A (95%), Wave/HoleEffectCos = A; GS angles reduced to [0,180) | accepted | WS5 |
@@ -34,11 +34,14 @@ Agents append new items here; the lead keeps this list current.
 | E26 | New bounded Powell fitter (GS Powell not separable from its objective); Powell keeps nugget_error fixed | accepted | WS7a |
 | E27 | Polar grid: fixed bins [k·lag,(k+1)·lag), lag_tol ignored; 3D datasets and weights refused | accepted | WS7a |
 | E28 | Kriging adapter: max_data ≥ n → global solve; block kriging = GS 3×3 rule; error nugget only for point kriging | accepted | WS7a |
-| E29 | vcpkg GDAL features png, expat, netcdf, openjpeg (4 gs_io tests fail without them) | add at integration I1 (WS1) | WS7a |
+| E29 | vcpkg GDAL features png, expat, netcdf, openjpeg (4 gs_io tests fail without them) | added at I1 together with gif, hdf5, jpeg: with only the four, 3 gs_io tests still failed (JPEG/GIF export, HDF5 round-trip); all build in vcpkg | WS7a |
 | E30 | Rename emits Modified without bumping revision; revisions never reused after undo; saves keep removed realization files for undo | accepted | WS6 |
 | E31 | .vwproj import: vector datasets skipped; settings stored as ParameterSets, not recomputed | accepted | WS6 |
-| E32 | C2 CCRs from WS6: public gw/model/geoeas.hpp; BecameStale → StalenessChanged (or add BecameFresh); document rename/revision rule; unsaved-project runs directory | apply as contracts-v2 at integration I1 | WS6 |
+| E32 | C2 CCRs from WS6: public gw/model/geoeas.hpp; BecameStale → StalenessChanged (or add BecameFresh); document rename/revision rule; unsaved-project runs directory | applied in contracts-v2 (I1): StalenessChanged (both directions, same enumerator slot); Project::runs_root() = <temp>/geostat-workbench/unsaved-<session uuid>/runs until the first save_as moves it into the project; begin_run of an unsaved project still writes no run.json (written at save) | WS6 |
 | E33 | Linux/macOS mmap code of GridStack never compiled here | test on CI at the end | WS6 |
 | E34 | Directional engine: nlags+1 bins, zero-distance pairs dropped, distinct-pair counts (GSLIB doubles omni); exact normal CDF instead of GSLIB approximation; single-precision direction cosines to match gamv | accepted | WS4 |
 | E35 | vw.lm in 2D fits angle even with fix_angles (note added); cell declus + nscore registered as defaults; polygon declus 2D only; indicator value < cutoff → 0 | accepted | WS4 |
-| E36 | C4 CCRs from WS4: DeclusParams iminmax comment reversed vs GSLIB; define LagBin.pairs counting for omni curves | apply as contracts-v2 at integration I1 | WS4 |
+| E36 | C4 CCRs from WS4: DeclusParams iminmax comment reversed vs GSLIB; define LagBin.pairs counting for omni curves | applied in contracts-v2 (I1): comment fixed (adapter already followed GSLIB, minimize_mean ↔ iminmax 0); LagBin.pairs = distinct pairs for every engine; gamv importer (WS8, not written yet) must halve omni counts | WS4 |
+
+| E37 | I1: GSLIB Fortran ExternalProject glue third_party/gslib/gw_external.cmake (ifx/gfortran, used only without GW_GSLIB_BIN_DIR; ignored by check_provenance as Workbench glue); local runs use the prebuilt C:/gw/build/i1-gslib/bin | accepted | lead (I1) |
+| E38 | I1: tests/links/test_links_i1 covers declus → nscore → directional vario → fit (default fitter gs.powell) → save/load; converters-vs-vmodel and 2D krige = GS stay in test_variogram_vmodel / test_gw_engines_gs | accepted | lead (I1) |
