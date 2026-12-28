@@ -107,6 +107,15 @@ struct KrigeJob {
 // The run note naming the block rule; "" for point kriging. Services other than
 // gs.kriging2d ignore the rule: a Surfer choice there is reported as ignored.
 [[nodiscard]] std::string block_rule_note(const engines::KrigeParams&, std::string_view service);
+// Review UI H1: the dataset parts an estimation / simulation reads (coordinates,
+// the variable, the external-drift column, the simulation weight set), as part
+// dependencies (gw::dataset_dependencies).
+[[nodiscard]] std::vector<Dependency> krige_dataset_dependencies(const Project&, ObjectId dataset,
+                                                                 const std::string& variable,
+                                                                 const engines::KrigeParams&);
+[[nodiscard]] std::vector<Dependency> simulation_dataset_dependencies(const Project&, ObjectId dataset,
+                                                                      const std::string& variable,
+                                                                      const engines::SimParams&);
 // Search radii 0 → practical ranges of the model's longest structure (and its angles).
 void fill_search_from_model(engines::SearchParams&, const VariogramModel&);
 [[nodiscard]] nlohmann::json krige_parameters_json(const KrigeJob&);

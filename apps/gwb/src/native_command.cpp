@@ -639,6 +639,20 @@ int project_main(const std::vector<std::string>& args) {
             std::fputc('\n', stdout);
         };
     bool all_ok = true;
+    auto count_stale = [&] {
+        int n = 0;
+        for (ObjectId id : p->list_all()) n += p->is_stale(id) ? 1 : 0;
+        return n;
+    };
+    const bool single = a->values.contains("--object");
+    // Review UI H1: repeat while a pass leaves fewer stale objects (a re-run can
+    // refresh an input of a run that was already visited); bounded.
+    for (int pass = 0; pass < 4; ++pass) {
+    const int stale_before = count_stale();
+    if (pass > 0) {
+        runs = app::stale_runs(*p);
+        if (runs.empty()) break;
+    }
     for (ObjectId run : runs) {
         const auto plan = app::plan_rerun(*p, reg, run);
         if (!plan.supported) {
@@ -657,8 +671,9 @@ int project_main(const std::vector<std::string>& args) {
                             std::string(object_kind_name(info->kind)).c_str(), info->name.c_str());
         all_ok = all_ok && r.ok;
     }
-    int still = 0;
-    for (ObjectId id : p->list_all()) still += p->is_stale(id) ? 1 : 0;
+    if (single || count_stale() >= stale_before) break;
+    }
+    const int still = count_stale();
     if (still) std::printf("%d object(s) still stale\n", still);
     if (!a->flags.contains("--no-save"))
         if (auto s = p->save(); !s) {

@@ -48,6 +48,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -108,6 +109,9 @@ struct ObjectInfo {
     Revision rev = 0;
     std::vector<Dependency> dependencies;   // inputs it was built from (authoritative)
     bool stale = false;                     // some dependency's revision moved on / was removed
+    // contracts-v5: revision at which each part last changed (Dataset only; see
+    // Dependency). Persisted with the object.
+    std::map<std::string, Revision> part_revisions;
 };
 
 // What the user has "active"; the default sources for role binding
@@ -178,6 +182,11 @@ public:
     [[nodiscard]] std::vector<Dependency> dependencies_of(ObjectId) const;
     [[nodiscard]] std::vector<ObjectId> dependents_of(ObjectId) const;  // direct dependents
     [[nodiscard]] bool is_stale(ObjectId) const noexcept;
+    // contracts-v5: revision at which `part` of the object last changed;
+    // nullopt when the object or the part does not exist.
+    [[nodiscard]] std::optional<Revision> part_revision(ObjectId, std::string_view part) const;
+    // True when this one dependency makes its dependent stale (the rule of is_stale).
+    [[nodiscard]] bool is_dependency_stale(const Dependency&) const noexcept;
 
     // Typed access: nullptr / empty when the id is unknown or of another kind.
     template <class T>
@@ -253,6 +262,15 @@ private:
 // below. Each call records events into the batch of the command currently
 // executing. Defined with the implementation; not for use outside gw_model.
 struct ProjectAccess;
+
+// contracts-v5 (review UI H1): dependencies on the parts of a dataset that an
+// operation reads: the listed columns, the X/Y/Z coordinate columns (when
+// `coordinates`) and the weight set, each at the dataset's current revision.
+// Unknown names are kept (a later column of that name counts as a change).
+[[nodiscard]] std::vector<Dependency> dataset_dependencies(const Project&, ObjectId dataset,
+                                                           const std::vector<std::string>& columns,
+                                                           const std::optional<std::string>& weight_set = std::nullopt,
+                                                           bool coordinates = true);
 
 // ---- generic commands ------------------------------------------------------------------
 // Factories return the command; pass it to Project::execute(). The Project&

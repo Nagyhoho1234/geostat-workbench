@@ -17,6 +17,7 @@
 
 #include "toolbox/toolbox_page.hpp"
 
+#include <set>
 #include <QAction>
 #include <QComboBox>
 #include <QMenu>
@@ -275,9 +276,11 @@ private slots:
         QVERIFY(g);
         QCOMPARE(g->def, grid2d(20));
         QVERIFY(g->band("estimate"));
-        std::size_t deps = 0;
-        for (const auto& d : p.dependencies_of(*out)) deps += (d.id == *did || d.id == *mid || d.id == *gid) ? 1 : 0;
-        QCOMPARE(deps, std::size_t{3});
+        // Review UI H1: the dataset appears once per part read (coordinates, variable).
+        std::set<ObjectId> dep_ids;
+        for (const auto& d : p.dependencies_of(*out))
+            if (d.id == *did || d.id == *mid || d.id == *gid) dep_ids.insert(d.id);
+        QCOMPARE(dep_ids.size(), std::size_t{3});
 
         // gs.kriging2d on the same 2D grid.
         QVERIFY(dlg.engineAvailable(krige::KrigeEngine::Gs2D));

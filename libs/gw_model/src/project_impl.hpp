@@ -29,9 +29,20 @@ struct Entry {
     Revision rev = 0;
     std::vector<Dependency> deps;
     std::shared_ptr<const ObjectValue> value;
+    std::map<std::string, Revision> part_revs;   // contracts-v5 (Dependency::part)
 };
 
+// Part revisions of `value` stored at revision `rev`: parts equal to those of
+// `previous` (same name and content) keep their revision from `previous_revs`,
+// the others get `rev`. Empty for kinds without parts.
+[[nodiscard]] std::map<std::string, Revision> part_revisions(const ObjectValue& value, Revision rev,
+                                                             const ObjectValue* previous = nullptr,
+                                                             const std::map<std::string, Revision>* previous_revs = nullptr);
+
 inline constexpr std::int64_t kFirstSeed = 69069;
+
+// Key of a GridStack storage path in Project::Impl::moved_stack_files.
+[[nodiscard]] std::string stack_key(const std::filesystem::path&);
 
 struct Project::Impl {
     std::string name;
@@ -69,17 +80,30 @@ struct Project::Impl {
     std::vector<ObjectId> saved_ids;
     std::unordered_set<ObjectId> removed_stacks;   // GridStacks removed this session (files kept for undo)
     std::unordered_set<ObjectId> force_write;   // e.g. Running → Interrupted on open
+    // Review UI H2: where GridStack storage files went when a save copied them
+    // into the project (file → file) or moved a scratch root (dir → dir). Values
+    // held by undo/redo commands keep their old path; ProjectAccess::insert and
+    // update repoint them to the moved file when the old one is gone.
+    std::map<std::string, std::filesystem::path> moved_stack_files;
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moved_roots;
+    void relocate_stack(Entry& e) const;
 
     [[nodiscard]] const Entry* entry(const ObjectId& id) const noexcept {
         auto it = objects.find(id);
         return it == objects.end() ? nullptr : &it->second;
     }
     [[nodiscard]] bool stale(const Entry& e) const noexcept {
-        for (const auto& d : e.deps) {
-            const Entry* src = entry(d.id);
-            if (!src || src->rev != d.rev) return true;
-        }
+        for (const auto& d : e.deps)
+            if (stale_dependency(d)) return true;
         return false;
+    }
+    [[nodiscard]] bool stale_dependency(const Dependency& d) const noexcept {
+        const Entry* src = entry(d.id);
+        if (!src) return true;
+        if (d.part.empty() || src->part_revs.empty()) return src->rev != d.rev;
+        if (d.rev > src->rev) return true;   // the input was rolled back below the recorded revision
+        const auto it = src->part_revs.find(d.part);
+        return it == src->part_revs.end() || it->second > d.rev;
     }
     [[nodiscard]] std::unordered_set<ObjectId> stale_set() const {
         std::unordered_set<ObjectId> s;

@@ -77,11 +77,24 @@ struct Ref {
 };
 
 // What a derived object was built from.
+// contracts-v5 (review UI H1): a dependency may name one PART of its input
+// instead of the whole object. Parts of a Dataset are "column:<name>",
+// "weights:<name>", "roles", "transforms" and "origin_shift" (column_part(),
+// weight_part()). A whole-object dependency (part empty) is stale when the
+// input's revision differs from `rev`; a part dependency only when that part
+// changed after `rev`, was removed, or the input was rolled back below `rev`.
+// So declustering, normal score and GSLIB point outputs, which write new
+// columns or weight sets into the dataset, no longer stale results built from
+// other columns. Objects without parts treat every part dependency as a
+// whole-object dependency.
 struct Dependency {
     ObjectId id;
     Revision rev = 0;
-    friend constexpr bool operator==(const Dependency&, const Dependency&) = default;
+    std::string part;   // "" = the whole object
+    friend bool operator==(const Dependency&, const Dependency&) = default;
 };
+[[nodiscard]] inline std::string column_part(std::string_view column) { return "column:" + std::string(column); }
+[[nodiscard]] inline std::string weight_part(std::string_view weight_set) { return "weights:" + std::string(weight_set); }
 
 // ---- Workbench error codes (carried in Error::detail) ------------------------------
 // Error::detail = "<gw_code>" or "<gw_code>: <extra text>". The code is dotted,

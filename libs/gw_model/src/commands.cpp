@@ -39,6 +39,7 @@ public:
         e.rev = rev_;
         e.deps = deps_;
         e.value = value_;
+        e.part_revs = part_revisions(*value_, rev_);
         const std::size_t pos = pos_.value_or(ProjectAccess::impl(p_).order.size());
         auto r = ProjectAccess::insert(p_, std::move(e), pos);
         if (!r) {
@@ -89,6 +90,7 @@ public:
             new_->value = value_;
             if (deps_) new_->deps = *deps_;
             new_->rev = ProjectAccess::next_revision(p_, id_);
+            new_->part_revs = part_revisions(*value_, new_->rev, cur->value.get(), &cur->part_revs);
         }
         new_->name = cur->name;   // names are owned by rename_object
         auto r = ProjectAccess::update(p_, *new_);

@@ -389,8 +389,9 @@ TEST_CASE("rerun: declustering and normal score update their results in place", 
         if (f.p.get(Ref<DeclusterResult>{id})) summary = id;
     for (auto id : n1.outputs)
         if (f.p.get(Ref<TransformTable>{id})) table = id;
-    // The normal score updated the dataset after the declustering: its summary is stale.
-    CHECK(f.p.is_stale(summary));
+    // Review UI H1: the normal score added a column to the dataset after the
+    // declustering, but the summary depends on coordinates and 'v' only: not stale.
+    CHECK_FALSE(f.p.is_stale(summary));
     CHECK(f.p.get(Ref<RunRecord>{*n1.run})->parameters["column"] == "v_ns");
     touch_dataset(f);
     CHECK(f.p.is_stale(table));
@@ -571,4 +572,67 @@ TEST_CASE("rerun: what cannot be re-run says why", "[gw_app][rerun]") {
     CHECK(plan.reason.find("removed") != std::string::npos);
     auto r = app::rerun(f.p, f.reg, *k.run, f.exec, ctx);
     CHECK_FALSE(r.ok);
+}
+
+// Review UI H1: declustering and normal score write into the dataset; results
+// built from other parts stay fresh, and re-running all stale results converges.
+TEST_CASE("H1: krige, declus, nscore: unrelated results stay fresh; rerun-stale converges", "[gw_app][rerun][h1]") {
+    Fixture f;
+    JobContext ctx;
+    const ObjectId mid = ObjectId::generate();
+    REQUIRE(f.p.execute(add_object(f.p, mid, ObjectValue{sph(1.0, 15.0)}, "m")).has_value());
+    const ObjectId gid = ObjectId::generate();
+    GridDef g;
+    g.nx = g.ny = 6;
+    g.xmn = 10.0;
+    g.ymn = 100.0;
+    g.xsiz = g.ysiz = 4.0;
+    REQUIRE(f.p.execute(add_object(f.p, gid, ObjectValue{g}, "g")).has_value());
+    app::KrigeJob job;
+    job.dataset = f.ds;
+    job.model = mid;
+    job.grid = gid;
+    job.variable = "v";
+    job.params.search.radii = {30, 30, 30};
+    job.params.search.max_data = 12;
+    auto k = app::commit_native(f.p, job.service, app::prepare_krige(f.p, f.reg, job, ctx), f.exec);
+    REQUIRE(k.ok);
+    const ObjectId kriged = k.outputs.front();
+
+    engines::DeclusParams dp;
+    dp.variable = "v";
+    dp.ncell = 6;
+    auto d = app::commit_native(f.p, "vw.declus.cell", app::prepare_declustering(f.p, f.reg, "vw.declus.cell", f.ds, dp, ctx),
+                                f.exec);
+    REQUIRE(d.ok);
+    CHECK_FALSE(f.p.is_stale(kriged));   // kriging used no weights
+    engines::NscoreParams np;
+    np.variable = "v";
+    np.weight_set = "declus";
+    auto n = app::commit_native(f.p, "vw.nscore", app::prepare_normal_score(f.p, f.reg, "vw.nscore", f.ds, np, ctx), f.exec);
+    REQUIRE(n.ok);
+    for (ObjectId id : f.p.list_all()) {
+        INFO(f.p.name_of(id));
+        CHECK_FALSE(f.p.is_stale(id));
+    }
+    CHECK(app::stale_runs(f.p).empty());
+
+    // The variable changes: everything built from it is stale; one upstream-first
+    // pass of re-runs (declustering before the weighted normal score) refreshes all.
+    touch_dataset(f);
+    const auto runs = app::stale_runs(f.p);
+    REQUIRE(runs.size() == 3);
+    CHECK(runs.front() != *n.run);   // nscore reads the weights declus writes: it comes after declus
+    const auto pos = [&](ObjectId r) { return std::find(runs.begin(), runs.end(), r) - runs.begin(); };
+    CHECK(pos(*d.run) < pos(*n.run));
+    for (ObjectId run : runs) {
+        auto r = app::rerun(f.p, f.reg, run, f.exec, ctx);
+        INFO(r.message);
+        REQUIRE(r.ok);
+    }
+    for (ObjectId id : f.p.list_all()) {
+        INFO(f.p.name_of(id));
+        CHECK_FALSE(f.p.is_stale(id));
+    }
+    CHECK(app::stale_runs(f.p).empty());
 }

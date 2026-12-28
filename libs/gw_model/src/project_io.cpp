@@ -92,14 +92,20 @@ struct ProjectSaver {
                     if (gs->storage().empty())
                         return make_gw_error(ErrorCode::InvalidArgument, "gw.persist.no_storage",
                                              "grid stack '" + e.name + "' has no storage file");
-                    if (auto r = pd::copy_file_atomic(gs->storage(), target); !r) return r;
+                    std::error_code xec;
+                    // Review UI H2 guard: a storage file that is gone but already
+                    // saved as grids/<id>.gwgrid is repointed instead of failing.
+                    const bool gone = !std::filesystem::exists(gs->storage(), xec);
+                    if (!(gone && std::filesystem::exists(target, xec)))
+                        if (auto r = pd::copy_file_atomic(gs->storage(), target); !r) return r;
                     auto opened = GridStack::open(target);
                     if (!opened) return opened.error();
+                    m.moved_stack_files[stack_key(gs->storage())] = target;
                     repoint.emplace_back(id, std::make_shared<const ObjectValue>(std::move(*opened)));
                 }
             }
             if (rev_changed || name_changed) {
-                const ObjectInfo info{e.id, e.kind, e.name, e.rev, e.deps, false};
+                const ObjectInfo info{e.id, e.kind, e.name, e.rev, e.deps, false, e.part_revs};
                 if (auto r = persistence::write_json_atomic(layout.object_json(id), persistence::encode_object(info, *e.value));
                     !r)
                     return r;
@@ -177,6 +183,9 @@ Result<Project> Project::open(const std::filesystem::path& dir) {
         e.rev = info.rev;
         e.deps = std::move(info.dependencies);
         e.value = std::make_shared<const ObjectValue>(std::move(value));
+        // Files written before contracts-v5 carry no part revisions: every part
+        // counts as changed at the stored revision.
+        e.part_revs = info.part_revisions.empty() ? part_revisions(*e.value, e.rev) : std::move(info.part_revisions);
         m.rev_high[id] = e.rev;
         m.saved_revs[id] = e.rev;
         m.saved_names[id] = e.name;
@@ -226,7 +235,11 @@ Result<void> Project::save_as(const std::filesystem::path& dir) {
     }
     auto r = ProjectSaver::save_to(*this, dir, true);
     if (!r) return r;
-    if (from_scratch) std::filesystem::remove_all(impl_->scratch_root(), ec);   // best effort
+    if (from_scratch) {
+        // Review UI H2: values on the undo stack still name scratch paths.
+        impl_->moved_roots.emplace_back(impl_->scratch_root(), dir);
+        std::filesystem::remove_all(impl_->scratch_root(), ec);   // best effort
+    }
     impl_->location = dir;
     if (impl_->name.empty()) impl_->name = default_name(dir);
     impl_->removed_stacks.clear();

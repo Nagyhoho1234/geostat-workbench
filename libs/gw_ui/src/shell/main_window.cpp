@@ -498,10 +498,12 @@ void MainWindow::updateProperties() {
                 continue;
             }
             const Revision cur = p.revision_of(d.id);
-            html += QStringLiteral("<li>%1 rev %2%3</li>")
+            const QString part = d.part.empty() ? QString() : QStringLiteral(" [%1]").arg(qstr(d.part).toHtmlEscaped());
+            html += QStringLiteral("<li>%1%4 rev %2%3</li>")
                         .arg(qstr(p.name_of(d.id)).toHtmlEscaped())
                         .arg(d.rev)
-                        .arg(cur != d.rev ? QStringLiteral(" (now %1)").arg(cur) : QString());
+                        .arg(p.is_dependency_stale(d) ? QStringLiteral(" (changed, now %1)").arg(cur) : QString())
+                        .arg(part);
         }
         html += QStringLiteral("</ul>");
     }

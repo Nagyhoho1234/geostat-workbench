@@ -1,5 +1,6 @@
 #include "sim/sim_runner.hpp"
 
+#include "gw/app/native_ops.hpp"
 #include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/session.hpp"
 
@@ -148,7 +149,8 @@ std::optional<ObjectId> NativeSimRunner::start(const SimRequest& request) {
     job->simulator = std::shared_ptr<engines::ISimulator>(std::move(sim));
     if (req.project_seed) req.params.seed = project.next_seed();
 
-    job->deps = {session_->dependencyOn(req.dataset), session_->dependencyOn(req.grid)};
+    job->deps = app::simulation_dataset_dependencies(project, req.dataset, req.variable, req.params);   // review UI H1
+    job->deps.push_back(session_->dependencyOn(req.grid));
     if (sgs) job->deps.push_back(session_->dependencyOn(*req.model));
     else job->deps.push_back(session_->dependencyOn(*req.indicator_models));
     if (req.transform && sgs) job->deps.push_back(session_->dependencyOn(*req.transform));

@@ -147,11 +147,12 @@ QVariant ProjectTreeModel::data(const QModelIndex& index, int role) const {
                 for (const Dependency& d : p.dependencies_of(*id)) {
                     if (!p.contains(d.id))
                         tip += QStringLiteral("\n  \u2022 (removed object)");
-                    else if (p.revision_of(d.id) != d.rev)
-                        tip += QStringLiteral("\n  \u2022 %1: rev %2 \u2192 %3")
+                    else if (p.is_dependency_stale(d))
+                        tip += QStringLiteral("\n  \u2022 %1%4: rev %2 \u2192 %3")
                                    .arg(qstr(p.name_of(d.id)))
                                    .arg(d.rev)
-                                   .arg(p.revision_of(d.id));
+                                   .arg(p.revision_of(d.id))
+                                   .arg(d.part.empty() ? QString() : QStringLiteral(" [%1]").arg(qstr(d.part)));
                 }
             }
             return tip;

@@ -194,14 +194,47 @@ RerunPlan plan_rerun_for(const Project& p, const engines::ServiceRegistry& reg, 
     return plan;
 }
 
+namespace {
+// Review UI H1: objects that produce a dataset part (a weight set, a derived
+// column), so a result reading that part is ordered after them.
+std::vector<ObjectId> part_producers(const Project& p, const Dependency& dep) {
+    std::vector<ObjectId> out;
+    const auto* ds = p.get(Ref<Dataset>{dep.id});
+    if (!ds || dep.part.empty()) return out;
+    auto add_run_outputs = [&](ObjectId run) {
+        if (const auto* rec = p.get(Ref<RunRecord>{run}))
+            for (ObjectId o : rec->outputs)
+                if (o != dep.id && p.contains(o)) out.push_back(o);
+    };
+    if (dep.part.rfind("weights:", 0) == 0) {
+        if (const auto* w = ds->weight_set(dep.part.substr(8)); w && w->producer) {
+            if (p.get(Ref<RunRecord>{*w->producer})) add_run_outputs(*w->producer);
+            else if (p.contains(*w->producer)) out.push_back(*w->producer);
+        }
+    } else if (dep.part.rfind("column:", 0) == 0) {
+        const std::string col = dep.part.substr(7);
+        for (ObjectId run : p.runs())
+            if (const auto* rec = p.get(Ref<RunRecord>{run});
+                rec && rec->state == RunRecord::State::Succeeded &&
+                std::find(rec->outputs.begin(), rec->outputs.end(), dep.id) != rec->outputs.end() &&
+                text(rec->parameters, "column") == col)
+                add_run_outputs(run);
+    }
+    return out;
+}
+}  // namespace
+
 std::vector<ObjectId> stale_runs(const Project& p) {
     std::map<ObjectId, int> memo;
     std::function<int(ObjectId)> depth = [&](ObjectId id) -> int {
         if (auto it = memo.find(id); it != memo.end()) return it->second;
         memo[id] = 0;   // cycle guard
         int d = 0;
-        for (const auto& dep : p.dependencies_of(id))
+        for (const auto& dep : p.dependencies_of(id)) {
             if (p.contains(dep.id)) d = std::max(d, depth(dep.id) + 1);
+            for (ObjectId prod : part_producers(p, dep))
+                if (prod != id) d = std::max(d, depth(prod) + 1);
+        }
         memo[id] = d;
         return d;
     };
@@ -478,7 +511,8 @@ NativeRun rerun(Project& p, const engines::ServiceRegistry& reg, ObjectId run, c
             if (!data || !grid || !sim) return failed("the simulation inputs are not available");
             RunRecord nrec = native_record(rec);
             const bool sgs = job->params.method == engines::SimParams::Method::SequentialGaussian;
-            std::vector<Dependency> deps = {{job->dataset, p.revision_of(job->dataset)}, {job->grid, p.revision_of(job->grid)}};
+            std::vector<Dependency> deps = simulation_dataset_dependencies(p, job->dataset, job->variable, job->params);
+            deps.push_back({job->grid, p.revision_of(job->grid)});
             nrec.bindings["data"] = binding_json(p, "dataset", job->dataset);
             nrec.bindings["grid"] = binding_json(p, "grid", job->grid);
             if (sgs && job->model) {
