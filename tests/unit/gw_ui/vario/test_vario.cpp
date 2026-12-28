@@ -1,0 +1,333 @@
+// UI tests for the Variogram Studio (QtTest, offscreen, label "ui"):
+//   * fit model -> VariogramModel object updated and its dependents stale;
+//   * undo of a model edit (Edit > Undo restores object and widgets);
+//   * save/load round trip through the UI path (MainWindow file actions).
+#include "gw/ui/shell/main_window.hpp"
+#include "gw/ui/shell/project_tree.hpp"
+#include "gw/ui/shell/session.hpp"
+#include "gw/ui/vario/experimental_tab.hpp"
+#include "gw/ui/vario/model_tab.hpp"
+#include "gw/ui/vario/variogram_map_tab.hpp"
+#include "gw/ui/vario/variogram_studio.hpp"
+
+#include <QAction>
+#include <QComboBox>
+#include <QDir>
+#include <QDoubleSpinBox>
+#include <QLabel>
+#include <QListWidget>
+#include <QPushButton>
+#include <QSettings>
+#include <QSpinBox>
+#include <QTabWidget>
+#include <QTableWidget>
+#include <QtTest>
+
+#include "PixelMapWidget.hpp"
+
+#include <cmath>
+
+using namespace gw;
+using namespace gw::ui;
+
+namespace {
+
+QString clusterPath() { return QStringLiteral(GW_REPO_ROOT "/third_party/gslib/data/cluster.dat"); }
+QString workDir(const QString& sub) {
+    const QString d = QStringLiteral(GW_TEST_WORK_DIR "/vario/") + sub;
+    QDir(d).removeRecursively();
+    QDir().mkpath(d);
+    return d;
+}
+
+template <class T>
+T* child(QWidget* parent, const char* name) {
+    T* w = parent->findChild<T*>(QLatin1String(name));
+    if (!w) qWarning("missing child %s", name);
+    return w;
+}
+
+// Imports cluster.dat and computes an omnidirectional variogram of Primary
+// through the Variogram tab's widgets. Returns the ExperimentalVariogram id.
+std::optional<ObjectId> prepareVariogram(MainWindow& w) {
+    if (!w.importGeoEas(clusterPath())) return std::nullopt;
+    VariogramStudio* studio = w.variogramStudio();
+    if (!studio->setVariable(QStringLiteral("Primary"))) return std::nullopt;
+    ExperimentalTab* tab = studio->experimentalTab();
+    child<QDoubleSpinBox>(tab, "lagSpacingSpin")->setValue(5.0);
+    child<QSpinBox>(tab, "numLagsSpin")->setValue(8);
+    child<QDoubleSpinBox>(tab, "toleranceSpin")->setValue(90.0);   // omnidirectional
+    child<QPushButton>(tab, "computeButton")->click();
+    return tab->currentObject();
+}
+
+}  // namespace
+
+class TestVario : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        QCoreApplication::setOrganizationName(QStringLiteral("GeostatWorkbenchTest"));
+        QCoreApplication::setApplicationName(QStringLiteral("VarioTest"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, workDir(QStringLiteral("settings")));
+    }
+
+    void computeCreatesExperimentalObject() {
+        MainWindow w;
+        w.setInteractive(false);
+        auto ev = prepareVariogram(w);
+        QVERIFY2(ev, qPrintable(w.variogramStudio()->experimentalTab()->statusText()));
+        const Project& p = w.session()->project();
+        const auto* e = p.get(Ref<ExperimentalVariogram>{*ev});
+        QVERIFY(e);
+        QCOMPARE(e->curves.size(), std::size_t{1});
+        QVERIFY(e->curves[0].lags.size() >= 8);
+        QCOMPARE(e->lag_spacing, 5.0);
+        QCOMPARE(e->curves[0].head, std::string("Primary"));
+        const auto deps = p.dependencies_of(*ev);
+        QCOMPARE(deps.size(), std::size_t{1});
+        QVERIFY(p.get(Ref<Dataset>{deps[0].id}));
+
+        // Recompute overwrites the same object (one undo entry), no new object.
+        ExperimentalTab* tab = w.variogramStudio()->experimentalTab();
+        const Revision r0 = p.revision_of(*ev);
+        child<QSpinBox>(tab, "numLagsSpin")->setValue(6);
+        QVERIFY(tab->compute());
+        QCOMPARE(p.list(ObjectKind::ExperimentalVariogram).size(), std::size_t{1});
+        QVERIFY(p.revision_of(*ev) > r0);
+        QCOMPARE(w.session()->undoText(), QStringLiteral("Compute variogram"));
+
+        // Editing the dataset marks the variogram stale and the tab says so.
+        Dataset edited = *p.get(Ref<Dataset>{deps[0].id});
+        edited.columns[2].values[0] += 1.0;
+        QVERIFY(w.session()->execute(replace_object(w.session()->project(), deps[0].id, ObjectValue{edited})));
+        QVERIFY(p.is_stale(*ev));
+        QVERIFY(!child<QLabel>(tab, "staleLabel")->isHidden());
+        QVERIFY(tab->compute());   // recompute with current inputs -> fresh
+        QVERIFY(!p.is_stale(*ev));
+        QVERIFY(child<QLabel>(tab, "staleLabel")->isHidden());
+    }
+
+    void fitUpdatesModelAndMarksDependentsStale() {
+        MainWindow w;
+        w.setInteractive(false);
+        auto ev = prepareVariogram(w);
+        QVERIFY(ev);
+        Session* s = w.session();
+        const Project& p = s->project();
+        ModelTab* tab = w.variogramStudio()->modelTab();
+        QCOMPARE(tab->fitTarget(), ev);
+
+        // A hand-built start model: the first edit creates the model object.
+        QVERIFY(tab->addStructure());
+        const auto modelId = tab->currentModel();
+        QVERIFY(modelId);
+        QVERIFY(p.active().model && p.active().model->id == *modelId);
+        QCOMPARE(tab->structureTable()->rowCount(), 1);
+        const VariogramModel before = *p.get(Ref<VariogramModel>{*modelId});
+
+        // Something built from the model (e.g. a kriged grid).
+        Grid g;
+        g.def.nx = 2;
+        g.band_names = {"estimate"};
+        g.bands = {{1.0, 2.0}};
+        auto gridId = s->addObject(ObjectValue{g}, QStringLiteral("kriged"), {s->dependencyOn(*modelId)});
+        QVERIFY(gridId);
+        QVERIFY(!p.is_stale(*gridId));
+        const Revision r0 = p.revision_of(*modelId);
+
+        QVERIFY(tab->setFitterId(QStringLiteral("gs.powell")));
+        child<QPushButton>(tab, "autoFitButton")->click();
+        QVERIFY2(tab->statusText().startsWith(QStringLiteral("Auto-fit (gs.powell)")), qPrintable(tab->statusText()));
+
+        // The same object was updated through a command ...
+        QCOMPARE(p.list(ObjectKind::VariogramModel).size(), std::size_t{1});
+        QVERIFY(p.revision_of(*modelId) > r0);
+        const VariogramModel after = *p.get(Ref<VariogramModel>{*modelId});
+        QVERIFY(!(after == before));
+        QVERIFY(after.validate().has_value());
+        QVERIFY(after.total_sill() > 1.0 && after.total_sill() < 100.0);   // Primary variance is O(10)
+        QCOMPARE(s->undoText(), QStringLiteral("Auto-fit variogram model"));
+        // ... recording the variogram it was fitted to ...
+        const auto deps = p.dependencies_of(*modelId);
+        QCOMPARE(deps.size(), std::size_t{1});
+        QCOMPARE(deps[0].id, *ev);
+        // ... and what was built from it is stale, in the project and in the tree.
+        QVERIFY(p.is_stale(*gridId));
+        ProjectTreeModel* tm = w.projectTree()->model();
+        QCOMPARE(tm->data(tm->indexOf(*gridId), ProjectTreeModel::StaleRole).toBool(), true);
+        QCOMPARE(tm->data(tm->indexOf(*modelId), ProjectTreeModel::StaleRole).toBool(), false);
+        // The widgets show the fitted values.
+        auto* sill = qobject_cast<QDoubleSpinBox*>(tab->structureTable()->cellWidget(0, ModelTab::ColSill));
+        QVERIFY(std::abs(sill->value() - after.structures[0].sill) < 1e-3);
+        QVERIFY(std::abs(tab->nuggetSpin()->value() - after.nugget_micro) < 1e-3);
+
+        // Undo the fit: model back to the start values, the grid fresh again.
+        w.undoAction()->trigger();
+        QVERIFY(*p.get(Ref<VariogramModel>{*modelId}) == before);
+        QVERIFY(!p.is_stale(*gridId));
+
+        // The VarioWin LM fitter is selectable too.
+        if (tab->setFitterId(QStringLiteral("vw.lm"))) {
+            QVERIFY2(tab->runAutoFit(), qPrintable(tab->statusText()));
+            QVERIFY(p.is_stale(*gridId));
+        }
+    }
+
+    void undoOfModelEdit() {
+        MainWindow w;
+        w.setInteractive(false);
+        auto ev = prepareVariogram(w);
+        QVERIFY(ev);
+        const Project& p = w.session()->project();
+        ModelTab* tab = w.variogramStudio()->modelTab();
+        QVERIFY(tab->addStructure());
+        const ObjectId id = *tab->currentModel();
+        const VariogramModel original = *p.get(Ref<VariogramModel>{id});
+
+        // Edit the nugget through its spin box (one command per finished edit).
+        tab->nuggetSpin()->setValue(1.25);
+        QCOMPARE(p.get(Ref<VariogramModel>{id})->nugget_micro, 1.25);
+        QCOMPARE(w.session()->undoText(), QStringLiteral("Edit nugget"));
+
+        // Edit a structure cell: the sill of row 0.
+        auto* sill = qobject_cast<QDoubleSpinBox*>(tab->structureTable()->cellWidget(0, ModelTab::ColSill));
+        sill->setValue(3.5);
+        QCOMPARE(p.get(Ref<VariogramModel>{id})->structures[0].sill, 3.5);
+        QCOMPARE(w.session()->undoText(), QStringLiteral("Edit variogram structure"));
+
+        // Edit > Undo twice: object and widgets back to the original model.
+        w.undoAction()->trigger();
+        QCOMPARE(p.get(Ref<VariogramModel>{id})->structures[0].sill, original.structures[0].sill);
+        QCOMPARE(p.get(Ref<VariogramModel>{id})->nugget_micro, 1.25);
+        w.undoAction()->trigger();
+        QVERIFY(*p.get(Ref<VariogramModel>{id}) == original);
+        QCOMPARE(tab->nuggetSpin()->value(), original.nugget_micro);
+        sill = qobject_cast<QDoubleSpinBox*>(tab->structureTable()->cellWidget(0, ModelTab::ColSill));
+        QVERIFY(std::abs(sill->value() - original.structures[0].sill) < 1e-4);
+
+        // Redo brings the nugget edit back.
+        w.redoAction()->trigger();
+        QCOMPARE(p.get(Ref<VariogramModel>{id})->nugget_micro, 1.25);
+        QCOMPARE(tab->nuggetSpin()->value(), 1.25);
+
+        // Type change keeps the displayed (practical) range.
+        auto* type = qobject_cast<QComboBox*>(tab->structureTable()->cellWidget(0, ModelTab::ColType));
+        const double shown =
+            qobject_cast<QDoubleSpinBox*>(tab->structureTable()->cellWidget(0, ModelTab::ColRange))->value();
+        type->setCurrentIndex(type->findData(static_cast<int>(StructureType::Exponential)));
+        const auto& s0 = p.get(Ref<VariogramModel>{id})->structures[0];
+        QCOMPARE(s0.type, StructureType::Exponential);
+        QVERIFY(std::abs(s0.length * 3.0 - shown) < 1e-3);
+    }
+
+    void saveLoadRoundTripThroughUi() {
+        const QString dir = workDir(QStringLiteral("roundtrip")) + QStringLiteral("/study.gwproj");
+        ObjectId evId, modelId, datasetId;
+        VariogramModel fitted;
+        {
+            MainWindow w;
+            w.setInteractive(false);
+            auto ev = prepareVariogram(w);
+            QVERIFY(ev);
+            evId = *ev;
+            datasetId = *w.variogramStudio()->datasetId();
+            ModelTab* tab = w.variogramStudio()->modelTab();
+            QVERIFY(tab->addStructure());
+            QVERIFY2(tab->runAutoFit(), qPrintable(tab->statusText()));
+            modelId = *tab->currentModel();
+            fitted = *w.session()->project().get(Ref<VariogramModel>{modelId});
+            child<QDoubleSpinBox>(w.variogramStudio()->mapTab(), "mapLagSpacingSpin")->setValue(4.0);
+            child<QSpinBox>(w.variogramStudio()->mapTab(), "mapNumLagsSpin")->setValue(8);
+            QVERIFY(w.variogramStudio()->mapTab()->compute());
+            QVERIFY2(w.saveProjectAs(dir), qPrintable(w.session()->lastError()));
+            QVERIFY(!w.session()->isDirty());
+        }
+        MainWindow w;
+        w.setInteractive(false);
+        QVERIFY2(w.openProject(dir), qPrintable(w.session()->lastError()));
+        const Project& p = w.session()->project();
+        QVERIFY(p.contains(datasetId) && p.contains(evId) && p.contains(modelId));
+        QCOMPARE(p.list(ObjectKind::VariogramMap).size(), std::size_t{1});
+        QVERIFY(*p.get(Ref<VariogramModel>{modelId}) == fitted);
+        QVERIFY(!p.is_stale(modelId));
+        // The views reload from the opened project.
+        ProjectTreeModel* tm = w.projectTree()->model();
+        QVERIFY(tm->indexOf(modelId).isValid());
+        QVERIFY(tm->indexOf(evId).isValid());
+        VariogramStudio* studio = w.variogramStudio();
+        QCOMPARE(studio->datasetId(), std::optional<ObjectId>(datasetId));
+        QCOMPARE(studio->variable(), QStringLiteral("Primary"));
+        QCOMPARE(studio->modelTab()->currentModel(), std::optional<ObjectId>(modelId));   // active model
+        QCOMPARE(studio->modelTab()->structureTable()->rowCount(), static_cast<int>(fitted.structures.size()));
+        QVERIFY(std::abs(studio->modelTab()->nuggetSpin()->value() - fitted.nugget_micro) < 1e-3);
+        w.showObject(evId);
+        QCOMPARE(studio->experimentalTab()->currentObject(), std::optional<ObjectId>(evId));
+        QCOMPARE(child<QListWidget>(studio->experimentalTab(), "directionList")->count(), 1);
+        QCOMPARE(child<QDoubleSpinBox>(studio->experimentalTab(), "lagSpacingSpin")->value(), 5.0);
+
+        // Screenshots of the three Studio tabs (inspection aid; not compared).
+        w.resize(1500, 950);
+        w.show();
+        for (int t = 0; t < studio->tabs()->count(); ++t) {
+            studio->tabs()->setCurrentIndex(t);
+            QVERIFY(w.grab().save(QStringLiteral(GW_TEST_WORK_DIR "/vario/roundtrip/studio_tab%1.png").arg(t)));
+        }
+
+        // Editing after reopening is undoable and saves again.
+        studio->modelTab()->nuggetSpin()->setValue(0.5);
+        QVERIFY(w.session()->isDirty());
+        QVERIFY(w.saveProject());
+        auto reopened = Project::open(std::filesystem::path(dir.toStdWString()));
+        QVERIFY(reopened.has_value());
+        QCOMPARE(reopened->get(Ref<VariogramModel>{modelId})->nugget_micro, 0.5);
+    }
+
+    void variogramMapRaster() {
+        MainWindow w;
+        w.setInteractive(false);
+        QVERIFY(w.importGeoEas(clusterPath()));
+        VariogramStudio* studio = w.variogramStudio();
+        QVERIFY(studio->setVariable(QStringLiteral("Primary")));
+        VariogramMapTab* tab = studio->mapTab();
+        child<QDoubleSpinBox>(tab, "mapLagSpacingSpin")->setValue(4.0);
+        child<QSpinBox>(tab, "mapNumLagsSpin")->setValue(6);
+        child<QSpinBox>(tab, "sectorsSpin")->setValue(18);
+        QVERIFY2(tab->compute(), qPrintable(tab->statusText()));
+        const auto id = tab->currentObject();
+        QVERIFY(id);
+        const auto* map = w.session()->project().get(Ref<VariogramMap>{*id});
+        QVERIFY(map);
+        QCOMPARE(map->lag_grid.nx, std::int64_t{25});
+        QCOMPARE(map->values.size(), std::size_t{625});
+        int finite = 0;
+        for (double v : map->values) finite += std::isfinite(v) ? 1 : 0;
+        QVERIFY(finite > 400);
+        // Point symmetry of a variogram map: gamma(h) = gamma(-h).
+        const std::size_t n = 25;
+        for (std::size_t i = 0; i < map->values.size(); ++i) {
+            const std::size_t j = (n * n - 1) - i;
+            if (std::isfinite(map->values[i]) && std::isfinite(map->values[j]))
+                QVERIFY(std::abs(map->values[i] - map->values[j]) < 1e-9 * (1.0 + std::abs(map->values[i])));
+        }
+        QVERIFY(!tab->pixelMap()->grab().isNull());
+        QVERIFY(tab->pixelMap()->renderToImage().width() == 25);
+    }
+
+    void angleConventionToggle() {
+        MainWindow w;
+        w.setInteractive(false);
+        VariogramStudio* studio = w.variogramStudio();
+        studio->setUseAzimuth(false);
+        QCOMPARE(studio->toDisplayAngle(0.0), 90.0);    // north = 90 deg CCW from east
+        QCOMPARE(studio->fromDisplayAngle(0.0), 90.0);  // east = azimuth 90
+        studio->setUseAzimuth(true);
+        QCOMPARE(studio->toDisplayAngle(30.0), 30.0);
+        studio->setUseAzimuth(false);
+    }
+};
+
+QTEST_MAIN(TestVario)
+#include "test_vario.moc"

@@ -1,0 +1,80 @@
+#pragma once
+// Variogram tab of the Variogram Studio — session-aware rework of VarioWin's
+// VariogramTabWidget (VarioWinReborn src/gui/VariogramTabWidget.*, MIT; kept
+// verbatim in libs/imported/vw_gui/src/). Widget object names follow VarioWin.
+
+#include "gw/ui/shell/qt_types.hpp"
+
+#include <QWidget>
+
+#include <optional>
+
+class QComboBox;
+class QDoubleSpinBox;
+class QLabel;
+class QListWidget;
+class QPushButton;
+class QSpinBox;
+class QTableView;
+class LineChartWidget;
+
+namespace gw::ui {
+
+class VariogramStudio;
+
+class ExperimentalTab : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit ExperimentalTab(VariogramStudio* studio, QWidget* parent = nullptr);
+
+    // The ExperimentalVariogram object shown and overwritten by Compute;
+    // nullopt = "<new>" (Compute adds an object).
+    [[nodiscard]] std::optional<ObjectId> currentObject() const;
+    void setCurrentObject(std::optional<ObjectId> id);
+    [[nodiscard]] QString engineId() const;
+    bool setEngineId(const QString& id);
+    [[nodiscard]] QString statusText() const;
+
+public slots:
+    bool compute();
+    void addDirection();
+    void removeSelectedDirection();
+    void refreshFromProject();
+
+signals:
+    // Null id = "<new>".
+    void currentObjectChanged(gw::ObjectId id);
+
+private:
+    void loadObject(ObjectId id);
+    void updateChartAndTable();
+    void updateDipVisibility();
+    void updateStaleState();
+    void reloadObjectCombo();
+    void rebuildDirectionLabels();
+
+    VariogramStudio* studio_;
+    QComboBox* objectCombo_;
+    QComboBox* engineCombo_;
+    QDoubleSpinBox* lagSpacingSpin_;
+    QSpinBox* numLagsSpin_;
+    QDoubleSpinBox* lagTolSpin_;
+    QDoubleSpinBox* directionSpin_;
+    QLabel* directionLabel_;
+    QDoubleSpinBox* toleranceSpin_;
+    QDoubleSpinBox* dipSpin_;
+    QLabel* dipLabel_;
+    QListWidget* directionList_;
+    QComboBox* measureCombo_;
+    QPushButton* computeButton_;
+    QLabel* statusLabel_;
+    QLabel* staleLabel_;
+    LineChartWidget* chart_;
+    QTableView* lagTableView_;
+    std::optional<ObjectId> loadedId_;
+    Revision loadedRev_ = 0;
+    bool updating_ = false;
+};
+
+}  // namespace gw::ui
