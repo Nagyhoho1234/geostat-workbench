@@ -7,7 +7,8 @@
 //  tabs). Docks: project tree (left), object properties
 //  (right), messages (bottom). Edit > Undo/Redo are bound to the project's
 //  undo stack. File: New, Open/Save/Save As (.gwproj directories), recent
-//  projects, Import GeoEAS…, Import VarioWin project…; Tools > Settings.
+//  projects, Open/Save packed project (.gwpz, m7), Import GeoEAS…, Import
+//  VarioWin project…; Tools > Settings.
 //
 //  Every file action has a dialog-free entry point (openProject(path), …) used
 //  by tests and scripting; setInteractive(false) suppresses every modal
@@ -62,6 +63,14 @@ public:
     bool openProject(const QString& gwprojDir);
     bool saveProject();                       // Save As dialog if the project has no location
     bool saveProjectAs(const QString& gwprojDir);
+    // m7 (.gwpz single-file projects, persistence::pack_gwpz/unpack_gwpz):
+    // openPackedProject unpacks into 'targetDir' ("" = a new folder named after
+    // the file next to it: <dir>/<stem>, <dir>/<stem> (2), …) and opens the
+    // .gwproj found there (its location is the unpacked folder).
+    // savePackedCopy saves the project (Save As dialog if it has no location)
+    // and writes a .gwpz copy; the project keeps its .gwproj location.
+    bool openPackedProject(const QString& gwpzFile, const QString& targetDir = {});
+    bool savePackedCopy(const QString& gwpzFile, bool includeRuns = true);
     // Adds the dataset and makes it active; returns its id.
     std::optional<ObjectId> importGeoEas(const QString& path, const GeoEasImportOptions& options = {});
     bool importVarioWinProject(const QString& vwprojPath);
@@ -80,6 +89,8 @@ protected:
 private slots:
     void onOpen();
     void onSaveAs();
+    void onOpenPacked();
+    void onSavePacked();
     void onImportGeoEas();
     void onImportVarioWin();
     void onSettings();
@@ -115,6 +126,8 @@ private:
     QAction* openAct_ = nullptr;
     QAction* saveAct_ = nullptr;
     QAction* saveAsAct_ = nullptr;
+    QAction* openPackedAct_ = nullptr;
+    QAction* savePackedAct_ = nullptr;
     QAction* importGeoEasAct_ = nullptr;
     QAction* importVwAct_ = nullptr;
     QAction* quitAct_ = nullptr;

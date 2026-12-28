@@ -16,6 +16,8 @@
 //    trn            .trn (z, y) table → TransformTable
 //    declus         declus summary → DeclusterResult (weights come via points)
 //    vmodel         vmodel output → model curves (one per direction)
+//    postsim        band names of postsim / postsim2 grids (native names, E-WS11-7)
+//  and the input side of postsim: a GridStack written as a GSLIB realizations file.
 // =============================================================================
 
 #include "gw/model/dataset.hpp"
@@ -86,6 +88,21 @@ struct AppendedColumns {
 [[nodiscard]] Result<TransformTable> trn(const std::filesystem::path&);
 // Writes a .trn file (z y per line, %.9g).
 [[nodiscard]] Result<void> write_trn(const std::filesystem::path&, const TransformTable&);
+
+// ---- realizations as GSLIB input (postsim) --------------------------------------------------
+// GeoEAS file with one column, nreal blocks of def.cell_count() values
+// (realization-major, x fastest); NaN is written as 'unest'.
+[[nodiscard]] Result<void> write_realizations(const std::filesystem::path&, const GridStack&, double unest = -999.0,
+                                              const std::string& title = "realizations");
+
+// ---- postsim ----------------------------------------------------------------------------------
+// Band names of a postsim ("postsim": every option appends the variance) or
+// postsim2 ("postsim2": only the requested statistic) output for 'iout', named
+// like the native postsim (E-WS11-7): 1 {etype, variance}; 2 {prob_above,
+// mean_above, mean_below, variance}; 3 {quantile, variance}; 4 {lower, upper,
+// variance}; 5 (conditional variance) {etype, variance} for postsim, {variance}
+// for postsim2. Empty for another program or an unknown option.
+[[nodiscard]] std::vector<std::string> postsim_band_names(std::string_view program, int iout);
 
 // ---- declus summary -----------------------------------------------------------------------------
 [[nodiscard]] Result<DeclusterResult> declus_summary(const std::filesystem::path&);

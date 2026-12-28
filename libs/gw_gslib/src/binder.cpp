@@ -130,7 +130,8 @@ public:
         if (b.search) bind_search(*b.search);
         if (b.transform) bind_transform(*b.transform);
         if (!b.seed.empty()) bind_seed(b.seed);
-        if (!b.count.empty() && ctx_.realizations)
+        if (b.realizations) bind_realizations(*b.realizations, b.count);
+        if (!b.count.empty() && ctx_.realizations && !stack_count_)
             set(b.count, json(*ctx_.realizations), Role::Count, {}, 0, {});
         bind_outputs();
 
@@ -716,6 +717,41 @@ private:
         out_.bindings.push_back(std::move(fb));
     }
 
+    // ---- realizations input (m7, postsim) -------------------------------------------------------
+    void bind_realizations(const RealizationsBinding& rb, const std::string& count_field) {
+        if (!ctx_.realizations_input) {
+            out_.warnings.push_back("no GridStack: the realizations file keeps its form value");
+            return;
+        }
+        const ObjectId id = ctx_.realizations_input->id;
+        const GridStack* st = p_.get(*ctx_.realizations_input);
+        if (!st) {
+            refuse(RoleGroup::Realizations, {rb.file},
+                   missing("the realizations GridStack " + id.to_string() + " is not in the project"));
+            return;
+        }
+        const Revision rev = p_.revision_of(id);
+        const std::string file_name = "realiz.dat";
+        const GridDef& g = st->def();
+        char buf[200];
+        std::snprintf(buf, sizeof buf, "GridStack '%s': %lld realization(s) of %lld x %lld x %lld (missing = -999)",
+                      p_.name_of(id).c_str(), static_cast<long long>(st->realizations()), static_cast<long long>(g.nx),
+                      static_cast<long long>(g.ny), static_cast<long long>(g.nz));
+        set(rb.file, json(file_name), Role::RealizationsFile, id, rev, {buf});
+        if (pinned(rb.file)) return;   // a file of the user's: nothing else is taken from the stack
+        out_.realizations_export = RealizationsExport{id, rb.file, file_name};
+        if (rb.n) {
+            const std::int64_t n[3] = {g.nx, g.ny, g.nz};
+            for (int a = 0; a < 3; ++a)
+                set((*rb.n)[static_cast<std::size_t>(a)], json(n[a]), Role::RealizationsDims, id, rev, {});
+        }
+        if (!count_field.empty()) {
+            set(count_field, json(st->realizations()), Role::Count, id, rev, {});
+            stack_count_ = true;
+        }
+        if (!out_.grid) out_.grid = g;   // geometry of grid outputs without a grid binding
+    }
+
     // ---- outputs -------------------------------------------------------------------------------
     void bind_outputs() {
         std::set<std::string> done;
@@ -747,6 +783,7 @@ private:
     std::array<double, 3> shift_{0.0, 0.0, 0.0};
     std::size_t ncut_ = 0;
     std::vector<conv::GslibStructure> structures_;
+    bool stack_count_ = false;
 };
 
 }  // namespace
@@ -788,6 +825,8 @@ BindingContext BindingContext::from_active(const Project& p) {
     c.coregionalization = a.coregionalization;
     c.grid = a.grid;
     c.transform = a.transform;
+    if (const auto stacks = p.list(ObjectKind::GridStack); !stacks.empty())
+        c.realizations_input = Ref<GridStack>{stacks.back()};
     return c;
 }
 

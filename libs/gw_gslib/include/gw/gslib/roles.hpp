@@ -28,7 +28,8 @@ namespace gw::gslib {
 // "backend" key of a schema. Absent = Gslib (all 48 imported schemas).
 enum class Backend : std::uint8_t { Gslib, Native };
 
-enum class RoleGroup : std::uint8_t { Data, Grid, Variogram, Search, Transform, Seed, Count, Cutoffs, Output };
+enum class RoleGroup : std::uint8_t { Data, Grid, Variogram, Search, Transform, Seed, Count, Cutoffs, Output,
+                                      Realizations };   // m7: realizations input (postsim)
 
 // One field role. The JSON key that assigns it is given in the comment.
 enum class Role : std::uint8_t {
@@ -52,8 +53,10 @@ enum class Role : std::uint8_t {
     CutoffThresholds,     // cutoffs.thresholds
     CutoffCdf,            // cutoffs.cdf
     OutputFile,           // outputs[].field
+    RealizationsFile,     // realizations.file (m7, additive): a GridStack written as GSLIB realizations
+    RealizationsDims,     // realizations.n [nx, ny, nz] of that GridStack
 };
-inline constexpr int kRoleCount = 24;
+inline constexpr int kRoleCount = 26;
 
 // Layout of the variogram section in a schema (verified in the 48 schemas).
 enum class VariogramShape : std::uint8_t {
@@ -136,6 +139,13 @@ struct CutoffBinding {
     std::string thresholds;                   // counted list name
     std::string cdf;                          // counted list name (optional)
 };
+// m7 (additive): a GridStack as the input realizations file of a post-processor
+// (postsim): file = FilePath field, n = [nx, ny, nz] fields; the top-level
+// 'count' field is set to the stack's realization count.
+struct RealizationsBinding {
+    std::string file;
+    std::optional<std::array<std::string, 3>> n;
+};
 struct OutputBinding {
     std::string field;                        // FilePath field
     OutputKind kind = OutputKind::Grid;
@@ -154,6 +164,7 @@ struct OperationBindings {
     std::string seed;
     std::string count;
     std::optional<CutoffBinding> cutoffs;
+    std::optional<RealizationsBinding> realizations;
     std::vector<OutputBinding> outputs;
 };
 

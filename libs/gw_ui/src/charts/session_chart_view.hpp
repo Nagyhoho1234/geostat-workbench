@@ -99,7 +99,8 @@ private:
 };
 
 // Default view for a project object (used to open toolbox results): a
-// SessionChartView with its default chart, or nullptr if no chart applies.
+// SessionChartView with its default chart (a CrossValidationView for
+// CrossValidation objects), or nullptr if no chart applies.
 [[nodiscard]] QWidget* create_view_for(Project& project, ObjectId id, QWidget* parent = nullptr);
 
 }  // namespace gw::ui::charts

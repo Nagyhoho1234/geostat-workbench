@@ -1,4 +1,5 @@
 // gwb — headless Geostatistics Workbench command line.
+#include "data_command.hpp"
 #include "gslib_command.hpp"
 #include "native_command.hpp"
 
@@ -19,6 +20,7 @@ void usage() {
         "usage: gwb <command> ...\n"
         "commands:\n"
         "  gslib list|show|bind|run ...   GSLIB programs (gwb gslib --help)\n"
+        "  data import-csv ...            point data from a CSV/semicolon/tab file (gwb data --help)\n"
         "  grid list|create ...           grid definitions (gwb grid --help)\n"
         "  krige ...                      native kriging / cross-validation (gwb krige --help)\n"
         "  declus ...                     native declustering -> weight set (gwb declus --help)\n"
@@ -134,6 +136,7 @@ int main(int argc, char** argv) {
     const std::vector<std::string> rest(args.begin() + 1, args.end());
     if (args[0] == "self-test" || args[0] == "--self-test") return self_test_main(rest);
     if (args[0] == "gslib") return gwb::gslib_main(rest);
+    if (args[0] == "data") return gwb::data_main(rest);
     if (args[0] == "grid") return gwb::grid_main(rest);
     if (args[0] == "krige") return gwb::krige_main(rest);
     if (args[0] == "declus") return gwb::declus_main(rest);

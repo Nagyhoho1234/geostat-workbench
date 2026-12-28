@@ -50,6 +50,16 @@
     },
     "seed": { "$ref": "#/$defs/field" },
     "count": { "$ref": "#/$defs/field" },
+    "realizations": {
+      "description": "m7 (additive): a GridStack written as the input realizations file (postsim); n = [nx, ny, nz] fields; the top-level count field gets the realization count.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": { "$ref": "#/$defs/field" },
+        "n": { "$ref": "#/$defs/field3" }
+      },
+      "required": ["file"]
+    },
     "cutoffs": {
       "type": "object",
       "additionalProperties": false,

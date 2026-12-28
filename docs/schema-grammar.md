@@ -74,7 +74,9 @@ Every value in `bindings` names fields of the same schema. The role set is close
 | `transform.table_file` | field | TransformTableFile | the dataset's `TransformTable` written as `.trn` |
 | `transform.tails` | [zmin, zmax, ltail, ltpar, utail, utpar] | TransformTails | the table's tails |
 | `seed` | field | Seed | `Project::next_seed()` |
-| `count` | field | Count | number of realizations |
+| `count` | field | Count | number of realizations (with a bound `realizations` input: the GridStack's count) |
+| `realizations.file` | field | RealizationsFile | m7 (additive): a `GridStack` written as a GSLIB realizations file (one column, realization-major, NaN = -999). The GridStack is `BindingContext::realizations_input`: the newest GridStack of the project, or `gwb gslib … --stack`. Its `GridDef` becomes the geometry of `grid` outputs without a grid binding (postsim) |
+| `realizations.n` | [nx, ny, nz] | RealizationsDims | the GridStack's nx, ny, nz |
 | `cutoffs.count` | field | — | number of cutoffs |
 | `cutoffs.thresholds` | counted list name | CutoffThresholds | quantiles of the declustered distribution, or the indicator set's cutoffs |
 | `cutoffs.cdf` | counted list name | CutoffCdf | declustered cdf at the thresholds |

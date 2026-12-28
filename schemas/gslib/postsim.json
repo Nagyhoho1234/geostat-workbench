@@ -22,7 +22,11 @@
         {"kind": "line", "fields": ["iout", "outpar"]}
     ],
     "bindings": {
-        "_note": "Grid has only nx/ny/nz.",
-        "count": "nsim"
+        "_note": "Grid has only nx/ny/nz: the input GridStack (realizations binding) gives nx/ny/nz/nsim and the output grid geometry. postsim.f writes 'ncols nx ny nz' on header line 2 and always appends a variance column; the output is imported as a Grid with the native postsim band names (importers::postsim_band_names), -999 -> NaN.",
+        "count": "nsim",
+        "realizations": {"file": "datafl", "n": ["nx", "ny", "nz"]},
+        "outputs": [
+            {"field": "outfile", "kind": "grid", "unest": -999.0}
+        ]
     }
 }

@@ -32,6 +32,7 @@
     ],
     "bindings": {
         "count": "nsim",
+        "realizations": {"file": "datafl", "n": ["nx", "ny", "nz"]},
         "outputs": [
             {"field": "outfile", "kind": "grid", "unest": -999.0}
         ]

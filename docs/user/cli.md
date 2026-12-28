@@ -13,7 +13,7 @@ The usage texts and outputs on this page were captured from `gwb.exe` built from
 
 ## What `gwb` does not do
 
-`gwb` cannot create a project, import data, compute variograms, fit models or simulate natively. Projects come from the GUI (or from code). The plan's `gwb data|vario|fit` commands do not exist; `gwb project` only lists and re-runs stale results.
+`gwb` cannot compute variograms, fit models or simulate natively, and it imports point data from CSV only (`gwb data import-csv`, which also creates a project; GeoEAS import is GUI-only). The plan's `gwb vario|fit|project` commands do not exist.
 
 ## `gwb`
 
@@ -21,6 +21,7 @@ The usage texts and outputs on this page were captured from `gwb.exe` built from
 usage: gwb <command> ...
 commands:
   gslib list|show|bind|run ...   GSLIB programs (gwb gslib --help)
+  data import-csv ...            point data from a CSV/semicolon/tab file (gwb data --help)
   grid list|create ...           grid definitions (gwb grid --help)
   krige ...                      native kriging / cross-validation (gwb krige --help)
   declus ...                     native declustering -> weight set (gwb declus --help)
@@ -102,6 +103,7 @@ context (default: the project's active selection):
   --sill-policy require|rescale|as-is   (normal-score programs; default require)
   --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is
   --fold-error-nugget   fold the model's error nugget into c0
+  --stack NAME|ID    GridStack for a realizations input (postsim; default: the newest)
   --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)
   --set FIELD=VALUE     form value (JSON or text); the field is pinned
 run options:
@@ -180,6 +182,7 @@ Without `--quiet` the program's console output is printed first. Ctrl+C cancels 
 | `--sill-policy require\|rescale\|as-is` | Normal-score programs: refuse a total sill ≠ 1 (default), divide the sills by the total sill (recorded as an approximation), or write them unchanged. The GUI's Sill policy control |
 | `--rescale-sill` | Same as `--sill-policy rescale` |
 | `--sill-as-is` | Same as `--sill-policy as-is` |
+| `--stack NAME\|ID` | Realization stack written as the input of `postsim` / `postsim2` (default: the newest stack); it also sets `nx`, `ny`, `nz`, `nsim` and the output grid's geometry ([Simulation](simulation.md#gslib-postsim-and-postsim2)) |
 | `--fold-error-nugget` | Add the error nugget to `c0` (recorded as an approximation) |
 | `--timeout SECONDS` | Stop the run after this time |
 | `--threads N` | `OMP_NUM_THREADS` for the program (default 1) |
@@ -200,6 +203,41 @@ gwb gslib run sgsim --project demo.gwproj --gslib-bin C:/gw/build/i1-gslib/bin -
 The sgsim run added the realization stack, a transform table and columns on the dataset.
 
 `--set nx=20` on sgsim with a bound 50 × 50 grid definition writes and imports a 20 × 50 stack (fixed in wave 4, E-D-4); `gwb` prints the warning "grid fields overridden: outputs are read on the effective grid 20 x 50 x 1 …".
+
+## `gwb data`
+
+```text
+usage:
+  gwb data import-csv --project DIR --file FILE [options]
+    --delimiter auto|comma|semicolon|tab|whitespace   (default auto)
+    --decimal auto|dot|comma                         (default auto)
+    --header auto|yes|no                             (default auto)
+    --skip N                lines skipped before the header / first row
+    --missing TOK[,TOK...]  missing-value tokens (default NA,N/A,NaN,null,-999;
+                            an empty field is always missing; use ';' to separate
+                            tokens that contain a comma)
+    --x COL --y COL         coordinate columns: name, or 1-based number among the numeric
+                            columns (text columns not counted); default: detected
+    --z COL|none            Z column (default: detected; none = 2D)
+    --variables A,B,...     variable columns (default: every other numeric column)
+    --name NAME             dataset name (default: the file stem)
+    --activate              make the new dataset the active one (always done when the
+                            project has no active dataset)
+    --no-save               do not save the project
+  The project is created when DIR does not exist. Text columns are left out.
+```
+
+The parser and the detection rules are the GUI's ([Data menu → CSV import](data.md#csv-import)). The dataset is added as one object (no run record). Exit code 3 for an unreadable file or an unknown column.
+
+```bat
+gwb data import-csv --project demo.gwproj --file wells.csv
+```
+
+```text
+dataset 105b1fe6-… 'wells': 3 rows, 4 columns, 3D; delimiter semicolon, decimal comma, header yes
+  1 missing value(s)
+  text column left out: Well
+```
 
 ## `gwb grid`
 

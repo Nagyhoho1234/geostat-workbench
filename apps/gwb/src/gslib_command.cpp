@@ -67,6 +67,7 @@ void help() {
         "  --sill-policy require|rescale|as-is   (normal-score programs; default require)\n"
         "  --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is\n"
         "  --fold-error-nugget   fold the model's error nugget into c0\n"
+        "  --stack NAME|ID    GridStack for a realizations input (postsim; default: the newest)\n"
         "  --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)\n"
         "  --set FIELD=VALUE     form value (JSON or text); the field is pinned\n"
         "run options:\n"
@@ -103,7 +104,7 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
     }
     static const std::set<std::string> ctx_keys = {"--dataset", "--variables", "--weights", "--secondary",
                                                    "--model", "--indicator-models", "--coreg", "--grid",
-                                                   "--transform", "--seed", "--nsim", "--param-set"};
+                                                   "--transform", "--seed", "--nsim", "--param-set", "--stack"};
     for (; i < a.size(); ++i) {
         const std::string& k = a[i];
         auto next = [&]() -> std::optional<std::string> {
@@ -287,6 +288,7 @@ int gslib_main(const std::vector<std::string>& args) {
     if (auto id = need("--coreg", ObjectKind::CoregionalizationModel)) ctx.coregionalization = Ref<CoregionalizationModel>{*id};
     if (auto id = need("--grid", ObjectKind::GridDef)) ctx.grid = Ref<GridDef>{*id};
     if (auto id = need("--transform", ObjectKind::TransformTable)) ctx.transform = Ref<TransformTable>{*id};
+    if (auto id = need("--stack", ObjectKind::GridStack)) ctx.realizations_input = Ref<GridStack>{*id};
     std::optional<ObjectId> param_set;
     if (auto id = need("--param-set", ObjectKind::ParameterSet)) param_set = *id;
     if (!err.empty()) {

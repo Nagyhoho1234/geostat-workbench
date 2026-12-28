@@ -33,7 +33,7 @@ The GSLIB sample data are in `third_party/gslib/data/` (for example `cluster.dat
 
 **File → Import VarioWin Project…** imports a `.vwproj` file into the open project as one undoable step. Vector datasets are skipped, and VarioWin's settings are stored as parameter sets, not recomputed.
 
-There is no CSV, Excel or GDAL vector import in the GUI yet.
+**Data → Import CSV points…** reads comma, semicolon, tab or blank separated text; see [Data menu](data.md#csv-import). There is no Excel or GDAL vector import.
 
 ## The project tree
 
@@ -96,6 +96,8 @@ MyStudy.gwproj/
 - **File → Save As…** asks for a name and appends `.gwproj`.
 - **File → Open Project…** opens a folder dialog: choose the `.gwproj` folder itself.
 - **File → Open Recent** lists recent projects.
+- **File → Save Packed Copy (.gwpz)…** saves the project, then writes it as one `.gwpz` file (a zip of the `.gwproj` folder) for sharing. You choose whether the run directories go in. The open project stays where it is.
+- **File → Open Packed Project (.gwpz)…** unpacks the file into a new folder next to it, named after the file (`share.gwpz` → `share/`, or `share (2)/` when that exists), and opens the `.gwproj` inside. Saving then writes to that unpacked folder, not to the `.gwpz`.
 - New, Open and Exit ask before discarding unsaved changes.
 
 Saving is crash-safe: each file is written to a temporary name and renamed, and `project.json` is written last. Runs of a project that has never been saved go to a temporary directory (`<temp>/geostat-workbench/unsaved-<id>/runs`) and move into the project at the first Save As.

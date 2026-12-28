@@ -91,6 +91,9 @@ struct BindingContext {
     std::optional<Ref<TransformTable>> transform;
     std::optional<std::int64_t> seed;            // explicit seed; else drawn at run time
     std::optional<std::int64_t> realizations;    // count role
+    // m7: GridStack for a "realizations" binding (postsim input). from_active
+    // takes the newest GridStack of the project.
+    std::optional<Ref<GridStack>> realizations_input;
     std::optional<SessionSearch> session_search; // search.from == "session"
     SillPolicy sill_policy = SillPolicy::Require;
     bool fold_error_nugget = false;              // accept the documented approximation
@@ -138,6 +141,13 @@ struct TransformExport {
     std::string file_name;
 };
 
+// m7: a GridStack the orchestrator must write as a GSLIB realizations file.
+struct RealizationsExport {
+    ObjectId stack;
+    std::string field;
+    std::string file_name;
+};
+
 struct BoundParameters {
     QVariantMap values;                     // completed form values (WinGslib QVariantMap image)
     nlohmann::json values_json;             // the same, as JSON
@@ -146,6 +156,7 @@ struct BoundParameters {
     std::vector<Refusal> refusals;          // non-empty: Run is blocked
     std::optional<DataExport> data_export;
     std::optional<TransformExport> transform_export;
+    std::optional<RealizationsExport> realizations_export;   // m7
     std::optional<GridDef> grid;            // unshifted grid (importers)
     std::array<double, 3> origin_shift{0.0, 0.0, 0.0};
     bool seed_deferred = false;             // seed field bound; orchestrator draws it

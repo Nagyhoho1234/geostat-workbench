@@ -4,6 +4,7 @@ Wave-4 dialogs for preparing data and targets. Every dialog writes through one u
 
 | Menu entry | Tree entry on | Result |
 |---|---|---|
+| Import CSV points… | — | A dataset from a delimited text file, made active |
 | New grid definition… | Dataset | A grid definition (`GridDef`), made active |
 | (Edit grid definition…) | Grid definition | The same object, changed |
 | Decluster… | Dataset | A weight set on the dataset and a declustering summary |
@@ -11,6 +12,26 @@ Wave-4 dialogs for preparing data and targets. Every dialog writes through one u
 | Back-transform… | Grid, transform table | A new grid with back-transformed values |
 | Indicator models… | Variogram model; (Edit…) on an indicator model set | An indicator model set, made active |
 | Export grid… | Grid | A file: GeoEAS, Surfer 7 `.grd`, GeoTIFF, ESRI ASCII, VTK |
+
+## CSV import
+
+**Data → Import CSV points…** asks for a file (`*.csv *.txt *.tsv *.dat`) and opens the import dialog. The file is read once; every option change re-reads it and updates the preview (first 20 rows of the numeric columns) and the summary line.
+
+| Option | Choices | Auto-detect |
+|---|---|---|
+| Delimiter | comma, semicolon, tab, blanks | the character found the same number of times on the first lines (outside quotes); tab before semicolon before comma; none: blanks |
+| Decimal point | point (1.5), comma (1,5) | comma when the delimiter is not a comma and values are written like `1,5` and never like `1.5` |
+| Header | first row holds the names, no header row | a header when the first row has a field that is not a number and not a missing token; without a header the columns are `col1`, `col2`, … |
+| Skip lines | 0–1000 | lines dropped before the header or the first row |
+| Missing values | tokens separated by blanks; default `NA N/A NaN null -999` | an empty field is always missing; tokens match case-insensitively, a number token also matches numerically (`-999` matches `-999.0`) |
+
+Fields may be quoted (`"…"`, `""` inside a quoted field is a quote; a quoted field may hold the delimiter or a line break). A UTF-8 byte-order mark and blank lines are skipped. A short row is padded with missing values; a row with more fields than the header is an error. Thousands separators are not supported.
+
+A column with any value that is neither a number nor a missing token (a sample id, a lithology code) is a **text column**: it is left out, and the summary line names it.
+
+Then choose the X and Y columns (detected from names such as `x`, `east…`, `easting`, `y`, `north…`; otherwise the first two columns), the Z column (detected from `z`, `elev…`, `depth…`; choose "(none)" for a 2D dataset), the variables (default: every other column) and the name (default: the file name). The dataset gets the same X/Y/Z and Variable roles as a GeoEAS import, becomes the active dataset, and one undo removes it.
+
+The parser is `gw/model/csv.hpp` (gw_model), shared with `gwb data import-csv` ([CLI](cli.md#gwb-data)).
 
 ## Grid definitions
 

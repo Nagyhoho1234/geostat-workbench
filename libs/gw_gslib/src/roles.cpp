@@ -37,6 +37,8 @@ constexpr std::array<RoleRow, kRoleCount> kRoles = {{
     {Role::CutoffThresholds, RoleGroup::Cutoffs, "cutoffs.thresholds"},
     {Role::CutoffCdf, RoleGroup::Cutoffs, "cutoffs.cdf"},
     {Role::OutputFile, RoleGroup::Output, "outputs.field"},
+    {Role::RealizationsFile, RoleGroup::Realizations, "realizations.file"},
+    {Role::RealizationsDims, RoleGroup::Realizations, "realizations.n"},
 }};
 
 template <class E, std::size_t N>
