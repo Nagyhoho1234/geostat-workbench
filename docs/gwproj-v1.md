@@ -34,12 +34,17 @@ All text files are UTF-8 JSON without BOM. Paths inside JSON are relative to the
     "model": "<uuid>", "indicator_models": null, "coregionalization": null,
     "grid": "<uuid>", "transform": null
   },
-  "seeds": { "next": 69071 }
+  "seeds": { "next": 69071 },
+  "settings": {
+    "sill_policy": "require", "fold_error_nugget": false, "fixed_seed": null,
+    "variance_includes_error_nugget": true, "azimuth_angles": false
+  }
 }
 ```
 
 - `format` must be `"gwproj"`, otherwise `gw.persist.not_a_project`.
 - `version` is the format version. A reader refuses a higher version (`gw.persist.newer_format`). Within version 1, only additive changes are allowed: new optional keys. Readers ignore unknown keys.
+- `settings` (additive key, fix round B): the project's modelling settings (conventions.md §6.1). Every key is optional; a missing key, or a `project.json` written before the key existed, reads as the default shown above, which is how older version-1 projects migrate (no version change, nothing rewritten until the next save). A present key with the wrong type or an unknown `sill_policy` name is `gw.persist.decode`. `fixed_seed` is `null` (use the seed sequence) or an integer. `.gwpz` packs `project.json` unchanged, so it carries the settings too.
 - `objects` gives the insertion order (used by `Project::list`). An object file that is not listed is ignored (left over from a crashed save); a listed object without a file is an error (`gw.persist.missing_file`).
 
 ## 3. `objects/<uuid>.json`

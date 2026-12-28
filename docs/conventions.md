@@ -105,7 +105,16 @@ Unified → GS 2D uses the horizontal section of each structure's ellipsoid, whi
 - **2D data on a grid (I3; settles E-WS11-6 / E-WS12-6).** Data without a Z column lie on the grid's **first layer**, `z = zmn`, for every method that pairs data with grid nodes:
   - `native.krige3d` (estimation; cross-validation uses the `grid` argument's `zmn`, else 0 — all data share one z, so leave-one-out results do not depend on it) and the simulators `native.sgsim` / `native.sisim` place such data at `zmn` (run note in krige3d when `zmn ≠ 0`);
   - the GSLIB binder: when a program has a data Z column field and a grid Z axis (kt3d, sgsim, sisim, ik3d, cokb3d, …), the dataset has no Z column and the active grid's exported `zmn` (after the origin shift) is not 0, the exported GeoEAS file gets an extra column `z (grid zmn)` holding `zmn`, and the Z column field is bound to it (binding note). With `zmn = 0` nothing changes (GSLIB reads absent Z as 0).
-  - `gs.kriging2d` and the 2D engines ignore z. Data that do have a Z column keep their coordinates.
+  - `gs.kriging2d` and the other Gridding Studio engines are 2D only: they **refuse** a dataset with a Z column (decision E27, `gw.engines.not_2d`); the Krige dialog disables them for such datasets and for 3D grids. Data that do have a Z column keep their coordinates in the 3D methods.
+
+### 4.1 Search neighbourhood (`SearchParams`, fix round B)
+
+- **Search from the model** has one implementation, `engines::fill_search_from_models` (`gw/engines/search.hpp`), used by `gwb krige` / `gwb simulate`, both dialogs and the GSLIB binder: the radii that are not given (0) come from the practical ranges of the **longest bounded structure** (over every indicator model for SISIM); unbounded structures (power, linear, logarithmic) are skipped, and a model without a bounded structure leaves the search unlimited with a note. The model's angles are used unless the caller gives angles (`gwb krige --search-angles`).
+- A request's search ellipsoid reaches the GSLIB programs too: the GSLIB services pass it as `BindingContext::session_search`, which wins over the schema's `search.from` rule.
+- **`max_per_octant` (decision E-V-5).** One number, two sector rules:
+  - `native.krige3d`, `native.sgsim` / `native.sisim` and the GSLIB programs (kt3d `noct`, sgsim/sisim `noct`) use **GSLIB octants**: the eight sign combinations of (dx, dy, dz) in the unrotated frame. Data on a plane (2D, dz = 0) fall into **4** of them, so at most `4 · n` data are used.
+  - `gs.kriging2d` uses **eight 45° sectors** of the search ellipse, at most `8 · n` data.
+  - To compare `gs.kriging2d` with the other estimators on 2D data, give the GSLIB-octant engines twice the value. The Krige and Simulate dialogs say the same in the tooltip of "per octant". 0 = no octant search everywhere.
 
 ## 5. Data columns in GSLIB forms
 
@@ -115,7 +124,19 @@ GSLIB column numbers are **1-based**, 0 = not used. The binder writes column ind
 
 - Declustering weights are normalised to mean 1 (GSLIB convention) and live on the dataset as a `WeightSet`.
 - A `TransformTable` is the content of a GSLIB `.trn` file: `(z, y)` pairs sorted by z, plus tail options (`ltail/ltpar/utail/utpar`) and `zmin/zmax`.
-- Random seeds come from `Project::next_seed()`: odd, distinct per call, recorded in the RunRecord.
+- Random seeds come from `Project::draw_seed()`: the project's fixed seed when one is set (`ModellingSettings::fixed_seed`), else `Project::next_seed()` (odd, distinct per call). Every seed used is recorded in the RunRecord.
+
+## 6.1 Modelling settings (`Project::settings()`, fix round B)
+
+One value per project, saved in `project.json` (`"settings"`, see gwproj-v1.md §2), reset to the defaults by a new project, read by every window, the GSLIB binder (`BindingContext::from_active`), `gwb` (`gwb project settings`) and re-run:
+
+| Setting | Default | Used by |
+|---|---|---|
+| `sill_policy` (`require` / `rescale` / `as-is`) | `require` | normal-score SGSIM: `native.sgsim`, `gslib.sgsim`, the sgsim Toolbox form. Require refuses a total sill ≠ 1 (`gw.convert.sill_not_normalized`), Rescale divides the nuggets and bounded sills by the total (an `approximation:` note), As-is keeps them (a `warning:` note). |
+| `fold_error_nugget` | off | GSLIB programs and native SGSIM: an error nugget is refused unless folded into the nugget effect (`approximation:` note). |
+| `fixed_seed` | none (seed sequence) | every simulation (`Project::draw_seed`). |
+| `variance_includes_error_nugget` | on (Surfer) | the std-dev convention of point kriging (§3.4): every estimator and the Krige dialog. |
+| `azimuth_angles` | off (VarioWin angles) | angle display of the Variogram Studio (§2). |
 
 ## 6a. Experimental variograms and declustering parameters (contracts-v2)
 

@@ -69,6 +69,8 @@ Failure scenario: in the Krige dialog a user sets search radii 500/500/50 and "R
 
 Fix: implement `gslib.kt3d` as `IEstimator` and `gslib.sgsim` / `gslib.sisim` as `ISimulator` in `gw_gslib` (as `GslibGamvEngine` does for gamv): map every `KrigeParams` / `SimParams` field to form values, refuse what GSLIB cannot do with `gw.not_implemented`, convert variance to std-dev when asked, return `Grid` with bands `estimate`/`variance` and a `GridStack`, and expose `run_notes()`. Let the dialogs enumerate the registry. Until then: disable the controls that the GSLIB path ignores, as is already done for the std-dev convention box, and write the radii and angles into the form.
 
+**Resolution (fix round B):** Fixed. `gslib.kt3d` (`IEstimator`), `gslib.sgsim` and `gslib.sisim` (`ISimulator`) in `libs/gw_gslib/src/engine_services.cpp`, registered by `register_gslib_services`; they run the request through a scratch project + Binder (`session_search` = the request's search) + RunOrchestrator, map every `KrigeParams`/`SimParams` field or refuse (`gw.not_implemented`) / note it, return `estimate`/`variance`/`stddev` bands and a `GridStack`, and expose `run_notes()` and `backend_run()` (par text, values). Both dialogs list the registry's services and run every engine through the same runner; `gwb krige --service gslib.kt3d` and the new `gwb simulate --service gslib.sgsim|gslib.sisim` work. Tests: `test_fix_b_requests` (kt3d radii/refusal, sgsim policy), `test_link4…:kt3dThroughToolbox`, `test_gui_simulate:gslibSgsimHonoursRadiiAndSillPolicy`, `test_links_w4:gwb_fix_b_settings_and_simulate`.
+
 ## H4. Variogram Studio results (experimental, fit, map) have no `RunRecord`; the same `gamv` has one from the Toolbox
 
 Verified: **code**.
@@ -178,6 +180,8 @@ Failure scenario: a GUI kriging run with typed radii and its `gwb krige --radii 
 
 Fix: one function in `gw_app` (or `gw_engines`) used by the binder, both dialogs and `gwb`; decide the angle rule once (recommended: model angles unless the caller gives angles); skip unbounded structures; add `--search-angles` to `gwb krige`.
 
+**Resolution (fix round B):** Fixed. One implementation, `engines::search_from_models` / `fill_search_from_models` (`libs/gw_engines/include/gw/engines/search.hpp`): longest bounded structure (unbounded and NaN skipped; over every indicator model for SISIM), given radii kept, model angles unless the caller gives angles. Used by the binder, both dialogs, `app::fill_search_from_model` and `gwb`; `gwb krige` gained `--search-angles` and partial `--radii`. Test: `test_fix_b_requests` "search from model".
+
 ## M7. GUI kriging and simulation do not use the `gw_app` code that `gwb` and re-run use
 
 Verified: **code**.
@@ -190,6 +194,8 @@ Verified: **code**.
 Failure scenario: a new `KrigeParams` field (as `block_rule` was) must be added to two JSON writers and one reader; missing one makes a GUI-made run re-run with a default from `gwb project rerun-stale`. This already needed care for `block_rule` (`rerun.cpp:250-254`).
 
 Fix: split `prepare_krige` into snapshot / compute / commit steps (the `IPreparedRun` shape that `services.hpp:298-306` already defines) and let the GUI runners call them from their thread; add `prepare_simulation` and `prepare_postsim` to `gw_app` and a `gwb simulate` command on top; one `to_json` / `from_json` pair per parameter struct.
+
+**Resolution (fix round B):** Partly fixed. The GUI runners now write the `gw_app` parameter JSON (`krige_parameters_json`, `sim_parameters_json`, `sim_bindings_json`, `sim_dependencies`), so GUI and `gwb` records are identical (`"service"` key, `"universal"`, `drift_terms`); `gwb simulate` and `app::run_simulation` (used by re-run) exist. Not done: splitting `prepare_krige` into snapshot/compute/commit steps for the GUI thread (the GUI still begins the run before computing).
 
 ## M8. Same `KrigeParams` field, different meaning in `gs.kriging2d` and `native.krige3d`
 
@@ -206,6 +212,8 @@ Failure scenario: "max per octant = 2" on a 2D dataset gives at most 8 neighbour
 
 Fix: document the 2D octant rule in `KrigeParams` and add run notes in `gs.kriging2d` for every field it reinterprets or ignores (block counts, octants as sectors, min 1, drift column); or map `max_per_octant` in 2D to 4 sectors of `2 * n`.
 
+**Resolution (fix round B):** Partly fixed: the `max_per_octant` rule is documented (`SearchParams` comment, conventions.md §4.1, dialog tooltips; data D-08). The other `gs.kriging2d` reinterpretations (block counts, min 1, drift column, NaN variance) are engine-internal notes outside this round's request/dialog scope; not changed.
+
 ## M9. GSLIB grids do not look like native grids: band names and convention notes differ
 
 Verified: **run**.
@@ -216,6 +224,8 @@ Verified: **run**.
 Failure scenario: `Grid::band("variance")` is null for a kt3d grid. Today that only disables the "variance is not a normal score" note of the back-transform (`native_ops.cpp:320`); any later tool that selects bands by name (difference grid, export of the estimate, std-dev display) will work on native grids and not on GSLIB ones, which is the opposite of link 4 ("the same types that native kriging produces").
 
 Fix: per-program band names in the schema output declaration (`"bands": ["estimate", "variance"]`) applied at import, as for postsim; add the convention note ("kt3d: noise-free variance, no error nugget") in `RunOrchestrator::complete` for kriging programs.
+
+**Resolution (fix round B):** Fixed for the service path: `gslib.kt3d` returns bands `estimate`/`variance` (or `stddev`) and a convention note ("point/block kriging variance from kt3d (noise-free…)"). Toolbox kt3d runs still import the GeoEAS column names (importer, owned by the data/importer agent).
 
 ## M10. Implemented capabilities that no caller can reach, and the native-operation path that was never built
 
@@ -231,6 +241,8 @@ Verified: **code**. Mostly documented in the user and developer guides.
 Failure scenario: a user needs kriging with a trend on 3D data with an error nugget. `native.krige3d` can do it, kt3d refuses the error nugget, and there is no way to ask the native estimator for it.
 
 Fix: decide per item: wire (drift types into the dialog and `gwb krige --type kt|ked|lvm`, record them in the run parameters) or remove from the contract. For `IOperation`: either implement it for the native tools (which would also close H4/M7) or delete the kind and the plan text.
+
+**Resolution (fix round B):** Partly fixed: `BindingContext::session_search` is now set (by the GSLIB services from the request) and wins over `search.from`. Universal drift is recorded (`drift_terms`) and mapped to kt3d `idrif`. The other unreachable items (dialog drift types, `IOperation`, trimming limits, Studio options) were not in scope.
 
 ---
 
@@ -258,6 +270,8 @@ Verified: **code**.
 
 Fix: shared constants in `services.hpp` (`gw.cancelled`, `gw.engines.unknown_column`, `gw.engines.bad_params`) and one `cancelled_error()` helper used by every engine.
 
+**Resolution (fix round B):** Partly fixed: the new GSLIB estimator/simulator services return cancellation as `ErrorCode::Cancelled` with `gw.cancelled` and failures as `Error` (`gw.gslib.run_failed`), like the native engines, so GUI and `gwb` handle both alike. The shared constant/helper for the remaining engines was not added.
+
 ## L3. Run operations that are not services, and duplicated native transforms
 
 Verified: **code**.
@@ -278,6 +292,8 @@ Verified: **code**.
 
 Fix: map all five `Engine` values in `loadObject`; use the settings' default engine in the reproduction panel or state the engine in the check's notes.
 
+**Resolution (fix round B):** Partly fixed: the Krige and Simulate method lists come from the registry (with availability per service). Reproduction panel and `ExperimentalTab::loadObject` (Variogram Studio, other agents' scope) not changed.
+
 ## L5. Documentation out of step with the code
 
 Verified: **run** / **code**.
@@ -289,3 +305,5 @@ Verified: **run** / **code**.
 - The lists of fields that the Krige and Simulate dialogs write into the GSLIB forms (kriging.md, simulation.md) are accurate but do not say which dialog controls are ignored (H3).
 
 Fix: correct the four statements; add an "ignored for GSLIB" column to the two dialog tables until H3 is fixed.
+
+**Resolution (fix round B):** Fixed for kriging/simulation: kriging.md (default estimator, `gslib.kt3d` mapping table), simulation.md (GSLIB services, sill policy, seed mode), cli.md (`gwb simulate`, `gwb project settings`, `--search-angles`). The other three statements (variogram-studio.md, dev README, plan.md) were not touched.

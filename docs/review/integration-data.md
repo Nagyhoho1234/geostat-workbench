@@ -135,6 +135,8 @@ Give the binder the search as data: have the dialogs fill `BindContext::session_
 model" (`gw::app::fill_search_from_model`), fix its NaN comparison, and call it from both dialogs and from the
 binder.
 
+**Resolution (fix round B):** Fixed with services H3: the GSLIB services receive the request's search as `session_search`; radii typed in the dialogs reach kt3d/sgsim/sisim. Tests: `kt3dThroughToolbox`, `gslibSgsimHonoursRadiiAndSillPolicy`, `test_fix_b_requests` kt3d case.
+
 ---
 
 ## Medium
@@ -337,6 +339,8 @@ explaining it.
 Write the paragraph and the tooltip that E-V-5 asks for. Better: add `sector_count` (or an enum
 `Sectors { GslibOctants, Angular8 }`) to `SearchParams`, so the difference is a value in the run record and
 not an implicit property of the service.
+
+**Resolution (fix round B):** Fixed: conventions.md §4.1 (E-V-5 paragraph), tooltips on "per octant" in the Krige and Simulate dialogs, `SearchParams::max_per_octant` comment. The suggested `sector_count` field was not added (a contract change beyond E-V-5). Test: `test_gw_ui_checks:krigeDialogNative` checks the tooltip.
 
 ### D-09 (Medium) GSLIB-to-unified model conversion exists but no component uses it
 
@@ -574,6 +578,8 @@ kriging is exposed, its run records will not hold what is needed to repeat the r
 **Fix**: one `to_json`/`from_json` pair per parameter struct (`SearchParams`, `KrigeParams`, `SimParams`,
 `ExpVarParams`) in `gw_engines`, used by `native_ops`, `rerun` and the parameter sets of D-12.
 
+**Resolution (fix round B):** Partly fixed: the writer now records `drift_terms` (universal drift) and `fold_error_nugget`, and the reader parses them; GUI and `gwb` share the writer (UI L2). The single `to_json`/`from_json` pair per struct in `gw_engines` was not done.
+
 ### D-21 (Low) Gridding Studio engines refuse any dataset with a Z role; the dialog and the document say otherwise
 
 **Where**: `libs/gw_engines/src/gs/gs_bridge.cpp:28-30` (`kNot2D`); `libs/gw_ui/src/krige/krige_dialog.cpp:250-262`
@@ -588,3 +594,5 @@ Gridding Studio kriging and the run then fails with "has a Z column".
 
 **Fix**: disable the engine in the dialog when `dataset.is3d()`, with the reason in the tooltip, and reword
 the sentence in conventions.md §4.
+
+**Resolution (fix round B):** Fixed: the Krige dialog disables `gs.kriging2d` for datasets with a Z column (tooltip gives the reason) as for 3D grids, and conventions.md §4 says the 2D engines refuse such data.
