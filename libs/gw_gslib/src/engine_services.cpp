@@ -167,10 +167,48 @@ private:
     fs::path last_cleanup_root_;
 };
 
-SessionSearch session_of(const engines::SearchParams& s) {
+// N-12: GSLIB squares the radius in single precision (kt3d.f radsqd = radius**2),
+// so the "unlimited" 1e21 overflows to Inf, the drift scaling resc becomes 0 and
+// with a drift every node is unestimated. An unlimited radius
+// is replaced by ten times the diagonal of the data and grid bounding box,
+// which reaches every datum from every node and stays float-safe.
+SessionSearch session_of(const engines::SearchParams& s, const Dataset* ds, const GridDef& def,
+                         std::vector<std::string>& notes, const std::string& id) {
     SessionSearch out;
     out.radii = s.radii;
     out.angles = s.angles;
+    bool any = false;
+    for (double r : out.radii) any = any || r >= 1e20;
+    if (!any) return out;
+    double lo[3], hi[3];
+    const double gmin[3] = {def.xmn - 0.5 * def.xsiz, def.ymn - 0.5 * def.ysiz, def.zmn - 0.5 * def.zsiz};
+    const double gmax[3] = {gmin[0] + static_cast<double>(def.nx) * def.xsiz,
+                            gmin[1] + static_cast<double>(def.ny) * def.ysiz,
+                            gmin[2] + static_cast<double>(def.nz) * def.zsiz};
+    for (int a = 0; a < 3; ++a) {
+        lo[a] = gmin[a];
+        hi[a] = gmax[a];
+    }
+    if (ds) {
+        const ColumnRole roles[3] = {ColumnRole::X, ColumnRole::Y, ColumnRole::Z};
+        for (int a = 0; a < 3; ++a) {
+            const auto it = ds->roles.find(roles[a]);
+            if (it == ds->roles.end() || it->second.empty() || it->second.front() >= ds->columns.size()) continue;
+            for (double v : ds->columns[it->second.front()].values)
+                if (std::isfinite(v)) {
+                    lo[a] = std::min(lo[a], v);
+                    hi[a] = std::max(hi[a], v);
+                }
+        }
+    }
+    double d2 = 0.0;
+    for (int a = 0; a < 3; ++a)
+        if (std::isfinite(hi[a] - lo[a])) d2 += (hi[a] - lo[a]) * (hi[a] - lo[a]);
+    const double finite = std::max(10.0 * std::sqrt(d2), 1.0);
+    for (double& r : out.radii)
+        if (r >= 1e20) r = finite;
+    notes.push_back(id + ": unlimited search radius written as " + num(finite) +
+                    " (10x the data and grid extent; GSLIB squares the radius in single precision)");
     return out;
 }
 
@@ -269,7 +307,7 @@ Result<Grid> GslibKt3dEstimator::run(const Dataset& ds, const VariogramModel& vm
     in.variable = kp.variable;
     in.model = &vm;
     in.grid = &def;
-    in.search = session_of(kp.search);
+    in.search = session_of(kp.search, &ds, def, notes_, id);
     in.fold_error_nugget = kp.fold_error_nugget;
     Runner runner(env_, schemas_dir_);
     auto out = runner.run("kt3d", in, std::move(v), pins, ctx);
@@ -382,7 +420,7 @@ Result<GridStack> GslibSgsimSimulator::run(const engines::SimInputs& in, const S
     si.grid = &def;
     si.seed = p.seed;
     si.realizations = p.realizations;
-    si.search = session_of(kp.search);
+    si.search = session_of(kp.search, in.data, def, notes_, id);
     si.sill_policy = p.sill_policy;
     si.fold_error_nugget = kp.fold_error_nugget;
     Runner runner(env_, schemas_dir_);
@@ -444,7 +482,7 @@ Result<GridStack> GslibSisimSimulator::run(const engines::SimInputs& in, const S
     si.grid = &def;
     si.seed = p.seed;
     si.realizations = p.realizations;
-    si.search = session_of(kp.search);
+    si.search = session_of(kp.search, in.data, def, notes_, id);
     si.fold_error_nugget = kp.fold_error_nugget;
     Runner runner(env_, schemas_dir_);
     auto out = runner.run("sisim", si, std::move(v), pins, ctx);

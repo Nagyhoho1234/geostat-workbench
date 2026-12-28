@@ -45,31 +45,43 @@ double interpolate(const DirectionalCurve& c, double h) {
     return pts.back().second;
 }
 
-// Pools curves lag by lag (pair-weighted value and distance); omnidirectional
-// realization curves from the axis steps.
-DirectionalCurve pool(const std::vector<DirectionalCurve>& curves, const Direction3& dir) {
-    DirectionalCurve out = curves.front();
+// Omnidirectional realization curve at the data lags (N-9): each axis curve is
+// interpolated at the data lag distance h and the axes are pooled with the pair
+// count of their bin nearest to h. Pooling by step index mixed different
+// distances whenever the grid steps differ (xsiz != zsiz).
+DirectionalCurve pool_at(const std::vector<DirectionalCurve>& axes, const DirectionalCurve& data_curve,
+                         const Direction3& dir) {
+    DirectionalCurve out = axes.front();
     out.dir = dir;
-    for (std::size_t l = 0; l < out.lags.size(); ++l) {
+    out.lags.clear();
+    for (const auto& db : data_curve.lags) {
+        const double h = lag_distance(db);
         LagBin acc;
-        double sv = 0, sd = 0, sc = 0;
-        for (const auto& c : curves) {
-            if (l >= c.lags.size()) continue;
-            const auto& b = c.lags[l];
-            sc += b.lag_center;
-            if (b.pairs <= 0 || !std::isfinite(b.value)) continue;
-            const double w = static_cast<double>(b.pairs);
-            acc.pairs += b.pairs;
-            sv += w * b.value;
-            sd += w * b.mean_distance;
+        double sv = 0, sw = 0;
+        for (const auto& c : axes) {
+            const double y = interpolate(c, h);
+            if (!std::isfinite(y)) continue;
+            std::int64_t n = 0;
+            double best = std::numeric_limits<double>::infinity();
+            for (const auto& b : c.lags) {
+                if (b.pairs <= 0 || !std::isfinite(b.value)) continue;
+                const double d = std::abs(b.mean_distance - h);
+                if (d < best) {
+                    best = d;
+                    n = b.pairs;
+                }
+            }
+            const double w = static_cast<double>(std::max<std::int64_t>(n, 1));
+            acc.pairs += std::max<std::int64_t>(n, 1);
+            sv += w * y;
+            sw += w;
         }
-        const double N = static_cast<double>(acc.pairs);
-        acc.lag_center = sc / static_cast<double>(curves.size());
-        acc.weight_sum = N;
-        acc.value = acc.pairs > 0 ? sv / N : kNaN;
-        acc.mean_distance = acc.pairs > 0 ? sd / N : acc.lag_center;
+        acc.lag_center = acc.mean_distance = h;
+        acc.weight_sum = sw;
+        acc.value = sw > 0 ? sv / sw : kNaN;
+        if (!(sw > 0)) acc.pairs = 0;
         acc.head_var = acc.tail_var = kNaN;
-        out.lags[l] = acc;
+        out.lags.push_back(acc);
     }
     return out;
 }
@@ -151,6 +163,7 @@ Result<ReproductionCheck> build_check(const CheckInputs& in, JobContext& ctx) {
         gridded::GridStep step;
         int nlags = 1;
         bool omni = false;   // pool the axis steps (omnidirectional data curve)
+        double hmax = 0.0;   // largest data lag distance
     };
     std::vector<Plan> plans;
     if (in.data_variogram && !in.data_variogram->curves.empty()) {
@@ -161,9 +174,8 @@ Result<ReproductionCheck> build_check(const CheckInputs& in, JobContext& ctx) {
             pl.omni = c.dir.az_tol >= 90.0 && c.dir.dip_tol >= 90.0;
             double hmax = 0;
             for (const auto& b : c.lags) hmax = std::max(hmax, lag_distance(b));
-            double len = gridded::step_length(def, pl.step);
-            if (pl.omni)
-                for (auto s : gridded::axis_steps(def)) len = std::min(len, gridded::step_length(def, s));
+            pl.hmax = hmax;
+            const double len = gridded::step_length(def, pl.step);
             pl.nlags = std::max(1, static_cast<int>(std::ceil(hmax / len - 1e-9)) + 1);
             plans.push_back(pl);
         }
@@ -210,20 +222,40 @@ Result<ReproductionCheck> build_check(const CheckInputs& in, JobContext& ctx) {
         ev.bin_layout = BinLayout::GridSteps;
         for (std::size_t c = 0; c < nc; ++c) {
             gridded::GriddedParams p = gp;
-            p.steps = plans[c].omni ? gridded::axis_steps(def) : std::vector<gridded::GridStep>{plans[c].step};
+            p.steps = {plans[c].step};
             p.nlags = plans[c].nlags;
             const auto& dc = chk.data_variogram.curves[c];
             if (in.data_variogram) {
                 p.est = dc.est == Estimator::CrossSemivariogram ? Estimator::Semivariogram : dc.est;
                 p.cutoff = dc.cutoff;
+                // N-35: a standardised data curve (GSLIB isill = 1) is compared with
+                // standardised realization curves.
+                p.standardize_sill = chk.data_variogram.standardized;
             }
             JobContext inner(ctx.max_threads());
-            auto one = gridded::compute(def, std::span<const float>(*vals), p, inner);
-            if (!one) return one.error();
-            ev.curves.push_back(plans[c].omni ? pool(one->curves, dc.dir) : std::move(one->curves.front()));
+            if (plans[c].omni) {
+                // Each axis at its own step, far enough to reach the largest data lag (N-9).
+                std::vector<DirectionalCurve> axes;
+                for (auto s : gridded::axis_steps(def)) {
+                    gridded::GriddedParams pa = p;
+                    pa.steps = {s};
+                    pa.nlags = std::max(
+                        1, static_cast<int>(std::ceil(plans[c].hmax / gridded::step_length(def, s) - 1e-9)) + 1);
+                    auto one = gridded::compute(def, std::span<const float>(*vals), pa, inner);
+                    if (!one) return one.error();
+                    axes.push_back(std::move(one->curves.front()));
+                }
+                ev.curves.push_back(pool_at(axes, dc, dc.dir));
+            } else {
+                auto one = gridded::compute(def, std::span<const float>(*vals), p, inner);
+                if (!one) return one.error();
+                ev.curves.push_back(std::move(one->curves.front()));
+            }
         }
         ev.nlags = ev.curves.empty() ? 0 : static_cast<int>(ev.curves.front().lags.size());
-        ev.lag_spacing = ev.curves.empty() ? 0.0 : ev.curves.front().lags.front().lag_center;
+        ev.lag_spacing = ev.curves.empty() || ev.curves.front().lags.empty() ? 0.0
+                                                                              : ev.curves.front().lags.front().lag_center;
+        ev.standardized = in.data_variogram ? chk.data_variogram.standardized : gp.standardize_sill;
         chk.realization_variograms.push_back(std::move(ev));
         // Histogram: node quantiles.
         std::vector<double> v;

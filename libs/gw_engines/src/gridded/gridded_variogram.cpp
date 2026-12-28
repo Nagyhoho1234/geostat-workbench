@@ -68,7 +68,6 @@ Result<ExperimentalVariogram> compute_impl(const GridDef& def, std::span<const T
         const double m = s1 / static_cast<double>(nv);
         variance = std::max(0.0, s2 / static_cast<double>(nv) - m * m);
     }
-    const bool standardize = p.standardize_sill || p.est == Estimator::StandardizedSemivariogram;
 
     ExperimentalVariogram out;
     out.engine = ExperimentalVariogram::Engine::Gridded;
@@ -135,9 +134,14 @@ Result<ExperimentalVariogram> compute_impl(const GridDef& def, std::span<const T
                     case Estimator::Madogram: b.value = a.sad / (2.0 * N); break;
                     default: b.value = a.sd2 / (2.0 * N); break;
                 }
-                if (standardize && (p.est == Estimator::Semivariogram || p.est == Estimator::Indicator ||
-                                    p.est == Estimator::StandardizedSemivariogram))
+                // N-34: StandardizedSemivariogram is γ / (σ_head·σ_tail) per lag, as in the vw
+                // and gs engines; standardize_sill (GSLIB isill) divides by the global variance.
+                if (p.est == Estimator::StandardizedSemivariogram) {
+                    const double den = std::sqrt(b.head_var * b.tail_var);
+                    b.value = den > 0 ? b.value / den : kNaN;
+                } else if (p.standardize_sill && (p.est == Estimator::Semivariogram || p.est == Estimator::Indicator)) {
                     b.value = variance > 0 ? b.value / variance : kNaN;
+                }
             } else {
                 b.value = kNaN;
                 b.head_var = b.tail_var = kNaN;

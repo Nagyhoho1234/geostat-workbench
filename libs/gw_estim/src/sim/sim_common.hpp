@@ -94,6 +94,7 @@ struct Neigh {
     double x, y, z;
     std::int64_t data = -1;   // datum index, or -1 for a simulated node
     std::int64_t node = -1;   // node index (simulated node or node holding a datum)
+    double d2 = 0.0;          // squared anisotropic search distance to the target node
 };
 
 class Neighbourhood {

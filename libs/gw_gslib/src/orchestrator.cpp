@@ -882,16 +882,9 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
     }
     if (declus_result) {
         if (auto v = number_value(values, "iminmax")) {
-            const bool maximize = *v != 0.0;
-            std::size_t best = 0;
-            for (std::size_t i = 1; i < declus_result->declustered_means.size(); ++i) {
-                const double m = declus_result->declustered_means[i], mb = declus_result->declustered_means[best];
-                if (maximize ? m > mb : m < mb) best = i;
-            }
-            if (!declus_result->cell_sizes.empty()) {
-                declus_result->chosen_cell_size = declus_result->cell_sizes[best];
-                declus_result->declustered_mean = declus_result->declustered_means[best];
-            }
+            // N-69: the size whose weights declus.out holds (declus.f's own rule).
+            const auto nc = number_value(values, "ncell");
+            importers::declus_choose_optimum(*declus_result, *v != 0.0, nc ? static_cast<int>(*nc) : 0);
         }
         if (bound.data_export && ds && b.data && !b.data->variables.empty())
             if (auto c = number_value(values, b.data->variables.front());

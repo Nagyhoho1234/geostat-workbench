@@ -77,6 +77,34 @@ public:
             } else {
                 auto tail = extract_samples(data, vp.tail, p.tmin, p.tmax);
                 if (!tail) return tail.error();
+                // N-5: a cross-variogram needs both variables at the same samples. The
+                // per-variable extraction drops NaN/trimmed rows independently; keep only
+                // the rows valid for both, otherwise the grid silently switches to a
+                // pseudo-cross-variogram (non-collocated inputs).
+                {
+                    Samples h2, t2;
+                    std::size_t i = 0, j = 0;
+                    while (i < head->rows.size() && j < tail->rows.size()) {
+                        if (head->rows[i] < tail->rows[j]) {
+                            ++i;
+                        } else if (tail->rows[j] < head->rows[i]) {
+                            ++j;
+                        } else {
+                            h2.points.push_back(head->points[i]);
+                            h2.rows.push_back(head->rows[i]);
+                            t2.points.push_back(tail->points[j]);
+                            t2.rows.push_back(tail->rows[j]);
+                            ++i;
+                            ++j;
+                        }
+                    }
+                    if (h2.points.empty())
+                        return make_gw_error(ErrorCode::InvalidArgument, kNoData,
+                                             "cross variogram: no sample has both '" + vp.head + "' and '" +
+                                                 vp.tail + "'");
+                    *head = std::move(h2);
+                    *tail = std::move(t2);
+                }
                 const auto a = to_point3d(*head);
                 const auto b = to_point3d(*tail);
                 grid = gs::gridding::PolarVariogramGrid::compute_cross(a, b, cfg, opt);

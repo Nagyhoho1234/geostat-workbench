@@ -253,7 +253,10 @@ public:
             sc.a(i, i) = c0;
             for (Eigen::Index j = i + 1; j < ni; ++j) {
                 const std::size_t dj = nb[static_cast<std::size_t>(j)].index;
-                const double c = cov_.cov(s_.x[di] - s_.x[dj], s_.y[di] - s_.y[dj], s_.z[di] - s_.z[dj]);
+                const double ex = s_.x[di] - s_.x[dj], ey = s_.y[di] - s_.y[dj], ez = s_.z[di] - s_.z[dj];
+                // Two data at (numerically) the same place share the micro nugget but not the
+                // measurement error: C(0) − nugget_error, the same rule as rhs_cov (N-3).
+                const double c = coincident(ex, ey, ez) ? c0 - cov_.nugget_error() : cov_.cov(ex, ey, ez);
                 sc.a(i, j) = c;
                 sc.a(j, i) = c;
             }

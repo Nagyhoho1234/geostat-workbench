@@ -25,8 +25,9 @@ struct Table {
 };
 
 // Value inside the class (lo, hi] whose cdf runs from flo to fhi, at cdf p.
+// The lowest class is closed, [zmin, cut0], so data at zmin keep their weight (N-29).
 double class_value(double lo, double hi, double flo, double fhi, double p, const TransformTable::Tail& tail,
-                   const Table& tab, bool upper_class) {
+                   const Table& tab, bool upper_class, bool lower_class = false) {
     const double u = fhi - flo > 1e-12 ? std::clamp((p - flo) / (fhi - flo), 0.0, 1.0) : 0.5;
     switch (tail.option) {
         case 2:
@@ -35,7 +36,8 @@ double class_value(double lo, double hi, double flo, double fhi, double p, const
         case 3: {
             // Tabulated: the table values inside the class, each owning its
             // weight centred on it; linear between the class bounds.
-            const auto b = std::upper_bound(tab.z.begin(), tab.z.end(), lo);
+            const auto b = lower_class ? std::lower_bound(tab.z.begin(), tab.z.end(), lo)
+                                       : std::upper_bound(tab.z.begin(), tab.z.end(), lo);
             const auto e = std::upper_bound(tab.z.begin(), tab.z.end(), hi);
             if (b == e) break;
             const std::size_t ib = static_cast<std::size_t>(b - tab.z.begin());
@@ -305,7 +307,7 @@ Result<GridStack> sisim(const SimInputs& in, const SimParams& p, const GridDef& 
                             break;
                         }
                     if (cls == 0)
-                        z = class_value(zmin, cut[0], 0.0, F[0], u, opt.lower, tab, false);
+                        z = class_value(zmin, cut[0], 0.0, F[0], u, opt.lower, tab, false, true);
                     else if (cls == K)
                         z = class_value(cut[K - 1], zmax, F[K - 1], 1.0, u, opt.upper, tab, true);
                     else

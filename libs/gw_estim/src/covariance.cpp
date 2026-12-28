@@ -13,6 +13,7 @@ namespace {
 
 // f_type(h) with partial sill c (same algebraic forms as gw_model / Gridding Studio).
 inline double component(StructureType type, double c, double p, double h) noexcept {
+    if (std::isnan(h)) return h;   // N-74, as gw_model
     if (!(h > 0.0)) return 0.0;
     switch (type) {
         case StructureType::Spherical: return h >= 1.0 ? c : c * (1.5 * h - 0.5 * h * h * h);

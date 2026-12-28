@@ -68,6 +68,11 @@ public:
         if (p.method != DeclusParams::Method::Cell) return bad_input("vw.declus.cell: method must be Cell");
         if (ctx.is_cancelled()) return cancelled_error("vw.declus.cell");
         if (p.noff < 1) return bad_input("vw.declus.cell: noff must be >= 1");
+        // N-36: anisotropy 0 or negative collapses every cell (all weights 0).
+        if (!(std::isfinite(p.anis_y) && p.anis_y > 0.0) || !(std::isfinite(p.anis_z) && p.anis_z > 0.0))
+            return bad_input("vw.declus.cell: the cell anisotropy factors must be finite and > 0");
+        if (!std::isfinite(p.fixed_cell_size) || !std::isfinite(p.cmin) || !std::isfinite(p.cmax))
+            return bad_input("vw.declus.cell: cell sizes must be finite");
         auto pts = points_for(ds, p);
         if (!pts) return pts.error();
 
@@ -95,6 +100,16 @@ public:
             return bad_input(std::string("vw.declus.cell: ") + e.what());
         }
         if (ctx.is_cancelled()) return cancelled_error("vw.declus.cell");
+        {
+            double wsum = 0.0;
+            bool finite = std::isfinite(r.declusteredMean);
+            for (double x : r.weights) {
+                finite = finite && std::isfinite(x);
+                wsum += x;
+            }
+            if (!finite || !(wsum > 0.0))
+                return bad_input("vw.declus.cell: cell declustering gave no usable weights");
+        }
 
         DeclusOutput out;
         out.summary.method = DeclusterResult::Method::Cell;

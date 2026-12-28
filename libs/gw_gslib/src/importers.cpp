@@ -689,6 +689,20 @@ Result<DeclusterResult> declus_summary(const fs::path& p) {
     return r;
 }
 
+void declus_choose_optimum(DeclusterResult& r, bool maximize, int ncell) {
+    double best_size = 0.0, best_mean = r.naive_mean;
+    const std::size_t n = std::min(r.cell_sizes.size(), r.declustered_means.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        const double m = r.declustered_means[i];
+        if (ncell == 1 || (maximize ? m > best_mean : m < best_mean)) {
+            best_size = r.cell_sizes[i];
+            best_mean = m;
+        }
+    }
+    r.chosen_cell_size = best_size;
+    r.declustered_mean = best_mean;
+}
+
 // ---- vmodel -------------------------------------------------------------------------------------------
 Result<std::vector<DirectionalCurve>> vmodel(const fs::path& p) {
     auto text = slurp(p);
