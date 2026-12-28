@@ -12,3 +12,4 @@ gw_add_optional_subdirectory(imported)          # migrated source tests
 gw_add_optional_subdirectory(oracle)            # WS2
 gw_add_optional_subdirectory(parity)
 gw_add_optional_subdirectory(links)             # WS8, WS12
+gw_add_optional_subdirectory(apps)              # --self-test of the applications

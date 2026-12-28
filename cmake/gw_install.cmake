@@ -165,6 +165,19 @@ if(NOT DEFINED Qt6_VERSION)
     set(Qt6_VERSION "")
 endif()
 set(GW_HEADER_ONLY_PORTS cgal eigen3 nlohmann-json boost-headers)
+# Qt licence texts / attributions (E-P-5): LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt
+# is generated from the Qt SBOMs by tools/qt_attributions.py for one Qt version.
+option(GW_QT_ATTRIBUTION_CHECK "Fail the install step when the Qt attribution file is for another Qt version" ON)
+set(_gw_qt_attr "${CMAKE_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt")
+if(EXISTS "${_gw_qt_attr}" AND Qt6_VERSION)
+    file(STRINGS "${_gw_qt_attr}" _gw_qa_first LIMIT_COUNT 1)
+    string(REGEX REPLACE "^Qt version: *" "" _gw_qa_ver "${_gw_qa_first}")
+    if(NOT _gw_qa_ver STREQUAL Qt6_VERSION)
+        message(WARNING "[gw] LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt is for Qt ${_gw_qa_ver}, the build uses Qt ${Qt6_VERSION}: "
+                        "run python tools/qt_attributions.py --qt-dir ${QT6_INSTALL_PREFIX} and commit the result "
+                        "(the install step fails until then unless GW_QT_ATTRIBUTION_CHECK=OFF)")
+    endif()
+endif()
 install(CODE "
     set(GW_PREFIX \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
     set(GW_SOURCE_DIR \"${CMAKE_SOURCE_DIR}\")
@@ -175,6 +188,7 @@ install(CODE "
     set(GW_VERSION \"${PROJECT_VERSION}\")
     set(GW_HEADER_ONLY_PORTS \"${GW_HEADER_ONLY_PORTS}\")
     set(GW_GSLIB_DIR \"${GW_INSTALL_GSLIBDIR}\")
+    set(GW_QT_ATTRIBUTION_CHECK ${GW_QT_ATTRIBUTION_CHECK})
     include(\"${CMAKE_SOURCE_DIR}/packaging/collect_licenses.cmake\")")
 
 # ---- CPack ----------------------------------------------------------------------------------

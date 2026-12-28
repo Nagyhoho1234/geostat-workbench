@@ -109,6 +109,10 @@ Component licenses:
 | VarioWin code | MIT | `libs/imported/vw_core/LICENSE` |
 | GSLIB programs and C++ translated from GSLIB | Stanford University notice | `third_party/gslib/NOTICE` |
 | Statios `sgsim2.*` (reference only, never built or packaged) | Statios notice | `third_party/gslib/STATIOS-REFERENCE.md` |
-| Qt 6 (including Qt Charts) | LGPL/GPL or commercial | Qt Charts licensing must be settled before any release (`docs/decisions.md`) |
+| Qt 6 Core, Gui, Widgets, Svg, platform plugins | LGPL-3.0-only (unmodified DLLs) | `LICENSES/LGPL-3.0-only.txt`, `LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt` |
+| Qt Charts (chart views of the GUI) | GPL-3.0-only | `LICENSES/GPL-3.0-only.txt` |
+| CGAL 2D triangulation packages (compiled in through `gs_geom`) | GPL-3.0-or-later | `LICENSES/GPL-3.0-or-later.txt` |
 
-Every imported file is listed in `PROVENANCE.json` with its source, commit and hash; `python tools/check_provenance.py` verifies the records. The FLUVSIM license is under review (`docs/open-decisions.md`, E7).
+Every imported file is listed in `PROVENANCE.json` with its source, commit and hash; `python tools/check_provenance.py` verifies the records.
+
+The package carries `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder generated at install time (`packaging/collect_licenses.cmake`); the licence texts it copies are committed under `LICENSES/`.

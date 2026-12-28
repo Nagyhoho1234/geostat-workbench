@@ -27,6 +27,9 @@ commands:
   nscore ...                     native normal score -> transform table (gwb nscore --help)
   export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)
   services                       registered services by kind (default marked *)
+  self-test [--schemas DIR] [--gslib-bin DIR]
+                                 installation check: services, schemas, bundled GSLIB;
+                                 one result line, exit 0 = OK, 1 = a check failed
 ```
 
 Exit codes of every command: 0 succeeded, 1 run failed (or the project could not be saved), 2 usage error, 3 binding or precondition error (missing object, bad grid specification). Commands that change the project save it unless `--no-save` is given. Object options take a name or a UUID; without them the project's active selection is used.
@@ -60,6 +63,27 @@ estimator:
 simulator:
   * native.sgsim           Sequential Gaussian simulation (native)
     native.sisim           Sequential indicator simulation (native)
+```
+
+## `gwb self-test`
+
+Checks an installation without a project: the services are registered (the same registration as `gwb services`), the schemas directory is found and every schema in it loads, and the GSLIB directory is found. A missing GSLIB directory is reported but is not a failure (a build tree may have none). It prints one line and exits with 0 when every check passed, 1 when one failed, 2 on a usage error. `--self-test` is accepted as an alias. `--schemas DIR` and `--gslib-bin DIR` check other directories than the defaults (see [Paths](#paths)).
+
+```text
+> gwb self-test
+gwb self-test: OK (15 services, 58/58 schemas in C:/GeostatWorkbench/bin/schemas, GSLIB 49 programs in C:/GeostatWorkbench/bin/gslib)
+> gwb self-test --schemas C:\nowhere
+gwb self-test: FAILED: schemas directory not found (C:\nowhere) (15 services, GSLIB 49 programs in C:/GeostatWorkbench/bin/gslib)
+```
+
+The desktop application has the same kind of check: `GeostatWorkbench.exe --self-test [project.gwproj]` builds the main window with every menu and tool installed, as at a normal start, shows it, processes events, and checks the menus, the services, the schemas, the Qt platform and SVG plugins and a Qt Charts render; with a project argument it also opens the project. It prints one line (`GeostatWorkbench self-test: OK (...)` or `... FAILED: ...`) and exits with 0 or 1. It runs without a display when `QT_QPA_PLATFORM=offscreen` is set. `GeostatWorkbench.exe` is a Windows GUI program, so a console does not wait for it: from `cmd` use `start "" /wait bin\GeostatWorkbench.exe --self-test` (then `%errorlevel%` is its exit code), from PowerShell `Start-Process -Wait -PassThru` as below. When its output is redirected, the line goes to the file or pipe; otherwise it is written to the console it was started from. With `GW_SELF_TEST_MODULES=<file>` set, it also writes the path of every DLL the process loaded to that file. The package smoke test (`tools/package_smoke.ps1`) uses this to check that no DLL comes from outside the package.
+
+```powershell
+PS> $env:QT_QPA_PLATFORM = 'offscreen'
+PS> $p = Start-Process bin\GeostatWorkbench.exe -ArgumentList '--self-test' -Wait -PassThru -NoNewWindow -RedirectStandardOutput result.txt
+PS> Get-Content result.txt; $p.ExitCode
+GeostatWorkbench self-test: OK (7 menus, 15 services, 58 schemas, GSLIB 49 programs, Qt 6.8.3 offscreen, charts)
+0
 ```
 
 ## `gwb gslib`

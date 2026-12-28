@@ -15,11 +15,17 @@
     3. gwb gslib run kt3d                on a copy of samples/cluster-kt3d.gwproj,
                                          with the bundled bin/gslib (no --gslib-bin):
                                          exit 0, a run record and a grid are added
-    4. GeostatWorkbench.exe              apps/workbench has no --self-test flag, so it
-                                         is started with QT_QPA_PLATFORM=offscreen; it
-                                         must still be running after -GuiSeconds, its
-                                         loaded DLLs must come from the package or
-                                         C:\Windows; then it is killed.
+    4. gwb self-test                     exit 0, "gwb self-test: OK", bundled GSLIB found
+    5. GeostatWorkbench.exe --self-test  QT_QPA_PLATFORM=offscreen, on a copy of the
+                                         sample project: exit code exactly 0 and
+                                         "GeostatWorkbench self-test: OK"; every DLL it
+                                         loaded (GW_SELF_TEST_MODULES list) comes from
+                                         the package or C:\Windows
+    6. licences                          licenses/Qt/LGPL-3.0-only.txt, GPL-3.0-only.txt,
+                                         THIRD-PARTY-ATTRIBUTIONS.txt (for the shipped Qt
+                                         version), licenses/CGAL/GPL-3.0-or-later.txt;
+                                         THIRD-PARTY-NOTICES.txt names the GPL parts and
+                                         has no "OPEN ITEM"
 
   Exit code = number of failed checks.
 
@@ -28,7 +34,7 @@
 .PARAMETER BuildDir
   Build directory searched for the ZIP (default C:\gw\build\wsp\msvc-local).
 .PARAMETER GuiSeconds
-  How long the GUI must stay up (default 10).
+  Time limit for GeostatWorkbench --self-test (default 120).
 .PARAMETER Keep
   Keep the temporary directory.
 #>
@@ -36,7 +42,7 @@
 param(
     [string]$Zip,
     [string]$BuildDir = 'C:\gw\build\wsp\msvc-local',
-    [int]$GuiSeconds = 10,
+    [int]$GuiSeconds = 120,
     [switch]$Keep
 )
 
@@ -143,30 +149,58 @@ $detail = "exit {0}, {1} run(s), {2} grid(s), kt3d.out {3}" -f $r.Code, $runs.Co
 if (-not $okRun) { $detail += "; stdout: " + $r.Out.Trim() + "; stderr: " + $r.Err.Trim() }
 Add-Result 'gwb gslib run kt3d' $okRun $detail
 
-# ---- 4. GUI, offscreen -------------------------------------------------------------------
-$psi = New-StartInfo $gui @() @{ QT_QPA_PLATFORM = 'offscreen' }
-$p = [System.Diagnostics.Process]::Start($psi)
-$gerr = $p.StandardError.ReadToEndAsync()
-$gout = $p.StandardOutput.ReadToEndAsync()
-$alive = -not $p.WaitForExit($GuiSeconds * 1000)
+# ---- 4. gwb self-test ----------------------------------------------------------------------
+$r = Invoke-Packaged $gwb @('self-test') 60
+$okSt = $r.Code -eq 0 -and $r.Out -match '^gwb self-test: OK \(' -and $r.Out -match 'GSLIB 49 programs'
+Add-Result 'gwb self-test' $okSt ("exit {0}: {1}{2}" -f $r.Code, $r.Out.Trim(), $(if ($r.Err) { '; stderr: ' + $r.Err.Trim() } else { '' }))
+
+# ---- 5. GUI --self-test, offscreen ------------------------------------------------------------
+$guiProj = Join-Path $work 'gui-selftest.gwproj'
+Copy-Item -Recurse (Join-Path $pkg 'samples\cluster-kt3d.gwproj') $guiProj
+$modList = Join-Path $work 'gui-modules.txt'
+$r = Invoke-Packaged $gui @('--self-test', $guiProj) $GuiSeconds @{ QT_QPA_PLATFORM = 'offscreen'; GW_SELF_TEST_MODULES = $modList }
+$line = ($r.Out -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 1)
+if (-not $line) { $line = '(no output)' }
 $foreign = @()
-if ($alive) {
-    try {
-        $p.Refresh()
-        $foreign = @($p.Modules | ForEach-Object { $_.FileName } | Where-Object {
-                -not $_.StartsWith($pkg, [StringComparison]::OrdinalIgnoreCase) -and
-                -not $_.StartsWith($sysroot, [StringComparison]::OrdinalIgnoreCase) })
-    } catch { $foreign = @("(module list unavailable: $($_.Exception.Message))") }
-    $p.Kill()
-    $p.WaitForExit()
-    $okGui = $foreign.Count -eq 0
-    $detail = "no --self-test flag: started offscreen, alive after $GuiSeconds s, killed; DLLs outside package/Windows: $($foreign.Count)"
-    if ($foreign.Count) { $detail += ' (' + ($foreign -join ', ') + ')' }
+$nmod = 0
+if (Test-Path $modList) {
+    $mods = @(Get-Content $modList | Where-Object { $_.Trim() })
+    $nmod = $mods.Count
+    $foreign = @($mods | Where-Object {
+            -not $_.StartsWith($pkg, [StringComparison]::OrdinalIgnoreCase) -and
+            -not $_.StartsWith($sysroot, [StringComparison]::OrdinalIgnoreCase) })
 } else {
-    $okGui = $false
-    $detail = "exited early with code $($p.ExitCode); stderr: " + $gerr.Result.Trim()
+    $foreign = @('(no module list written)')
 }
-Add-Result 'GUI offscreen start' $okGui $detail
+$okGui = $r.Code -eq 0 -and $line -match '^GeostatWorkbench self-test: OK \(' -and $foreign.Count -eq 0 -and $nmod -gt 0
+$detail = "exit {0}: {1}; {2} DLLs loaded, outside package/Windows: {3}" -f $r.Code, $line.Trim(), $nmod, $foreign.Count
+if ($foreign.Count) { $detail += ' (' + ($foreign -join ', ') + ')' }
+if ($r.Err) { $detail += '; stderr: ' + $r.Err.Trim() }
+Add-Result 'GUI --self-test' $okGui $detail
+
+# ---- 6. licences ------------------------------------------------------------------------------
+$lic = Join-Path $pkg 'licenses'
+$need = @('Qt\LGPL-3.0-only.txt', 'Qt\GPL-3.0-only.txt', 'Qt\THIRD-PARTY-ATTRIBUTIONS.txt', 'CGAL\GPL-3.0-or-later.txt', 'GSLIB\NOTICE.txt', 'LICENSE.txt')
+$missing = @($need | Where-Object { -not (Test-Path (Join-Path $lic $_)) })
+$problems = New-Object System.Collections.Generic.List[string]
+foreach ($m in $missing) { $problems.Add("missing licenses\$m") }
+if (($missing -notcontains 'Qt\LGPL-3.0-only.txt') -and -not (Select-String -Quiet -Path (Join-Path $lic 'Qt\LGPL-3.0-only.txt') -Pattern 'GNU LESSER GENERAL PUBLIC LICENSE')) { $problems.Add('LGPL-3.0 text wrong') }
+if (($missing -notcontains 'Qt\GPL-3.0-only.txt') -and -not (Select-String -Quiet -Path (Join-Path $lic 'Qt\GPL-3.0-only.txt') -Pattern 'GNU GENERAL PUBLIC LICENSE')) { $problems.Add('GPL-3.0 text wrong') }
+$qtVer = ''
+$qtCore = Join-Path $bin 'Qt6Core.dll'
+if (Test-Path $qtCore) { $vi = (Get-Item $qtCore).VersionInfo; $qtVer = '{0}.{1}.{2}' -f $vi.FileMajorPart, $vi.FileMinorPart, $vi.FileBuildPart }
+if (($missing -notcontains 'Qt\THIRD-PARTY-ATTRIBUTIONS.txt')) {
+    $first = Get-Content (Join-Path $lic 'Qt\THIRD-PARTY-ATTRIBUTIONS.txt') -TotalCount 1
+    if ($qtVer -and $first -ne "Qt version: $qtVer") { $problems.Add("attributions are for '$first', Qt6Core.dll is $qtVer") }
+}
+$notices = Join-Path $pkg 'THIRD-PARTY-NOTICES.txt'
+$ntext = if (Test-Path $notices) { Get-Content -Raw $notices } else { '' }
+if ($ntext -match 'OPEN ITEM') { $problems.Add('THIRD-PARTY-NOTICES.txt contains "OPEN ITEM"') }
+foreach ($p in 'Qt Charts', 'GPL-3.0-only', 'CGAL', 'GPL-3.0-or-later', 'LGPL-3.0-only') {
+    if ($ntext -notmatch [regex]::Escape($p)) { $problems.Add("THIRD-PARTY-NOTICES.txt does not mention $p") }
+}
+$nQtTexts = @(Get-ChildItem (Join-Path $lic 'Qt') -Filter '*.txt' -ErrorAction SilentlyContinue).Count
+Add-Result 'licences' ($problems.Count -eq 0) $(if ($problems.Count) { $problems -join '; ' } else { "LGPL-3.0, GPL-3.0, Qt $qtVer attributions, $nQtTexts files in licenses\Qt, CGAL GPL text; notices without OPEN ITEM" })
 
 # ---- summary --------------------------------------------------------------------------------
 $failed = @($results | Where-Object { $_.Result -eq 'FAIL' }).Count

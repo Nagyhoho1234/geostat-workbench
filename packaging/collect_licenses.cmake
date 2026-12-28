@@ -3,12 +3,19 @@
 # licence of every third-party component that is actually in the package:
 #   - vcpkg ports owning a DLL in <prefix>/bin (vcpkg/info/*.list lookup),
 #     plus the header-only ports compiled in (GW_HEADER_ONLY_PORTS);
-#   - Qt modules owning a Qt6*.dll in <prefix>/bin (SPDX SBOM files);
+#   - Qt modules owning a Qt6*.dll in <prefix>/bin (SPDX SBOM files), the
+#     committed Qt attribution file LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt
+#     (tools/qt_attributions.py) and the texts of every SPDX id it uses
+#     (LICENSES/<id>.txt -> licenses/Qt/<id>.txt, incl. LGPL-3.0-only and
+#     GPL-3.0-only);
+#   - CGAL: the GPL-3.0-or-later / LGPL-3.0-or-later texts (licenses/CGAL/);
 # and writes <prefix>/THIRD-PARTY-NOTICES.txt (header + inventory).
 #
 # Inputs (set by the install(CODE) block before include()):
 #   GW_PREFIX GW_SOURCE_DIR GW_VCPKG_TRIPLET_DIR GW_VCPKG_INFO_DIR GW_QT_DIR
 #   GW_QT_VERSION GW_VERSION GW_HEADER_ONLY_PORTS GW_GSLIB_DIR
+#   GW_QT_ATTRIBUTION_CHECK (ON: a Qt version other than the one the
+#   attribution file was generated for is a fatal error)
 cmake_minimum_required(VERSION 3.28)
 
 set(lic "${GW_PREFIX}/licenses")
@@ -111,6 +118,68 @@ foreach(_m IN LISTS _qt_modules)
 endforeach()
 string(APPEND _inventory "  plus the Qt plugins under bin/ (platforms, styles, imageformats, ...) of the same modules\n")
 
+# ---- Qt licence texts and third-party attributions (E-P-5) ------------------------
+set(_qt_attr "${GW_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt")
+if(_qt_modules)
+    if(NOT EXISTS "${_qt_attr}")
+        message(FATAL_ERROR "[gw] licenses: ${_qt_attr} is missing (run tools/qt_attributions.py)")
+    endif()
+    file(STRINGS "${_qt_attr}" _qa_lines ENCODING UTF-8)
+    list(GET _qa_lines 0 _qa_first)
+    string(REGEX REPLACE "^Qt version: *" "" _qa_ver "${_qa_first}")
+    if(NOT _qa_ver STREQUAL GW_QT_VERSION)
+        set(_qa_msg "[gw] licenses: LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt was generated for Qt ${_qa_ver}, the package ships Qt ${GW_QT_VERSION}; run python tools/qt_attributions.py --qt-dir <Qt prefix> and commit the result")
+        if(GW_QT_ATTRIBUTION_CHECK)
+            message(FATAL_ERROR "${_qa_msg}")
+        else()
+            message(WARNING "${_qa_msg}")
+        endif()
+    endif()
+    file(COPY_FILE "${_qt_attr}" "${lic}/Qt/THIRD-PARTY-ATTRIBUTIONS.txt")
+    # SPDX ids listed at the end of the attribution file ("  <id>" lines after
+    # the "SPDX licence ids used above" heading).
+    set(_qa_in_ids FALSE)
+    set(_qa_ids "")
+    set(_qa_scopes "")
+    foreach(_ql IN LISTS _qa_lines)
+        if(_ql MATCHES "^SPDX licence ids used above")
+            set(_qa_in_ids TRUE)
+        elseif(_qa_in_ids AND _ql MATCHES "^  ([A-Za-z0-9.+-]+)$")
+            list(APPEND _qa_ids "${CMAKE_MATCH_1}")
+        elseif(_ql MATCHES "^  qt[a-z]+ +([A-Za-z0-9]+) +")
+            list(APPEND _qa_scopes "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    # LGPL-3.0 and GPL-3.0 are needed whatever the attribution file lists.
+    list(APPEND _qa_ids LGPL-3.0-only GPL-3.0-only)
+    list(REMOVE_DUPLICATES _qa_ids)
+    foreach(_id IN LISTS _qa_ids)
+        set(_t "${GW_SOURCE_DIR}/LICENSES/${_id}.txt")
+        if(NOT EXISTS "${_t}")
+            message(FATAL_ERROR "[gw] licenses: no text for ${_id} (expected ${_t}; tools/qt_attributions.py --fetch)")
+        endif()
+        file(COPY_FILE "${_t}" "${lic}/Qt/${_id}.txt")
+    endforeach()
+    # Every shipped Qt6<Module>.dll must be covered by the attribution file.
+    foreach(_m IN LISTS _qt_modules)
+        foreach(_d IN LISTS _qtdlls_of_${_m})
+            string(REGEX REPLACE "^[Qq]t6(.*)\\.[Dd][Ll][Ll]$" "\\1" _scope "${_d}")
+            if(NOT _scope IN_LIST _qa_scopes)
+                message(WARNING "[gw] licenses: ${_d} ships but Qt module '${_scope}' is not in THIRD-PARTY-ATTRIBUTIONS.txt (add it to SHIPPED_SCOPES in tools/qt_attributions.py)")
+            endif()
+        endforeach()
+    endforeach()
+    list(LENGTH _qa_ids _nqa)
+    string(APPEND _inventory "  licence texts: licenses/Qt/LGPL-3.0-only.txt, licenses/Qt/GPL-3.0-only.txt and ${_nqa} SPDX texts in total;\n")
+    string(APPEND _inventory "  third-party attributions of these modules: licenses/Qt/THIRD-PARTY-ATTRIBUTIONS.txt\n")
+endif()
+
+# ---- CGAL (header-only, compiled in) -------------------------------------------------
+file(MAKE_DIRECTORY "${lic}/CGAL")
+foreach(_id IN ITEMS GPL-3.0-or-later LGPL-3.0-or-later)
+    file(COPY_FILE "${GW_SOURCE_DIR}/LICENSES/${_id}.txt" "${lic}/CGAL/${_id}.txt")
+endforeach()
+
 string(APPEND _inventory "\nOther DLLs in bin/ (Workbench-built or Microsoft runtime)\n")
 foreach(_d IN LISTS _other_dlls)
     string(APPEND _inventory "  ${_d}\n")
@@ -125,6 +194,14 @@ endif()
 file(READ "${CMAKE_CURRENT_LIST_DIR}/THIRD-PARTY-NOTICES.header.txt" _hdr)
 string(REPLACE "@GW_VERSION@" "${GW_VERSION}" _hdr "${_hdr}")
 string(REPLACE "@GW_QT_VERSION@" "${GW_QT_VERSION}" _hdr "${_hdr}")
+string(REGEX REPLACE "^([0-9]+\\.[0-9]+).*$" "\\1" _qt_mm "${GW_QT_VERSION}")
+string(REPLACE "@GW_QT_VERSION_MM@" "${_qt_mm}" _hdr "${_hdr}")
+if(DEFINED _port_version_cgal)
+    set(_cgal_ver "${_port_version_cgal}")
+else()
+    set(_cgal_ver "(version unknown)")
+endif()
+string(REPLACE "@GW_CGAL_VERSION@" "${_cgal_ver}" _hdr "${_hdr}")
 file(WRITE "${GW_PREFIX}/THIRD-PARTY-NOTICES.txt" "${_hdr}${_inventory}")
 file(COPY_FILE "${GW_PREFIX}/THIRD-PARTY-NOTICES.txt" "${lic}/THIRD-PARTY-NOTICES.txt")
 list(LENGTH _ports _np)
