@@ -57,6 +57,31 @@ if (-not $Zip) {
 }
 $Zip = (Resolve-Path $Zip).Path
 
+# No modal loader/crash dialogs: a missing DLL must end the program with
+# 0xC0000135 instead of blocking the run. Child processes inherit the mode.
+if (-not ('GwSmoke.Native' -as [type])) {
+    Add-Type -Namespace GwSmoke -Name Native -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll")]
+public static extern uint SetErrorMode(uint uMode);
+'@
+}
+[void][GwSmoke.Native]::SetErrorMode(0x8003)   # SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX
+
+function Format-ExitCode([int]$code) {
+    $u = [uint32]([int64]$code -band 0xFFFFFFFF)
+    $name = switch ($u) {
+        0xC0000135 { 'missing DLL' }
+        0xC0000139 { 'DLL entry point not found' }
+        0xC000007B { 'bad DLL image' }
+        0xC0000142 { 'DLL initialisation failed' }
+        0xC0000005 { 'access violation' }
+        0xC0000409 { 'fail-fast' }
+        default { '' }
+    }
+    if ($name) { return ('0x{0:X8} ({1})' -f $u, $name) }
+    return [string]$code
+}
+
 $root = Join-Path ([IO.Path]::GetTempPath()) ('gwsmoke-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $unpack = Join-Path $root 'pkg'
 $home_ = Join-Path $root 'home'
@@ -108,9 +133,9 @@ function Invoke-Packaged([string]$exe, [string[]]$argList, [int]$timeoutSec = 30
     $p = [System.Diagnostics.Process]::Start((New-StartInfo $exe $argList $extra))
     $out = $p.StandardOutput.ReadToEndAsync()
     $err = $p.StandardError.ReadToEndAsync()
-    if (-not $p.WaitForExit($timeoutSec * 1000)) { $p.Kill(); $p.WaitForExit(); return @{ Code = -1; Out = $out.Result; Err = 'timeout' } }
+    if (-not $p.WaitForExit($timeoutSec * 1000)) { $p.Kill(); $p.WaitForExit(); return @{ Code = -1; CodeText = 'timeout'; Out = $out.Result; Err = 'timeout' } }
     $p.WaitForExit()
-    return @{ Code = $p.ExitCode; Out = $out.Result; Err = $err.Result }
+    return @{ Code = $p.ExitCode; CodeText = (Format-ExitCode $p.ExitCode); Out = $out.Result; Err = $err.Result }
 }
 
 $results = New-Object System.Collections.Generic.List[object]
@@ -129,13 +154,13 @@ Add-Result 'layout' ($okLayout -and $gx.Count -eq 49) ("gwb, GUI, schemas, notic
 # ---- 1. gwb services ------------------------------------------------------------------------
 $r = Invoke-Packaged $gwb @('services') 60
 $lines = @($r.Out -split "`r?`n" | Where-Object { $_ -match '^\s+[\* ]\s+\S' })
-Add-Result 'gwb services' ($r.Code -eq 0 -and $lines.Count -gt 0) ("exit {0}, {1} services{2}" -f $r.Code, $lines.Count, $(if ($r.Err) { '; stderr: ' + $r.Err.Trim() } else { '' }))
+Add-Result 'gwb services' ($r.Code -eq 0 -and $lines.Count -gt 0) ("exit {0}, {1} services{2}" -f $r.CodeText, $lines.Count, $(if ($r.Err) { '; stderr: ' + $r.Err.Trim() } else { '' }))
 
 # ---- 2. gwb gslib list ----------------------------------------------------------------------
 $r = Invoke-Packaged $gwb @('gslib', 'list') 60
 $progs = @($r.Out -split "`r?`n" | Where-Object { $_.Trim() })
 $errs = @($progs | Where-Object { $_ -match '\(error:' })
-Add-Result 'gwb gslib list' ($r.Code -eq 0 -and $progs.Count -ge 48 -and $errs.Count -eq 0) ("exit {0}, {1} programs, {2} schema errors" -f $r.Code, $progs.Count, $errs.Count)
+Add-Result 'gwb gslib list' ($r.Code -eq 0 -and $progs.Count -ge 48 -and $errs.Count -eq 0) ("exit {0}, {1} programs, {2} schema errors" -f $r.CodeText, $progs.Count, $errs.Count)
 
 # ---- 3. gwb gslib run kt3d on the sample project --------------------------------------------
 $proj = Join-Path $work 'cluster-kt3d.gwproj'
@@ -145,14 +170,14 @@ $runs = @(Get-ChildItem (Join-Path $proj 'runs') -Directory -ErrorAction Silentl
 $grids = @(Get-ChildItem (Join-Path $proj 'grids') -Filter '*.gwgrid' -ErrorAction SilentlyContinue)
 $kt3dOut = @($runs | ForEach-Object { Join-Path $_.FullName 'kt3d.out' } | Where-Object { Test-Path $_ })
 $okRun = $r.Code -eq 0 -and $runs.Count -eq 1 -and $grids.Count -eq 1 -and $kt3dOut.Count -eq 1
-$detail = "exit {0}, {1} run(s), {2} grid(s), kt3d.out {3}" -f $r.Code, $runs.Count, $grids.Count, $(if ($kt3dOut.Count) { 'present' } else { 'missing' })
+$detail = "exit {0}, {1} run(s), {2} grid(s), kt3d.out {3}" -f $r.CodeText, $runs.Count, $grids.Count, $(if ($kt3dOut.Count) { 'present' } else { 'missing' })
 if (-not $okRun) { $detail += "; stdout: " + $r.Out.Trim() + "; stderr: " + $r.Err.Trim() }
 Add-Result 'gwb gslib run kt3d' $okRun $detail
 
 # ---- 4. gwb self-test ----------------------------------------------------------------------
 $r = Invoke-Packaged $gwb @('self-test') 60
 $okSt = $r.Code -eq 0 -and $r.Out -match '^gwb self-test: OK \(' -and $r.Out -match 'GSLIB 49 programs'
-Add-Result 'gwb self-test' $okSt ("exit {0}: {1}{2}" -f $r.Code, $r.Out.Trim(), $(if ($r.Err) { '; stderr: ' + $r.Err.Trim() } else { '' }))
+Add-Result 'gwb self-test' $okSt ("exit {0}: {1}{2}" -f $r.CodeText, $r.Out.Trim(), $(if ($r.Err) { '; stderr: ' + $r.Err.Trim() } else { '' }))
 
 # ---- 5. GUI --self-test, offscreen ------------------------------------------------------------
 $guiProj = Join-Path $work 'gui-selftest.gwproj'
@@ -173,7 +198,7 @@ if (Test-Path $modList) {
     $foreign = @('(no module list written)')
 }
 $okGui = $r.Code -eq 0 -and $line -match '^GeostatWorkbench self-test: OK \(' -and $foreign.Count -eq 0 -and $nmod -gt 0
-$detail = "exit {0}: {1}; {2} DLLs loaded, outside package/Windows: {3}" -f $r.Code, $line.Trim(), $nmod, $foreign.Count
+$detail = "exit {0}: {1}; {2} DLLs loaded, outside package/Windows: {3}" -f $r.CodeText, $line.Trim(), $nmod, $foreign.Count
 if ($foreign.Count) { $detail += ' (' + ($foreign -join ', ') + ')' }
 if ($r.Err) { $detail += '; stderr: ' + $r.Err.Trim() }
 Add-Result 'GUI --self-test' $okGui $detail

@@ -82,13 +82,73 @@ add_library(GS::BuildFlags ALIAS gw_imported_flags)
 include(CTest)
 set(GW_TEST_ENV "OMP_NUM_THREADS=1")
 
+# Runtime DLL directories of the build tree's executables (Windows): Qt's bin
+# (Qt6Core/Gui/Widgets/Charts/Svg/Test) and the vcpkg bin. Tests get them
+# prepended to PATH (catch_discover_tests DL_PATHS, gw_add_qt_test, and
+# gw_apply_test_runtime_env() for every other add_test), so no test depends on
+# the caller's PATH; a missing DLL would otherwise stop the run with a modal
+# "... was not found" loader dialog (or exit 0xC0000135 under SetErrorMode).
+function(gw_runtime_dll_dirs out)
+    set(_dirs "")
+    if(WIN32)
+        if(TARGET Qt6::Core)
+            get_target_property(_qtcore Qt6::Core IMPORTED_LOCATION_RELEASE)
+            if(NOT _qtcore)
+                get_target_property(_qtcore Qt6::Core LOCATION)
+            endif()
+            if(_qtcore)
+                get_filename_component(_qtbin "${_qtcore}" DIRECTORY)
+                list(APPEND _dirs "${_qtbin}")
+            endif()
+        endif()
+        if(VCPKG_INSTALLED_DIR AND VCPKG_TARGET_TRIPLET AND IS_DIRECTORY "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin")
+            list(APPEND _dirs "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin")
+        endif()
+    endif()
+    set(${out} "${_dirs}" PARENT_SCOPE)
+endfunction()
+
+function(_gw_test_path_env out)
+    gw_runtime_dll_dirs(_dirs)
+    set(_mods "")
+    foreach(_d IN LISTS _dirs)
+        list(APPEND _mods "PATH=path_list_prepend:${_d}")
+    endforeach()
+    set(${out} "${_mods}" PARENT_SCOPE)
+endfunction()
+
+# Called once at the end of the top-level CMakeLists: prepends the runtime DLL
+# directories to PATH for every test registered with add_test in any directory
+# (imported test CMakeLists and tests/apps included). Discovered Catch2 tests
+# get the same through DL_PATHS.
+function(gw_apply_test_runtime_env)
+    _gw_test_path_env(_mods)
+    if(NOT _mods)
+        return()
+    endif()
+    set(_todo "${CMAKE_SOURCE_DIR}")
+    while(_todo)
+        list(POP_FRONT _todo _dir)
+        get_property(_tests DIRECTORY "${_dir}" PROPERTY TESTS)
+        foreach(_t IN LISTS _tests)
+            foreach(_m IN LISTS _mods)
+                set_property(TEST "${_t}" DIRECTORY "${_dir}" APPEND PROPERTY ENVIRONMENT_MODIFICATION "${_m}")
+            endforeach()
+        endforeach()
+        get_property(_subs DIRECTORY "${_dir}" PROPERTY SUBDIRECTORIES)
+        list(APPEND _todo ${_subs})
+    endwhile()
+endfunction()
+
 function(_gw_register_catch2 name workdir labels)
     if(NOT COMMAND catch_discover_tests)
         include(Catch OPTIONAL)
     endif()
     if(COMMAND catch_discover_tests)
+        gw_runtime_dll_dirs(_dl)
         catch_discover_tests(${name}
             TEST_PREFIX "${name}:"
+            DL_PATHS ${_dl}
             TEST_LIST ${name}_TESTS
             PROPERTIES ENVIRONMENT "${GW_TEST_ENV}" SKIP_RETURN_CODE 4
             WORKING_DIRECTORY "${workdir}"

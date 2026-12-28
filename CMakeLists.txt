@@ -51,6 +51,10 @@ if(GW_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+# Every test finds Qt and vcpkg DLLs without relying on the caller's PATH.
+if(BUILD_TESTING)
+    gw_apply_test_runtime_env()
+endif()
 
 # ---- install rules and packaging (WS1, plan §6.3) ---------------------------------
 include(gw_install)
