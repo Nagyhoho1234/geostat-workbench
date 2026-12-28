@@ -40,6 +40,10 @@ if(TARGET wg_gui)
 endif()
 if(TARGET gw_gslib)
     target_link_libraries(gw_ui PUBLIC gw_gslib)
+    if(TARGET wg_core)
+        # Wave 4: Settings edits the GSLIB Toolbox config (ConfigManager, E17).
+        target_compile_definitions(gw_ui PRIVATE GW_UI_HAVE_GSLIB=1)
+    endif()
 endif()
 if(TARGET gw_app)
     # contracts-v3: Session registers every service through gw::app::register_all_services.

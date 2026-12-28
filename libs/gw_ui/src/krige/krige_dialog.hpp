@@ -13,6 +13,11 @@
 //                     kriging type / search counts / block discretisation are
 //                     written into the form, and the Toolbox panel runs kt3d
 //
+//  Wave 4: "Variance / std-dev convention" sets
+//  KrigeParams::variance_includes_error_nugget (Surfer default, noise-free
+//  optional; disabled for kt3d, which is always noise-free); the runner writes
+//  the convention as the first run note.
+//
 //  Every path produces a gw::Grid project object; runFinished() reports the
 //  RunRecord and the grid. The dialog stays open (non-modal use) so several
 //  runs can be compared. All controls have object names for tests.
@@ -63,6 +68,9 @@ public:
     void setSimpleMean(double mean);
     void setSearch(double radius_major, double radius_minor, double radius_vertical, int min_data, int max_data);
     void setBlockDiscretization(int nx, int ny, int nz);
+    // Wave 4 (E-D-2): true = Surfer convention (default), false = noise-free surface.
+    void setVarianceIncludesErrorNugget(bool surfer);
+    [[nodiscard]] bool varianceIncludesErrorNugget() const;
 
     [[nodiscard]] KrigeEngine engine() const;
     [[nodiscard]] bool engineAvailable(KrigeEngine engine) const;
@@ -114,6 +122,7 @@ private:
     QSpinBox* octant_spin_ = nullptr;
     QSpinBox* disc_spin_[3] = {nullptr, nullptr, nullptr};
     QCheckBox* stddev_check_ = nullptr;
+    QComboBox* convention_box_ = nullptr;
     QLabel* status_ = nullptr;
     QPushButton* run_button_ = nullptr;
     QPushButton* open_button_ = nullptr;

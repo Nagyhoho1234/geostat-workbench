@@ -126,6 +126,15 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     stddev_check_ = new QCheckBox(tr("Report standard deviation instead of variance"), method);
     stddev_check_->setObjectName(QStringLiteral("stddevCheck"));
     fm->addRow(stddev_check_);
+    // Wave 4 (E-D-2): the std-dev convention; Surfer is the default (decision "Std-dev").
+    convention_box_ = new QComboBox(method);
+    convention_box_->setObjectName(QStringLiteral("stddevConventionBox"));
+    convention_box_->addItem(tr("Surfer: includes the error nugget (default)"), true);
+    convention_box_->addItem(tr("Noise-free surface: excludes the error nugget (Gridding Studio / GSLIB)"), false);
+    convention_box_->setToolTip(
+        tr("Point kriging: the Surfer convention adds the model's error nugget to the reported variance. "
+           "GSLIB kt3d always reports the noise-free variance."));
+    fm->addRow(tr("Variance / std-dev convention"), convention_box_);
     layout->addWidget(method);
 
     status_ = new QLabel(this);
@@ -249,6 +258,8 @@ void KrigeDialog::updateState() {
         // Unavailable entries are disabled (Qt::UserRole - 1 = item flags of the combo's model).
         engine_box_->setItemData(i, engineAvailable(e) ? QVariant() : QVariant(0), Qt::UserRole - 1);
     }
+    // kt3d has no error-nugget option: its variance is always noise-free.
+    convention_box_->setEnabled(engine() != KrigeEngine::GslibKt3d);
     run_button_->setEnabled(!isRunning());
     open_button_->setEnabled(last_output_.has_value());
 }
@@ -267,6 +278,12 @@ bool KrigeDialog::setVariable(const QString& column) {
 }
 
 bool KrigeDialog::setModel(ObjectId id) { return select_id(model_box_, id); }
+
+void KrigeDialog::setVarianceIncludesErrorNugget(bool surfer) {
+    convention_box_->setCurrentIndex(convention_box_->findData(surfer));
+}
+
+bool KrigeDialog::varianceIncludesErrorNugget() const { return convention_box_->currentData().toBool(); }
 
 bool KrigeDialog::setGrid(ObjectId id) {
     if (!select_id(grid_box_, id)) return false;
@@ -343,6 +360,7 @@ std::optional<KrigeRequest> KrigeDialog::request() const {
     p.search.max_per_octant = octant_spin_->value();
     p.block_discretization = {disc_spin_[0]->value(), disc_spin_[1]->value(), disc_spin_[2]->value()};
     p.report_stddev = stddev_check_->isChecked();
+    p.variance_includes_error_nugget = varianceIncludesErrorNugget();
     return r;
 }
 
