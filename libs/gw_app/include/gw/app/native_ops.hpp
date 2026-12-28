@@ -1,0 +1,110 @@
+#pragma once
+// =============================================================================
+//  gw/app/native_ops.hpp — native data operations as undoable commands (wave 4)
+// =============================================================================
+//  Shared by the GUI dialogs (gw_ui src/data/) and `gwb`. Each prepare_*
+//  function runs a registered service on the calling thread and returns ONE
+//  command (a single undo entry) plus what the run record needs; nothing is
+//  written until the caller executes it. commit_native() wraps the execution
+//  in a RunRecord (backend native, operation = the service id).
+//
+//    prepare_grid_def        GridDef object                     ("native.griddef")
+//    prepare_declustering    WeightSet on the dataset + DeclusterResult
+//                            (vw.declus.cell / vw.declus.polygon)
+//    prepare_normal_score    score column on the dataset + TransformTable
+//                            referenced by the dataset (vw.nscore)
+//    prepare_back_transform  Grid band(s) back-transformed with a TransformTable
+//                            (vw.nscore back-transform, GSLIB backtr semantics)
+//    prepare_krige           Grid from an IEstimator (native.krige3d, gs.kriging2d);
+//                            the std-dev convention is written to the notes (E-D-2)
+//    prepare_cross_validation CrossValidation from IEstimator::cross_validate
+//
+//  Objects added after a dataset update depend on the dataset's NEW revision
+//  (the command builds them after the update executes; redo reuses it), so
+//  they are not stale right away.
+// =============================================================================
+
+#include "gw/engines/services.hpp"
+#include "gw/model/project.hpp"
+
+#include "gs/core/command.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace gw::app {
+
+struct NativeResult {
+    std::unique_ptr<gs::core::ICommand> command;   // one undo entry
+    std::vector<ObjectId> outputs;                  // objects added or updated by the command
+    nlohmann::json parameters = nlohmann::json::object();
+    nlohmann::json bindings = nlohmann::json::object();
+    std::vector<std::string> notes;                 // run notes (conventions, service notes)
+    std::string summary;                            // RunRecord::log_tail
+};
+
+// Executes a command on the caller's undo stack (Project::execute or gw::ui::Session::execute).
+using Executor = std::function<Result<void>(std::unique_ptr<gs::core::ICommand>)>;
+
+// Runs `first`, then the commands `then` builds (once, after the first execution;
+// redo re-executes the same commands). One undo entry.
+[[nodiscard]] std::unique_ptr<gs::core::ICommand> make_sequence_command(
+    std::string label, std::unique_ptr<gs::core::ICommand> first,
+    std::function<std::vector<std::unique_ptr<gs::core::ICommand>>()> then);
+
+[[nodiscard]] Result<NativeResult> prepare_grid_def(Project&, const GridDef&, std::string name,
+                                                    std::vector<Dependency> dependencies = {});
+
+[[nodiscard]] Result<NativeResult> prepare_declustering(Project&, const engines::ServiceRegistry&,
+                                                        std::string_view service, ObjectId dataset,
+                                                        const engines::DeclusParams&, JobContext&);
+
+[[nodiscard]] Result<NativeResult> prepare_normal_score(Project&, const engines::ServiceRegistry&,
+                                                        std::string_view service, ObjectId dataset,
+                                                        const engines::NscoreParams&, JobContext&);
+
+// bands: names of the grid's bands to back-transform; empty = the first band.
+[[nodiscard]] Result<NativeResult> prepare_back_transform(Project&, const engines::ServiceRegistry&,
+                                                          std::string_view service, ObjectId table, ObjectId grid,
+                                                          const std::vector<std::string>& bands, JobContext&,
+                                                          std::string output_name = {});
+
+struct KrigeJob {
+    ObjectId dataset, model, grid;
+    std::string variable;
+    std::string service = std::string(engines::ids::kKrige3D);
+    engines::KrigeParams params;   // variable is overwritten with `variable`
+    std::string output_name;       // "" = "<variable> kriged (<service>)"
+};
+// The run note describing KrigeParams::variance_includes_error_nugget (E-D-2).
+[[nodiscard]] std::string stddev_convention_note(const engines::KrigeParams&, const VariogramModel&);
+// Search radii 0 → practical ranges of the model's longest structure (and its angles).
+void fill_search_from_model(engines::SearchParams&, const VariogramModel&);
+[[nodiscard]] nlohmann::json krige_parameters_json(const KrigeJob&);
+[[nodiscard]] Result<NativeResult> prepare_krige(Project&, const engines::ServiceRegistry&, const KrigeJob&,
+                                                 JobContext&);
+// grid: optional, passed to IEstimator::cross_validate (search order of kt3d / native.krige3d).
+[[nodiscard]] Result<NativeResult> prepare_cross_validation(Project&, const engines::ServiceRegistry&,
+                                                            const KrigeJob&, JobContext&);
+
+struct NativeRun {
+    std::optional<ObjectId> run;
+    bool ok = false;
+    std::vector<ObjectId> outputs;
+    std::string message;
+};
+// begin_run (operation, backend native, parameters, bindings) → executes the
+// prepared command with `exec` → finish_run with outputs and notes. A failed
+// preparation is recorded as a Failed run (parameters/bindings as given).
+NativeRun commit_native(Project&, std::string operation, Result<NativeResult> prepared, const Executor& exec,
+                        nlohmann::json fallback_parameters = nlohmann::json::object());
+
+// "name", "name (2)", … not in `taken`.
+[[nodiscard]] std::string unique_name(const std::vector<std::string>& taken, const std::string& want);
+
+}  // namespace gw::app

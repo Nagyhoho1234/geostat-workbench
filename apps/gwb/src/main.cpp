@@ -1,5 +1,6 @@
 // gwb — headless Geostatistics Workbench command line.
 #include "gslib_command.hpp"
+#include "native_command.hpp"
 
 #include "gw/app/services.hpp"
 
@@ -15,6 +16,10 @@ void usage() {
         "usage: gwb <command> ...\n"
         "commands:\n"
         "  gslib list|show|bind|run ...   GSLIB programs (gwb gslib --help)\n"
+        "  grid list|create ...           grid definitions (gwb grid --help)\n"
+        "  krige ...                      native kriging / cross-validation (gwb krige --help)\n"
+        "  declus ...                     native declustering -> weight set (gwb declus --help)\n"
+        "  nscore ...                     native normal score -> transform table (gwb nscore --help)\n"
         "  services                       registered services by kind (default marked *)");
 }
 
@@ -43,7 +48,12 @@ int main(int argc, char** argv) {
         return args.empty() ? 2 : 0;
     }
     if (args[0] == "services") return services_main();
-    if (args[0] == "gslib") return gwb::gslib_main(std::vector<std::string>(args.begin() + 1, args.end()));
+    const std::vector<std::string> rest(args.begin() + 1, args.end());
+    if (args[0] == "gslib") return gwb::gslib_main(rest);
+    if (args[0] == "grid") return gwb::grid_main(rest);
+    if (args[0] == "krige") return gwb::krige_main(rest);
+    if (args[0] == "declus") return gwb::declus_main(rest);
+    if (args[0] == "nscore") return gwb::nscore_main(rest);
     std::fprintf(stderr, "gwb: unknown command '%s'\n", args[0].c_str());
     usage();
     return 2;

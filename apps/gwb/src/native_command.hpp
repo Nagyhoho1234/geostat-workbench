@@ -1,0 +1,12 @@
+#pragma once
+// gwb grid / krige / declus / nscore (wave 4): native operations on a saved
+// project through gw::app (the same code as the GUI dialogs).
+#include <string>
+#include <vector>
+
+namespace gwb {
+int grid_main(const std::vector<std::string>& args);
+int krige_main(const std::vector<std::string>& args);
+int declus_main(const std::vector<std::string>& args);
+int nscore_main(const std::vector<std::string>& args);
+}  // namespace gwb
