@@ -22,8 +22,9 @@ IMPORTED_AREAS = ["libs/imported", "schemas/gslib", "third_party/gslib", "sample
 STATUSES = {"verbatim", "verbatim+notice", "adapted", "reference-only"}
 STANFORD_MARK = "Stanford Center for Reservoir Forecasting"
 # Build glue and notices written in the Workbench (not imported). NOTICE and
-# STATIOS-REFERENCE.md: third_party/gslib notice files (WS2).
-IGNORED_NAMES = {"CMakeLists.txt", "README.md", ".gitkeep", "NOTICE", "STATIOS-REFERENCE.md"}
+# STATIOS-REFERENCE.md: third_party/gslib notice files (WS2). gw_external.cmake:
+# Workbench ExternalProject glue for third_party/gslib (I1).
+IGNORED_NAMES = {"CMakeLists.txt", "README.md", ".gitkeep", "NOTICE", "STATIOS-REFERENCE.md", "gw_external.cmake"}
 
 
 def main() -> int:
