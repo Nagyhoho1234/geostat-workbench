@@ -6,6 +6,7 @@
 #include "gw/gslib/binder.hpp"
 #include "gw/gslib/operation.hpp"
 #include "gw/gslib/orchestrator.hpp"
+#include "gw/gslib/par_import.hpp"
 #include "gw/model/project.hpp"
 
 #include <nlohmann/json.hpp>
@@ -69,8 +70,15 @@ void help() {
         "  --sill-policy require|rescale|as-is   (normal-score programs; default: the project setting)\n"
         "  --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is\n"
         "  --fold-error-nugget   fold the model's error nugget into c0 (default: the project setting)\n"
-        "  --stack NAME|ID    GridStack for a realizations input (postsim; default: the newest)\n"
+        "  --stack NAME|ID    GridStack for a realizations input (postsim, gam, gtsim, pfsim, ...; default: the newest;\n"
+        "                     trans: only when given)\n"
+        "  --grid-input SLOT=NAME|ID[:ITEM]   gridded input file from a Grid (ITEM = band; default: the first),\n"
+        "                     GridStack (ITEM = realization, 1-based) or Dataset (ITEM = column); repeatable.\n"
+        "                     Slots: kt3d drift, sgsim secondary, cokb3d secondary / lvm, postik ccdf,\n"
+        "                     sisim_lm prior (gwb gslib show <program> lists them)\n"
         "  --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)\n"
+        "  --par FILE            start from a GSLIB parameter file of the program; its values are pinned,\n"
+        "                        except the data file / columns and realizations input the project binds\n"
         "  --set FIELD=VALUE     form value (JSON or text); the field is pinned\n"
         "run options:\n"
         "  --gslib-bin DIR  --schemas DIR  --timeout SECONDS  --threads N\n"
@@ -80,9 +88,10 @@ void help() {
 
 struct Options {
     std::string verb, program;
-    fs::path project, schemas, gslib_bin;
+    fs::path project, schemas, gslib_bin, par;
     std::map<std::string, std::string> ctx;   // context option -> value
     std::vector<std::pair<std::string, std::string>> sets;
+    std::vector<std::pair<std::string, std::string>> grid_inputs;   // M5: slot -> NAME|ID[:ITEM]
     std::optional<SillPolicy> sill;   // N-75: one policy, the last option given wins
     bool fold = false, keep_stage = false, no_save = false, quiet = false;
     double timeout_s = 0;
@@ -125,6 +134,10 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
             auto v = next();
             if (!v) return std::nullopt;
             o.schemas = fs::path(*v);
+        } else if (k == "--par") {
+            auto v = next();
+            if (!v) return std::nullopt;
+            o.par = fs::path(*v);
         } else if (k == "--gslib-bin") {
             auto v = next();
             if (!v) return std::nullopt;
@@ -165,6 +178,15 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
                 return std::nullopt;
             }
             o.sets.emplace_back(v->substr(0, eq), v->substr(eq + 1));
+        } else if (k == "--grid-input") {
+            auto v = next();
+            if (!v) return std::nullopt;
+            const auto eq = v->find('=');
+            if (eq == std::string::npos || eq == 0 || eq + 1 >= v->size()) {
+                err = "--grid-input expects SLOT=NAME|ID[:ITEM]";
+                return std::nullopt;
+            }
+            o.grid_inputs.emplace_back(v->substr(0, eq), v->substr(eq + 1));
         } else if (ctx_keys.contains(k)) {
             auto v = next();
             if (!v) return std::nullopt;
@@ -304,7 +326,51 @@ int gslib_main(const std::vector<std::string>& args) {
     if (auto id = need("--coreg", ObjectKind::CoregionalizationModel)) ctx.coregionalization = Ref<CoregionalizationModel>{*id};
     if (auto id = need("--grid", ObjectKind::GridDef)) ctx.grid = Ref<GridDef>{*id};
     if (auto id = need("--transform", ObjectKind::TransformTable)) ctx.transform = Ref<TransformTable>{*id};
-    if (auto id = need("--stack", ObjectKind::GridStack)) ctx.realizations_input = Ref<GridStack>{*id};
+    if (auto id = need("--stack", ObjectKind::GridStack)) {
+        ctx.realizations_input = Ref<GridStack>{*id};
+        ctx.realizations_input_is_default = false;
+    }
+    for (const auto& [slot, spec] : o.grid_inputs) {   // M5: grid_inputs slots
+        const bool known = std::any_of(op->bindings.grid_inputs.begin(), op->bindings.grid_inputs.end(),
+                                       [&](const GridInputBinding& g) { return g.slot == slot; });
+        if (!known) {
+            err = "--grid-input: " + o.program + " has no grid input slot '" + slot + "'";
+            break;
+        }
+        // The whole value names the object, else NAME:ITEM (split at the last ':').
+        auto find_obj = [&](const std::string& key) -> std::optional<ObjectId> {
+            for (ObjectKind k : {ObjectKind::Grid, ObjectKind::GridStack, ObjectKind::Dataset})
+                if (auto id = resolve(project, k, key)) return id;
+            return std::nullopt;
+        };
+        std::string item;
+        auto id = find_obj(spec);
+        if (!id)
+            if (const auto colon = spec.rfind(':'); colon != std::string::npos && colon > 0) {
+                id = find_obj(spec.substr(0, colon));
+                item = spec.substr(colon + 1);
+            }
+        if (!id) {
+            err = "--grid-input " + slot + ": no Grid, GridStack or Dataset '" + spec + "'";
+            break;
+        }
+        GridInputSource src;
+        src.object = *id;
+        if (project.info(*id)->kind == ObjectKind::GridStack) {
+            const auto r = item.empty() ? std::optional<std::int64_t>(1) : parse_int<std::int64_t>(item, 1);
+            if (!r) {
+                err = "--grid-input " + slot + ": a GridStack item is a realization number from 1";
+                break;
+            }
+            src.realization = *r - 1;
+        } else if (project.info(*id)->kind == ObjectKind::Dataset && item.empty()) {
+            err = "--grid-input " + slot + ": name the dataset column (NAME:COLUMN)";
+            break;
+        } else {
+            src.band = item;
+        }
+        ctx.grid_inputs[slot] = std::move(src);
+    }
     std::optional<ObjectId> param_set;
     if (auto id = need("--param-set", ObjectKind::ParameterSet)) param_set = *id;
     if (!err.empty()) {
@@ -357,6 +423,23 @@ int gslib_main(const std::vector<std::string>& args) {
             values[f] = v;
             pins.insert(f);
         }
+    }
+    if (!o.par.empty()) {
+        // E-G-10: values of a .par file. Project inputs (data file and columns,
+        // realizations file and dims) are not pinned: the binder keeps them
+        // linked when it binds them, else the file's values are used.
+        auto par = read_par_file(*op, o.par);
+        if (!par) {
+            std::fprintf(stderr, "gwb: --par: %s\n", par.error().message.c_str());
+            return kBindError;
+        }
+        const auto keep = par_project_inputs(*op);
+        const auto outputs = par_output_fields(*op);   // the binder keeps their bare names
+        for (auto it = par->values.begin(); it != par->values.end(); ++it) {
+            values[it.key()] = it.value();
+            if (!keep.contains(it.key()) && !outputs.contains(it.key())) pins.insert(it.key());
+        }
+        for (const auto& n : par->notes) std::fprintf(stderr, "note: %s\n", n.c_str());
     }
     for (const auto& [f, v] : o.sets) {
         if (!op->has_name(f)) {

@@ -53,14 +53,12 @@ What is still unresolved is listed at the end.
 ## Still open
 
 - CI-dependent tests: ifx/VS 2026 on runners, sisim_lm gfortran build, process-tree cancel and GridStack mmap on Linux/macOS. (E10, E15, E19, E33)
-- Defender exclusion for C:\gw\build: needs an elevated Add-MpPreference run by the user. (E45, E-P-9)
 - Gridding Studio side: gridding-software PRs; QA of minimum curvature, RBF, natural-neighbour hull edges; V-F3/V-F4/V-F5. (E12, E11, E-V-7)
-- `.par` import into a form, GDAL vector import, a Toolbox picker for the postsim stack. (E-G-10)
-- Service adapters for the Gridding Studio 2D methods other than kriging (IDW, minimum curvature, RBF, …). (E-G-10, E-D-3)
-- gwb vario/fit commands, IOperation implementations, schemas/native. (E-D-3)
-- Worker threads for Variogram Studio computations. (E-WS9-2)
-- Screenshots in the user guide, `stress` test label (low priority). (E-D-1, E-D-7)
 - Installer tool, chosen at release. (E-P-4)
+- GSLIB Grid-type inputs and remaining gridded outputs (new C5 role); external drift / LVM kriging from the dialog and gwb. (review UI M5, services M10)
+- Removing unused contract types (normalize_sill_to_one alias, IOperation) at the first breaking contract change. (E46, D28)
+
+Closed in the leftovers round (decisions D28-D37): .par import, GDAL vector import, postsim stack picker, Gridding Studio 2D method services, gwb vario/fit, Studio worker threads, screenshots, stress label; the Defender exclusion was added by the user. (E-G-10, E-D-3, E-WS9-2, E-D-1, E-D-7, E45)
 
 <details>
 <summary>Accepted technical defaults (D26)</summary>

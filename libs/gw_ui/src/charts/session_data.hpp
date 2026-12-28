@@ -60,7 +60,9 @@ struct GridSlice {
 
 // ---- variograms --------------------------------------------------------------------------
 // One series per directional curve: (mean lag distance, value) for bins with pairs > 0.
-[[nodiscard]] QVector<VariogramChartView::Series> experimental_series(const ExperimentalVariogram& ev);
+// azimuth_angles: the Project setting the names follow (review UI L4, angle_display.hpp).
+[[nodiscard]] QVector<VariogramChartView::Series> experimental_series(const ExperimentalVariogram& ev,
+                                                                      bool azimuth_angles = true);
 // Model curve along a direction (azimuth/dip in degrees, GSLIB convention),
 // gamma at `samples` points from 0 to max_lag.
 [[nodiscard]] VariogramChartView::Series model_series(const VariogramModel& model, double azimuth_deg,
@@ -70,7 +72,8 @@ struct GridSlice {
 [[nodiscard]] VariogramChartView::Series model_series_along(const VariogramModel& model,
                                                             const std::array<double, 3>& unit, double max_lag,
                                                             int samples, const QString& name);
-// Name of a curve: "<est> az 45 dip 0 (Cu)".
-[[nodiscard]] QString curve_name(const DirectionalCurve& curve);
+// Name of a curve: "<est> az 45 dip 0 (Cu)", or "<est> angle 45 CCW from E dip 0 (Cu)"
+// when azimuth_angles is false (review UI L4).
+[[nodiscard]] QString curve_name(const DirectionalCurve& curve, bool azimuth_angles = true);
 
 }  // namespace gw::ui::charts

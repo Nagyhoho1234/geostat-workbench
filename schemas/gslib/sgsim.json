@@ -117,6 +117,11 @@
         "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
         "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures", "normalize_sill": true},
         "search": {"radii": ["radius", "radius1", "radius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
+        "grid_inputs": [
+            {"slot": "secondary", "file": "lvmfl", "column": "icollvm", "when": "ktype>=2",
+             "label": "LVM / external drift / collocated secondary grid",
+             "_note": "M5: sgsim.f reads lvmfl node by node on the simulation grid (x fastest) for ktype 2 (LVM), 3 (EXDR) and 4 (COLC)."}
+        ],
         "transform": {"flag": "itrans", "table_file": "transfl", "tails": ["zmin", "zmax", "ltail", "ltpar", "utail", "utpar"]},
         "seed": "seed",
         "count": "nsim",

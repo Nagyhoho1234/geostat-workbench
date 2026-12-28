@@ -52,7 +52,7 @@
 namespace gw::estim {
 
 // Detail codes (gw::detail_code).
-inline constexpr std::string_view kMissingColumn = "gw.estim.missing_column";
+inline constexpr std::string_view kMissingColumn = gw::kUnknownColumn;   // review L2: shared code
 inline constexpr std::string_view kNoData = "gw.estim.no_data";
 inline constexpr std::string_view kUnboundedSimple = "gw.estim.unbounded_simple_kriging";
 inline constexpr std::string_view kMissingDrift = "gw.estim.missing_drift";

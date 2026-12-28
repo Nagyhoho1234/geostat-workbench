@@ -6,6 +6,7 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <cmath>
 #include <cstdio>
@@ -451,100 +452,357 @@ json krige_parameters_json(const KrigeJob& job) {
     j["report_stddev"] = p.report_stddev;
     j["output_variance"] = p.output_variance;
     j["fold_error_nugget"] = p.fold_error_nugget;
-    if (p.type == engines::KrigeParams::Type::UniversalDrift) {
+    if (p.type == engines::KrigeParams::Type::UniversalDrift || p.type == engines::KrigeParams::Type::ExternalDrift) {
         json d = json::array();
         for (bool b : p.drift_terms) d.push_back(b);
         j["drift_terms"] = std::move(d);
     }
+    if (needs_drift_input(p.type)) {
+        // services M10: the drift / local mean source is binding "drift"; these keep the rest.
+        j["drift_band"] = job.drift_band;
+        j["external_drift_variable"] = p.external_drift_variable && !p.external_drift_variable->empty()
+                                           ? json(*p.external_drift_variable)
+                                           : json(nullptr);
+    }
     return j;
+}
+
+bool needs_drift_input(engines::KrigeParams::Type t) noexcept {
+    return t == engines::KrigeParams::Type::ExternalDrift || t == engines::KrigeParams::Type::NonStationarySimple;
+}
+
+const char* krige_type_cli_name(engines::KrigeParams::Type t) noexcept {
+    using T = engines::KrigeParams::Type;
+    switch (t) {
+        case T::Simple: return "sk";
+        case T::Ordinary: return "ok";
+        case T::UniversalDrift: return "kt";
+        case T::ExternalDrift: return "ked";
+        case T::NonStationarySimple: return "lvm";
+    }
+    return "ok";
+}
+
+std::optional<engines::KrigeParams::Type> parse_krige_type(std::string_view s) {
+    using T = engines::KrigeParams::Type;
+    if (s == "ok" || s == "ordinary") return T::Ordinary;
+    if (s == "sk" || s == "simple") return T::Simple;
+    if (s == "kt" || s == "uk" || s == "universal" || s == "universal drift") return T::UniversalDrift;
+    if (s == "ked" || s == "external drift") return T::ExternalDrift;
+    if (s == "lvm" || s == "non-stationary simple") return T::NonStationarySimple;
+    return std::nullopt;
+}
+
+namespace {
+// services M10: the drift / local mean at the target nodes as a one-band Grid ("drift").
+// Grid source: the chosen band ("" = "drift", else the first) on the source's own
+// geometry (native.krige3d samples the containing cell). Dataset source: a column whose
+// rows are the nodes of `grid` in GSLIB order (row count and, when the dataset has
+// X/Y(/Z) roles, the node coordinates are checked).
+struct DriftSnapshot {
+    std::shared_ptr<const Grid> grid;
+    std::string band;   // resolved band / column name
+    bool from_dataset = false;
+    std::vector<Dependency> dependencies;
+    std::vector<std::string> notes;
+};
+
+Result<DriftSnapshot> snapshot_drift(const Project& p, const KrigeJob& job, const GridDef* target) {
+    DriftSnapshot out;
+    const ObjectId id = *job.drift;
+    if (auto g = p.snapshot(Ref<Grid>{id})) {
+        const std::vector<double>* band = nullptr;
+        if (job.drift_band.empty()) {
+            band = g->band("drift");
+            out.band = band ? std::string("drift") : std::string{};
+            if (!band && !g->bands.empty()) {
+                band = &g->bands.front();
+                out.band = g->band_names.empty() ? std::string{} : g->band_names.front();
+            }
+        } else {
+            band = g->band(job.drift_band);
+            out.band = job.drift_band;
+        }
+        if (!band) return missing("the drift grid '" + p.name_of(id) + "' has no band '" + job.drift_band + "'");
+        Grid d;
+        d.def = g->def;
+        d.band_names = {"drift"};
+        d.bands = {*band};
+        if (target && !(d.def.nx == target->nx && d.def.ny == target->ny && d.def.nz == target->nz &&
+                         std::abs(d.def.xmn - target->xmn) <= 1e-6 * std::abs(target->xsiz) &&
+                         std::abs(d.def.ymn - target->ymn) <= 1e-6 * std::abs(target->ysiz) &&
+                         std::abs(d.def.xsiz - target->xsiz) <= 1e-6 * std::abs(target->xsiz) &&
+                         std::abs(d.def.ysiz - target->ysiz) <= 1e-6 * std::abs(target->ysiz)))
+            out.notes.push_back("the drift grid's geometry differs from the kriging grid: the value of the drift "
+                                "cell containing each node is used (GSLIB engines need the same geometry)");
+        out.grid = std::make_shared<const Grid>(std::move(d));
+        out.dependencies.push_back(Dependency{id, p.revision_of(id)});
+        return out;
+    }
+    auto ds = p.snapshot(Ref<Dataset>{id});
+    if (!ds) return missing("the drift source is neither a grid nor a dataset of the project");
+    if (job.drift_band.empty()) return missing("choose the column of '" + p.name_of(id) + "' that holds the drift");
+    const Column* c = ds->column(job.drift_band);
+    if (!c) return missing("the dataset '" + p.name_of(id) + "' has no column '" + job.drift_band + "'");
+    if (!target) return missing("a drift column of a node dataset needs the grid definition");
+    const auto n = static_cast<std::size_t>(target->cell_count());
+    if (c->values.size() != n)
+        return missing("the drift dataset '" + p.name_of(id) + "' has " + std::to_string(c->values.size()) +
+                       " rows; the grid has " + std::to_string(n) + " nodes (one row per node, GSLIB order)");
+    const auto role = [&](ColumnRole r) -> const Column* {
+        const auto it = ds->roles.find(r);
+        return it == ds->roles.end() || it->second.empty() || it->second.front() >= ds->columns.size()
+                   ? nullptr
+                   : &ds->columns[it->second.front()];
+    };
+    const Column* cx = role(ColumnRole::X);
+    const Column* cy = role(ColumnRole::Y);
+    const Column* cz = role(ColumnRole::Z);
+    if (cx && cy) {
+        const GridDef& t = *target;
+        for (std::int64_t iz = 0, k = 0; iz < t.nz; ++iz)
+            for (std::int64_t iy = 0; iy < t.ny; ++iy)
+                for (std::int64_t ix = 0; ix < t.nx; ++ix, ++k) {
+                    const auto r = static_cast<std::size_t>(k);
+                    const bool ok =
+                        std::abs(cx->values[r] - (t.xmn + static_cast<double>(ix) * t.xsiz)) <= 1e-6 * std::abs(t.xsiz) &&
+                        std::abs(cy->values[r] - (t.ymn + static_cast<double>(iy) * t.ysiz)) <= 1e-6 * std::abs(t.ysiz) &&
+                        (!cz || t.nz == 1 ||
+                         std::abs(cz->values[r] - (t.zmn + static_cast<double>(iz) * t.zsiz)) <= 1e-6 * std::abs(t.zsiz));
+                    if (!ok)
+                        return missing("row " + std::to_string(r + 1) + " of the drift dataset '" + p.name_of(id) +
+                                       "' is not at grid node " + std::to_string(r + 1) +
+                                       " (rows must be the grid nodes, x fastest)");
+                }
+    }
+    Grid d;
+    d.def = *target;
+    d.band_names = {"drift"};
+    d.bands = {c->values};
+    out.grid = std::make_shared<const Grid>(std::move(d));
+    out.band = job.drift_band;
+    out.from_dataset = true;
+    out.dependencies = dataset_dependencies(p, id, {job.drift_band}, std::nullopt, cx && cy);
+    return out;
+}
+}  // namespace
+
+// ---- kriging in three steps (review M7) ------------------------------------------------------------
+Result<KrigeSnapshot> snapshot_krige(const Project& p, const engines::ServiceRegistry& reg, const KrigeJob& job,
+                                     bool cross_validation) {
+    KrigeSnapshot s;
+    s.job = job;
+    s.job.params.variable = job.variable;
+    s.cross_validation = cross_validation;
+    s.data = p.snapshot(Ref<Dataset>{job.dataset});
+    s.model = p.snapshot(Ref<VariogramModel>{job.model});
+    if (!job.grid.is_null()) s.grid = p.snapshot(Ref<GridDef>{job.grid});
+    if (!s.data) return missing("choose a dataset");
+    if (!s.data->column(job.variable)) return missing("the dataset has no column '" + job.variable + "'");
+    if (!s.model) return missing("choose a variogram model");
+    if (!s.grid && !cross_validation) return missing("choose a grid definition");
+    s.estimator = std::shared_ptr<engines::IEstimator>(reg.create<engines::IEstimator>(job.service));
+    if (!s.estimator)
+        return make_gw_error(ErrorCode::InvalidArgument, engines::kUnknownService,
+                             "estimator " + job.service + " is not available");
+    const engines::KrigeParams& kp = s.job.params;
+    s.parameters = krige_parameters_json(s.job);
+    if (cross_validation) s.parameters["mode"] = "cross-validation";
+    s.bindings["data"] = binding(p, "dataset", job.dataset);
+    s.bindings["variogram"] = binding(p, "variogram_model", job.model);
+    s.dependencies = krige_dataset_dependencies(p, job.dataset, kp.variable, kp);
+    s.dependencies.push_back(Dependency{job.model, p.revision_of(job.model)});
+    if (s.grid) {
+        s.bindings["grid"] = binding(p, "grid", job.grid);
+        s.dependencies.push_back(Dependency{job.grid, p.revision_of(job.grid)});
+    }
+    if (needs_drift_input(kp.type)) {
+        // services M10: external drift / local mean. A grid estimate needs the values at
+        // the nodes; a cross-validation needs them only at the data (column or grid).
+        const bool has_column = kp.external_drift_variable && !kp.external_drift_variable->empty();
+        if (has_column && !s.data->column(*kp.external_drift_variable))
+            return missing("the dataset has no column '" + *kp.external_drift_variable + "' (drift at the data)");
+        if (!job.drift && !(cross_validation && has_column))
+            return missing(std::string(kp.type == engines::KrigeParams::Type::ExternalDrift ? "external drift"
+                                                                                           : "locally varying mean") +
+                           " kriging needs a drift grid (or a node dataset column) for the grid nodes");
+        if (job.drift) {
+            auto d = snapshot_drift(p, job, s.grid.get());
+            if (!d) return d.error();
+            s.drift = d->grid;
+            s.job.params.drift_grid = d->grid;
+            s.job.drift_band = d->band;
+            s.parameters["drift_band"] = d->band;
+            json b = binding(p, d->from_dataset ? "drift_column" : "drift_grid", *job.drift);
+            b["notes"].push_back((d->from_dataset ? "column '" : "band '") + d->band + "'");
+            for (const auto& n : d->notes) b["notes"].push_back(n);
+            s.bindings["drift"] = std::move(b);
+            for (auto& dep : d->dependencies) s.dependencies.push_back(std::move(dep));
+        }
+    }
+    return s;
+}
+
+KrigeOutput compute_krige(const KrigeSnapshot& s, JobContext& ctx) {
+    KrigeOutput out;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (!s.estimator || !s.data || !s.model || (!s.grid && !s.cross_validation)) {
+        out.value = missing("the kriging inputs were not resolved");
+        return out;
+    }
+    if (s.cross_validation) {
+        auto cv = s.estimator->cross_validate(*s.data, *s.model, s.job.params, ctx, s.grid.get());
+        if (cv) out.value = ObjectValue{std::move(*cv)};
+        else out.value = with_cancel_code(cv.error());
+    } else {
+        auto grid = s.estimator->run(*s.data, *s.model, s.job.params, *s.grid, ctx);
+        if (grid) out.value = ObjectValue{std::move(*grid)};
+        else out.value = with_cancel_code(grid.error());
+    }
+    out.service_notes = s.estimator->run_notes();
+    out.backend = s.estimator->backend_run();
+    out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    return out;
+}
+
+Result<NativeResult> finish_krige(Project& p, const KrigeSnapshot& s, KrigeOutput out, const ReplaceSpec& replace) {
+    if (!out.value) return out.value.error();
+    const KrigeJob& job = s.job;
+    const engines::KrigeParams& kp = job.params;
+    // Inputs removed while computing: nothing is added (the run is recorded as failed).
+    if (!p.contains(job.dataset) || !p.contains(job.model) || (s.grid && !p.contains(job.grid)))
+        return missing("an input was removed from the project while kriging");
+    if (job.drift && !p.contains(*job.drift)) return missing("the drift source was removed from the project while kriging");
+    NativeResult r;
+    r.parameters = s.parameters;
+    r.bindings = s.bindings;
+    r.notes.push_back(stddev_convention_note(kp, *s.model));
+    if (s.bindings.contains("drift")) {   // services M10: which values were used as drift / local mean
+        const json& b = s.bindings["drift"];
+        std::string n = std::string(kp.type == engines::KrigeParams::Type::ExternalDrift ? "external drift"
+                                                                                         : "locally varying mean") +
+                        " at the nodes: " + p.name_of(*job.drift);
+        if (b.contains("notes") && !b["notes"].empty()) n += " (" + b["notes"][0].get<std::string>() + ")";
+        n += kp.external_drift_variable && !kp.external_drift_variable->empty()
+                 ? "; at the data: column '" + *kp.external_drift_variable + "'"
+                 : "; at the data: sampled from the drift grid (containing cell)";
+        r.notes.push_back(std::move(n));
+        if (b.contains("notes"))
+            for (std::size_t i = 1; i < b["notes"].size(); ++i) r.notes.push_back(b["notes"][i].get<std::string>());
+    }
+    if (auto n = block_rule_note(kp, job.service); !n.empty()) r.notes.push_back(std::move(n));
+    if (s.cross_validation) {
+        for (auto& n : out.service_notes) r.notes.push_back(std::move(n));
+        auto* cv = std::get_if<CrossValidation>(&*out.value);
+        if (!cv) return missing("the estimator returned no cross-validation");
+        char buf[240];
+        std::snprintf(buf, sizeof buf, "cross-validation of %zu points: ME %.6g, MSE %.6g, MSSE %.6g, r %.4f",
+                      cv->rows.size(), cv->mean_error, cv->mean_squared_error, cv->mean_standardized_squared_error,
+                      cv->correlation);
+        r.summary = buf;
+        const std::string name = job.output_name.empty() ? job.variable + " cross-validation (" + job.service + ")"
+                                                         : job.output_name;
+        const auto old = replace.find(p, ObjectKind::CrossValidation);
+        const ObjectId id = old ? *old : ObjectId::generate();
+        r.command = add_or_replace(p, old, id, std::move(*out.value), name, s.dependencies);
+        r.outputs = {id};
+        return r;
+    }
+    if (auto n = request_option_note(kp, *s.model, job.service); !n.empty()) r.notes.push_back(std::move(n));
+    auto* grid = std::get_if<Grid>(&*out.value);
+    if (!grid) return missing("the estimator returned no grid");
+    const auto& engine_notes = out.service_notes;
+    // M3: the convention is also recorded on the result, on every band after the
+    // estimate (variance / standard deviation), so it is visible without the run.
+    std::string band_note = stddev_convention_note(kp, *s.model);
+    for (const auto& n : engine_notes)
+        if (n.find("error nugget") != std::string::npos) band_note += "; " + n;
+    for (std::size_t i = 1; i < grid->band_names.size(); ++i) grid->band_notes[grid->band_names[i]] = band_note;
+    for (const auto& n : engine_notes) r.notes.push_back(n);
+    r.backend = out.backend;
+    std::size_t finite = 0;
+    if (!grid->bands.empty())
+        for (double v : grid->bands.front()) finite += std::isfinite(v) ? 1 : 0;
+    r.summary = job.service + ": " + std::to_string(finite) + " of " + std::to_string(s.grid->cell_count()) +
+                " nodes estimated";
+    const std::string name = job.output_name.empty() ? job.variable + " kriged (" + job.service + ")" : job.output_name;
+    const auto old = replace.find(p, ObjectKind::Grid);
+    const ObjectId id = old ? *old : ObjectId::generate();
+    r.command = add_or_replace(p, old, id, std::move(*out.value), name, s.dependencies);
+    r.outputs = {id};
+    return r;
 }
 
 Result<NativeResult> prepare_krige(Project& p, const engines::ServiceRegistry& reg, const KrigeJob& job,
                                    JobContext& ctx, const ReplaceSpec& replace) {
+    auto s = snapshot_krige(p, reg, job, false);
+    if (!s) return s.error();
+    return finish_krige(p, *s, compute_krige(*s, ctx), replace);
+}
+
+Result<NativeResult> prepare_cross_validation(Project& p, const engines::ServiceRegistry& reg, const KrigeJob& job,
+                                              JobContext& ctx, const ReplaceSpec& replace) {
+    auto s = snapshot_krige(p, reg, job, true);
+    if (!s) return s.error();
+    return finish_krige(p, *s, compute_krige(*s, ctx), replace);
+}
+
+// ---- deterministic gridding -----------------------------------------------------------------
+bool is_interpolation_service(std::string_view s) noexcept {
+    using namespace engines::ids;
+    for (std::string_view id : {kGsIdw, kGsShepard, kGsMinCurvature, kGsRbf, kGsNaturalNeighbour, kGsNearestNeighbour,
+                                kGsMovingAverage, kGsPolynomial, kGsLocalPolynomial, kGsTriangulation})
+        if (s == id) return true;
+    return false;
+}
+
+json interpolation_parameters_json(const InterpolateJob& job) {
+    json j;
+    j["service"] = job.service;
+    j["variable"] = job.variable;
+    j["mode"] = "interpolation";
+    j["tmin"] = job.params.tmin;
+    j["tmax"] = job.params.tmax;
+    j["options"] = job.params.options.is_object() ? job.params.options : json::object();
+    return j;
+}
+
+Result<NativeResult> prepare_interpolation(Project& p, const engines::ServiceRegistry& reg, const InterpolateJob& job,
+                                           JobContext& ctx, const ReplaceSpec& replace) {
     auto ds = p.snapshot(Ref<Dataset>{job.dataset});
-    auto m = p.snapshot(Ref<VariogramModel>{job.model});
     auto g = p.snapshot(Ref<GridDef>{job.grid});
     if (!ds) return missing("choose a dataset");
     if (!ds->column(job.variable)) return missing("the dataset has no column '" + job.variable + "'");
-    if (!m) return missing("choose a variogram model");
     if (!g) return missing("choose a grid definition");
-    auto est = reg.create<engines::IEstimator>(job.service);
-    if (!est) return make_gw_error(ErrorCode::InvalidArgument, engines::kUnknownService,
-                                   "estimator " + job.service + " is not available");
-    engines::KrigeParams kp = job.params;
-    kp.variable = job.variable;
-    auto grid = est->run(*ds, *m, kp, *g, ctx);
+    auto svc = reg.create<engines::IInterpolator>(job.service);
+    if (!svc) return make_gw_error(ErrorCode::InvalidArgument, engines::kUnknownService,
+                                   "gridding method " + job.service + " is not available");
+    engines::InterpParams ip = job.params;
+    ip.variable = job.variable;
+    // Record the resolved options (every key, defaults filled in) so a re-run repeats the run.
+    auto resolved = engines::resolve_interpolation_options(svc->parameters(), ip.options);
+    if (!resolved) return resolved.error();
+    ip.options = *resolved;
+    auto grid = svc->run(*ds, ip, *g, ctx);
     if (!grid) return grid.error();
     NativeResult r;
-    KrigeJob shown = job;
-    shown.params = kp;
-    r.parameters = krige_parameters_json(shown);
+    InterpolateJob shown = job;
+    shown.params = ip;
+    r.parameters = interpolation_parameters_json(shown);
     r.bindings["data"] = binding(p, "dataset", job.dataset);
-    r.bindings["variogram"] = binding(p, "variogram_model", job.model);
     r.bindings["grid"] = binding(p, "grid", job.grid);
-    r.notes.push_back(stddev_convention_note(kp, *m));
-    if (auto n = block_rule_note(kp, job.service); !n.empty()) r.notes.push_back(std::move(n));
-    if (auto n = request_option_note(kp, *m, job.service); !n.empty()) r.notes.push_back(std::move(n));
-    for (auto& n : est->run_notes()) r.notes.push_back(std::move(n));
-    r.backend = est->backend_run();
+    r.notes = svc->run_notes();
     std::size_t finite = 0;
     if (!grid->bands.empty())
         for (double v : grid->bands.front()) finite += std::isfinite(v) ? 1u : 0u;
     r.summary = job.service + ": " + std::to_string(finite) + " of " + std::to_string(g->cell_count()) +
                 " nodes estimated";
-    const std::string name = job.output_name.empty() ? job.variable + " kriged (" + job.service + ")" : job.output_name;
+    const std::string name = job.output_name.empty() ? job.variable + " gridded (" + job.service + ")" : job.output_name;
     const auto old = replace.find(p, ObjectKind::Grid);
     const ObjectId id = old ? *old : ObjectId::generate();
-    std::vector<Dependency> deps = krige_dataset_dependencies(p, job.dataset, kp.variable, kp);
-    deps.push_back(Dependency{job.model, p.revision_of(job.model)});
+    std::vector<Dependency> deps = dataset_dependencies(p, job.dataset, {job.variable});
     deps.push_back(Dependency{job.grid, p.revision_of(job.grid)});
     r.command = add_or_replace(p, old, id, ObjectValue{std::move(*grid)}, name, std::move(deps));
-    r.outputs = {id};
-    return r;
-}
-
-Result<NativeResult> prepare_cross_validation(Project& p, const engines::ServiceRegistry& reg, const KrigeJob& job,
-                                              JobContext& ctx, const ReplaceSpec& replace) {
-    auto ds = p.snapshot(Ref<Dataset>{job.dataset});
-    auto m = p.snapshot(Ref<VariogramModel>{job.model});
-    if (!ds) return missing("choose a dataset");
-    if (!ds->column(job.variable)) return missing("the dataset has no column '" + job.variable + "'");
-    if (!m) return missing("choose a variogram model");
-    std::shared_ptr<const GridDef> g;
-    if (!job.grid.is_null()) g = p.snapshot(Ref<GridDef>{job.grid});
-    auto est = reg.create<engines::IEstimator>(job.service);
-    if (!est) return make_gw_error(ErrorCode::InvalidArgument, engines::kUnknownService,
-                                   "estimator " + job.service + " is not available");
-    engines::KrigeParams kp = job.params;
-    kp.variable = job.variable;
-    auto cv = est->cross_validate(*ds, *m, kp, ctx, g.get());
-    if (!cv) return cv.error();
-    NativeResult r;
-    KrigeJob shown = job;
-    shown.params = kp;
-    r.parameters = krige_parameters_json(shown);
-    r.parameters["mode"] = "cross-validation";
-    r.bindings["data"] = binding(p, "dataset", job.dataset);
-    r.bindings["variogram"] = binding(p, "variogram_model", job.model);
-    std::vector<Dependency> deps = krige_dataset_dependencies(p, job.dataset, kp.variable, kp);
-    deps.push_back(Dependency{job.model, p.revision_of(job.model)});
-    if (g) {
-        r.bindings["grid"] = binding(p, "grid", job.grid);
-        deps.push_back(Dependency{job.grid, p.revision_of(job.grid)});
-    }
-    r.notes.push_back(stddev_convention_note(kp, *m));
-    if (auto n = block_rule_note(kp, job.service); !n.empty()) r.notes.push_back(std::move(n));
-    for (auto& n : est->run_notes()) r.notes.push_back(std::move(n));
-    char buf[240];
-    std::snprintf(buf, sizeof buf, "cross-validation of %zu points: ME %.6g, MSE %.6g, MSSE %.6g, r %.4f",
-                  cv->rows.size(), cv->mean_error, cv->mean_squared_error, cv->mean_standardized_squared_error,
-                  cv->correlation);
-    r.summary = buf;
-    const std::string name = job.output_name.empty() ? job.variable + " cross-validation (" + job.service + ")"
-                                                     : job.output_name;
-    const auto old = replace.find(p, ObjectKind::CrossValidation);
-    const ObjectId id = old ? *old : ObjectId::generate();
-    r.command = add_or_replace(p, old, id, ObjectValue{std::move(*cv)}, name, std::move(deps));
     r.outputs = {id};
     return r;
 }
@@ -596,6 +854,36 @@ NativeRun commit_native(Project& p, std::string operation, Result<NativeResult> 
     }
     if (auto f = p.finish_run(run, std::move(done)); !f && out.message.empty()) out.message = f.error().message;
     return out;
+}
+
+NativeRun commit_krige(Project& p, const KrigeSnapshot& s, KrigeOutput out, const Executor& exec,
+                       const ReplaceSpec& replace) {
+    if (out.value) return commit_native(p, s.job.service, finish_krige(p, s, std::move(out), replace), exec, s.parameters);
+    // Failed or cancelled compute: one finished record (begun only now) that keeps
+    // the service's notes and backend run (GSLIB .par text) for the diagnosis.
+    RunRecord rec;
+    rec.operation = s.job.service;
+    const bool gslib = is_gslib_service(rec.operation);
+    rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
+    rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
+    rec.parameters = s.parameters;
+    rec.bindings = s.bindings;
+    NativeRun r;
+    r.run = p.begin_run(std::move(rec));
+    const Error& e = out.value.error();
+    Project::RunCompletion done;
+    done.state = e.code == ErrorCode::Cancelled ? RunRecord::State::Cancelled : RunRecord::State::Failed;
+    done.log_tail = e.message + (e.detail.empty() ? std::string{} : " (" + e.detail + ")");
+    done.notes = std::move(out.service_notes);
+    if (out.backend) {
+        done.par_text = out.backend->par_text;
+        done.backend_values = out.backend->values;
+        if (!out.backend->backend_version.empty()) done.backend_version = out.backend->backend_version;
+        done.exit_code = out.backend->exit_code;
+    }
+    r.message = done.log_tail;
+    (void)p.finish_run(*r.run, std::move(done));
+    return r;
 }
 
 // ---- simulation -----------------------------------------------------------------------------------
@@ -659,86 +947,140 @@ std::vector<Dependency> sim_dependencies(const Project& p, const SimJob& job) {
     return deps;
 }
 
-NativeRun run_simulation(Project& p, const engines::ServiceRegistry& reg, const SimJob& in, const Executor& exec,
-                         JobContext& ctx, std::optional<ObjectId> replace) {
-    NativeRun out;
-    SimJob job = in;
+Result<SimSnapshot> snapshot_simulation(Project& p, const engines::ServiceRegistry& reg, const SimJob& in,
+                                        std::optional<ObjectId> replace) {
+    SimSnapshot s;
+    s.job = in;
+    SimJob& job = s.job;
     job.params.kriging.variable = job.variable;
+    s.replace = replace;
     const bool sgs = job.params.method == engines::SimParams::Method::SequentialGaussian;
-    auto data = p.snapshot(Ref<Dataset>{job.dataset});
-    auto grid = p.snapshot(Ref<GridDef>{job.grid});
-    std::shared_ptr<const VariogramModel> model;
-    std::shared_ptr<const IndicatorModelSet> ims;
-    std::shared_ptr<const TransformTable> table;
-    if (job.model) model = p.snapshot(Ref<VariogramModel>{*job.model});
-    if (job.indicator_models) ims = p.snapshot(Ref<IndicatorModelSet>{*job.indicator_models});
-    if (job.transform) table = p.snapshot(Ref<TransformTable>{*job.transform});
-    std::shared_ptr<engines::ISimulator> sim(reg.create<engines::ISimulator>(job.service));
-    if (!data) out.message = "choose a dataset";
-    else if (!data->column(job.variable)) out.message = "the dataset has no column '" + job.variable + "'";
-    else if (!grid) out.message = "choose a grid definition";
-    else if (sgs && !model) out.message = "choose a variogram model";
-    else if (!sgs && !ims) out.message = "choose an indicator model set";
-    else if (job.transform && !table) out.message = "the transform table is not in the project";
-    else if (!sim) out.message = "simulator " + job.service + " is not available";
-    if (!out.message.empty()) return out;
+    s.data = p.snapshot(Ref<Dataset>{job.dataset});
+    s.grid = p.snapshot(Ref<GridDef>{job.grid});
+    if (job.model) s.model = p.snapshot(Ref<VariogramModel>{*job.model});
+    if (job.indicator_models) s.indicator_models = p.snapshot(Ref<IndicatorModelSet>{*job.indicator_models});
+    if (job.transform) s.transform = p.snapshot(Ref<TransformTable>{*job.transform});
+    if (!s.data) return missing("choose a dataset");
+    if (!s.data->column(job.variable)) return missing("the dataset has no column '" + job.variable + "'");
+    if (!s.grid) return missing("choose a grid definition");
+    if (sgs && !s.model) return missing("choose a variogram model");
+    if (!sgs && !s.indicator_models) return missing("choose an indicator model set");
+    if (job.transform && !s.transform) return missing("the transform table is not in the project");
+    s.simulator = std::shared_ptr<engines::ISimulator>(reg.create<engines::ISimulator>(job.service));
+    if (!s.simulator) return missing("simulator " + job.service + " is not available");
+    s.parameters = sim_parameters_json(job);
+    s.bindings = sim_bindings_json(p, job);
+    s.dependencies = sim_dependencies(p, job);
+    s.output_name = job.output_name.empty()
+                        ? job.variable + " " + job.service + " x" + std::to_string(job.params.realizations)
+                        : job.output_name;
+    auto staging = p.create_staging_dir();
+    if (!staging) return staging.error();
+    s.staging = std::move(*staging);
+    return s;
+}
 
+SimOutput compute_simulation(const SimSnapshot& s, JobContext& ctx) {
+    SimOutput out;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (!s.simulator || !s.data || !s.grid || s.staging.empty()) {
+        out.value = missing("the simulation inputs were not resolved");
+        return out;
+    }
+    engines::SimInputs si;
+    si.data = s.data.get();
+    si.model = s.model.get();
+    si.indicator_models = s.indicator_models.get();
+    si.transform = s.transform.get();
+    auto st = s.simulator->run(si, s.job.params, *s.grid, s.storage(), ctx);
+    if (st) out.value = std::move(*st);
+    else out.value = with_cancel_code(st.error());
+    out.service_notes = s.simulator->run_notes();
+    out.backend = s.simulator->backend_run();
+    out.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    return out;
+}
+
+void discard_simulation(Project& p, const SimSnapshot& s) {
+    if (!s.staging.empty()) p.release_staging_dir(s.staging);
+}
+
+NativeRun commit_simulation(Project& p, const SimSnapshot& s, SimOutput out, const Executor& exec) {
+    NativeRun r;
+    auto fail = [&](std::string message) {
+        discard_simulation(p, s);
+        r.message = std::move(message);
+        return r;
+    };
+    if (!out.value) {
+        const Error& e = out.value.error();
+        return fail(e.message + (e.detail.empty() ? std::string{} : " (" + e.detail + ")"));
+    }
+    // The stack's file, relative to the staging directory (moved with it).
+    const std::filesystem::path rel = out.value->storage().lexically_relative(s.staging);
+    if (rel.empty() || *rel.begin() == "..") return fail("the simulator wrote its realizations outside the staging directory");
     RunRecord rec;
-    rec.operation = job.service;
-    const bool gslib = is_gslib_service(job.service);
+    rec.operation = s.job.service;
+    const bool gslib = is_gslib_service(rec.operation);
     rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
     rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
-    rec.parameters = sim_parameters_json(job);
-    rec.bindings = sim_bindings_json(p, job);
-    rec.seeds = {job.params.seed};
-    auto deps = sim_dependencies(p, job);
-    const ObjectId run = p.begin_run(std::move(rec));
-    out.run = run;
-    const std::filesystem::path dir = p.runs_root() / run.to_string();
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    engines::SimInputs si;
-    si.data = data.get();
-    si.model = model.get();
-    si.indicator_models = ims.get();
-    si.transform = table.get();
-    auto st = sim->run(si, job.params, *grid, dir / "realizations.gwgrid", ctx);
+    rec.parameters = s.parameters;
+    rec.bindings = s.bindings;
+    rec.seeds = {s.job.params.seed};
+    auto run = p.begin_staged_run(std::move(rec), s.staging);
+    if (!run) return fail("could not store the realizations: " + run.error().message);
+    r.run = *run;
     Project::RunCompletion done;
-    done.notes = sim->run_notes();
-    if (auto b = sim->backend_run()) {
-        done.par_text = b->par_text;
-        done.backend_values = b->values;
-        if (!b->backend_version.empty()) done.backend_version = b->backend_version;
-        done.exit_code = b->exit_code;
+    done.notes = std::move(out.service_notes);
+    if (out.backend) {
+        done.par_text = out.backend->par_text;
+        done.backend_values = out.backend->values;
+        if (!out.backend->backend_version.empty()) done.backend_version = out.backend->backend_version;
+        done.exit_code = out.backend->exit_code;
     }
-    if (!st) {
-        const Error& e = st.error();
-        done.state = e.code == ErrorCode::Cancelled ? RunRecord::State::Cancelled : RunRecord::State::Failed;
-        done.log_tail = e.message + (e.detail.empty() ? std::string{} : " (" + e.detail + ")");
-        out.message = done.log_tail;
-    } else {
-        const bool old = replace && p.get(Ref<GridStack>{*replace});
-        const ObjectId id = old ? *replace : ObjectId::generate();
-        const std::string name = job.output_name.empty()
-                                     ? job.variable + " " + job.service + " x" + std::to_string(job.params.realizations)
-                                     : job.output_name;
-        auto cmd = old ? replace_object(p, id, ObjectValue{std::move(*st)}, std::move(deps))
-                       : add_object(p, id, ObjectValue{std::move(*st)}, name, std::move(deps));
-        if (auto r = exec(std::move(cmd)); !r) {
-            done.state = RunRecord::State::Failed;
-            done.log_tail = "could not store the result: " + r.error().message;
-            out.message = done.log_tail;
-        } else {
-            done.state = RunRecord::State::Succeeded;
-            done.outputs = {id};
-            done.log_tail = job.service + ": " + std::to_string(job.params.realizations) + " realization(s)";
-            out.ok = true;
-            out.outputs = {id};
-            out.message = done.log_tail;
+    auto stack = GridStack::open(p.runs_root() / run->to_string() / rel);
+    std::optional<ObjectId> id;
+    if (stack) {
+        const bool old = s.replace && p.get(Ref<GridStack>{*s.replace});
+        id = old ? *s.replace : ObjectId::generate();
+        auto cmd = old ? replace_object(p, *id, ObjectValue{std::move(*stack)}, s.dependencies)
+                       : add_object(p, *id, ObjectValue{std::move(*stack)}, s.output_name, s.dependencies);
+        if (auto x = exec(std::move(cmd)); !x) {
+            id.reset();
+            r.message = "could not store the result: " + x.error().message;
         }
+    } else {
+        r.message = "could not open the realizations: " + stack.error().message;
     }
-    (void)p.finish_run(run, std::move(done));
-    return out;
+    if (!id) {
+        // Rare (the moved file cannot be opened, the command failed): the run directory
+        // exists already, so the record is kept as Failed to account for it.
+        done.state = RunRecord::State::Failed;
+        done.log_tail = r.message;
+    } else {
+        done.state = RunRecord::State::Succeeded;
+        done.outputs = {*id};
+        char secs[32];
+        std::snprintf(secs, sizeof secs, "%.2f", out.seconds);
+        done.log_tail = s.job.service + ": " + std::to_string(s.job.params.realizations) + " realization(s) in " +
+                        secs + " s";
+        r.ok = true;
+        r.outputs = {*id};
+        r.message = done.log_tail;
+    }
+    if (auto f = p.finish_run(*run, std::move(done)); !f && r.message.empty()) r.message = f.error().message;
+    return r;
+}
+
+NativeRun run_simulation(Project& p, const engines::ServiceRegistry& reg, const SimJob& in, const Executor& exec,
+                         JobContext& ctx, std::optional<ObjectId> replace) {
+    auto snap = snapshot_simulation(p, reg, in, replace);
+    if (!snap) {
+        NativeRun out;
+        out.message = snap.error().message;
+        return out;
+    }
+    return commit_simulation(p, *snap, compute_simulation(*snap, ctx), exec);
 }
 
 }  // namespace gw::app

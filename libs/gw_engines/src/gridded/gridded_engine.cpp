@@ -18,8 +18,10 @@ bool is_omni(const Direction3& d) noexcept { return d.az_tol >= 90.0 && d.dip_to
 class GriddedEngine final : public IExperimentalEngine {
 public:
     std::string_view id() const override { return ids::kGridded; }
+    std::vector<std::string> run_notes() const override { return notes_; }
 
     Result<ExperimentalVariogram> compute(const Dataset& data, const ExpVarParams& p, JobContext& ctx) override {
+        notes_.clear();
         if (p.variables.empty()) return make_gw_error(ErrorCode::InvalidArgument, kBadValues, "no variables requested");
         if (p.weight_set) return not_implemented("declustering weights in the gridded engine");
         auto lat = infer_lattice(data);
@@ -27,6 +29,10 @@ public:
         const GridDef& def = lat->def;
         std::vector<Direction3> dirs = p.directions;
         if (dirs.empty()) dirs.push_back(Direction3{});
+        // Services M10 (L1/D33): lattice steps lie on the direction's line, so a
+        // bandwidth has no pair to exclude; said in the run instead of ignored silently.
+        if (std::any_of(dirs.begin(), dirs.end(), [](const Direction3& d) { return d.bandh < 1e20 || d.bandv < 1e20; }))
+            notes_.push_back("native.gridded: bandwidths not used (lattice steps lie on the direction)");
 
         ExperimentalVariogram out;
         out.engine = ExperimentalVariogram::Engine::Gridded;
@@ -107,6 +113,9 @@ public:
         }
         return out;
     }
+
+private:
+    std::vector<std::string> notes_;
 };
 
 }  // namespace

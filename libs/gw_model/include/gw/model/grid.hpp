@@ -19,6 +19,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <span>
 #include <string>
 #include <vector>
@@ -57,9 +59,15 @@ struct Grid {
     GridDef def;
     std::vector<std::string> band_names;          // e.g. {"estimate", "variance"}
     std::vector<std::vector<double>> bands;       // each def.cell_count() long; NaN = no data
+    // Optional band metadata (M3): band name -> one line saying what the values
+    // mean, e.g. the std-dev convention of a kriging variance or the source file
+    // of an imported grid. Entries for names that are not bands are ignored.
+    // Stored in the .gwgrid header ("band_notes", additive; absent = none).
+    std::map<std::string, std::string, std::less<>> band_notes;
 
     [[nodiscard]] Result<void> validate() const;  // band count/sizes consistent
     [[nodiscard]] const std::vector<double>* band(std::string_view name) const noexcept;
+    [[nodiscard]] std::string_view band_note(std::string_view name) const noexcept;   // "" = none
 };
 
 // Realizations (sgsim/sisim/native simulation). Stored as one float32 file,

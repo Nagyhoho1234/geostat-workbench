@@ -464,8 +464,77 @@ int Project::subscribe(Listener l) {
 void Project::unsubscribe(int token) { impl_->listeners.erase(token); }
 
 // ---- run log ----------------------------------------------------------------------------------
-ObjectId Project::begin_run(RunRecord rec) {
+ObjectId Project::begin_run(RunRecord rec) { return insert_run(ObjectId::generate(), std::move(rec)); }
+
+// ---- staged run directories (fix/leftovers) -----------------------------------------------
+void sweep_staging(const std::filesystem::path& runs_dir, const std::set<std::filesystem::path>& live) {
+    std::error_code ec;
+    const auto root = runs_dir / kStagingDirName;
+    if (!std::filesystem::is_directory(root, ec)) return;
+    std::vector<std::filesystem::path> stale;
+    for (const auto& d : std::filesystem::directory_iterator(root, ec)) {
+        bool held = false;
+        for (const auto& l : live) held = held || l.lexically_normal() == d.path().lexically_normal();
+        if (!held) stale.push_back(d.path());
+    }
+    for (const auto& d : stale) std::filesystem::remove_all(d, ec);   // best effort
+}
+
+void Project::Impl::drop_pending_scratch() {
+    if (pending_scratch_removal.empty() || !live_staging.empty()) return;
+    std::error_code ec;
+    std::filesystem::remove_all(pending_scratch_removal, ec);   // best effort
+    pending_scratch_removal.clear();
+}
+
+Result<std::filesystem::path> Project::create_staging_dir() {
+    const auto dir = runs_root() / kStagingDirName / ObjectId::generate().to_string();
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec)
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.project.staging",
+                             "cannot create " + generic_utf8_of(dir) + ": " + ec.message());
+    impl_->live_staging.insert(dir);
+    return dir;
+}
+
+void Project::release_staging_dir(const std::filesystem::path& dir) {
+    std::error_code ec;
+    if (!dir.empty()) std::filesystem::remove_all(dir, ec);   // best effort
+    impl_->live_staging.erase(dir);
+    impl_->drop_pending_scratch();
+}
+
+Result<ObjectId> Project::begin_staged_run(RunRecord rec, const std::filesystem::path& staging) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (staging.empty() || !fs::is_directory(staging, ec))
+        return make_gw_error(ErrorCode::FileNotFound, "gw.project.staging",
+                             "the staging directory " + generic_utf8_of(staging) + " is gone");
     const ObjectId id = ObjectId::generate();
+    const fs::path target = runs_root() / id.to_string();
+    fs::create_directories(runs_root(), ec);
+    ec.clear();
+    fs::rename(staging, target, ec);
+    if (ec) {
+        // Another volume: the scratch root of a project saved (save_as) while the job ran.
+        std::error_code cec;
+        fs::copy(staging, target, fs::copy_options::recursive, cec);
+        if (cec) {
+            fs::remove_all(target, ec);
+            return make_gw_error(ErrorCode::InvalidArgument, "gw.project.staging",
+                                 "cannot move " + generic_utf8_of(staging) + " to " + generic_utf8_of(target) + ": " +
+                                     cec.message());
+        }
+        fs::remove_all(staging, ec);   // best effort
+    }
+    impl_->live_staging.erase(staging);
+    impl_->drop_pending_scratch();
+    if (rec.workdir.empty()) rec.workdir = fs::path("runs") / id.to_string();
+    return insert_run(id, std::move(rec));
+}
+
+ObjectId Project::insert_run(ObjectId id, RunRecord rec) {
     rec.state = RunRecord::State::Running;
     rec.started = std::chrono::system_clock::now();
     if (rec.workdir.empty()) rec.workdir = std::filesystem::path("runs") / id.to_string();

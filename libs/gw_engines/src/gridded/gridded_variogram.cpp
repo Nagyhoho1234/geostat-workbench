@@ -85,7 +85,7 @@ Result<ExperimentalVariogram> compute_impl(const GridDef& def, std::span<const T
         c.cutoff = p.est == Estimator::Indicator ? p.cutoff : 0.0;
         const double len = step_length(def, s);
         for (int k = 1; k <= p.nlags; ++k) {
-            if (ctx.is_cancelled()) return make_error(ErrorCode::Cancelled, "gridded variogram cancelled");
+            if (ctx.is_cancelled()) return cancelled_error("gridded variogram");
             const std::int64_t ox = static_cast<std::int64_t>(s.dx) * k, oy = static_cast<std::int64_t>(s.dy) * k,
                                oz = static_cast<std::int64_t>(s.dz) * k;
             Accum a;
@@ -337,7 +337,7 @@ Result<EnsembleVariograms> compute_stack(const GridStack& stack, std::span<const
     const double total = static_cast<double>(out.realizations.size());
     std::size_t i = 0;
     for (auto r : out.realizations) {
-        if (ctx.is_cancelled()) return make_error(ErrorCode::Cancelled, "gridded variogram cancelled");
+        if (ctx.is_cancelled()) return cancelled_error("gridded variogram");
         auto vals = stack.read(r);
         if (!vals) return vals.error();
         JobContext inner(ctx.max_threads());

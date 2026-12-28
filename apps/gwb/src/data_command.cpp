@@ -4,6 +4,8 @@
 
 #include "cli_parse.hpp"
 
+#include "gw/app/grid_import.hpp"
+#include "gw/app/vector_import.hpp"
 #include "gw/model/csv.hpp"
 #include "gw/model/project.hpp"
 
@@ -41,7 +43,74 @@ void data_help() {
         "    --activate              make the new dataset the active one (always done when the\n"
         "                            project has no active dataset)\n"
         "    --no-save               do not save the project\n"
-        "  The project is created when DIR does not exist. Text columns are left out.");
+        "  The project is created when DIR does not exist. Text columns are left out.\n"
+        "\n"
+        "  gwb data import-vector --project DIR --file FILE [options]\n"
+        "    point layer of a vector file (Shapefile, GeoPackage, GeoJSON, GML, GPX, KML, ...) via GDAL/OGR:\n"
+        "    X/Y (and Z of 3D points) as coordinates, numeric fields as variables; lines and polygons\n"
+        "    are refused (no centroids). The CRS is reported, not stored.\n"
+        "    --list                  list the layers (points, other geometries, fields) and exit\n"
+        "    --layer NAME            the layer (required when several layers hold points)\n"
+        "    --variables A,B,...     numeric fields to keep (default: all)\n"
+        "    --no-z                  ignore Z of 3D points (2D dataset)\n"
+        "    --name NAME             dataset name (default: the file stem, + ':layer' with several layers)\n"
+        "    --activate, --no-save   as for import-csv\n"
+        "\n"
+        "  gwb data import-grid --project DIR --file FILE [options]\n"
+        "    a Grid from Surfer .grd, GeoTIFF (.tif), ESRI ASCII (.asc), VTK (.vtk) or GeoEAS (.dat):\n"
+        "    blanks / no-data become NaN; the geometry comes from the file (GeoEAS: from --griddef)\n"
+        "    --band NAME             band name (default value; GeoEAS keeps its column names)\n"
+        "    --griddef NAME|ID       grid definition of a GeoEAS file (required for .dat)\n"
+        "    --add-griddef           also add the grid's geometry as a grid definition\n"
+        "    --name NAME             grid name (default: the file stem)\n"
+        "    --no-save               do not save the project");
+}
+
+// Opens DIR, or a new project when DIR does not exist; nullopt after an error message.
+std::optional<Project> open_or_create(const fs::path& dir, bool& exists) {
+    std::error_code ec;
+    exists = fs::exists(dir, ec);
+    if (!exists) return Project{};
+    auto p = Project::open(dir);
+    if (!p) {
+        std::fprintf(stderr, "gwb: cannot open project %s: %s\n", dir.string().c_str(), p.error().message.c_str());
+        return std::nullopt;
+    }
+    return std::move(*p);
+}
+
+int save_project(Project& project, const fs::path& dir, bool exists) {
+    auto s = exists ? project.save() : project.save_as(dir);
+    if (!s) {
+        std::fprintf(stderr, "gwb: cannot save the project: %s\n", s.error().message.c_str());
+        return kFailed;
+    }
+    return kOk;
+}
+
+// Options KEY VALUE and FLAG; false after an error message (code in `code`).
+bool parse_options(const std::vector<std::string>& args, const std::set<std::string>& keys,
+                   const std::set<std::string>& flag_keys, std::map<std::string, std::string>& v,
+                   std::set<std::string>& flags, int& code) {
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        if (args[i] == "--help" || args[i] == "-h") {
+            data_help();
+            code = kOk;
+            return false;
+        }
+        if (flag_keys.contains(args[i])) {
+            flags.insert(args[i]);
+        } else if (keys.contains(args[i]) && i + 1 < args.size()) {
+            v[args[i]] = args[i + 1];
+            ++i;
+        } else {
+            std::fprintf(stderr, "gwb data: %s '%s'\n", keys.contains(args[i]) ? "missing value for" : "unknown option",
+                         args[i].c_str());
+            code = kUsage;
+            return false;
+        }
+    }
+    return true;
 }
 
 std::vector<std::string> split_list(const std::string& s, char sep) {
@@ -205,6 +274,145 @@ int import_csv(const std::vector<std::string>& args) {
     return kOk;
 }
 
+// ---- import-vector (E-G-10) -----------------------------------------------------------------------
+int import_vector(const std::vector<std::string>& args) {
+    static const std::set<std::string> keys = {"--project", "--file", "--layer", "--variables", "--name"};
+    static const std::set<std::string> flag_keys = {"--list", "--no-z", "--activate", "--no-save"};
+    std::map<std::string, std::string> v;
+    std::set<std::string> flags;
+    if (int code = kOk; !parse_options(args, keys, flag_keys, v, flags, code)) return code;
+    if (!v.contains("--file") || (!v.contains("--project") && !flags.contains("--list"))) {
+        std::fprintf(stderr, "gwb data import-vector: --project and --file are required\n");
+        return kUsage;
+    }
+    if (!app::vector_import_available()) {
+        std::fprintf(stderr, "gwb data: vector import needs GDAL, which is not in this build\n");
+        return kFailed;
+    }
+    const fs::path file(v["--file"]);
+    if (flags.contains("--list")) {
+        auto info = app::inspect_vector(file);
+        if (!info) {
+            std::fprintf(stderr, "gwb data: %s\n", info.error().message.c_str());
+            return kInputError;
+        }
+        std::printf("%s, %zu layer(s)%s\n", info->format.c_str(), info->layers.size(),
+                    info->crs.name.empty() ? "" : (", CRS " + info->crs.name).c_str());
+        for (const auto& l : info->layers) {
+            std::printf("layer %s: %zu point(s), %zu other, %s\n", l.name.c_str(), l.points, l.other,
+                        l.has_z ? "3D" : "2D");
+            std::string nf, tf;
+            for (const auto& n : l.numeric_fields) nf += " " + n;
+            for (const auto& n : l.text_fields) tf += " " + n;
+            if (!nf.empty()) std::printf("  numeric:%s\n", nf.c_str());
+            if (!tf.empty()) std::printf("  text:%s\n", tf.c_str());
+        }
+        return kOk;
+    }
+    app::VectorImportOptions opt;
+    opt.layer = v["--layer"];
+    opt.use_z = !flags.contains("--no-z");
+    opt.name = v["--name"];
+    if (auto it = v.find("--variables"); it != v.end()) opt.variables = split_list(it->second, ',');
+    auto imp = app::import_vector_points(file, opt);
+    if (!imp) {
+        std::fprintf(stderr, "gwb data: %s\n", imp.error().message.c_str());
+        return kInputError;
+    }
+    const fs::path dir(v["--project"]);
+    bool exists = false;
+    auto opened = open_or_create(dir, exists);
+    if (!opened) return kInputError;
+    Project& project = *opened;
+    const ObjectId id = ObjectId::generate();
+    const std::string name = imp->dataset.name;
+    const std::size_t rows = imp->dataset.row_count(), ncols = imp->dataset.columns.size();
+    const bool is3d = imp->dataset.is3d();
+    if (auto r = project.execute(add_object(project, id, ObjectValue{std::move(imp->dataset)}, name)); !r) {
+        std::fprintf(stderr, "gwb data: %s\n", r.error().message.c_str());
+        return kFailed;
+    }
+    if (flags.contains("--activate") || !project.active().dataset) {
+        ActiveSelection a = project.active();
+        a.dataset = Ref<Dataset>{id};
+        a.variables.clear();
+        a.weight_set.reset();
+        project.set_active(a);
+    }
+    std::printf("dataset %s '%s': %zu rows, %zu columns, %s; layer %s\n", id.to_string().c_str(), name.c_str(), rows,
+                ncols, is3d ? "3D" : "2D", imp->layer.c_str());
+    if (!imp->crs.name.empty())
+        std::printf("  CRS (not stored): %s%s\n", imp->crs.name.c_str(),
+                    imp->crs.epsg ? (" (EPSG:" + std::to_string(*imp->crs.epsg) + ")").c_str() : "");
+    if (imp->missing_cells) std::printf("  %zu missing value(s)\n", imp->missing_cells);
+    for (const auto& t : imp->text_fields) std::printf("  text field left out: %s\n", t.c_str());
+    return flags.contains("--no-save") ? kOk : save_project(project, dir, exists);
+}
+
+// ---- import-grid (review D-10) ---------------------------------------------------------------------
+int import_grid(const std::vector<std::string>& args) {
+    static const std::set<std::string> keys = {"--project", "--file", "--band", "--griddef", "--name"};
+    static const std::set<std::string> flag_keys = {"--add-griddef", "--no-save"};
+    std::map<std::string, std::string> v;
+    std::set<std::string> flags;
+    if (int code = kOk; !parse_options(args, keys, flag_keys, v, flags, code)) return code;
+    if (!v.contains("--project") || !v.contains("--file")) {
+        std::fprintf(stderr, "gwb data import-grid: --project and --file are required\n");
+        return kUsage;
+    }
+    const fs::path file(v["--file"]);
+    auto format = app::export_format_for(file);
+    if (!format) {
+        std::fprintf(stderr, "gwb data: %s\n", format.error().message.c_str());
+        return kUsage;
+    }
+    const fs::path dir(v["--project"]);
+    bool exists = false;
+    auto opened = open_or_create(dir, exists);
+    if (!opened) return kInputError;
+    Project& project = *opened;
+    app::GridImportOptions opt;
+    opt.format = *format;
+    if (v.contains("--band")) opt.band = v["--band"];
+    if (auto it = v.find("--griddef"); it != v.end()) {
+        std::optional<ObjectId> gid;
+        if (auto id = ObjectId::parse(it->second); id && project.get(Ref<GridDef>{*id})) gid = id;
+        for (auto id : project.list(ObjectKind::GridDef))
+            if (!gid && project.name_of(id) == it->second) gid = id;
+        if (!gid) {
+            std::fprintf(stderr, "gwb data: no grid definition '%s'\n", it->second.c_str());
+            return kInputError;
+        }
+        opt.geoeas_def = *project.get(Ref<GridDef>{*gid});
+    }
+    auto imp = app::import_grid(file, opt);
+    if (!imp) {
+        std::fprintf(stderr, "gwb data: %s\n", imp.error().message.c_str());
+        return kInputError;
+    }
+    const std::string name = v.contains("--name") ? v["--name"] : file.stem().string();
+    const GridDef def = imp->grid.def;
+    const std::size_t nbands = imp->grid.bands.size();
+    const ObjectId id = ObjectId::generate();
+    if (auto r = project.execute(add_object(project, id, ObjectValue{std::move(imp->grid)}, name)); !r) {
+        std::fprintf(stderr, "gwb data: %s\n", r.error().message.c_str());
+        return kFailed;
+    }
+    std::printf("grid %s '%s': %lld x %lld x %lld, %zu band(s), %zu blank\n", id.to_string().c_str(), name.c_str(),
+                static_cast<long long>(def.nx), static_cast<long long>(def.ny), static_cast<long long>(def.nz), nbands,
+                imp->blank_cells);
+    if (flags.contains("--add-griddef")) {
+        const ObjectId gid = ObjectId::generate();
+        if (auto r = project.execute(add_object(project, gid, ObjectValue{def}, name + " grid")); !r) {
+            std::fprintf(stderr, "gwb data: %s\n", r.error().message.c_str());
+            return kFailed;
+        }
+        std::printf("grid definition %s '%s grid'\n", gid.to_string().c_str(), name.c_str());
+    }
+    if (!imp->crs_wkt.empty()) std::printf("  the file has a CRS (not stored)\n");
+    return flags.contains("--no-save") ? kOk : save_project(project, dir, exists);
+}
+
 }  // namespace
 
 int data_main(const std::vector<std::string>& args) {
@@ -213,6 +421,8 @@ int data_main(const std::vector<std::string>& args) {
         return args.empty() ? kUsage : kOk;
     }
     if (args[0] == "import-csv") return import_csv(args);
+    if (args[0] == "import-vector") return import_vector(args);
+    if (args[0] == "import-grid") return import_grid(args);
     std::fprintf(stderr, "gwb data: unknown subcommand '%s'\n", args[0].c_str());
     data_help();
     return kUsage;

@@ -44,4 +44,7 @@ gw_add_optional_subdirectory(view3d)    # WS12
 gw_add_optional_subdirectory(i3)        # lead (I3): Simulate/Postsim dialogs, tree hooks, native-SGSIM workflow
 gw_add_optional_subdirectory(w4)        # wave 4: Data menu dialogs, std-dev convention, GSLIB folder setting
 gw_add_optional_subdirectory(rerun)     # decision round: re-run of stale results, GSLIB binding options
+gw_add_optional_subdirectory(griddata)  # leftovers: Grid data… dialog (gs.idw, gs.rbf, …; E-G-10)
+gw_add_optional_subdirectory(krige)     # leftovers: Krige runner on the gw_app steps (M7), drift types (M10)
 gw_add_optional_subdirectory(dec)       # m7 decisions: CSV import, CrossValidation view
+gw_add_optional_subdirectory(imp)       # leftovers: vector/grid import, properties panel (M3)

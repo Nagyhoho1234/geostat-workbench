@@ -1,8 +1,10 @@
 #pragma once
-// Variogram map tab of the Variogram Studio: the polar-grid engine
-// (gs.polar_grid) computed over angular sectors, rasterised into a
-// VariogramMap object and drawn with VarioWin's PixelMapWidget
-// (libs/imported/vw_gui, verbatim).
+// Variogram map tab of the Variogram Studio: a registry map engine
+// (gs.polar_grid.map: polar-grid sectors rasterised; gslib.varmap: GSLIB
+// varmap) computes a VariogramMap object drawn with VarioWin's PixelMapWidget
+// (libs/imported/vw_gui, verbatim). Leftovers (services M4, data D-06): engine
+// combo from the registry; an engine that refuses the weight set computes
+// without it (noted); Compute replaces only a map of the same engine.
 
 #include "gw/ui/shell/qt_types.hpp"
 
@@ -33,6 +35,8 @@ public:
     [[nodiscard]] std::optional<ObjectId> currentObject() const;
     void setCurrentObject(std::optional<ObjectId> id);
     [[nodiscard]] QString statusText() const;
+    [[nodiscard]] QString engineId() const;
+    bool setEngineId(const QString& id);
     [[nodiscard]] PixelMapWidget* pixelMap() const noexcept { return pixelMap_; }
 
     // Builds a variogram map from experimental curves computed on `sectors`
@@ -42,6 +46,8 @@ public:
     [[nodiscard]] static VariogramMap rasterize(const ExperimentalVariogram& sectors, int nsectors);
 
 public slots:
+    // E-WS9-2: as ExperimentalTab::startCompute / compute.
+    bool startCompute();
     bool compute();
     void refreshFromProject();
 
@@ -51,6 +57,7 @@ private:
 
     VariogramStudio* studio_;
     QComboBox* objectCombo_;
+    QComboBox* engineCombo_;
     QDoubleSpinBox* lagSpacingSpin_;
     QSpinBox* numLagsSpin_;
     QSpinBox* sectorsSpin_;
@@ -59,6 +66,7 @@ private:
     PixelMapWidget* pixelMap_;
     std::unique_ptr<vw::Grid2D> grid_;
     bool updating_ = false;
+    bool lastOk_ = false;
 };
 
 }  // namespace gw::ui

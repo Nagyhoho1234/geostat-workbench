@@ -16,6 +16,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -77,7 +79,8 @@ struct Case {
     int koption = 0;
 };
 
-Dataset load(const std::string& file, int ix, int iy, int iz, int ivr, std::string& variable) {
+Dataset load(const std::string& file, int ix, int iy, int iz, int ivr, std::string& variable, int iextv = 0,
+             std::optional<std::string>* secondary = nullptr) {
     auto t = geoeas::read(data_file(file));
     REQUIRE(t);
     geoeas::PointSpec spec;
@@ -86,6 +89,10 @@ Dataset load(const std::string& file, int ix, int iy, int iz, int ivr, std::stri
     if (iz > 0) spec.z = static_cast<std::size_t>(iz - 1);
     spec.variables = {static_cast<std::size_t>(ivr - 1)};
     variable = t->names[static_cast<std::size_t>(ivr - 1)];
+    if (iextv > 0 && secondary) {   // services M10: the drift / local mean at the data
+        spec.variables.push_back(static_cast<std::size_t>(iextv - 1));
+        *secondary = t->names[static_cast<std::size_t>(iextv - 1)];
+    }
     auto d = geoeas::to_dataset(*t, spec);
     REQUIRE(d);
     return *d;
@@ -105,7 +112,10 @@ Case kt3d_case(const std::string& id) {
     REQUIRE(L.size() >= 25);
     Case c;
     const auto cols = nums(L[1]);
-    c.data = load(first_token(L[0]), int(cols[0]), int(cols[1]), int(cols[2]), int(cols[3]), c.kp.variable);
+    const auto kt = nums(L[17]);
+    const int ktype = int(kt[0]);
+    c.data = load(first_token(L[0]), int(cols[0]), int(cols[1]), int(cols[2]), int(cols[3]), c.kp.variable,
+                  ktype >= 2 ? int(cols[4]) : 0, &c.kp.external_drift_variable);
     const auto trim = nums(L[2]);
     c.kp.tmin = trim[0];
     c.kp.tmax = trim[1];
@@ -129,13 +139,26 @@ Case kt3d_case(const std::string& id) {
     const auto rad = nums(L[15]), ang = nums(L[16]);
     c.kp.search.radii = {rad[0], rad[1], rad[2]};
     c.kp.search.angles = {ang[0], ang[1], ang[2]};
-    const auto kt = nums(L[17]);
-    c.kp.type = int(kt[0]) == 0 ? KrigeParams::Type::Simple : KrigeParams::Type::Ordinary;
+    c.kp.type = ktype == 0 ? KrigeParams::Type::Simple : KrigeParams::Type::Ordinary;
     c.kp.simple_mean = kt[1];
     const auto dr = nums(L[18]);
     for (std::size_t i = 0; i < 9; ++i) c.kp.drift_terms[i] = dr[i] != 0.0;
-    if (int(kt[0]) == 1 && std::any_of(dr.begin(), dr.end(), [](double v) { return v != 0.0; }))
+    if (ktype == 1 && std::any_of(dr.begin(), dr.end(), [](double v) { return v != 0.0; }))
         c.kp.type = KrigeParams::Type::UniversalDrift;
+    if (ktype >= 2) {   // services M10: ktype 2 = LVM, 3 = KED; extfl column iextve on the grid
+        c.kp.type = ktype == 3 ? KrigeParams::Type::ExternalDrift : KrigeParams::Type::NonStationarySimple;
+        if (ktype == 2) c.kp.drift_terms = {};
+        auto t = geoeas::read(data_file(first_token(L[20])));
+        REQUIRE(t);
+        const auto col = static_cast<std::size_t>(nums(L[21])[0]) - 1;
+        REQUIRE(col < t->columns.size());
+        auto g = std::make_shared<Grid>();
+        g->def = c.def;
+        g->band_names = {"drift"};
+        g->bands = {t->columns[col]};
+        REQUIRE(g->bands[0].size() == static_cast<std::size_t>(c.def.cell_count()));
+        c.kp.drift_grid = g;
+    }
     c.model = model_of(L, 22, convention::par::Shape::Gslib3d2Line, false);
     c.kp.output_variance = true;
     return c;
@@ -243,6 +266,43 @@ TEST_CASE("kt3d parity: grid fixtures", "[parity][kt3d]") {
             run_grid_case(id, c, "kt3d.out", estim::TieOrder::GslibKt3d);
         }
     }
+}
+
+// Services M10: external drift (ktype 3, also with a linear trend) and a locally
+// varying mean (ktype 2) against kt3d with the gridded drift file (GW-ADAPT kt3d.f).
+TEST_CASE("kt3d parity: external drift and locally varying mean", "[parity][kt3d][drift]") {
+    for (const std::string id : {"kt3d_2d_ked", "kt3d_2d_ked_lin", "kt3d_2d_lvm"}) {
+        SECTION(id) {
+            const Case c = kt3d_case(id);
+            REQUIRE(c.koption == 0);
+            REQUIRE(c.kp.drift_grid);
+            run_grid_case(id, c, "kt3d.out", estim::TieOrder::GslibKt3d);
+        }
+    }
+}
+
+TEST_CASE("kt3d parity: external drift cross-validation", "[parity][kt3d][drift]") {
+    const std::string id = "kt3d_2d_ked_xval";
+    const Case c = kt3d_case(id);
+    REQUIRE(c.koption == 1);
+    REQUIRE(c.kp.type == KrigeParams::Type::ExternalDrift);
+    JobContext ctx;
+    estim::Krige3DOptions opt;
+    opt.tie_order = estim::TieOrder::GslibKt3d;
+    opt.superblock_grid = c.def;
+    auto cv = estim::krige3d_cross_validate(c.data, c.model, c.kp, ctx, opt);
+    REQUIRE(cv);
+    const auto ref = read_out(kOracle / id / "kt3d.out");
+    REQUIRE(ref.size() == 7);
+    REQUIRE(cv->rows.size() == ref[0].size());
+    Stats se, sv;
+    compare("estimate", cv->estimate, ref[4], se);
+    compare("variance", cv->variance, ref[5], sv);
+    std::cout << id << ": " << se.n << " points; estimate max |d| " << se.max_diff << " (" << se.mismatches
+              << "), variance max |d| " << sv.max_diff << " (" << sv.mismatches << ")\n";
+    CHECK(se.mismatches == 0);
+    CHECK(sv.mismatches == 0);
+    CHECK(se.nan_mismatch + sv.nan_mismatch == 0);
 }
 
 TEST_CASE("kt3d parity: cross-validation", "[parity][kt3d]") {

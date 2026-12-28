@@ -73,7 +73,16 @@ struct SequenceEntry {
     // uses (loadProgramSchema does not synthesize one from the other --
     // ParFile derives the equivalent flat itemSequence at read/write time).
     QVector<SequenceEntry> itemSequence;
+    // GW-ADAPT (cokb3d MM1, docs/schema-grammar.md section 3): optional "when"
+    // condition ("imodel==2", "a>=1 && b==0"); the entry is read and written
+    // only when it holds for the values read so far. Empty = always.
+    QString when;
 };
+
+// GW-ADAPT: true when entry.when is empty or holds for 'scope' (comparisons of
+// a scalar field with a number joined by "&&"). A field absent from scope or a
+// malformed condition counts as true (the entry is kept).
+bool sequenceEntryActive(const SequenceEntry &entry, const QVariantMap &scope);
 
 // A RepeatGroup's per-repetition body is either the explicit nested
 // itemSequence (arbitrary depth) or, for every pre-itemSequence schema, the

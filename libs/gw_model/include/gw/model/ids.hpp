@@ -110,6 +110,25 @@ inline constexpr std::string_view kNotImplemented = "gw.not_implemented";
 // make_gw_error(ErrorCode::InvalidArgument, kNotImplemented, "<what> is not implemented").
 [[nodiscard]] Error not_implemented(std::string_view what);
 
+// Review L2 (leftovers): the one detail code of a cancelled job, for every engine
+// (native, gs.*, vw.*, gslib.*). cancelled_error("<what>") =
+// make_gw_error(ErrorCode::Cancelled, kCancelled, "<what> cancelled").
+inline constexpr std::string_view kCancelled = "gw.cancelled";
+[[nodiscard]] Error cancelled_error(std::string_view what);
+// A Cancelled error without a gw.* code (from the imported libraries) gets
+// kCancelled; any other error is returned unchanged. Services apply it where
+// errors of the imported code cross their boundary.
+[[nodiscard]] Error with_cancel_code(Error);
+template <class T>
+[[nodiscard]] Result<T> with_cancel_code(Result<T> r) {
+    if (r) return r;
+    return with_cancel_code(Error(r.error()));
+}
+// Shared failure detail codes of the engines (review L2): a requested column the
+// dataset does not have, and request values a service cannot use.
+inline constexpr std::string_view kUnknownColumn = "gw.engines.unknown_column";
+inline constexpr std::string_view kBadParams = "gw.engines.bad_params";
+
 }  // namespace gw
 
 template <>

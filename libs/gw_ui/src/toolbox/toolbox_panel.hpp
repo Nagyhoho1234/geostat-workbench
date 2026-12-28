@@ -26,6 +26,27 @@
 //  every form, the Simulate dialog and gwb, and the form is re-bound.
 //  Non-default options are written to the run notes ("binding option: …"),
 //  so a re-run repeats them.
+//
+//  Input GridStack (E-G-10, programs with a realizations binding: postsim,
+//  postsim2, gam, gtsim, pixelplt, addcoord): a combo of the project's
+//  GridStacks, newest first. Until the user picks one the newest is used (and
+//  followed when a newer stack appears); a pick is kept while the stack exists.
+//
+//  Grid inputs (M5, programs with bindings.grid_inputs: kt3d drift, sgsim /
+//  cokb3d secondary and local mean, postik ccdf, sisim_lm prior): one row per
+//  slot with an object combo ("(file named in the form)", then the project's
+//  Grids, GridStacks and Datasets) and an item combo (band / realization /
+//  column). No default: until an object is picked the form's file name is
+//  used. The binder checks the geometry and refuses a mismatch
+//  (docs/schema-grammar.md section 5.3).
+//
+//  Load .par... (E-G-10, E-D-3): reads a GSLIB parameter file of this program
+//  (gw::gslib::read_par_file) into the form. Bound fields become overrides,
+//  except the project-input fields (data file and its columns, realizations
+//  file and dimensions, input transform table), which stay linked while the
+//  project binds them: the .par's columns describe the .par's own data file.
+//  Typing in such a field afterwards overrides it as usual. A file of another
+//  program, too few lines or a non-numeric value is refused with the reason.
 // =============================================================================
 
 #include "toolbox/bound_form_widget.hpp"
@@ -34,7 +55,11 @@
 #include <QVector>
 #include <QWidget>
 
+#include "gw/gslib/binder.hpp"
+
+#include <map>
 #include <optional>
+#include <string>
 
 class QCheckBox;
 class QComboBox;
@@ -64,6 +89,11 @@ public:
     [[nodiscard]] QCheckBox* foldNuggetCheck() const noexcept { return fold_check_; }
     [[nodiscard]] QComboBox* seedModeBox() const noexcept { return seed_mode_; }
     [[nodiscard]] QSpinBox* seedSpin() const noexcept { return seed_spin_; }
+    [[nodiscard]] QComboBox* stackBox() const noexcept { return stack_box_; }
+    // M5: the object / item combos of a grid_inputs slot (nullptr: no such slot).
+    [[nodiscard]] QComboBox* gridInputBox(const std::string& slot) const;
+    [[nodiscard]] QComboBox* gridInputItemBox(const std::string& slot) const;
+    [[nodiscard]] QPushButton* loadParButton() const noexcept { return load_par_; }
 
     void setParameterSet(std::optional<ObjectId> id) { form_->setParameterSet(id); }
     [[nodiscard]] std::optional<ObjectId> parameterSet() const { return form_->parameterSet(); }
@@ -78,6 +108,15 @@ public slots:
     // Opens a chart view of a result (emits openRequested; without a
     // receiver, shows the view as a separate window).
     void openResult(gw::ObjectId id);
+    // Reads a .par file into the form (see the header comment); false with
+    // lastError() when the file is refused. The summary goes to the console.
+    bool loadParFile(const QString& path);
+    // The GridStack the realizations input binds (nullopt: none in the project).
+    [[nodiscard]] std::optional<ObjectId> inputStack() const;
+    // Picks the input GridStack (nullopt: back to "newest").
+    void setInputStack(std::optional<ObjectId> stack);
+    // M5: binds a grid_inputs slot (nullopt: back to the form's file name).
+    void setGridInput(const std::string& slot, std::optional<gslib::GridInputSource> src);
 
 signals:
     void runStarted(gw::ObjectId run);
@@ -89,6 +128,13 @@ private:
     void buildBindingOptions(IBinder& binder);
     void applyBindingOptions();
     void syncBindingOptions();   // controls ← Project settings
+    void buildStackPicker();
+    void refreshStacks();
+    void buildGridInputPickers();
+    void refreshGridInputs();
+    void refreshGridInputItems(const std::string& slot);
+    void applyGridInput(const std::string& slot);
+    void chooseParFile();
     void updateRunButton();
     Result<ObjectId> syncParameterSet();
 
@@ -106,6 +152,17 @@ private:
     QCheckBox* fold_check_ = nullptr;
     QComboBox* seed_mode_ = nullptr;
     QSpinBox* seed_spin_ = nullptr;
+    QComboBox* stack_box_ = nullptr;
+    QPushButton* load_par_ = nullptr;
+    std::optional<ObjectId> picked_stack_;   // explicit pick; nullopt = newest
+    bool stack_explicit_ = false;            // M5 realizations "explicit" (trans): nullopt = no GridStack
+    bool refreshing_stacks_ = false;
+    struct GridInputRow {
+        QComboBox* object = nullptr;
+        QComboBox* item = nullptr;
+    };
+    std::map<std::string, GridInputRow> grid_input_rows_;   // M5: slot -> picker
+    bool refreshing_grid_inputs_ = false;
     bool syncing_options_ = false;
     int settings_token_ = -1;
     std::optional<ObjectId> run_id_;

@@ -294,6 +294,8 @@ Do not send the weight set to an engine that cannot use it; say so in the status
 
 **Resolution (fix/a-gslib-exchange):** partly fixed (see services M4): `VariogramMap::lag_spacing/nlags` recorded and read back by the tab; 3D maps show the vertical-lag-0 layer. Replacing only same-service objects and the weight-set handling are Studio UI work, not changed.
 
+**Resolution (fix/leftovers):** Fixed. The map tab has an engine combo from the registry (`gslib.varmap` selectable; an engine whose program is missing is listed disabled); an engine that refuses weights computes without the weight set, with a note and `requested_weight_set` in the record (D33); Compute replaces only an object made by the same engine in the Studio. Lag controls of GSLIB varmap maps come from the stored `lag_spacing`/`nlags`. Test `test_gw_ui_vario_jobs`.
+
 ### D-07 (Medium) Weights of trimmed rows: NaN from the native declusterers, −999 from GSLIB declus
 
 **Where** (by reading)
@@ -421,6 +423,8 @@ Add `gw::app::import_grid(path, format)` next to `export_grid`: `gs::io::load_gr
 
 **Resolution (fix/a-gslib-exchange):** partly fixed: `GridDef::from_gs2d(geometry, single_xsiz, single_ysiz, zmn)` is the exact inverse of `to_gs2d` for profile grids and keeps `zmn` (test in `test_model_exchange_types.cpp`). The grid import feature (`gw::app::import_grid`, GUI/CLI actions) is new functionality outside the exchange layer and is not done here.
 
+**Resolution (fix/leftovers):** Fixed. `gw::app::import_grid` reads Surfer .grd, GeoTIFF, ESRI ASCII, VTK and GeoEAS (with a GridDef) into a Grid, blanks/no-data as NaN, geometry via `GridDef::from_gs2d` (Data > Import grid…, `gwb data import-grid --band --add-griddef`). Round trip tested against `export_grid` for every format; VTK blanks come back as 0 because gs_io's VTK writer stores 0 (user docs). Tests `test_import_exchange`, `test_links_import`, `test_gui_import`.
+
 ### D-11 (Medium) The two variogram fitters treat the same inputs differently
 
 **Where**
@@ -490,6 +494,8 @@ JSON image that `gw_app` already writes for run records, so a stored set and a r
 ---
 
 **Resolution (fix/c-project-integrity):** Not changed: storage vocabulary of VarioWin settings would need a schema migration; no data is lost today. Left open.
+
+**Resolution (fix/leftovers):** Fixed. `.vwproj` settings are stored in Workbench vocabulary (service ids `vw.declus.cell`/`vw.declus.polygon`/`vw.nscore`/`vw.directional`, `native.transform.log` with `shift`, run-record keys, GSLIB azimuths, `nlags = numLags − 1`); `parameter_set` schema_version 2, and version-1 sets from `.vwproj` are migrated on load (decision D32, docs/gwproj-v1.md §3, §8). Test `test_gw_model_session` "D-12".
 
 ## Low
 
@@ -600,6 +606,8 @@ the model tab.
 
 **Resolution (fix/c-project-integrity):** Partly: `vw.lm` now keeps `vertical_defined` from the start model. The Model tab still hides 3D columns by dataset dimensionality (open, UI L6 item 3).
 
+**Resolution (fix/leftovers):** Fixed. The Model tab shows the 3D columns by `model.vertical_defined` and has a "3D model" checkbox that edits it as one undo step; a new model follows the dataset. Test `test_gw_ui_vario_leftovers:verticalColumnsFollowTheModel`.
+
 ### D-20 (Low) Native run parameters are written and parsed by two separate hand-written codecs
 
 **Where**: `libs/gw_app/src/native_ops.cpp:395-415` (`krige_parameters_json`) and
@@ -613,6 +621,8 @@ kriging is exposed, its run records will not hold what is needed to repeat the r
 `ExpVarParams`) in `gw_engines`, used by `native_ops`, `rerun` and the parameter sets of D-12.
 
 **Resolution (fix round B):** Partly fixed: the writer now records `drift_terms` (universal drift) and `fold_error_nugget`, and the reader parses them; GUI and `gwb` share the writer (UI L2). The single `to_json`/`from_json` pair per struct in `gw_engines` was not done.
+
+**Resolution (fix/leftovers):** Closed by decision D36, not changed: the writer and reader stay in gw_app (one each, shared by GUI, `gwb` and re-run); a write-then-parse test (`test_leftovers_app`) fails when a field is added to one side only.
 
 ### D-21 (Low) Gridding Studio engines refuse any dataset with a Z role; the dialog and the document say otherwise
 

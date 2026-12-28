@@ -10,11 +10,13 @@
 #include "gw/ui/shell/settings.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
 #include "vario_common.hpp"
+#include "vario_runner.hpp"
 
 #include "LineChartWidget.hpp"
 
 #include <QAbstractTableModel>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -89,8 +91,8 @@ ExperimentalTab::ExperimentalTab(VariogramStudio* studio, QWidget* parent) : QWi
     objectCombo_->setObjectName(QStringLiteral("experimentalCombo"));
     engineCombo_ = new QComboBox(this);
     engineCombo_->setObjectName(QStringLiteral("engineCombo"));
-    for (const auto& info : studio_->session()->services().list(engines::ServiceKind::ExperimentalEngine))
-        engineCombo_->addItem(qstr(info.title), qstr(info.id));
+    // Services M4/L4: the registry's engines; one that cannot run here is listed disabled.
+    vario::fillServiceCombo(engineCombo_, studio_->session()->services(), engines::ServiceKind::ExperimentalEngine);
     setEngineId(AppSettings::defaultEngine());
 
     lagSpacingSpin_ = new QDoubleSpinBox(this);
@@ -137,6 +139,27 @@ ExperimentalTab::ExperimentalTab(VariogramStudio* studio, QWidget* parent) : QWi
     measureCombo_->setObjectName(QStringLiteral("measureCombo"));
     for (const auto& item : vario::kEstimators) measureCombo_->addItem(QString::fromLatin1(item.label));
 
+    // Services M10: the ExpVarParams options the Studio did not expose. An engine
+    // that cannot honour one refuses the run or notes it (services L1 / D33).
+    cutoffSpin_ = new QDoubleSpinBox(this);
+    cutoffSpin_->setObjectName(QStringLiteral("cutoffSpin"));
+    cutoffSpin_->setRange(-1e12, 1e12);
+    cutoffSpin_->setDecimals(4);
+    cutoffSpin_->setToolTip(QStringLiteral("Indicator measure: values <= cutoff are coded 1, others 0"));
+    standardizeCheck_ = new QCheckBox(QStringLiteral("Standardize sill (divide by the variance, GSLIB isill)"), this);
+    standardizeCheck_->setObjectName(QStringLiteral("standardizeSillCheck"));
+    auto makeBand = [this](const char* name, const QString& tip) {
+        auto* spin = new QDoubleSpinBox(this);
+        spin->setObjectName(QLatin1String(name));
+        spin->setRange(0.0, 1e9);
+        spin->setDecimals(4);
+        spin->setSpecialValueText(QStringLiteral("none"));
+        spin->setToolTip(tip);
+        return spin;
+    };
+    bandhSpin_ = makeBand("bandhSpin", QStringLiteral("Horizontal bandwidth of every direction (GSLIB bandwh)"));
+    bandvSpin_ = makeBand("bandvSpin", QStringLiteral("Vertical bandwidth of every direction (GSLIB bandwd)"));
+
     computeButton_ = new QPushButton(QStringLiteral("Compute"), this);
     computeButton_->setObjectName(QStringLiteral("computeButton"));
     statusLabel_ = new QLabel(this);
@@ -173,6 +196,10 @@ ExperimentalTab::ExperimentalTab(VariogramStudio* studio, QWidget* parent) : QWi
     form->addRow(dirButtons);
     form->addRow(QStringLiteral("Directions:"), directionList_);
     form->addRow(QStringLiteral("Measure:"), measureCombo_);
+    form->addRow(QStringLiteral("Indicator cutoff:"), cutoffSpin_);
+    form->addRow(standardizeCheck_);
+    form->addRow(QStringLiteral("Horizontal bandwidth:"), bandhSpin_);
+    form->addRow(QStringLiteral("Vertical bandwidth:"), bandvSpin_);
 
     auto* left = new QVBoxLayout;
     left->addLayout(form);
@@ -190,10 +217,16 @@ ExperimentalTab::ExperimentalTab(VariogramStudio* studio, QWidget* parent) : QWi
     auto* layout = new QHBoxLayout(this);
     layout->addWidget(splitter);
 
-    connect(computeButton_, &QPushButton::clicked, this, &ExperimentalTab::compute);
+    connect(computeButton_, &QPushButton::clicked, this, &ExperimentalTab::startCompute);
+    connect(studio_, &VariogramStudio::busyChanged, this, [this](bool busy) { computeButton_->setEnabled(!busy); });
     connect(addDirButton, &QPushButton::clicked, this, &ExperimentalTab::addDirection);
     connect(removeDirButton, &QPushButton::clicked, this, &ExperimentalTab::removeSelectedDirection);
-    connect(measureCombo_, &QComboBox::currentIndexChanged, this, [this] { updateChartAndTable(); });
+    connect(measureCombo_, &QComboBox::currentIndexChanged, this, [this] {
+        cutoffSpin_->setEnabled(vario::kEstimators[std::max(0, measureCombo_->currentIndex())].est ==
+                                Estimator::Indicator);
+        updateChartAndTable();
+    });
+    cutoffSpin_->setEnabled(false);
     connect(directionList_, &QListWidget::currentRowChanged, this, [this] { updateChartAndTable(); });
     connect(objectCombo_, &QComboBox::currentIndexChanged, this, [this] {
         if (updating_) return;
@@ -228,12 +261,7 @@ void ExperimentalTab::setCurrentObject(std::optional<ObjectId> id) {
 
 QString ExperimentalTab::engineId() const { return engineCombo_->currentData().toString(); }
 
-bool ExperimentalTab::setEngineId(const QString& id) {
-    const int i = engineCombo_->findData(id);
-    if (i < 0) return false;
-    engineCombo_->setCurrentIndex(i);
-    return true;
-}
+bool ExperimentalTab::setEngineId(const QString& id) { return vario::selectService(engineCombo_, id); }
 
 QString ExperimentalTab::statusText() const { return statusLabel_->text(); }
 
@@ -248,6 +276,7 @@ void ExperimentalTab::updateDipVisibility() {
     const bool is3D = studio_->datasetIs3D();
     dipSpin_->setVisible(is3D);
     dipLabel_->setVisible(is3D);
+    bandvSpin_->setEnabled(is3D);   // a 2D dataset has no vertical bandwidth
 }
 
 void ExperimentalTab::rebuildDirectionLabels() {
@@ -278,7 +307,19 @@ void ExperimentalTab::addDirection() {
 void ExperimentalTab::removeSelectedDirection() { delete directionList_->takeItem(directionList_->currentRow()); }
 
 bool ExperimentalTab::compute() {
+    lastOk_ = false;
+    if (!startCompute()) return false;
+    studio_->waitForIdle();
+    return lastOk_;
+}
+
+bool ExperimentalTab::startCompute() {
+    lastOk_ = false;
     Session* s = studio_->session();
+    if (studio_->isBusy()) {
+        statusLabel_->setText(QStringLiteral("A computation is running -- wait for it or cancel it."));
+        return false;
+    }
     const auto dsId = studio_->datasetId();
     const auto dataset = studio_->datasetSnapshot();
     if (!dsId || !dataset) {
@@ -295,6 +336,8 @@ bool ExperimentalTab::compute() {
     engines::ExpVarParams params;
     params.variables = {engines::VariablePair{stdstr(var), stdstr(var),
                                               vario::kEstimators[std::max(0, measureCombo_->currentIndex())].est, 0.0}};
+    if (params.variables.front().est == Estimator::Indicator) params.variables.front().cutoff = cutoffSpin_->value();
+    params.standardize_sill = standardizeCheck_->isChecked();
     params.lag_spacing = lagSpacingSpin_->value();
     params.nlags = numLagsSpin_->value();
     params.lag_tol = lagTolSpin_->value();   // 0 = half the lag spacing
@@ -304,6 +347,8 @@ bool ExperimentalTab::compute() {
         Direction3 d;
         d.azimuth = azimuth;
         d.az_tol = tol;
+        if (bandhSpin_->value() > 0.0) d.bandh = bandhSpin_->value();   // 0 = none (GSLIB 1e21)
+        if (is3D && bandvSpin_->value() > 0.0) d.bandv = bandvSpin_->value();
         if (is3D && dip.isValid()) {
             d.dip = dip.toDouble();
             d.dip_tol = dip_tol.isValid() ? dip_tol.toDouble() : tol;   // N-80
@@ -333,49 +378,67 @@ bool ExperimentalTab::compute() {
     }
 
     // Review services H4 / UI H4: the computation is a recorded native run
-    // (gw::app::prepare_experimental + commit_native). The selected object is
-    // replaced only when it was computed from the same dataset, variables and
-    // weight set; otherwise a new object is created.
-    Project& p = s->project();
+    // (gw::app::begin_experimental + commit_native). The selected object is
+    // replaced only when it was computed in the Studio by the same engine from
+    // the same dataset, variables and weight set (leftovers, D-06); otherwise a
+    // new object is created.
+    const Project& p = s->project();
+    const std::string service = stdstr(engineId());
     app::ReplaceSpec replace;
     std::optional<ObjectId> target = currentObject();
-    if (target && p.get(Ref<ExperimentalVariogram>{*target}) && app::same_experimental_inputs(p, *target, *dsId, params))
+    if (target && p.get(Ref<ExperimentalVariogram>{*target}) &&
+        app::replaceable_by_studio(p, *target, *dsId, params, service))
         replace.outputs = {*target};
     std::vector<std::string> taken;
     for (ObjectId id : p.list(ObjectKind::ExperimentalVariogram)) taken.push_back(p.name_of(id));
     std::string name = "Variogram " + stdstr(var);
     if (params.weight_set) name += " (" + *params.weight_set + ")";
     name = app::unique_name(taken, name);
-    statusLabel_->setText(QStringLiteral("Computing, please wait..."));
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    JobContext ctx;
-    const std::string service = stdstr(engineId());
-    auto prepared = app::prepare_experimental(p, s->services(), service, *dsId, params, ctx, name, replace);
-    QApplication::restoreOverrideCursor();
-    if (!prepared) {
-        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(prepared.error())));
-        s->reportError(QStringLiteral("Variogram"), prepared.error());
+    auto job = app::begin_experimental(p, s->services(), service, *dsId, params, name, replace);
+    if (!job) {
+        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(job.error())));
+        s->reportError(QStringLiteral("Variogram"), job.error());
         return false;
     }
-    const auto exec = [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
-        if (s->execute(std::move(c))) return {};
-        return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
-    };
-    const auto run = app::commit_native(p, service, std::move(prepared), exec, app::exp_var_parameters_json(params));
-    if (!run.ok || run.outputs.empty()) {
-        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(run.message)));
+    // M4 / D-06: an engine that refuses the weight set computes without it (noted).
+    (*job)->set_drop_refused_weights(true);
+    const bool replacing = !replace.outputs.empty();
+    const QString engine = engineId();
+    const bool started = vario::startVarioJob(
+        studio_->runner(), s, QStringLiteral("Variogram (%1)").arg(engine), this, std::move(*job),
+        [this, s, var, engine, replacing](const vario::VarioOutcome& out) {
+            if (out.cancelled) {
+                statusLabel_->setText(QStringLiteral("Cancelled; nothing was changed."));
+                return;
+            }
+            if (out.error) {
+                statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(*out.error)));
+                s->reportError(QStringLiteral("Variogram"), *out.error);
+                return;
+            }
+            if (!out.run.ok || out.run.outputs.empty()) {
+                statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(out.run.message)));
+                return;
+            }
+            const ObjectId target = out.run.outputs.front();
+            const auto* ev = s->project().get(Ref<ExperimentalVariogram>{target});
+            const std::size_t ncurves = ev ? ev->curves.size() : 0;
+            const std::size_t nlags = ncurves ? ev->curves.front().lags.size() : 0;
+            if (!replacing) {
+                loadedId_.reset();
+                setCurrentObject(target);
+            }
+            QString text = QStringLiteral("Computed %1 direction(s), %2 lags.").arg(ncurves).arg(nlags);
+            for (const auto& n : out.notes) text += QStringLiteral(" [%1]").arg(qstr(n));
+            statusLabel_->setText(text);
+            s->reportMessage(QStringLiteral("Computed variogram of %1 with %2").arg(var, engine));
+            lastOk_ = true;
+        });
+    if (!started) {
+        statusLabel_->setText(QStringLiteral("A computation is running -- wait for it or cancel it."));
         return false;
     }
-    target = run.outputs.front();
-    const auto* ev = p.get(Ref<ExperimentalVariogram>{*target});
-    const std::size_t ncurves = ev ? ev->curves.size() : 0;
-    const std::size_t nlags = ncurves ? ev->curves.front().lags.size() : 0;
-    if (replace.outputs.empty()) {
-        loadedId_.reset();
-        setCurrentObject(*target);
-    }
-    statusLabel_->setText(QStringLiteral("Computed %1 direction(s), %2 lags.").arg(ncurves).arg(nlags));
-    s->reportMessage(QStringLiteral("Computed variogram of %1 with %2").arg(var, engineId()));
+    statusLabel_->setText(QStringLiteral("Computing with %1... (Cancel in the top bar)").arg(engine));
     return true;
 }
 
@@ -392,6 +455,12 @@ void ExperimentalTab::loadObject(ObjectId id) {
             studio_->setVariable(qstr(params->variables.front().head));
             studio_->setWeightSet(params->weight_set ? qstr(*params->weight_set) : QString());
             lagTolSpin_->setValue(params->lag_tol);
+            // Services M10: the cutoff, isill and bandwidths of the run.
+            cutoffSpin_->setValue(params->variables.front().cutoff);
+            standardizeCheck_->setChecked(params->standardize_sill);
+            const Direction3 d = params->directions.empty() ? Direction3{} : params->directions.front();
+            bandhSpin_->setValue(d.bandh < 1e20 ? d.bandh : 0.0);
+            bandvSpin_->setValue(d.bandv < 1e20 ? d.bandv : 0.0);
         }
     if (ev->lag_spacing > 0.0) lagSpacingSpin_->setValue(ev->lag_spacing);
     if (ev->nlags > 0) numLagsSpin_->setValue(ev->nlags);
@@ -413,8 +482,10 @@ void ExperimentalTab::loadObject(ObjectId id) {
                 measureCombo_->setCurrentIndex(static_cast<int>(m));
             }
     }
-    if (ev->engine == ExperimentalVariogram::Engine::PolarGrid) setEngineId(qstr(engines::ids::kPolarGrid));
-    else if (ev->engine == ExperimentalVariogram::Engine::Directional) setEngineId(qstr(engines::ids::kDirectional));
+    cutoffSpin_->setEnabled(vario::kEstimators[std::max(0, measureCombo_->currentIndex())].est == Estimator::Indicator);
+    // Review services L4: the engine that made the object (its run, else its recorded
+    // Engine), so Compute recomputes it with the same service; none hard-coded here.
+    if (const std::string service = app::producing_service(p, id); !service.empty()) setEngineId(qstr(service));
     rebuildDirectionLabels();
     updateChartAndTable();
 }

@@ -40,8 +40,12 @@
          "itemLines": [["ixl", "iyl", "izl", "nlag"]]}
     ],
     "bindings": {
-        "_note": "Grid has only nx/ny/nz (no origin/size), so no grid binding and no realization import.",
+        "_note": "Grid has only nx/ny/nz (no origin/size), so no grid binding. M5: the initial images (simFile1) are a GridStack (realizations binding: nx/ny/nz and nreal from the stack) and the training image (simFile2) is a grid input on the same geometry; anneal reads the first column of each. The output is not imported: anneal appends a snapshot of each realization every reportInterval iterations, so the number of grids in the file depends on convergence.",
         "seed": "seed",
-        "count": "nreal"
+        "count": "nreal",
+        "realizations": {"file": "simFile1", "n": ["nx", "ny", "nz"]},
+        "grid_inputs": [
+            {"slot": "training", "file": "simFile2", "label": "training image"}
+        ]
     }
 }

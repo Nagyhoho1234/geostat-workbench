@@ -4,6 +4,8 @@
 
 ## The Simulate dialog
 
+![Simulate dialog, native SGSIM](images/simulate-dialog.png)
+
 | Control | Meaning |
 |---|---|
 | Dataset, Variable, Declustering weights | Conditioning data. The weights are used for the normal-score table SGSIM builds itself and for SISIM's global cdf |
@@ -25,7 +27,7 @@
 | Sill policy (SGSIM) | Require a total sill of 1 (default), Rescale to 1, or As is. A **project setting**, applied identically by `native.sgsim`, `gslib.sgsim` and the sgsim Toolbox form |
 | Fold the error nugget | Off (default): a model with an error nugget is refused by both engines; on: simulated as part of the nugget effect (note). A project setting |
 
-The run happens in the background. The realizations are written to `<runs>/<run id>/realizations.gwgrid` and moved into `grids/` when the project is saved. The new **Realizations** object depends on the data, grid, model and transform. The run record stores all parameters, the seed and the simulator's notes.
+The run happens in the background. The realizations are written to `<runs>/<run id>/realizations.gwgrid` and moved into `grids/` when the project is saved. The new **Realizations** object depends on the data, grid, model and transform. The run record stores all parameters, the seed and the simulator's notes. While it runs, the realizations are written to a staging folder (`<runs>/.staging/`); only a run that succeeds is recorded and gets its `<runs>/<run id>/` folder. A cancelled or failed simulation leaves no run record and no files: the reason is shown in the dialog's status line (and printed by `gwb simulate`).
 
 The native simulators need a grid definition object (**Data → New grid definition…**). Native SISIM also needs an indicator model set (**Data → Indicator models…**: cutoffs, one model per cutoff or median IK). See [Data menu](data.md).
 
@@ -71,7 +73,7 @@ The variance is the population variance. The local cdf uses (i + 0.5)/n with lin
 
 ### GSLIB postsim and postsim2
 
-In the Toolbox (and `gwb gslib run postsim`) the realizations file comes from a realization stack: the newest stack in the project, or `--stack NAME|ID` in `gwb`. The stack is written into the run directory as a GSLIB realizations file (missing → −999), and `nx`, `ny`, `nz` and `nsim` are filled from it (linked fields, like the grid fields of other programs). Pin `datafl` to use a file of your own; then nothing is taken from the stack.
+In the Toolbox (and `gwb gslib run postsim`) the realizations file comes from a realization stack: the newest stack in the project, the one picked under **Input GridStack** in the Toolbox, or `--stack NAME|ID` in `gwb`. The stack is written into the run directory as a GSLIB realizations file (missing → −999), and `nx`, `ny`, `nz` and `nsim` are filled from it (linked fields, like the grid fields of other programs). Pin `datafl` to use a file of your own; then nothing is taken from the stack.
 
 The output file is imported as a grid on the stack's grid definition, with −999 read as missing. The bands get the native names:
 

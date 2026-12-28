@@ -222,6 +222,53 @@ GridDef output_grid(const BoundParameters& b, const json& values) {
     return g;
 }
 
+// M5: the GeoEAS table of a grid input, rows in GSLIB grid order (x fastest).
+Result<geoeas::Table> grid_input_table(const Project& project, const GridInputExport& gx) {
+    const ObjectId id = gx.source.object;
+    auto gone = [&] { return stage_error("the grid input '" + gx.slot + "' is no longer in the project"); };
+    geoeas::Table t;
+    t.title = project.name_of(id);
+    switch (gx.kind) {
+        case ObjectKind::Grid: {
+            const Grid* g = project.get(Ref<Grid>{id});
+            if (!g) return gone();
+            for (std::size_t k = 0; k < g->bands.size(); ++k) {
+                const std::string name = k < g->band_names.size() ? g->band_names[k] : "band " + std::to_string(k + 1);
+                if (!gx.all_bands && name != gx.source.band) continue;
+                t.names.push_back(name);
+                t.columns.push_back(g->bands[k]);
+            }
+            break;
+        }
+        case ObjectKind::GridStack: {
+            const GridStack* st = project.get(Ref<GridStack>{id});
+            if (!st) return gone();
+            auto v = st->read(gx.source.realization);
+            if (!v) return v.error();
+            t.names.push_back("realization " + std::to_string(gx.source.realization + 1));
+            t.columns.emplace_back(v->begin(), v->end());
+            break;
+        }
+        case ObjectKind::Dataset: {
+            const Dataset* ds = project.get(Ref<Dataset>{id});
+            auto c = ds ? ds->column_index(gx.source.band) : std::nullopt;
+            if (!c) return gone();
+            t.names.push_back(gx.source.band);
+            t.columns.push_back(ds->columns[*c].values);
+            break;
+        }
+        default: return gone();
+    }
+    if (t.columns.empty()) return stage_error("the grid input '" + gx.slot + "' has no band '" + gx.source.band + "'");
+    if (!gx.missing)
+        for (const auto& col : t.columns)
+            if (const auto n = std::count_if(col.begin(), col.end(), [](double x) { return std::isnan(x); }); n > 0)
+                return make_gw_error(ErrorCode::InvalidArgument, kGridInputMissing,
+                                     std::to_string(n) + " node(s) of '" + t.title + "' (grid input '" + gx.slot +
+                                         "') have no value; the program reads a value at every node");
+    return t;
+}
+
 }  // namespace
 
 // ---- environment ------------------------------------------------------------------------------
@@ -485,6 +532,15 @@ Result<PreparedRun> RunOrchestrator::prepare(Project& project, const Operation& 
         fixed.insert(rx.field);
         values[rx.field] = rx.file_name;
     }
+    for (const auto& gx : bound.grid_input_exports) {   // M5: gridded inputs (docs/schema-grammar.md §5.3)
+        auto t = grid_input_table(project, gx);
+        if (!t) return t.error();
+        geoeas::WriteOptions wo;
+        wo.unest = gx.missing.value_or(exchange::kMissingLow);
+        if (auto w = geoeas::write(stage / gx.file_name, *t, wo); !w) return w.error();
+        fixed.insert(gx.field);
+        values[gx.field] = gx.file_name;
+    }
     for (const auto& o : b.outputs) outputs.insert(o.field);
     if (auto s = stage_file_fields(op, values, stage, fixed, outputs, taken); !s) return s.error();
     auto completed = complete_values(op, std::move(values));
@@ -592,6 +648,15 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
             auto c = evaluate_condition(o.when, values);
             if (!c) return finish(RunRecord::State::Failed, "output condition: " + c.error().message, {});
             if (!*c) continue;
+        }
+        // M5: a program without grid fields (postik, trans, pfsim, gtsim) knows its output
+        // geometry only from a bound grid input or GridStack; without one the file stays
+        // in the run directory.
+        if ((o.kind == OutputKind::Grid || o.kind == OutputKind::Realizations) && !o.grid.empty() && !b.grid &&
+            (b.realizations || !b.grid_inputs.empty()) && !bound.grid) {
+            notes.push_back(program + ": no grid input or GridStack gives the geometry of '" + o.field +
+                            "'; the file stays in the run directory");
+            continue;
         }
         if (!handled_fields.insert(o.field + "#" + std::string(output_kind_name(o.kind))).second) continue;
         any_expected = true;
@@ -842,6 +907,10 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
             if (parts.empty())   // no column fields known: everything written to the file
                 for (std::size_t k = 0; k < ex.columns.size() + ex.weight_sets.size(); ++k)
                     if (auto part = part_of_file_column(k); !part.empty()) parts.push_back(std::move(part));
+            for (const auto& gx : bound.grid_input_exports)   // M5: a column of the same dataset as a grid input
+                if (gx.kind == ObjectKind::Dataset && gx.source.object == id)
+                    if (auto part = column_part(gx.source.band); std::find(parts.begin(), parts.end(), part) == parts.end())
+                        parts.push_back(std::move(part));
             for (auto& part : parts) deps.push_back(Dependency{id, rev, std::move(part)});
             if (!parts.empty()) continue;
         }

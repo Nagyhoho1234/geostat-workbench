@@ -119,7 +119,14 @@ Result<ProjectHeader> decode_header(const json& j) {
 // ---- objects ------------------------------------------------------------------------------
 // Per-kind payload schema versions (docs/gwproj-v1.md §3).
 //   reproduction_check 2 (contracts-v4): "realizations" (0-based stack indices used)
-int current_schema_version(ObjectKind kind) noexcept { return kind == ObjectKind::ReproductionCheck ? 2 : 1; }
+//   parameter_set 2 (review data D-12): .vwproj settings in the Workbench vocabulary
+//   coregionalization_model 2 (leftovers round, item 3): LMC matrices
+int current_schema_version(ObjectKind kind) noexcept {
+    return kind == ObjectKind::ReproductionCheck || kind == ObjectKind::ParameterSet ||
+                   kind == ObjectKind::CoregionalizationModel
+               ? 2
+               : 1;
+}
 
 namespace {
 // One migration step: payload of 'kind' at schema version v -> v + 1.
@@ -136,6 +143,20 @@ json migrate_step(ObjectKind kind, int v, json payload) {
             for (std::size_t i = 0; i < n; ++i) reals.push_back(static_cast<std::int64_t>(i));
             payload["realizations"] = std::move(reals);
         }
+    }
+    if (kind == ObjectKind::ParameterSet && v == 1 && payload.is_object()) {
+        // D-12: sets imported from a .vwproj kept VarioWin's own field names and
+        // angle convention; every other parameter set is unchanged.
+        auto op = payload.find("operation");
+        auto values = payload.find("values");
+        if (op != payload.end() && op->is_string() && values != payload.end()) {
+            std::string operation = op->get<std::string>();
+            if (detail::upgrade_vwproj_parameter_set(operation, *values)) payload["operation"] = operation;
+        }
+    }
+    if (kind == ObjectKind::CoregionalizationModel && v == 1) {
+        // Item 3: rows of member models -> basic structures + coefficient matrices.
+        payload = codec::migrate_coregionalization_v1(payload);
     }
     return payload;
 }
@@ -364,6 +385,13 @@ Result<void> detail::write_gwgrid_ex(const std::filesystem::path& path, const Gr
     header["grid"] = codec::encode_griddef(g.def);
     header["dtype"] = "f64le";
     header["bands"] = g.band_names;
+    // M3: optional band metadata, written only when present (additive; readers
+    // that do not know the key ignore it).
+    if (!g.band_notes.empty()) {
+        json notes = json::object();
+        for (const auto& [band, note] : g.band_notes) notes[band] = note;
+        header["band_notes"] = std::move(notes);
+    }
     header["nreal"] = 0;
     std::string buf = make_sidecar_prefix(kGwgridMagic, header, kGwgridAlign);
     const std::size_t off = buf.size();
@@ -390,6 +418,9 @@ Result<detail::GwgridContent> detail::read_gwgrid_ex(const std::filesystem::path
         const auto& bj = codec::at(hd, "bands");
         if (!bj.is_array()) return corrupt(path, "'bands' is not an array");
         for (const auto& b : bj) out.grid.band_names.push_back(b.is_string() ? b.get<std::string>() : std::string{});
+        if (auto it = hd.find("band_notes"); it != hd.end() && it->is_object())
+            for (const auto& [band, note] : it->items())
+                if (note.is_string()) out.grid.band_notes[band] = note.get<std::string>();
         const auto cells = static_cast<std::uint64_t>(out.grid.def.cell_count());
         const std::uint64_t need = checked_cells(checked_cells(cells, bj.size()), sizeof(double));
         if (h->file_size < h->data_offset || h->file_size - h->data_offset != need)

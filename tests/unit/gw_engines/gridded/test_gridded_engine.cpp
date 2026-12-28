@@ -334,6 +334,17 @@ TEST_CASE("native.gridded engine through the registry", "[gridded][registry]") {
     ExpVarParams w = p;
     w.weight_set = "declus";
     CHECK(!eng->compute(ds, w, ctx));
+
+    // Services M10 (L1/D33): a bandwidth cannot exclude a lattice step: same
+    // values, said in the run notes.
+    CHECK(eng->run_notes().empty());
+    ExpVarParams b = p;
+    b.directions[0].bandh = 0.5;
+    auto banded = eng->compute(ds, b, ctx);
+    REQUIRE(banded);
+    CHECK(banded->curves[0].lags[2].value == ev->curves[0].lags[2].value);
+    REQUIRE(eng->run_notes().size() == 1);
+    CHECK(eng->run_notes().front().find("bandwidths not used") != std::string::npos);
 }
 
 TEST_CASE("compute_stack: per-realization variograms, ensemble mean and envelope", "[gridded][stack]") {

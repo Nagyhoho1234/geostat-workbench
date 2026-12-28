@@ -168,6 +168,10 @@
         "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
         "seed": "seed",
         "count": "nsim",
+        "_grid_inputs": "M5: secfl holds nz layers, or one layer (nx x ny) when vertAvgFlag = 1; icsecmod is set to 1 (one column staged).",
+        "grid_inputs": [
+            {"slot": "secondary", "file": "secfl", "column": "icsecmod", "surface": "vertAvgFlag==1", "label": "gridded secondary data"}
+        ],
         "outputs": [
             {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nsim", "back_transformed": true}
         ]

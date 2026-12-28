@@ -43,6 +43,156 @@ double lag_value(const ::vw::VariogramLagBin& b, Estimator est) noexcept {
     }
 }
 
+// Leftovers round, item 3: the traditional cross semivariogram of gamv
+// (ivtype 2), written from gamv.f's pair loop with the same geometry as
+// computeExperimentalVariogramGslib (single-precision direction cosines, lag
+// tolerance, azimuth/dip tolerance, bandwidths):
+//   γ_th(h) = Σ w_i w_j (t_j - t_i)(h_j - h_i) / (2 Σ w_i w_j)
+// over the pairs with both variables valid at both ends; each pair counts once
+// (also omnidirectional). As in gamv, tail_mean is the mean of the head
+// variable and head_mean that of the tail variable over both ends of the pairs.
+Result<std::vector<DirectionalCurve>> cross_curves(const Dataset& ds, const VariablePair& vp,
+                                                   const std::vector<Direction3>& dirs, const ExpVarParams& p,
+                                                   JobContext& ctx) {
+    const auto role_column = [&](ColumnRole role) -> const Column* {
+        const auto it = ds.roles.find(role);
+        if (it == ds.roles.end() || it->second.empty()) return nullptr;
+        const std::size_t idx = it->second.front();
+        return idx < ds.columns.size() ? &ds.columns[idx] : nullptr;
+    };
+    const Column* cx = role_column(ColumnRole::X);
+    const Column* cy = role_column(ColumnRole::Y);
+    const Column* cz = ds.is3d() ? role_column(ColumnRole::Z) : nullptr;
+    if (!cx || !cy) return bad_input("vw.directional: dataset has no X and Y column roles");
+    const Column* ch = ds.column(vp.head);
+    const Column* ct = ds.column(vp.tail);
+    if (!ch || !ct)
+        return make_gw_error(ErrorCode::InvalidArgument, kUnknownColumn,
+                             "vw.directional: no column '" + (ch ? vp.tail : vp.head) + "'");
+    const WeightSet* ws = nullptr;
+    if (p.weight_set) {
+        ws = ds.weight_set(*p.weight_set);
+        if (!ws) return bad_input("vw.directional: no weight set '" + *p.weight_set + "'");
+    }
+    struct Pt {
+        double x, y, z, h, t, w;
+    };
+    std::vector<Pt> pts;
+    const std::size_t n = ds.row_count();
+    auto ok = [&](double v) { return std::isfinite(v) && v >= p.tmin && v < p.tmax; };
+    for (std::size_t r = 0; r < n; ++r) {
+        const double x = cx->values[r], y = cy->values[r], z = cz ? cz->values[r] : 0.0;
+        const double h = ch->values[r], t = ct->values[r], w = ws ? ws->w[r] : 1.0;
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) || !ok(h) || !ok(t)) continue;
+        if (!std::isfinite(w) || w <= 0.0) continue;
+        pts.push_back({x, y, z, h, t, w});
+    }
+    constexpr double kEps = 1.0e-20;   // gamv EPSLON
+    const int nl = p.nlags + 1;
+    const double xlag = p.lag_spacing;
+    const double xltol = p.lag_tol > 0.0 ? p.lag_tol : 0.5 * xlag;
+    const double maxH = (static_cast<double>(nl) - 0.5) * xlag;
+    const auto rad = [](double deg) { return static_cast<float>(deg) * 3.14159265F / 180.0F; };
+    struct Geom {
+        double ux, uy, csatol, uz, uh, csdtol, bandh, bandv;
+        bool test_az, test_dip;
+    };
+    std::vector<Geom> geom;
+    for (const auto& d : dirs) {
+        Geom g{};
+        const float az = rad(azimuth_to_math_deg(d.azimuth));   // as vw.directional
+        g.ux = std::cos(az);
+        g.uy = std::sin(az);
+        const double atol = d.az_tol <= 0.0 ? 45.0 : d.az_tol;
+        g.csatol = std::cos(rad(atol));
+        g.test_az = atol < 90.0;
+        const float declin = rad(90.0 - d.dip);
+        g.uz = std::cos(declin);
+        g.uh = std::sin(declin);
+        const double dtol = d.dip_tol <= 0.0 ? 45.0 : d.dip_tol;
+        g.csdtol = std::cos(rad(dtol));
+        g.test_dip = dtol < 90.0;
+        g.bandh = d.bandh;
+        g.bandv = d.bandv;
+        geom.push_back(g);
+    }
+    struct Acc {
+        std::int64_t count = 0;
+        double sum_h = 0, sw = 0, sg = 0, st = 0, sh = 0;
+    };
+    std::vector<Acc> acc(geom.size() * static_cast<std::size_t>(nl));
+    for (std::size_t i = 0; i < pts.size(); ++i) {
+        if ((i & 63) == 0) {
+            if (ctx.is_cancelled()) return cancelled_error("vw.directional");
+            ctx.report_progress(static_cast<double>(i) / static_cast<double>(pts.size()), "vw.directional");
+        }
+        const Pt& a = pts[i];
+        for (std::size_t j = i + 1; j < pts.size(); ++j) {
+            const Pt& b = pts[j];
+            const double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+            const double hs = dx * dx + dy * dy + dz * dz;
+            if (hs > maxH * maxH) continue;
+            const double h = std::sqrt(std::max(hs, 0.0));
+            if (h <= kEps) continue;
+            int lagbeg = -1, lagend = -1;
+            for (int k = 0; k < nl; ++k) {
+                const double nominal = xlag * static_cast<double>(k);
+                if (h >= nominal - xltol && h <= nominal + xltol) {
+                    if (lagbeg < 0) lagbeg = k;
+                    lagend = k;
+                }
+            }
+            if (lagend < 0) continue;
+            const double dxy_abs = std::sqrt(std::max(dx * dx + dy * dy, 0.0));
+            const double pw = a.w * b.w;
+            const double g2 = (b.t - a.t) * (b.h - a.h);
+            for (std::size_t id = 0; id < geom.size(); ++id) {
+                const Geom& g = geom[id];
+                double dxy = dxy_abs;
+                const double dcazm = dxy < kEps ? 1.0 : (dx * g.ux + dy * g.uy) / dxy;
+                if (g.test_az && std::abs(dcazm) < g.csatol) continue;
+                if (std::abs(g.ux * dy - g.uy * dx) > g.bandh) continue;
+                if (dcazm < 0.0) dxy = -dxy;
+                const double dcdec = (dxy * g.uh + dz * g.uz) / h;
+                if (g.test_dip && std::abs(dcdec) < g.csdtol) continue;
+                if (std::abs(g.uh * dz - g.uz * dxy) > g.bandv) continue;
+                for (int k = lagbeg; k <= lagend; ++k) {
+                    Acc& c = acc[id * static_cast<std::size_t>(nl) + static_cast<std::size_t>(k)];
+                    c.count += 1;
+                    c.sum_h += h;
+                    c.sw += pw;
+                    c.sg += pw * g2;
+                    c.st += pw * 0.5 * (a.h + b.h);
+                    c.sh += pw * 0.5 * (a.t + b.t);
+                }
+            }
+        }
+    }
+    std::vector<DirectionalCurve> out;
+    for (std::size_t id = 0; id < geom.size(); ++id) {
+        DirectionalCurve curve;
+        curve.dir = dirs[id];
+        curve.est = Estimator::CrossSemivariogram;
+        curve.head = vp.head;
+        curve.tail = vp.tail;
+        for (int k = 0; k < nl; ++k) {
+            const Acc& c = acc[id * static_cast<std::size_t>(nl) + static_cast<std::size_t>(k)];
+            LagBin lb;
+            lb.lag_center = static_cast<double>(k) * xlag;
+            lb.pairs = c.count;
+            lb.weight_sum = c.sw;
+            lb.mean_distance = c.count > 0 ? c.sum_h / static_cast<double>(c.count) : 0.0;
+            lb.value = c.sw > 0.0 ? c.sg / (2.0 * c.sw) : 0.0;
+            lb.tail_mean = c.sw > 0.0 ? c.st / c.sw : 0.0;
+            lb.head_mean = c.sw > 0.0 ? c.sh / c.sw : 0.0;
+            lb.head_var = lb.tail_var = std::numeric_limits<double>::quiet_NaN();
+            curve.lags.push_back(lb);
+        }
+        out.push_back(std::move(curve));
+    }
+    return out;
+}
+
 class DirectionalEngine final : public IExperimentalEngine {
 public:
     [[nodiscard]] std::string_view id() const override { return ids::kDirectional; }
@@ -54,7 +204,12 @@ public:
             return bad_input("vw.directional: lag_spacing must be > 0");
         if (p.nlags < 1) return bad_input("vw.directional: nlags must be >= 1");
         for (const auto& vp : p.variables) {
-            if (vp.head != vp.tail) return not_implemented("cross variograms in vw.directional");
+            // Leftovers item 3: the traditional cross semivariogram (gamv ivtype 2).
+            if (vp.head != vp.tail || vp.est == Estimator::CrossSemivariogram) {
+                if (vp.est != Estimator::CrossSemivariogram)
+                    return not_implemented("cross variograms other than the cross semivariogram in vw.directional");
+                continue;
+            }
             if (!supported(vp.est)) return not_implemented("this estimator in vw.directional");
         }
 
@@ -92,6 +247,12 @@ public:
         for (std::size_t iv = 0; iv < p.variables.size(); ++iv) {
             const VariablePair& vp = p.variables[iv];
             if (ctx.is_cancelled()) return cancelled_error("vw.directional");
+            if (vp.est == Estimator::CrossSemivariogram) {
+                auto cc = cross_curves(ds, vp, dirs, p, ctx);
+                if (!cc) return cc.error();
+                for (auto& c : *cc) out.curves.push_back(std::move(c));
+                continue;
+            }
             PointRequest req;
             req.variable = vp.head;
             req.weight_set = p.weight_set;

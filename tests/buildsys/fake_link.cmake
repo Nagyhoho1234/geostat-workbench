@@ -1,0 +1,17 @@
+# Fake linker for test_gw_link_retry: fails with LNK1235 until it has been run
+# FAIL_TIMES times (counter in COUNTER_FILE); FAIL_CODE=other fails differently.
+set(_n 0)
+if(EXISTS "${COUNTER_FILE}")
+    file(READ "${COUNTER_FILE}" _n)
+endif()
+math(EXPR _n "${_n} + 1")
+file(WRITE "${COUNTER_FILE}" "${_n}")
+if(FAIL_CODE STREQUAL "other")
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E echo "x.obj : error LNK2019: unresolved external symbol")
+    cmake_language(EXIT 1120)
+endif()
+if(_n LESS_EQUAL FAIL_TIMES)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E echo "lib\\gw_engines.lib : fatal error LNK1235: corrupt or invalid COFF symbol table")
+    cmake_language(EXIT 1235)
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}" -E echo "fake link ok")

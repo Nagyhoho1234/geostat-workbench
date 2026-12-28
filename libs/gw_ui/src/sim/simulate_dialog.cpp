@@ -206,7 +206,8 @@ SimulateDialog::SimulateDialog(Session* session, ToolboxPage* toolbox, QWidget* 
     connect(engine_box_, &QComboBox::currentIndexChanged, this, [this] { updateState(); });
     connect(type_box_, &QComboBox::currentIndexChanged, this, [this] { updateState(); });
     connect(runner_, &NativeSimRunner::finished, this, [this](ObjectId run, bool ok) {
-        last_run_ = run;
+        // run is null when nothing was recorded (failed or cancelled simulation).
+        last_run_ = run.is_null() ? std::nullopt : std::optional<ObjectId>(run);
         last_output_ = runner_->lastOutput();
         const QStringList notes = runner_->lastServiceNotes();
         const QString tail = notes.isEmpty() ? QString() : tr(" — notes: %1").arg(notes.join(QStringLiteral("; ")));
@@ -502,12 +503,12 @@ bool SimulateDialog::run() {
         setStatus(tr("Choose a dataset, a variable, a grid and a variogram model (SGSIM) or an indicator model set (SISIM)"));
         return false;
     }
-    auto run = runner_->start(*req);
-    if (!run) {
+    // fix/leftovers item 4: the RunRecord is written only when the run succeeds.
+    if (!runner_->start(*req)) {
         setStatus(runner_->lastError());
         return false;
     }
-    last_run_ = *run;
+    last_run_.reset();
     last_output_.reset();
     setStatus(tr("Running %1…").arg(qstr(req->service)));
     updateState();

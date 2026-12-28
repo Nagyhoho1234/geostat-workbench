@@ -25,7 +25,8 @@
         {"kind": "line", "fields": ["nz", "zmn", "zsiz"]}
     ],
     "bindings": {
-        "_note": "Input is a gridded realization file, not the point dataset.",
-        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]}
+        "_note": "Input is a gridded realization file, not the point dataset. With a GridStack (realizations binding, M5) the stack is written as datafile (one column, NaN = -1e30) and its geometry fills the grid fields; 'realization' picks the realization. The output (points with coordinates) stays in the run directory.",
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "realizations": {"file": "datafile"}
     }
 }

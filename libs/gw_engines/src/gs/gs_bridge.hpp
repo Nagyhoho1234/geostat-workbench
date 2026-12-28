@@ -38,7 +38,7 @@ namespace gw::engines::gsadapt {
 
 // Detail codes of the GS adapters.
 inline constexpr std::string_view kNot2D = "gw.engines.gs.not_2d";
-inline constexpr std::string_view kMissingColumn = "gw.engines.gs.missing_column";
+inline constexpr std::string_view kMissingColumn = gw::kUnknownColumn;   // review L2: shared code
 inline constexpr std::string_view kNoData = "gw.engines.gs.no_data";
 inline constexpr std::string_view kNoCurves = "gw.engines.gs.no_curves";
 

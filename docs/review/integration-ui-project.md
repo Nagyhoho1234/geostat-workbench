@@ -344,6 +344,8 @@ parameters and notes in the properties panel of the run and of its outputs.
 
 **Resolution (fix round B):** Partly fixed: the convention is one Project setting shown in the Krige dialog and used by `gwb krige`; it stays recorded per run. Band metadata on the Grid and showing RunRecord parameters in the properties panel were not done (properties panel is outside this round).
 
+**Resolution (fix/leftovers):** Fixed. `Grid::band_notes` (band → note, stored in the .gwgrid header, additive, decision D35) carries the std-dev convention on kriged grids (GUI and `gwb`); the properties panel shows grid size, band notes and the RunRecord operation, parameters and notes for runs and their outputs. Also fixed: invalid UTF-8 in a run record no longer makes the details page throw. Tests `test_import_exchange`, `test_gui_import:runProperties`.
+
 ## M4. Native operations have no schemas and no ParameterSet; dialog settings are private state
 
 **Verified:** Executed (probe P16) for the form part; code reading for the rest.
@@ -404,6 +406,10 @@ the input object.
 
 **Resolution (fix/a-gslib-exchange):** partly fixed (gam only): gam binds the newest GridStack as its gridded input and takes its geometry; the gam output is imported (services H1). Other gridded inputs and outputs are unchanged.
 
+**Resolution (fix/leftovers):** Partly fixed further: gtsim, pixelplt and addcoord bind the input GridStack (Toolbox "Input GridStack" picker, newest by default) and gtsim's categorical realizations are imported as a GridStack on the stack's geometry. Still open, because they need a new C5 role for a Grid input: postik `distin`, kt3d `extfl`, sgsim `lvmfl`, cokb3d `secfl`; anneal (second input file, no geometry); outputs of postik, dual3d, trans, anneal, fluvsim, pfsim and addcoord (no geometry, or the output kind depends on the input). Tests `test_gw_gslib` [M5], `test_gw_gslib_live` [M5].
+
+**Resolution (fix/leftovers, round 2):** Fixed (grid_inputs role, D38): kt3d extfl, sgsim/sgsim_fc lvmfl, cokb3d/newcokb3d secfl and lvmfl, postik distin, sisim_lm prmfl, sasim secfl (one layer when vertAvgFlag = 1), the anneal training image and the pfsim ccdf file take a project Grid band, GridStack realization or Dataset column (Toolbox picker, `gwb --grid-input`); the anneal/pfsim realizations and, when chosen, the trans input come from a GridStack; all are staged in grid order with a geometry check and recorded as run inputs (staleness, re-run). postik, pfsim and trans (GridStack input) results are imported on that geometry. Not imported (E18): dual3d (no header), fluvsim (stratigraphic Z), anneal (snapshot count varies). Tests: `test_gw_gslib` (test_gslib_grid_input.cpp), `test_gw_gslib_live` (cokb3d MM1, sgsim LVM, pfsim, trans), `test_toolbox_leftovers`, `test_links_leftovers_toolbox`.
+
 ## M6. Nothing in the GUI creates a CoregionalizationModel, although cokb3d / newcokb3d bind one
 
 **Verified:** Code search (`CoregionalizationModel` is only read: tree labels, binder, `gwb --coreg`).
@@ -424,6 +430,8 @@ unbound and all six nested structure tables must be typed by hand.
 **Suggested fix**
 Add a small "Coregionalization model" dialog (pick models for primary, secondary and cross terms,
 check positive definiteness), like the indicator model set dialog; or hide the binding until it exists.
+
+**Resolution (fix/leftovers, round 2):** Fixed (D42, D43): the coregionalization model is a validated LMC object (schema 2 matrices, PSD and shared-structure checks with detail codes, schema-1 migration). The Variogram Studio's Coregionalization tab computes cross variograms (`vw.directional`, `gslib.gamv`; native vs gamv rel 1.1e-6), fits the LMC (Goulard-Voltz, PSD-projected; a known 3-variable LMC recovered to 1e-4) and edits and saves sills with a PSD verdict (one undo step). Analysis > Cokriging... and `gwb cokrige` run `native.cokrige3d` / `gslib.cokb3d` (full or collocated, LMC or MM1) with re-run of stale results; `gwb lmc fit` fits from the command line. Native vs the cokb3d oracle: estimate 5.3e-5, relative variance 2.9e-6. Tests `test_model_lmc_migration`, `test_variogram_lmc`, `test_variogram_lmc_fit`, `test_parity_cokriging`, `test_gw_gslib_cokriging_live`, `test_cokrige_app`, `test_links_cokrige`, `test_gui_cokrige`.
 
 ## M7. Editing an IndicatorModelSet replaces every per-cutoff model
 
@@ -576,6 +584,8 @@ setting read by every view that prints an angle, with the convention named next 
 
 **Resolution (fix round B):** Partly fixed: the angle convention is the Project setting `azimuth_angles` (no QSettings key), saved with the project and followed by the Studio on change. Other views still print GSLIB azimuths. Test: `test_gw_ui_vario:angleConventionToggle`.
 
+**Resolution (fix/leftovers):** Fixed. Chart curve names, the model overlay, model axis labels and the reproduction panel follow `azimuth_angles` and name the convention ("az 30" / "angle 60 CCW from E"), redrawing on change; GSLIB forms with angle fields say they use GSLIB azimuths as written to the .par. Tests `test_session_charts:angleLabelsFollowProjectSetting`, `test_gw_ui_vario_leftovers:gslibFormsNameTheirAngleConvention`.
+
 ## L5. Several object kinds have no viewer; "Open" does nothing
 
 **Verified:** Code reading. `libs/gw_ui/src/charts/session_chart_view.cpp:363-365`
@@ -606,3 +616,5 @@ declustering curve chart, and the transform table as a Q-Q style plot.
   could say so.
 
 **Resolution (fix/c-project-integrity):** First item fixed: `replace_object` takes an undo label and replaces with the same label merge; the Model tab no longer wraps steps in macros (test `nuggetStepsMergeIntoOneUndo`). The other items are left open (wording and display; no data loss).
+
+**Resolution (fix/leftovers):** Items 2-5 fixed: "Accept model" action (`accept_dependencies`, one undo step, revision kept, D31) and matching label; 3D columns by `vertical_defined` (data D-19); map lag controls already read the stored `lag_spacing`/`nlags`; the export button says "Export for external GSLIB…" with a tooltip that the forms bind the model directly. Test `test_gw_ui_vario_leftovers`.

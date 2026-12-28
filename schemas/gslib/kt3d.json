@@ -112,6 +112,11 @@
         "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
         "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
         "search": {"radii": ["radius", "radius1", "radius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
+        "grid_inputs": [
+            {"slot": "drift", "file": "extfl", "column": "iextve", "when": "ktype>=2 && koption==0", "missing": 1.0e30,
+             "label": "External drift / local mean grid",
+             "_note": "M5: kt3d.f reads extfl node by node on the kriging grid (x fastest) for ktype 2 (local mean) and 3 (external drift) in grid mode only. A node without a drift value is written as 1e30, above the bound tmax, so kt3d leaves it unestimated (GW-ADAPT in kt3d.f), as native kriging does."}
+        ],
         "outputs": [
             {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "when": "koption==0",
              "bands": ["estimate", "variance"]},

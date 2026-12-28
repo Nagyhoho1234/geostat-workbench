@@ -5,14 +5,20 @@
 #include "gw/ui/vario/experimental_tab.hpp"
 #include "gw/ui/vario/model_tab.hpp"
 #include "gw/ui/vario/variogram_map_tab.hpp"
+#include "lmc_tab.hpp"
 #include "vario_common.hpp"
+#include "vario_runner.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QProgressBar>
+#include <QPushButton>
 #include <QTabWidget>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace gw::ui {
 
@@ -20,6 +26,8 @@ VariogramStudio::VariogramStudio(Session* session, QWidget* parent) : QWidget(pa
     setObjectName(QStringLiteral("variogramStudio"));
     // Fix round B (UI L4): the angle display is a Project setting, not a per-window QSettings key.
     useAzimuth_ = session_->project().settings().azimuth_angles;
+    // E-WS9-2: before the tabs, which follow its busy state.
+    runner_ = new vario::StudioRunner(session_, this);
 
     datasetCombo_ = new QComboBox(this);
     datasetCombo_->setObjectName(QStringLiteral("datasetCombo"));
@@ -44,6 +52,17 @@ VariogramStudio::VariogramStudio(Session* session, QWidget* parent) : QWidget(pa
     bar->addWidget(new QLabel(QStringLiteral("Weights:"), this));
     bar->addWidget(weightCombo_, 1);
     bar->addWidget(azimuthCheck_);
+    busyBar_ = new QProgressBar(this);
+    busyBar_->setObjectName(QStringLiteral("studioBusyBar"));
+    busyBar_->setRange(0, 0);   // indeterminate until a service reports progress
+    busyBar_->setMaximumWidth(140);
+    busyBar_->hide();
+    cancelButton_ = new QPushButton(QStringLiteral("Cancel"), this);
+    cancelButton_->setObjectName(QStringLiteral("studioCancelButton"));
+    cancelButton_->setToolTip(QStringLiteral("Cancel the running computation"));
+    cancelButton_->hide();
+    bar->addWidget(busyBar_);
+    bar->addWidget(cancelButton_);
 
     tabs_ = new QTabWidget(this);
     tabs_->setObjectName(QStringLiteral("studioTabs"));
@@ -53,6 +72,8 @@ VariogramStudio::VariogramStudio(Session* session, QWidget* parent) : QWidget(pa
     tabs_->addTab(experimental_, QStringLiteral("Variogram"));
     tabs_->addTab(model_, QStringLiteral("Model"));
     tabs_->addTab(map_, QStringLiteral("Variogram Map"));
+    lmc_ = new LmcTab(this, tabs_);
+    tabs_->addTab(lmc_, QStringLiteral("Coregionalization"));
 
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(bar);
@@ -73,6 +94,19 @@ VariogramStudio::VariogramStudio(Session* session, QWidget* parent) : QWidget(pa
         if (updating_) return;
         pushActive();
         emit contextChanged();
+    });
+    connect(cancelButton_, &QPushButton::clicked, this, &VariogramStudio::cancelComputation);
+    connect(runner_, &vario::StudioRunner::busyChanged, this, [this](bool busy) {
+        busyBar_->setRange(0, 0);
+        busyBar_->setVisible(busy);
+        cancelButton_->setVisible(busy);
+        cancelButton_->setEnabled(busy);
+        busyBar_->setToolTip(busy ? runner_->what() : QString());
+        emit busyChanged(busy);
+    });
+    connect(runner_, &vario::StudioRunner::progress, this, [this](double f) {
+        busyBar_->setRange(0, 100);
+        busyBar_->setValue(static_cast<int>(100.0 * std::clamp(f, 0.0, 1.0)));
     });
     connect(azimuthCheck_, &QCheckBox::toggled, this, &VariogramStudio::setUseAzimuth);
     connect(session_->events(), &ProjectEvents::changed, this, &VariogramStudio::onProjectChanged);
@@ -297,9 +331,25 @@ bool VariogramStudio::showObject(ObjectId id) {
             map_->setCurrentObject(id);
             tabs_->setCurrentWidget(map_);
             return true;
+        case ObjectKind::CoregionalizationModel:
+            lmc_->setCurrentLmc(id);
+            tabs_->setCurrentWidget(lmc_);
+            return true;
         default: return false;
     }
 }
+
+// ---- background computations (E-WS9-2) ---------------------------------------------------------------
+
+bool VariogramStudio::isBusy() const { return runner_->isRunning(); }
+
+void VariogramStudio::cancelComputation() {
+    if (!runner_->isRunning()) return;
+    runner_->cancel();
+    cancelButton_->setEnabled(false);   // until the worker stops
+}
+
+bool VariogramStudio::waitForIdle(int timeout_ms) { return runner_->waitForFinished(timeout_ms); }
 
 void VariogramStudio::reloadSettings() {
     experimental_->setEngineId(AppSettings::defaultEngine());

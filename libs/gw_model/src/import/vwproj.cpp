@@ -18,15 +18,18 @@
 //               uses too (review D-03; az = 90° − angleDeg). Files without
 //               3D keys import as 2D; conversion notes go into the notes.
 //   decluster, transform, variogram (recipes VarioWin replays on load)
-//             → ParameterSets ("native.declus.cell" / "native.declus.polygon",
-//               "native.transform.log" / "native.transform.normal_score",
-//               "native.vario.directional") holding VarioWin's own fields, plus
-//               GSLIB-convention azimuths for the directions. Nothing is
-//               recomputed here; engines replay them (WS4).
+//             → ParameterSets in the Workbench vocabulary (review data D-12,
+//               docs/gwproj-v1.md §8): the registered service id as operation
+//               ("vw.declus.cell" / "vw.declus.polygon", "vw.nscore",
+//               "vw.directional"; "native.transform.log" has no service) and the
+//               snake_case keys of the run-record parameter images (GSLIB
+//               azimuths, nlags = VarioWin numLags − 1). Nothing is recomputed
+//               here; engines replay them (WS4).
 // Everything is added by one undoable macro command.
 #include "gw/model/persistence.hpp"
 
 #include "../file_io.hpp"
+#include "../persistence_internal.hpp"
 #include "gw/model/geoeas.hpp"
 #include "gw/model/convention/convert.hpp"
 #include "gw/model/utf8_path.hpp"
@@ -97,15 +100,84 @@ Result<convention::VarioWinStructure> to_variowin_structure(const json& s, bool&
     return g;
 }
 
-ObjectValue make_parameter_set(std::string operation, json values) {
+// `variable`: the imported dataset's variable column ("" = none imported).
+ObjectValue make_parameter_set(std::string operation, json values, const std::string& variable = {}) {
     ParameterSet ps;
     ps.operation = std::move(operation);
     values["_source"] = "vwproj";
+    // D-12: VarioWin's fields are only the input of the one conversion that
+    // migrate_payload uses for older projects too.
+    detail::upgrade_vwproj_parameter_set(ps.operation, values);
+    if (!variable.empty() && ps.operation != "native.variowin.session") {
+        if (ps.operation == "vw.directional")
+            values["variables"] = json::array({json{{"head", variable}, {"tail", variable},
+                                                    {"estimator", static_cast<int>(Estimator::Semivariogram)},
+                                                    {"cutoff", 0.0}}});
+        else
+            values["variable"] = variable;
+    }
     ps.values = std::move(values);
     return ps;
 }
 
 }  // namespace
+
+namespace detail {
+
+bool upgrade_vwproj_parameter_set(std::string& operation, json& values) {
+    if (!values.is_object() || values.value("_source", std::string()) != "vwproj") return false;
+    json out = json::object();
+    if (operation == "native.declus.cell") {
+        const int ncells = int_or(values, "numCellSizes", 10);   // VarioWin defaults (vw_gui Project.cpp)
+        const double cmin = num_or(values, "minCellSize", 1.0);
+        operation = "vw.declus.cell";
+        out["method"] = "cell";
+        out["ncell"] = ncells < 1 ? 1 : ncells;   // VarioWin 0 = the single size minCellSize
+        out["cmin"] = cmin;
+        out["cmax"] = ncells < 1 ? cmin : num_or(values, "maxCellSize", 10.0);
+        out["noff"] = int_or(values, "numOffsets", 4);
+        out["anis_y"] = num_or(values, "anisotropyY", 1.0);
+        out["anis_z"] = num_or(values, "anisotropyZ", 1.0);
+        auto mi = values.find("minimize");
+        out["minimize_mean"] = mi != values.end() && mi->is_boolean() ? mi->get<bool>() : true;
+    } else if (operation == "native.declus.polygon") {
+        operation = "vw.declus.polygon";
+        out["method"] = "polygon";
+    } else if (operation == "native.transform.normal_score") {
+        operation = "vw.nscore";
+    } else if (operation == "native.transform.log") {
+        out["shift"] = num_or(values, "logShift", 0.0);   // y = ln(z + shift); no service yet
+    } else if (operation == "native.vario.directional") {
+        operation = "vw.directional";
+        const double lag = num_or(values, "lagSpacing", 0.0);
+        const double tol = num_or(values, "lagTolerance", -1.0);   // VarioWin: <= 0 means lagSpacing / 2
+        const int numlags = int_or(values, "numLags", 10);
+        json dirs = json::array();
+        if (auto d = values.find("directions"); d != values.end() && d->is_array())
+            for (const auto& dj : *d) {
+                const Direction3 def;
+                json o = json::object();
+                o["azimuth"] = azimuth_from_math_angle(num_or(dj, "directionDeg", 0.0));
+                o["az_tol"] = num_or(dj, "angleToleranceDeg", 22.5);
+                o["bandh"] = def.bandh;
+                o["dip"] = num_or(dj, "dipDeg", 0.0);   // same sign as GSLIB (vw.directional passes it on)
+                o["dip_tol"] = def.dip_tol;
+                o["bandv"] = def.bandv;
+                dirs.push_back(std::move(o));
+            }
+        out["directions"] = std::move(dirs);
+        out["lag_spacing"] = lag;
+        out["lag_tol"] = tol > 0.0 ? tol : 0.5 * lag;
+        out["nlags"] = numlags > 1 ? numlags - 1 : 1;   // VarioWin numLags counts lag 0 (vw.directional)
+    } else {
+        return false;   // native.variowin.session (notes) and every converted set
+    }
+    out["_source"] = "vwproj";
+    values = std::move(out);
+    return true;
+}
+
+}  // namespace detail
 
 Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesystem::path& vwproj) {
     auto root = detail::read_json(vwproj);
@@ -119,6 +191,7 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
     std::vector<ObjectId> ids;
     json notes = json::array();
     std::optional<ObjectId> dataset_id;
+    std::string variable;   // the imported dataset's variable column (D-12: named in the parameter sets)
 
     try {
         // -- dataset --
@@ -143,6 +216,9 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
                     return vw_error("gw.import.vwproj_columns", "negative GeoEAS column index");
                 auto ds = geoeas::read_points(path, spec);
                 if (!ds) return ds.error();
+                if (auto vr = ds->roles.find(ColumnRole::Variable); vr != ds->roles.end() && !vr->second.empty() &&
+                                                                    vr->second.front() < ds->columns.size())
+                    variable = ds->columns[vr->second.front()].name;
                 dataset_id = ObjectId::generate();
                 cmds.push_back(add_object(project, *dataset_id, std::move(*ds), utf8_of(path.stem())));
                 ids.push_back(*dataset_id);
@@ -164,12 +240,14 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
             if (method == "cell") {
                 json v = it->value("cellParams", json::object());
                 const ObjectId id = ObjectId::generate();
-                cmds.push_back(add_object(project, id, make_parameter_set("native.declus.cell", std::move(v)),
+                cmds.push_back(add_object(project, id,
+                                          make_parameter_set("native.declus.cell", std::move(v), variable),
                                           stem + " cell declustering", on_data));
                 ids.push_back(id);
             } else if (method == "polygonal") {
                 const ObjectId id = ObjectId::generate();
-                cmds.push_back(add_object(project, id, make_parameter_set("native.declus.polygon", json::object()),
+                cmds.push_back(add_object(project, id,
+                                          make_parameter_set("native.declus.polygon", json::object(), variable),
                                           stem + " polygonal declustering", on_data));
                 ids.push_back(id);
             }
@@ -185,7 +263,7 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
                 cmds.push_back(add_object(
                     project, id,
                     make_parameter_set(kind == "log" ? "native.transform.log" : "native.transform.normal_score",
-                                       std::move(v)),
+                                       std::move(v), variable),
                     stem + (kind == "log" ? " log transform" : " normal score transform"), on_data));
                 ids.push_back(id);
             } else if (kind != "none") {
@@ -205,13 +283,13 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
                     json o = json::object();
                     o["directionDeg"] = num_or(dj, "directionDeg", 0.0);
                     o["angleToleranceDeg"] = num_or(dj, "angleToleranceDeg", 22.5);
-                    o["azimuth"] = azimuth_from_math_angle(o["directionDeg"].get<double>());
                     if (dj.contains("dipDeg")) o["dipDeg"] = num_or(dj, "dipDeg", 0.0);
                     dirs.push_back(std::move(o));
                 }
             v["directions"] = std::move(dirs);
             const ObjectId id = ObjectId::generate();
-            cmds.push_back(add_object(project, id, make_parameter_set("native.vario.directional", std::move(v)),
+            cmds.push_back(add_object(project, id,
+                                      make_parameter_set("native.vario.directional", std::move(v), variable),
                                       stem + " directional variogram", on_data));
             ids.push_back(id);
         }

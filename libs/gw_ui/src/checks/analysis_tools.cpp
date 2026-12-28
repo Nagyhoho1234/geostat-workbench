@@ -1,6 +1,8 @@
 #include "checks/analysis_tools.hpp"
 
 #include "checks/reproduction_panel.hpp"
+#include "krige/cokrige_dialog.hpp"
+#include "krige/grid_data_dialog.hpp"
 #include "krige/krige_dialog.hpp"
 #include "sim/simulate_dialog.hpp"
 #include "view3d/volume_view.hpp"
@@ -32,6 +34,9 @@ AnalysisTools::AnalysisTools(MainWindow* window) : QObject(window), window_(wind
     menu_ = new QMenu(tr("&Analysis"), window_);
     menu_->setObjectName(QStringLiteral("analysisMenu"));
     krige_act_ = menu_->addAction(tr("&Krige…"));
+    cokrige_act_ = menu_->addAction(tr("C&okriging…"));
+    cokrige_act_->setObjectName(QStringLiteral("cokrigeAction"));
+    grid_data_act_ = menu_->addAction(tr("&Grid data…"));
     sim_act_ = menu_->addAction(tr("&Simulate…"));
     postsim_act_ = menu_->addAction(tr("&Postsim…"));
     menu_->addSeparator();
@@ -44,6 +49,8 @@ AnalysisTools::AnalysisTools(MainWindow* window) : QObject(window), window_(wind
     else window_->menuBar()->addMenu(menu_);
 
     connect(krige_act_, &QAction::triggered, this, [this] { openKrigeDialog(); });
+    connect(grid_data_act_, &QAction::triggered, this, [this] { openGridDataDialog(); });
+    connect(cokrige_act_, &QAction::triggered, this, [this] { openCokrigeDialog(); });
     connect(sim_act_, &QAction::triggered, this, [this] { openSimulateDialog(); });
     connect(postsim_act_, &QAction::triggered, this, [this] { openPostsimDialog(); });
     window_->projectTree()->addContextMenuHook(
@@ -106,8 +113,10 @@ void AnalysisTools::addTreeEntries(QMenu& menu, ObjectId id, ObjectKind kind) {
         case ObjectKind::VariogramModel:
         case ObjectKind::GridDef:
             add(tr("Krige…"), [this, id] { openKrigeDialog(id); });
+            if (kind != ObjectKind::VariogramModel) add(tr("Grid data…"), [this, id] { openGridDataDialog(id); });
             add(tr("Simulate…"), [this, id] { openSimulateDialog(id); });
             break;
+        case ObjectKind::CoregionalizationModel: add(tr("Cokrige…"), [this, id] { openCokrigeDialog(id); }); break;
         case ObjectKind::IndicatorModelSet:
         case ObjectKind::TransformTable: add(tr("Simulate…"), [this, id] { openSimulateDialog(id); }); break;
         case ObjectKind::GridStack:
@@ -171,10 +180,34 @@ sim::PostsimDialog* AnalysisTools::openPostsimDialog(std::optional<ObjectId> sta
     return postsim_;
 }
 
+krige::CokrigeDialog* AnalysisTools::openCokrigeDialog(std::optional<ObjectId> preselect) {
+    if (!cokrige_) {
+        cokrige_ = new krige::CokrigeDialog(window_->session(), window_);
+        connect(cokrige_, &krige::CokrigeDialog::runFinished, this, [this](ObjectId, bool ok) {
+            if (ok && cokrige_->lastOutput()) window_->projectTree()->selectObject(*cokrige_->lastOutput());
+        });
+    } else {
+        cokrige_->reloadChoices();
+    }
+    if (preselect) {
+        if (const auto info = window_->session()->project().info(*preselect)) {
+            if (info->kind == ObjectKind::Dataset) cokrige_->setDataset(*preselect);
+            else if (info->kind == ObjectKind::GridDef) cokrige_->setGrid(*preselect);
+            else if (info->kind == ObjectKind::CoregionalizationModel) cokrige_->setCoregionalization(*preselect);
+        }
+    }
+    if (window_->isInteractive()) {
+        cokrige_->show();
+        cokrige_->raise();
+    }
+    return cokrige_;
+}
+
 krige::KrigeDialog* AnalysisTools::openKrigeDialog(std::optional<ObjectId> preselect) {
     if (!krige_) {
         krige_ = new krige::KrigeDialog(window_->session(), window_->toolbox(), window_);
         connect(krige_, &krige::KrigeDialog::openRequested, this, [this](ObjectId id) { openResult(id); });
+        connect(krige_, &krige::KrigeDialog::cokrigingRequested, this, [this] { openCokrigeDialog(); });
         connect(krige_, &krige::KrigeDialog::runFinished, this, [this](ObjectId, bool ok) {
             if (ok && krige_->lastOutput()) window_->projectTree()->selectObject(*krige_->lastOutput());
         });
@@ -193,6 +226,29 @@ krige::KrigeDialog* AnalysisTools::openKrigeDialog(std::optional<ObjectId> prese
         krige_->raise();
     }
     return krige_;
+}
+
+krige::GridDataDialog* AnalysisTools::openGridDataDialog(std::optional<ObjectId> preselect) {
+    if (!grid_data_) {
+        grid_data_ = new krige::GridDataDialog(window_->session(), window_);
+        connect(grid_data_, &krige::GridDataDialog::openRequested, this, [this](ObjectId id) { openResult(id); });
+        connect(grid_data_, &krige::GridDataDialog::runFinished, this, [this](ObjectId, bool ok) {
+            if (ok && grid_data_->lastOutput()) window_->projectTree()->selectObject(*grid_data_->lastOutput());
+        });
+    } else {
+        grid_data_->reloadChoices();
+    }
+    if (preselect) {
+        if (const auto info = window_->session()->project().info(*preselect)) {
+            if (info->kind == ObjectKind::Dataset) grid_data_->setDataset(*preselect);
+            else if (info->kind == ObjectKind::GridDef) grid_data_->setGrid(*preselect);
+        }
+    }
+    if (window_->isInteractive()) {
+        grid_data_->show();
+        grid_data_->raise();
+    }
+    return grid_data_;
 }
 
 ReproductionPanel* AnalysisTools::openReproduction(std::optional<ObjectId> id) {

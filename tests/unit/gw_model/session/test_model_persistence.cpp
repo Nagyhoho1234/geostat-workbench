@@ -358,8 +358,12 @@ TEST_CASE("open refuses non-projects, newer formats and broken files", "[persist
 TEST_CASE("migrate_payload and schema versions", "[persist]") {
     for (int k = 0; k <= static_cast<int>(ObjectKind::RunRecord); ++k) {
         const auto kind = static_cast<ObjectKind>(k);
-        // contracts-v4 (I3): reproduction_check payloads are at version 2.
-        CHECK(persistence::current_schema_version(kind) == (kind == ObjectKind::ReproductionCheck ? 2 : 1));
+        // contracts-v4 (I3): reproduction_check payloads are at version 2; review data
+        // D-12: parameter_set payloads too.
+        // Leftovers item 3: coregionalization_model payloads too (LMC matrices).
+        const bool v2 = kind == ObjectKind::ReproductionCheck || kind == ObjectKind::ParameterSet ||
+                        kind == ObjectKind::CoregionalizationModel;
+        CHECK(persistence::current_schema_version(kind) == (v2 ? 2 : 1));
     }
     // reproduction_check v1 -> v2: realizations = 0 … n-1 (one per stored variogram).
     auto up = persistence::migrate_payload(ObjectKind::ReproductionCheck,

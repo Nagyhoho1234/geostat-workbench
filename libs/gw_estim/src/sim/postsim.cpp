@@ -56,7 +56,7 @@ Result<Grid> postsim(const GridStack& stack, const PostsimParams& p, JobContext&
         const std::size_t b = pass * block, e = std::min(cells, b + block);
         if (need_values) vals.assign(e - b, {});
         for (std::int64_t r = 0; r < nreal; ++r) {
-            if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+            if (ctx.is_cancelled()) return gw::cancelled_error("postsim");
             auto v = stack.read(r);
             if (!v) return v.error();
             for (std::size_t i = b; i < e; ++i) {

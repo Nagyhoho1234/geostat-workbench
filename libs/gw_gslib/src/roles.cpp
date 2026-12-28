@@ -39,6 +39,10 @@ constexpr std::array<RoleRow, kRoleCount> kRoles = {{
     {Role::OutputFile, RoleGroup::Output, "outputs.field"},
     {Role::RealizationsFile, RoleGroup::Realizations, "realizations.file"},
     {Role::RealizationsDims, RoleGroup::Realizations, "realizations.n"},
+    {Role::GridInputFile, RoleGroup::GridInput, "grid_inputs.file"},
+    {Role::GridInputColumn, RoleGroup::GridInput, "grid_inputs.column"},
+    {Role::RealizationsColumn, RoleGroup::Realizations, "realizations.column"},
+    {Role::RealizationsCells, RoleGroup::Realizations, "realizations.cells"},
 }};
 
 template <class E, std::size_t N>

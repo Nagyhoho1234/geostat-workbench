@@ -20,6 +20,7 @@
 #include <QTabWidget>
 
 #include <cmath>
+#include <filesystem>
 
 using namespace gw;
 using namespace gw::ui;
@@ -212,6 +213,42 @@ private slots:
         bad.grid = *gid;
         QVERIFY(!runner.start(bad));
         QVERIFY(!runner.lastError().isEmpty());
+    }
+
+    // fix/leftovers item 4: a cancelled (or failed) simulation leaves no
+    // RunRecord, no GridStack and no run or staging directory.
+    void cancelledSimulationLeavesNoRecord() {
+        Session s;
+        auto did = s.addObject(ObjectValue{points(60)}, QStringLiteral("pts"));
+        auto mid = s.addObject(ObjectValue{sph(0.9, 8.0, 0.1)}, QStringLiteral("model"));
+        auto gid = s.addObject(ObjectValue{grid2d(150)}, QStringLiteral("grid"));
+        QVERIFY(did && mid && gid);
+        const Project& p = s.project();
+        sim::NativeSimRunner runner(&s);
+        sim::SimRequest req;
+        req.dataset = *did;
+        req.variable = "v";
+        req.model = *mid;
+        req.grid = *gid;
+        req.params.realizations = 200;
+        req.params.kriging.search.radii = {8.0, 8.0, 8.0};
+        req.params.kriging.search.max_data = 12;
+        QSignalSpy fin(&runner, &sim::NativeSimRunner::finished);
+        QVERIFY2(runner.start(req), qPrintable(runner.lastError()));
+        QVERIFY(p.runs().empty());   // nothing recorded while computing
+        runner.cancel();
+        QVERIFY(runner.waitForFinished(120000));
+        QCOMPARE(fin.count(), 1);
+        QVERIFY(!fin.at(0).at(1).toBool());
+        QVERIFY(!runner.lastRun());
+        QVERIFY(p.runs().empty());
+        QVERIFY(p.list(ObjectKind::GridStack).empty());
+        std::error_code ec;
+        if (std::filesystem::exists(p.runs_root() / ".staging", ec))
+            QVERIFY(std::filesystem::is_empty(p.runs_root() / ".staging", ec));
+        if (std::filesystem::exists(p.runs_root(), ec))
+            for (const auto& d : std::filesystem::directory_iterator(p.runs_root(), ec))
+                QCOMPARE(d.path().filename().string(), std::string(".staging"));
     }
 
     void treeContextMenuHooks() {

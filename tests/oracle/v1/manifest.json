@@ -9,7 +9,7 @@
       "name": "gslib-reborn",
       "url": "https://github.com/Nagyhoho1234/gslib-reborn",
       "commit": "7a2f144aeffe991403786b08754fe0e67e0770c1",
-      "workbench_commit": "24b427ebc57c8312233e702018b36d6df29311d9"
+      "workbench_commit": "348a1ec3177c5f4003e783aebe996c4e246771cf"
     },
     "compiler": {
       "id": "IntelLLVM",
@@ -82,11 +82,11 @@
       "bivplt"
     ],
     "excluded": [],
-    "configured_utc": "2026-12-27T23:16:03Z"
+    "configured_utc": "2026-12-28T09:42:45Z"
   },
   "gslib_source_tree": {
-    "git_tree": "1646810515595e501b75c86ef5d81914ef145248",
-    "dirty": false
+    "git_tree": "dc8a43cb038e57be4711b9fe40b957b39c4cfe28",
+    "dirty": true
   },
   "os": "Windows 11 AMD64",
   "line_endings": "LF (normalised; sha256 of stored bytes)",
@@ -994,6 +994,155 @@
           "bytes": 80111,
           "stored": true,
           "path": "tests/oracle/v1/kt3d_3d_ok_block/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_ked",
+      "program": "kt3d",
+      "description": "ked2d.dat 2D, 25x25 grid of 2.0, spherical a 20; external drift (ktype 3): drift column 4 at the data, drift2d.dat column 1 at the nodes",
+      "tags": [
+        "kriging",
+        "external-drift"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_ked/kt3d.par",
+        "sha256": "0709ecfc45b665341b3a04009d3143a47717ffcbb45e9c94d3a7c1129decb713"
+      },
+      "inputs": [
+        {
+          "name": "ked2d.dat",
+          "source": "data:ked2d.dat",
+          "path": "tests/data/gslib/ked2d.dat",
+          "sha256": "9bf218d90ef9b081bb727a82c3613d2db127e595e8750f08e8f216bc226200e9"
+        },
+        {
+          "name": "drift2d.dat",
+          "source": "data:drift2d.dat",
+          "path": "tests/data/gslib/drift2d.dat",
+          "sha256": "a3b1c9ed5b3ef2ae907d1a1323910b5e17ad469ba3669f76e5f3be9554e00b12"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "d40a51040ae252ebca2161a9929019e65f8676eedc8c330a1afced74e700f7df",
+          "bytes": 12611,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_ked/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_ked_lin",
+      "program": "kt3d",
+      "description": "ked2d.dat 2D, 25x25 grid of 2.0, spherical a 20; external drift plus linear trend x, y (ktype 3, idrif 1 1)",
+      "tags": [
+        "kriging",
+        "external-drift"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_ked_lin/kt3d.par",
+        "sha256": "f5d0b601dd045eda81f0548a7d8646893cf49384c7e90bebbca8a4fab37c5c1e"
+      },
+      "inputs": [
+        {
+          "name": "ked2d.dat",
+          "source": "data:ked2d.dat",
+          "path": "tests/data/gslib/ked2d.dat",
+          "sha256": "9bf218d90ef9b081bb727a82c3613d2db127e595e8750f08e8f216bc226200e9"
+        },
+        {
+          "name": "drift2d.dat",
+          "source": "data:drift2d.dat",
+          "path": "tests/data/gslib/drift2d.dat",
+          "sha256": "a3b1c9ed5b3ef2ae907d1a1323910b5e17ad469ba3669f76e5f3be9554e00b12"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "c7275b6b7d87fa10d267911834bdd1cd5ccfa46e546b46b8c649b080446dd2a4",
+          "bytes": 12611,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_ked_lin/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_lvm",
+      "program": "kt3d",
+      "description": "ked2d.dat 2D, 25x25 grid of 2.0, spherical a 20; SK with a locally varying mean (ktype 2): mean column 5 at the data, drift2d.dat column 2 at the nodes",
+      "tags": [
+        "kriging",
+        "external-drift"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_lvm/kt3d.par",
+        "sha256": "a13f05b030c7845d895c752188f05caca95ea9f2997c91d0c6d14bd846c51a14"
+      },
+      "inputs": [
+        {
+          "name": "ked2d.dat",
+          "source": "data:ked2d.dat",
+          "path": "tests/data/gslib/ked2d.dat",
+          "sha256": "9bf218d90ef9b081bb727a82c3613d2db127e595e8750f08e8f216bc226200e9"
+        },
+        {
+          "name": "drift2d.dat",
+          "source": "data:drift2d.dat",
+          "path": "tests/data/gslib/drift2d.dat",
+          "sha256": "a3b1c9ed5b3ef2ae907d1a1323910b5e17ad469ba3669f76e5f3be9554e00b12"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "72ff61566ff86a5240569cc03a8e29e9421d24d32741d15d2b16789cc025a343",
+          "bytes": 12611,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_lvm/kt3d.out"
+        }
+      ]
+    },
+    {
+      "id": "kt3d_2d_ked_xval",
+      "program": "kt3d",
+      "description": "ked2d.dat 2D, 25x25 grid of 2.0, spherical a 20; external drift cross validation (option 1): drift column 4 at the data",
+      "tags": [
+        "kriging",
+        "external-drift",
+        "cross-validation"
+      ],
+      "stdin": "kt3d.par",
+      "par": {
+        "path": "tests/oracle/v1/kt3d_2d_ked_xval/kt3d.par",
+        "sha256": "e6cbe21c55bcdb0b1efed57261434f24141bccf1bbf3c61bb40850a43cbd01ea"
+      },
+      "inputs": [
+        {
+          "name": "ked2d.dat",
+          "source": "data:ked2d.dat",
+          "path": "tests/data/gslib/ked2d.dat",
+          "sha256": "9bf218d90ef9b081bb727a82c3613d2db127e595e8750f08e8f216bc226200e9"
+        },
+        {
+          "name": "drift2d.dat",
+          "source": "data:drift2d.dat",
+          "path": "tests/data/gslib/drift2d.dat",
+          "sha256": "a3b1c9ed5b3ef2ae907d1a1323910b5e17ad469ba3669f76e5f3be9554e00b12"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "kt3d.out",
+          "sha256": "a6c417a744619a893b16267c70a214e3dff4925be579a7f05b6d0b39c69ffea0",
+          "bytes": 7418,
+          "stored": true,
+          "path": "tests/oracle/v1/kt3d_2d_ked_xval/kt3d.out"
         }
       ]
     },

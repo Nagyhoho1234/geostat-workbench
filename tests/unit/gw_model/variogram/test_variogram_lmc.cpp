@@ -1,6 +1,7 @@
 // Coregionalization: positive semi-definiteness of the LMC (docs/plan.md §3.4.4).
 #include "variogram_test_support.hpp"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace gw;
@@ -114,4 +115,86 @@ TEST_CASE("isotropic structures with different azimuths share a basic structure 
     c.models[0][1].structures[0].aniso.azimuth = 180.0;
     c.models[1][0].structures[0].aniso.azimuth = 180.0;
     CHECK(c.check_positive_semidefinite().has_value());
+}
+
+// ---- leftovers round, item 3: validate(), LMC matrices, PSD projection ----------------------
+
+TEST_CASE("validate gives one detail code per kind of refusal", "[variogram][lmc]") {
+    REQUIRE(two_vars(0.1, 1.2, 0.3).validate().has_value());
+
+    CoregionalizationModel empty;
+    CHECK(detail_code(empty.validate().error()) == kLmcLayout);
+
+    auto c = two_vars(0.1, 1.2, 0.3);
+    c.variables = {"Cu"};
+    CHECK(detail_code(c.validate().error()) == kLmcLayout);
+    c.variables = {"Cu", "Cu"};
+    CHECK(detail_code(c.validate().error()) == kLmcLayout);
+    c.variables = {"Cu", ""};
+    CHECK(detail_code(c.validate().error()) == kLmcLayout);
+
+    c = two_vars(0.1, 1.2, 0.3);
+    c.models[0][0].structures[0].length = -1.0;
+    CHECK(detail_code(c.validate().error()) == kInvalidModel);
+
+    // A cross structure the direct models do not have.
+    c = two_vars(0.1, 1.0, 0.2);
+    c.models[0][1].structures.push_back({StructureType::Gaussian, 0.01, 5.0, 1.5, {}});
+    c.models[1][0] = c.models[0][1];
+    auto r = c.validate();
+    REQUIRE_FALSE(r);
+    CHECK(detail_code(r.error()) == kLmcStructures);
+    CHECK(r.error().message.find("Cu/Au") != std::string::npos);
+
+    // A cross nugget without a direct nugget.
+    c = two_vars(0.1, 1.0, 0.2);
+    c.models[1][1].nugget_micro = 0.0;
+    CHECK(detail_code(c.validate().error()) == kLmcStructures);
+
+    CHECK(detail_code(two_vars(0.1, 1.5, 0.3).validate().error()) == kLmcNotPsd);
+}
+
+TEST_CASE("LMC matrices round trip and give every member the same basic structures", "[variogram][lmc]") {
+    auto c = two_vars(0.1, 1.2, 0.0);   // the cross member has no exponential structure
+    auto m = c.matrices();
+    REQUIRE(m);
+    REQUIRE(m->basic.size() == 2);
+    CHECK(m->basic[0].type == StructureType::Spherical);
+    CHECK(m->basic[0].sill == 0.0);
+    CHECK(m->sills[0] == std::vector<std::vector<double>>{{1.0, 1.2}, {1.2, 2.0}});
+    CHECK(m->sills[1] == std::vector<std::vector<double>>{{0.5, 0.0}, {0.0, 0.3}});
+    CHECK(m->nugget_micro == std::vector<std::vector<double>>{{0.2, 0.1}, {0.1, 0.1}});
+
+    auto back = CoregionalizationModel::from_matrices(c.variables, *m);
+    REQUIRE(back.size() == 2);
+    REQUIRE(back.models[0].size() == 2);   // full layout
+    for (std::size_t i = 0; i < 2; ++i)
+        for (std::size_t j = 0; j < 2; ++j) {
+            const auto* x = back.member(i, j);
+            const auto* y = c.member(i, j);
+            REQUIRE(x);
+            REQUIRE(x->structures.size() == 2);
+            CHECK(x->nugget_micro == y->nugget_micro);
+            for (double h : {0.0, 3.0, 12.0, 70.0})
+                CHECK(std::abs(x->gamma(h, 0.5 * h, 0.0) - y->gamma(h, 0.5 * h, 0.0)) < 1e-12);
+        }
+    CHECK(back.validate().has_value());
+    // Packed and full layouts address the same members.
+    CoregionalizationModel packed{c.variables, {{c.models[0][0], c.models[0][1]}, {c.models[1][1]}}};
+    CHECK(packed.member(1, 0) == &packed.models[0][1]);
+    CHECK(packed.member(1, 1) == &packed.models[1][0]);
+    CHECK(packed.member(2, 0) == nullptr);
+}
+
+TEST_CASE("nearest_psd projects onto the PSD cone", "[variogram][lmc]") {
+    const std::vector<std::vector<double>> b{{1.0, 2.0}, {2.0, 1.0}};   // eigenvalues 3, -1
+    CHECK(smallest_eigenvalue(b) == Catch::Approx(-1.0));
+    const auto p = nearest_psd(b);
+    CHECK(smallest_eigenvalue(p) >= -1e-12);
+    CHECK(p[0][0] == Catch::Approx(1.5));
+    CHECK(p[0][1] == Catch::Approx(1.5));
+    const std::vector<std::vector<double>> ok{{2.0, 0.5}, {0.5, 1.0}};
+    const auto same = nearest_psd(ok);
+    CHECK(same[0][1] == Catch::Approx(0.5));
+    CHECK(same[1][1] == Catch::Approx(1.0));
 }

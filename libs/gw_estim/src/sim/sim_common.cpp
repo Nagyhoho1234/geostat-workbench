@@ -626,7 +626,7 @@ Result<void> run_realizations(std::int64_t nreal, JobContext& ctx, std::string_v
             return make_gw_error(ErrorCode::InvalidArgument, "gw.estim.internal", "unknown error during simulation");
         }
     }
-    if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+    if (ctx.is_cancelled()) return gw::cancelled_error("simulation");
     if (first_error) return *first_error;
     ctx.report_progress(1.0, stage);
     return {};

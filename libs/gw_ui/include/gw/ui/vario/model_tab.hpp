@@ -50,8 +50,15 @@ public slots:
     bool addStructure();
     bool removeSelectedStructure();
     // Fits the current model (or a default one) to the fit target with the
-    // selected fitter and commits the result to the model object.
+    // selected fitter and commits the result to the model object. E-WS9-2:
+    // startAutoFit runs the fitter on the Studio's worker (the Auto-fit
+    // button); runAutoFit is the blocking convenience (waits for the commit).
+    bool startAutoFit();
     bool runAutoFit();
+    // Review UI L6: keeps a stale model as it is (one undo step); the model
+    // records the current revision of what it was fitted to, so it is no longer
+    // stale. Value and revision are unchanged (results built from it stay fresh).
+    bool acceptModel();
     // Writes the model as a GSLIB 3D variogram block (nst/c0 + 2-line structures).
     bool exportToGslibFile(const QString& path);
     void refreshFromProject();
@@ -88,9 +95,12 @@ private:
     QPushButton* autoFitButton_;
     QLabel* statusLabel_;
     QLabel* staleLabel_;
+    QPushButton* acceptButton_;
+    QCheckBox* verticalCheck_;   // VariogramModel::vertical_defined (review data D-19)
     LineChartWidget* chart_;
     QTableWidget* fitScoreTable_;
     bool updating_ = false;
+    bool lastFitOk_ = false;   // the last auto-fit was committed
 };
 
 }  // namespace gw::ui

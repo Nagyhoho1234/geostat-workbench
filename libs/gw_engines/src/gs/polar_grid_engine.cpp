@@ -12,6 +12,8 @@
 
 #include <cmath>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace gw::engines::gsadapt {
 
@@ -32,19 +34,30 @@ std::optional<gs::gridding::VariogramEstimator> gs_estimator(Estimator e, bool c
 class PolarGridEngine final : public IExperimentalEngine {
 public:
     std::string_view id() const override { return ids::kPolarGrid; }
+    std::vector<std::string> run_notes() const override { return notes_; }
 
     Result<ExperimentalVariogram> compute(const Dataset& data, const ExpVarParams& p, JobContext& ctx) override {
+        notes_.clear();
         if (p.variables.empty())
             return make_gw_error(ErrorCode::InvalidArgument, kNoCurves, "no variables requested");
         if (p.weight_set) return not_implemented("declustering weights in the polar-grid engine");
         if (!(p.lag_spacing > 0.0) || p.nlags < 1)
             return make_gw_error(ErrorCode::InvalidArgument, kNoCurves, "lag_spacing must be > 0 and nlags >= 1");
+        // Leftovers round (services L1): options the cone slices cannot honour are refused.
+        if (p.standardize_sill) return not_implemented("standardize_sill (GSLIB isill) in the polar-grid engine");
         std::vector<Direction3> dirs = p.directions;
         if (dirs.empty()) dirs.push_back(Direction3{});   // omnidirectional
-        for (const auto& d : dirs)
+        for (const auto& d : dirs) {
             if (d.dip_tol < 90.0 && d.dip != 0.0)
                 return make_gw_error(ErrorCode::InvalidArgument, kNot2D,
                                      "the polar-grid engine is 2D; directions must be horizontal");
+            if (d.bandh < kNoBandwidth)
+                return not_implemented("a horizontal bandwidth (bandh) in the polar-grid engine");
+        }
+        notes_.push_back("gs.polar_grid: fixed lag bins [k*lag, (k+1)*lag), reported at the bin centre");
+        if (p.lag_tol > 0.0 && std::abs(p.lag_tol - 0.5 * p.lag_spacing) > 1e-9 * p.lag_spacing)
+            notes_.push_back("gs.polar_grid: lag tolerance " + std::to_string(p.lag_tol) +
+                             " not used (bins are one lag wide)");
 
         gs::gridding::PolarGridConfig cfg;
         cfg.radial_bins = p.nlags;
@@ -69,14 +82,14 @@ public:
             if (!est) return not_implemented("estimator for the polar-grid engine");
 
             auto head = extract_samples(data, vp.head, p.tmin, p.tmax);
-            if (!head) return head.error();
+            if (!head) return with_cancel_code(head.error());   // review L2
             Result<gs::gridding::PolarVariogramGrid> grid = gs::core::Error{};
             if (!cross) {
                 const auto pts = to_point3d(*head);
                 grid = gs::gridding::PolarVariogramGrid::compute(pts, cfg, opt);
             } else {
                 auto tail = extract_samples(data, vp.tail, p.tmin, p.tmax);
-                if (!tail) return tail.error();
+                if (!tail) return with_cancel_code(tail.error());
                 // N-5: a cross-variogram needs both variables at the same samples. The
                 // per-variable extraction drops NaN/trimmed rows independently; keep only
                 // the rows valid for both, otherwise the grid silently switches to a
@@ -109,8 +122,8 @@ public:
                 const auto b = to_point3d(*tail);
                 grid = gs::gridding::PolarVariogramGrid::compute_cross(a, b, cfg, opt);
             }
-            if (!grid) return grid.error();
-            if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+            if (!grid) return with_cancel_code(grid.error());
+            if (ctx.is_cancelled()) return cancelled_error("polar grid variogram");
 
             for (const auto& d : dirs) {
                 DirectionalCurve curve;
@@ -139,6 +152,10 @@ public:
         }
         return out;
     }
+
+private:
+    static constexpr double kNoBandwidth = 1e20;   // GSLIB: a bandwidth this large is no limit
+    std::vector<std::string> notes_;
 };
 
 }  // namespace

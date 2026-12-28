@@ -122,11 +122,16 @@ public:
         values_ = std::move(*v);
         const auto& b = op_.bindings;
 
-        if (b.data) bind_data(*b.data, b.grid && b.grid->z);
+        // M5: a bound GridStack written as the data file (trans) replaces the dataset there.
+        const bool stack_is_data = b.data && b.realizations && b.data->file == b.realizations->file &&
+                                   stack_input() && !pinned(b.realizations->file);
+        if (stack_is_data)
+            out_.warnings.push_back("the GridStack is written as " + b.data->file + "; the active dataset is not used");
+        else if (b.data)
+            bind_data(*b.data, b.grid && b.grid->z);
         if (b.grid) {
             // A program that reads a bound GridStack on a grid (gam) takes the stack's geometry.
-            if (b.realizations && !pinned(b.realizations->file) && ctx_.realizations_input &&
-                p_.get(*ctx_.realizations_input))
+            if (b.realizations && !pinned(b.realizations->file) && stack_input() && p_.get(*ctx_.realizations_input))
                 bind_grid_def(*b.grid, p_.get(*ctx_.realizations_input)->def(), ctx_.realizations_input->id);
             else
                 bind_grid(*b.grid);
@@ -148,6 +153,7 @@ public:
         if (!done) return done.error();
         out_.values_json = std::move(*done);
         if (b.grid) effective_grid(*b.grid);
+        for (const auto& gi : b.grid_inputs) bind_grid_input(gi, b.grid.has_value());   // M5: after the final grid
         out_.values = to_variant_map(out_.values_json);
         return std::move(out_);
     }
@@ -827,8 +833,15 @@ private:
     }
 
     // ---- realizations input (m7, postsim) -------------------------------------------------------
+    // The GridStack of the realizations binding: an "explicit" binding (trans) ignores
+    // from_active's newest-stack default.
+    bool stack_input() const {
+        return ctx_.realizations_input && op_.bindings.realizations &&
+               !(op_.bindings.realizations->explicit_only && ctx_.realizations_input_is_default);
+    }
+
     void bind_realizations(const RealizationsBinding& rb, const std::string& count_field) {
-        if (!ctx_.realizations_input) {
+        if (!stack_input()) {
             out_.warnings.push_back("no GridStack: the realizations file keeps its form value");
             return;
         }
@@ -854,11 +867,231 @@ private:
             for (int a = 0; a < 3; ++a)
                 set((*rb.n)[static_cast<std::size_t>(a)], json(n[a]), Role::RealizationsDims, id, rev, {});
         }
+        if (!rb.column.empty()) set(rb.column, json(std::int64_t{1}), Role::RealizationsColumn, id, rev, {});
+        if (!rb.cells.empty()) set(rb.cells, json(g.cell_count()), Role::RealizationsCells, id, rev, {});
         if (!count_field.empty()) {
             set(count_field, json(st->realizations()), Role::Count, id, rev, {});
             stack_count_ = true;
         }
         if (!out_.grid) out_.grid = g;   // geometry of grid outputs without a grid binding
+    }
+
+    // ---- grid inputs (M5, docs/schema-grammar.md §5.3) ---------------------------------------
+    // Runs on the completed values (out_.values_json) and the effective grid.
+    void set_final(const std::string& field, json value, Role role, ObjectId src, Revision rev,
+                   std::vector<std::string> notes) {
+        if (field.empty()) return;
+        FieldBinding fb{field, role, src, rev, pinned(field), std::move(notes)};
+        if (!fb.overridden) out_.values_json[field] = std::move(value);
+        out_.bindings.push_back(std::move(fb));
+    }
+
+    static bool near(double a, double b, double tol) { return std::abs(a - b) <= tol; }
+
+    static std::string grid_text(const GridDef& g) {
+        char buf[240];
+        std::snprintf(buf, sizeof buf, "%lld x %lld x %lld, first node (%.10g, %.10g, %.10g), cell (%.10g, %.10g, %.10g)",
+                      static_cast<long long>(g.nx), static_cast<long long>(g.ny), static_cast<long long>(g.nz), g.xmn,
+                      g.ymn, g.zmn, g.xsiz, g.ysiz, g.zsiz);
+        return buf;
+    }
+
+    static bool same_geometry(const GridDef& a, const GridDef& b) {
+        if (a.nx != b.nx || a.ny != b.ny || a.nz != b.nz) return false;
+        const double tx = 1e-6 * std::max(std::abs(b.xsiz), 1e-12), ty = 1e-6 * std::max(std::abs(b.ysiz), 1e-12),
+                     tz = 1e-6 * std::max(std::abs(b.zsiz), 1e-12);
+        if (!near(a.xmn, b.xmn, tx) || !near(a.xsiz, b.xsiz, tx)) return false;
+        if (!near(a.ymn, b.ymn, ty) || !near(a.ysiz, b.ysiz, ty)) return false;
+        if (b.nz > 1 && (!near(a.zmn, b.zmn, tz) || !near(a.zsiz, b.zsiz, tz))) return false;
+        return true;
+    }
+
+    void bind_grid_input(const GridInputBinding& gi, bool has_grid_binding) {
+        if (!gi.when.empty()) {
+            auto c = evaluate_condition(gi.when, out_.values_json);
+            if (!c || !*c) return;   // not read by the program with these values
+        }
+        auto it = ctx_.grid_inputs.find(gi.slot);
+        const std::string what = gi.label.empty() ? "grid input '" + gi.slot + "'" : gi.label;
+        if (it == ctx_.grid_inputs.end() || it->second.object.is_null()) {
+            out_.warnings.push_back("no object for " + what + ": " + gi.file + " keeps its form value");
+            return;
+        }
+        if (pinned(gi.file)) {   // a file of the user's: nothing is staged or checked
+            out_.bindings.push_back(FieldBinding{gi.file, Role::GridInputFile, it->second.object,
+                                                 p_.revision_of(it->second.object), true, {"slot '" + gi.slot + "'"}});
+            return;
+        }
+        const GridInputSource& src = it->second;
+        const ObjectId id = src.object;
+        auto info = p_.info(id);
+        auto fail = [&](std::string_view code, std::string msg) {
+            std::vector<std::string> fields{gi.file};
+            if (!gi.column.empty()) fields.push_back(gi.column);
+            refuse(RoleGroup::GridInput, std::move(fields),
+                   make_gw_error(ErrorCode::InvalidArgument, code, op_.program() + " " + what + ": " + msg));
+        };
+        if (!info) {
+            fail(kMissingSource, "object " + id.to_string() + " is not in the project");
+            return;
+        }
+        const std::string name = p_.name_of(id);
+        GridInputExport ex;
+        ex.slot = gi.slot;
+        ex.field = gi.file;
+        ex.file_name = gi.slot.substr(0, 30) + ".dat";
+        ex.source = src;
+        ex.kind = info->kind;
+        ex.all_bands = gi.all_bands;
+        ex.missing = gi.missing;
+        std::vector<std::string> notes{"slot '" + gi.slot + "'"};
+        // The geometry the file must have: the program's grid, or one layer of it (surface).
+        std::optional<GridDef> target = out_.grid;
+        bool surface = false;
+        if (!gi.surface.empty()) {
+            auto c = evaluate_condition(gi.surface, out_.values_json);
+            surface = c && *c;
+        }
+        if (surface && target) {
+            target->nz = 1;
+            notes.push_back("one layer (" + std::to_string(target->nx) + " x " + std::to_string(target->ny) + ")");
+        }
+        std::optional<GridDef> geom;
+        const std::vector<double>* values = nullptr;   // the selected values (NaN check), when in memory
+        switch (info->kind) {
+            case ObjectKind::Grid: {
+                const Grid* g = p_.get(Ref<Grid>{id});
+                if (!g || g->bands.empty()) {
+                    fail(kMissingSource, "grid '" + name + "' has no band");
+                    return;
+                }
+                geom = g->def;
+                std::size_t k = 0;
+                if (!src.band.empty()) {
+                    auto bi = std::find(g->band_names.begin(), g->band_names.end(), src.band);
+                    if (bi == g->band_names.end()) {
+                        fail(kMissingSource, "grid '" + name + "' has no band '" + src.band + "'");
+                        return;
+                    }
+                    k = static_cast<std::size_t>(bi - g->band_names.begin());
+                }
+                const std::string bname = k < g->band_names.size() ? g->band_names[k] : "band " + std::to_string(k + 1);
+                if (gi.all_bands) {
+                    notes.push_back("all " + std::to_string(g->bands.size()) + " band(s) of grid '" + name + "'");
+                    for (const auto& b : g->bands)
+                        if (!gi.missing && std::any_of(b.begin(), b.end(), [](double v) { return std::isnan(v); })) {
+                            fail(kGridInputMissing, "grid '" + name + "' has nodes without a value; " + op_.program() +
+                                                        " reads a value at every node");
+                            return;
+                        }
+                } else {
+                    ex.source.band = bname;
+                    notes.push_back("band '" + bname + "'");
+                    values = &g->bands[k];
+                }
+                break;
+            }
+            case ObjectKind::GridStack: {
+                const GridStack* st = p_.get(Ref<GridStack>{id});
+                if (!st) {
+                    fail(kMissingSource, "GridStack '" + name + "' cannot be read");
+                    return;
+                }
+                if (src.realization < 0 || src.realization >= st->realizations()) {
+                    fail(kMissingSource, "GridStack '" + name + "' has " + std::to_string(st->realizations()) +
+                                             " realization(s); realization " + std::to_string(src.realization + 1) +
+                                             " was selected");
+                    return;
+                }
+                geom = st->def();
+                notes.push_back("realization " + std::to_string(src.realization + 1));
+                break;
+            }
+            case ObjectKind::Dataset: {
+                const Dataset* ds = p_.get(Ref<Dataset>{id});
+                auto c = ds ? ds->column_index(src.band) : std::nullopt;
+                if (!c) {
+                    fail(kMissingSource, "dataset '" + name + "' has no column '" + src.band + "'");
+                    return;
+                }
+                notes.push_back("column '" + src.band + "'");
+                values = &ds->columns[*c].values;
+                if (target) {   // rows are the nodes of the program's grid, in GSLIB order
+                    const GridDef& g = *target;
+                    if (static_cast<std::int64_t>(ds->row_count()) != g.cell_count()) {
+                        fail(kGridInputGeometry, "dataset '" + name + "' has " + std::to_string(ds->row_count()) +
+                                                     " rows; the grid (" + grid_text(g) + ") has " +
+                                                     std::to_string(g.cell_count()) + " nodes");
+                        return;
+                    }
+                    const auto cx = role_column(*ds, ColumnRole::X), cy = role_column(*ds, ColumnRole::Y),
+                               cz = role_column(*ds, ColumnRole::Z);
+                    for (std::int64_t n = 0; n < g.cell_count() && (cx || cy || cz); ++n) {
+                        const std::int64_t ix = n % g.nx, iy = (n / g.nx) % g.ny, iz = n / (g.nx * g.ny);
+                        const auto r = static_cast<std::size_t>(n);
+                        const bool ok = (!cx || near(ds->columns[*cx].values[r], g.xmn + static_cast<double>(ix) * g.xsiz, 1e-6 * std::abs(g.xsiz))) &&
+                                        (!cy || near(ds->columns[*cy].values[r], g.ymn + static_cast<double>(iy) * g.ysiz, 1e-6 * std::abs(g.ysiz))) &&
+                                        (!cz || g.nz == 1 || near(ds->columns[*cz].values[r], g.zmn + static_cast<double>(iz) * g.zsiz, 1e-6 * std::abs(g.zsiz)));
+                        if (!ok) {
+                            fail(kGridInputGeometry, "row " + std::to_string(n + 1) + " of dataset '" + name +
+                                                         "' is not at node " + std::to_string(n + 1) + " of the grid (" +
+                                                         grid_text(g) + "); GSLIB reads the rows in grid order (x fastest)");
+                            return;
+                        }
+                    }
+                } else if (!has_grid_binding) {
+                    fail(kGridInputGeometry, "a dataset gives no grid geometry; choose a Grid or GridStack");
+                    return;
+                }
+                break;
+            }
+            default:
+                fail(kMissingSource, "'" + name + "' is not a Grid, GridStack or Dataset");
+                return;
+        }
+        if (geom) {
+            if (has_grid_binding && !target) {
+                fail(kGridInputGeometry, "the program's grid is not known; bind a grid definition");
+                return;
+            }
+            if (target) {   // the grid binding, a bound GridStack (anneal, pfsim) or an earlier grid input
+                if (!same_geometry(*geom, *target)) {
+                    fail(kGridInputGeometry, "'" + name + "' is " + grid_text(*geom) + " but the program " +
+                                                 (surface ? "reads one layer of " + grid_text(*target)
+                                                          : "grid is " + grid_text(*target)) +
+                                                 "; GSLIB reads the file node by node, so the geometries must match");
+                    return;
+                }
+            } else {
+                // Without a grid binding the object gives the geometry (postik, anneal, pfsim);
+                // the program's own nx/ny/nz fields must agree with it.
+                if (const auto& rb = op_.bindings.realizations; rb && rb->n) {
+                    const std::int64_t n[3] = {geom->nx, geom->ny, geom->nz};
+                    for (int a = 0; a < 3; ++a) {
+                        const std::string& f = (*rb->n)[static_cast<std::size_t>(a)];
+                        const json* v = out_.values_json.contains(f) ? &out_.values_json[f] : nullptr;
+                        if (!v || !v->is_number() || v->get<double>() != static_cast<double>(n[a])) {
+                            fail(kGridInputGeometry, "'" + name + "' is " + grid_text(*geom) + " but " + f + " = " +
+                                                         (v ? v->dump() : std::string("?")) +
+                                                         "; set nx, ny, nz to the object's size");
+                            return;
+                        }
+                    }
+                }
+                out_.grid = *geom;
+            }
+        }
+        if (values && !gi.missing && std::any_of(values->begin(), values->end(), [](double v) { return std::isnan(v); })) {
+            const auto n = std::count_if(values->begin(), values->end(), [](double v) { return std::isnan(v); });
+            fail(kGridInputMissing, std::to_string(n) + " of " + std::to_string(values->size()) + " node(s) of '" + name +
+                                        "' have no value; " + op_.program() + " reads a value at every node");
+            return;
+        }
+        const Revision rev = p_.revision_of(id);
+        set_final(gi.file, json(ex.file_name), Role::GridInputFile, id, rev, notes);
+        if (!gi.column.empty() && !gi.all_bands)
+            set_final(gi.column, json(std::int64_t{1}), Role::GridInputColumn, id, rev, {});   // one column staged
+        out_.grid_input_exports.push_back(std::move(ex));
     }
 
     // ---- outputs -------------------------------------------------------------------------------
@@ -924,6 +1157,7 @@ BindingContext BindingContext::from_active(const Project& p) {
     if (st.fixed_seed) c.seed = *st.fixed_seed;
     if (const auto stacks = p.list(ObjectKind::GridStack); !stacks.empty())
         c.realizations_input = Ref<GridStack>{stacks.back()};
+    c.realizations_input_is_default = c.realizations_input.has_value();
     return c;
 }
 

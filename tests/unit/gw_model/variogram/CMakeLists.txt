@@ -20,6 +20,7 @@ gw_add_catch2_test(test_gw_variogram
         test_variogram_model.cpp
         test_variogram_gslib.cpp
         test_variogram_lmc.cpp
+        test_variogram_lmc_fit.cpp
         test_variogram_par.cpp
     DEPS gw_model
     LABELS unit)

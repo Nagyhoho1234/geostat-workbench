@@ -69,7 +69,7 @@ Result<void> parallel_chunks(std::size_t n, std::size_t chunk, std::size_t worke
             return make_gw_error(ErrorCode::InvalidArgument, "gw.estim.internal", "unknown error during kriging");
         }
     }
-    if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+    if (ctx.is_cancelled()) return gw::cancelled_error("kriging");
     ctx.report_progress(1.0, stage);
     return {};
 }

@@ -10,8 +10,11 @@
 #
 #  Helpers for new code:
 #    gw_add_library(<name> [SOURCES ...] [HEADERS ...] [DEPS ...] [PRIVATE_DEPS ...])
-#    gw_add_catch2_test(<name> SOURCES ... [DEPS ...] [LABELS ...] [WORKING_DIRECTORY dir])
-#    gw_add_qt_test(<name> SOURCES ... [DEPS ...] [LABELS ...])
+#    gw_add_catch2_test(<name> SOURCES ... [DEPS ...] [LABELS ...] [WORKING_DIRECTORY dir] [STRESS])
+#    gw_add_qt_test(<name> SOURCES ... [DEPS ...] [LABELS ...] [STRESS])
+#  STRESS adds the CTest label "stress" (long-running tests: many runs, large
+#  grids, repeated save/load). They stay in the default ctest run and are not
+#  part of the per-PR gate (-L "unit|imported"); docs/dev/testing.md.
 #
 #  Compatibility for imported Gridding Studio CMakeLists (unchanged files):
 #    gs_add_library / gs_add_catch2_test / gs_discover_catch2_tests and the
@@ -39,6 +42,16 @@ set(GW_LINK_JOBS 8 CACHE STRING "Maximum concurrent link steps with Ninja (0 = n
 if(GW_LINK_JOBS GREATER 0 AND CMAKE_GENERATOR MATCHES "Ninja")
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS gw_link=${GW_LINK_JOBS})
     set(CMAKE_JOB_POOL_LINK gw_link)
+endif()
+# MSVC link.exe intermittently reports LNK1235 on a valid, unchanged static
+# library when the machine is under heavy parallel load (several -j builds at
+# once; E45). No second writer or missing ordering exists in build.ninja
+# (checked by the gw_build_graph test), so executable/shared links run through
+# a launcher that retries that one error (cmake/gw_link_retry.cmake).
+option(GW_LINK_RETRY "Retry MSVC links that fail with LNK1235 (E45)" ON)
+if(MSVC AND GW_LINK_RETRY AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
+    set(CMAKE_CXX_LINKER_LAUNCHER
+        "${CMAKE_COMMAND};-P;${CMAKE_CURRENT_LIST_DIR}/gw_link_retry.cmake;--")
 endif()
 
 # ---- flag targets ------------------------------------------------------------
@@ -207,7 +220,10 @@ function(gw_add_library name)
 endfunction()
 
 function(gw_add_catch2_test name)
-    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    cmake_parse_arguments(ARG "STRESS" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    if(ARG_STRESS)
+        list(APPEND ARG_LABELS stress)
+    endif()
     if(NOT TARGET Catch2::Catch2WithMain)
         message(STATUS "[gw] Catch2 not found — skipping ${name}")
         return()
@@ -221,7 +237,10 @@ function(gw_add_catch2_test name)
 endfunction()
 
 function(gw_add_qt_test name)
-    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    cmake_parse_arguments(ARG "STRESS" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    if(ARG_STRESS)
+        list(APPEND ARG_LABELS stress)
+    endif()
     if(NOT TARGET Qt6::Test)
         message(STATUS "[gw] Qt6::Test not found — skipping ${name}")
         return()

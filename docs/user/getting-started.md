@@ -14,7 +14,7 @@ GeostatWorkbench.exe C:\work\demo.gwproj   :: open a project folder
 The main window has:
 
 - the **project tree** (left dock),
-- the **properties** panel (right dock): id, revision, stale state, what the object was built from and what uses it,
+- the **properties** panel (right dock): id, revision, stale state, what the object was built from and what uses it; for a grid its size and band notes; for a run record and for the objects a run made, the run's parameters and notes,
 - the **log** (bottom dock): messages and errors,
 - the central pages: **Variogram Studio**, **GSLIB Toolbox**, and closable chart, 3D and reproduction pages that you open from the tree.
 
@@ -33,9 +33,11 @@ The GSLIB sample data are in `third_party/gslib/data/` (for example `cluster.dat
 
 **File → Import VarioWin Project…** imports a `.vwproj` file into the open project as one undoable step. Vector datasets are skipped, and VarioWin's settings are stored as parameter sets, not recomputed.
 
-**Data → Import CSV points…** reads comma, semicolon, tab or blank separated text; see [Data menu](data.md#csv-import). There is no Excel or GDAL vector import.
+**Data → Import CSV points…** reads comma, semicolon, tab or blank separated text; see [Data menu](data.md#csv-import). **Data → Import vector points…** reads point layers of Shapefile, GeoPackage, GeoJSON and other GDAL vector files ([Data menu](data.md#vector-point-import)). There is no Excel import.
 
 ## The project tree
+
+![The main window: project tree on the left, Variogram Studio in the centre, properties on the right, messages at the bottom](images/main-window.png)
 
 Objects are grouped by kind: Datasets, Variogram models, Indicator model sets, Coregionalization models, Experimental variograms, Variogram maps, Grid definitions, Grids, Realizations, Transform tables, Declustering results, Cross-validations, Reproduction checks, Parameter sets, Runs.
 

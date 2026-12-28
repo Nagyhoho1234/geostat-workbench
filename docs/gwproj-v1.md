@@ -77,7 +77,7 @@ All text files are UTF-8 JSON without BOM. Paths inside JSON are relative to the
   (default `false`), curve `categorical` (default `false`); `variogram_map` `standardized`,
   `lag_spacing`, `nlags` (defaults `false`, 0, 0) (round A). A round-trip test saves and reloads a
   project with all of them (`test_model_integrity.cpp`, "m8 keys round-trip").
-- `schema_version` is per object. Payloads with a lower version are upgraded by `migrate_payload()` (in `gw_model`, one function per kind and step) before decoding. A higher version is refused (`gw.persist.newer_object_schema`). Every kind starts at 1. Current versions: `reproduction_check` 2 (contracts-v4, I3: adds `realizations`, the 0-based stack realizations used; a version-1 payload is migrated to `0 … n-1`, one per stored realization variogram); every other kind 1.
+- `schema_version` is per object. Payloads with a lower version are upgraded by `migrate_payload()` (in `gw_model`, one function per kind and step) before decoding. A higher version is refused (`gw.persist.newer_object_schema`). Every kind starts at 1. Current versions: `reproduction_check` 2 (contracts-v4, I3: adds `realizations`, the 0-based stack realizations used; a version-1 payload is migrated to `0 … n-1`, one per stored realization variogram); `parameter_set` 2 (review data D-12: settings imported from a `.vwproj` are stored in the Workbench vocabulary, see §8; a version-1 set marked `"_source": "vwproj"` is converted, every other version-1 set is read unchanged)); `coregionalization_model` 2 (leftovers round, item 3: the linear model of coregionalization is stored as matrices — `{"variables": [...], "structures": [{type, length, anis, angles}...] (no sill), "sills": [n×n matrix per structure], "nugget_micro": n×n, "nugget_error": n×n, "vertical_defined": bool, "notes": "..."}`; every matrix is symmetric and must be positive semi-definite. A version-1 payload (`"models"`, the packed upper triangle of `variogram_model`s) is converted when its members share one set of basic structures; one that is not an LMC (different structures per member) is read unchanged in the version-1 form and refused by validation when used, `gw.convert.lmc_structures`; fixture `tests/data/gwproj/lmc_schema1.gwproj`); every other kind 1.
 - Payload fields use the C++ member names in `snake_case`. Enums are written as lower-case names (`"exponential"`, `"semivariogram"`, `"succeeded"`), never as integers. NaN is written as `null`.
 - Bulk data is not inlined:
   - `dataset`: payload holds names, roles, weight sets, transforms, origin shift, and `"columns_file": "data/<uuid>.gwcol"`. Weight sets are stored inline (one double per row).
@@ -110,6 +110,9 @@ Header: `{"rows": 140, "dtype": "f64le", "columns": [{"name": "x"}, {"name": "Cu
 Header: `{"grid": {"nx":…, "ny":…, "nz":…, "xmn":…, "ymn":…, "zmn":…, "xsiz":…, "ysiz":…, "zsiz":…, "azimuth": 0}, "dtype": "f64le" | "f32le", "bands": ["estimate", "variance"], "nreal": 0}`.
 
 - `Grid`: `dtype = "f64le"`, one block of `nx·ny·nz` values per band, in band order.
+  Optional `"band_notes": {"<band>": "<note>", …}` (additive): one line per band saying what the values mean
+  (e.g. the std-dev convention of a kriging variance, the source of an imported grid). Absent = no notes; older
+  readers ignore it. The object payload carries an informative copy.
 - `GridStack`: `dtype = "f32le"`, `bands = ["value"]`, `nreal` blocks of `nx·ny·nz` values, realization-major. The file is memory-mappable; `GridStack::create/open` read and write it in place.
 - Value order inside a block: x fastest, then y, then z (GSLIB order). NaN = no data.
 
@@ -132,4 +135,15 @@ Header: `{"grid": {"nx":…, "ny":…, "nz":…, "xmn":…, "ymn":…, "zmn":…
 
 - `.gwpz` is a zip of the `.gwproj` directory (optionally without `runs/`). `unpack_gwpz` extracts into a target directory and returns the project path.
 - `.vwproj` (VarioWin) is imported one way into an open project as one undoable macro command (`import_vwproj`).
+- The settings VarioWin replays on load become `parameter_set` objects in the Workbench vocabulary (review data D-12), the same keys as the parameters of the run record of that service, plus `"_source": "vwproj"`; each depends on the imported dataset:
+
+  | VarioWin (`.vwproj`) | `operation` | `values` |
+  |---|---|---|
+  | `decluster.method` `cell`, `cellParams` | `vw.declus.cell` | `method: "cell"`, `ncell` (= `numCellSizes`; VarioWin 0 = one size: `ncell` 1, `cmax` = `cmin`), `cmin`, `cmax`, `noff` (= `numOffsets`), `anis_y`, `anis_z`, `minimize_mean` (= `minimize`), `variable` |
+  | `decluster.method` `polygonal` | `vw.declus.polygon` | `method: "polygon"`, `variable` |
+  | `transform.kind` `normalScore` | `vw.nscore` | `variable` |
+  | `transform.kind` `log` | `native.transform.log` (no service yet) | `shift` (y = ln(z + shift)), `variable` |
+  | `variogram` | `vw.directional` | `variables` (`[{head, tail, estimator: 0, cutoff: 0}]`), `lag_spacing`, `lag_tol` (VarioWin ≤ 0: `lag_spacing` / 2), `nlags` (= `numLags` − 1: VarioWin counts lag 0), `directions` (`azimuth` = GSLIB azimuth = 90° − `directionDeg`, `az_tol` = `angleToleranceDeg`, `dip` = `dipDeg` or 0, `dip_tol` 90, `bandh`/`bandv` 1e21) |
+
+  `variable` / `variables` are written when the dataset was imported; sets migrated from schema version 1 do not have them (the variable is the Variable role of the dataset the set depends on). The import notes stay `native.variowin.session` with `values.notes`.
 - GSLIB `.par` files are read through WinGslib's `readParFile` into a `ParameterSet` (WS8).

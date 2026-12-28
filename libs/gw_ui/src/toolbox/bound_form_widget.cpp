@@ -361,6 +361,59 @@ void BoundFormWidget::pin(const QString& field) {
     rebind();
 }
 
+BoundFormWidget::ImportSummary BoundFormWidget::importValues(const QVariantMap& values,
+                                                             const QSet<QString>& keepLinked,
+                                                             const QSet<QString>& plain) {
+    ImportSummary s;
+    QVariantMap apply;
+    std::map<QString, QVariant> ov = overrides_;
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        const QString& f = it.key();
+        const bool bound = fresh_.binding(f.toStdString()) != nullptr && !plain.contains(f);
+        if (bound && keepLinked.contains(f)) {
+            s.keptLinked << f;
+            continue;
+        }
+        apply.insert(f, it.value());
+        if (bound) {
+            ov[f] = it.value();
+            s.overridden << f;
+        } else {
+            s.set << f;
+        }
+    }
+    // The count of an overridden list/group is kept with it (the binder keeps
+    // the user's lists only when their count is pinned too).
+    for (const SequenceEntry& e : schema_.sequence) {
+        if (e.kind == SequenceKind::Line) continue;
+        const QString group = e.kind == SequenceKind::RepeatGroup ? e.repeatGroupName : e.countedListName;
+        if (!s.overridden.contains(group) || e.countField.isEmpty() || !apply.contains(e.countField)) continue;
+        if (s.overridden.contains(e.countField)) continue;
+        ov[e.countField] = apply.value(e.countField);
+        s.set.removeAll(e.countField);
+        s.overridden << e.countField;
+    }
+    overrides_ = std::move(ov);
+    if (!apply.isEmpty()) {
+        applying_ = true;
+        form_->setValues(apply);
+        applying_ = false;
+    }
+    if (parameter_set_) {
+        if (const auto* cur = project_.get(Ref<ParameterSet>{*parameter_set_})) {
+            ParameterSet ps = *cur;
+            ps.values = to_json(form_->values());
+            ps.overrides.clear();
+            for (const auto& [k, v] : overrides_) ps.overrides[k.toStdString()] = to_json(v);
+            self_edit_ = true;
+            (void)project_.execute(replace_object(project_, *parameter_set_, ps));
+            self_edit_ = false;
+        }
+    }
+    rebind();
+    return s;
+}
+
 // ---- parameter set / project events ----------------------------------------------------
 
 void BoundFormWidget::setParameterSet(std::optional<ObjectId> parameter_set) {

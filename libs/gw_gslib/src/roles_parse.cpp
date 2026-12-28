@@ -187,7 +187,7 @@ Result<SearchBinding> parse_search(const json& o) {
 }
 
 Result<RealizationsBinding> parse_realizations(const json& o) {
-    if (auto r = check_keys(o, "realizations", {"file", "n"}); !r) return r.error();
+    if (auto r = check_keys(o, "realizations", {"file", "n", "column", "cells", "explicit"}); !r) return r.error();
     RealizationsBinding rb;
     if (auto r = opt_field(o, "realizations", "file", rb.file); !r) return r.error();
     if (rb.file.empty()) return bad("realizations: 'file' is required");
@@ -196,7 +196,57 @@ Result<RealizationsBinding> parse_realizations(const json& o) {
         if (!f) return f.error();
         rb.n = *f;
     }
+    if (auto r = opt_field(o, "realizations", "column", rb.column); !r) return r.error();
+    if (auto r = opt_field(o, "realizations", "cells", rb.cells); !r) return r.error();
+    if (o.contains("explicit")) {
+        if (!o.at("explicit").is_boolean()) return bad("realizations.explicit: expected a boolean");
+        rb.explicit_only = o.at("explicit").get<bool>();
+    }
     return rb;
+}
+
+// M5: one gridded input (docs/schema-grammar.md section 5.3).
+Result<GridInputBinding> parse_grid_input(const json& o) {
+    if (auto r = check_keys(o, "grid_inputs[]", {"slot", "file", "column", "when", "all_bands", "missing", "label", "surface"});
+        !r)
+        return r.error();
+    GridInputBinding g;
+    if (!o.contains("slot") || !o.at("slot").is_string()) return bad("grid_inputs[]: 'slot' is required");
+    g.slot = o.at("slot").get<std::string>();
+    bool slot_ok = !g.slot.empty() && std::islower(static_cast<unsigned char>(g.slot[0]));
+    for (char c : g.slot)
+        slot_ok = slot_ok && (std::islower(static_cast<unsigned char>(c)) || std::isdigit(static_cast<unsigned char>(c)) || c == '_');
+    if (!slot_ok) return bad("grid_inputs[].slot: expected [a-z][a-z0-9_]*");
+    if (auto r = opt_field(o, "grid_inputs[]", "file", g.file); !r) return r.error();
+    if (g.file.empty()) return bad("grid_inputs[]: 'file' is required");
+    if (auto r = opt_field(o, "grid_inputs[]", "column", g.column); !r) return r.error();
+    if (o.contains("when")) {
+        if (!o.at("when").is_string()) return bad("grid_inputs[].when: expected a string");
+        g.when = o.at("when").get<std::string>();
+        json probe = json::object();
+        auto r = evaluate_condition(g.when, probe);
+        if (!r && detail_code(r.error()) == kBadCondition) return r.error();
+    }
+    if (o.contains("all_bands")) {
+        if (!o.at("all_bands").is_boolean()) return bad("grid_inputs[].all_bands: expected a boolean");
+        g.all_bands = o.at("all_bands").get<bool>();
+    }
+    if (o.contains("missing")) {
+        if (!o.at("missing").is_number()) return bad("grid_inputs[].missing: expected a number");
+        g.missing = o.at("missing").get<double>();
+    }
+    if (o.contains("label")) {
+        if (!o.at("label").is_string()) return bad("grid_inputs[].label: expected a string");
+        g.label = o.at("label").get<std::string>();
+    }
+    if (o.contains("surface")) {
+        if (!o.at("surface").is_string()) return bad("grid_inputs[].surface: expected a string");
+        g.surface = o.at("surface").get<std::string>();
+        json probe = json::object();
+        auto r = evaluate_condition(g.surface, probe);
+        if (!r && detail_code(r.error()) == kBadCondition) return r.error();
+    }
+    return g;
 }
 
 Result<TransformBinding> parse_transform(const json& o) {
@@ -293,7 +343,7 @@ Error bad_cond(std::string_view when, std::string msg) {
 Result<OperationBindings> parse_bindings(const nlohmann::json& j) {
     if (auto r = check_keys(j, "bindings",
                             {"data", "grid", "variogram", "search", "transform", "seed", "count", "cutoffs", "realizations",
-                             "outputs"});
+                             "grid_inputs", "outputs"});
         !r)
         return r.error();
     OperationBindings b;
@@ -333,6 +383,17 @@ Result<OperationBindings> parse_bindings(const nlohmann::json& j) {
         auto r = parse_realizations(j.at("realizations"));
         if (!r) return r.error();
         b.realizations = std::move(*r);
+    }
+    if (j.contains("grid_inputs")) {
+        const auto& arr = j.at("grid_inputs");
+        if (!arr.is_array()) return bad("grid_inputs: expected an array");
+        std::set<std::string> slots;
+        for (const auto& o : arr) {
+            auto gi = parse_grid_input(o);
+            if (!gi) return gi.error();
+            if (!slots.insert(gi->slot).second) return bad("grid_inputs: duplicate slot '" + gi->slot + "'");
+            b.grid_inputs.push_back(std::move(*gi));
+        }
     }
     if (j.contains("outputs")) {
         const auto& arr = j.at("outputs");
@@ -417,7 +478,26 @@ nlohmann::json encode_bindings(const OperationBindings& b) {
         json r = json::object();
         r["file"] = b.realizations->file;
         if (b.realizations->n) r["n"] = *b.realizations->n;
+        if (!b.realizations->column.empty()) r["column"] = b.realizations->column;
+        if (!b.realizations->cells.empty()) r["cells"] = b.realizations->cells;
+        if (b.realizations->explicit_only) r["explicit"] = true;
         j["realizations"] = std::move(r);
+    }
+    if (!b.grid_inputs.empty()) {
+        json arr = json::array();
+        for (const auto& g : b.grid_inputs) {
+            json e = json::object();
+            e["slot"] = g.slot;
+            e["file"] = g.file;
+            if (!g.column.empty()) e["column"] = g.column;
+            if (!g.when.empty()) e["when"] = g.when;
+            if (g.all_bands) e["all_bands"] = true;
+            if (g.missing) e["missing"] = *g.missing;
+            if (!g.label.empty()) e["label"] = g.label;
+            if (!g.surface.empty()) e["surface"] = g.surface;
+            arr.push_back(std::move(e));
+        }
+        j["grid_inputs"] = std::move(arr);
     }
     if (!b.outputs.empty()) {
         json arr = json::array();

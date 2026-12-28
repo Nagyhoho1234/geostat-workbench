@@ -28,6 +28,7 @@
 #include <QTabWidget>
 #include <QTextBrowser>
 
+#include <algorithm>
 #include <filesystem>
 
 namespace gw::ui {
@@ -477,6 +478,8 @@ void MainWindow::updateUndoActions() {
     redoAct_->setText(r.isEmpty() ? QStringLiteral("&Redo") : QStringLiteral("&Redo %1").arg(r));
 }
 
+static QString runPropertiesHtml(const RunRecord& rec);   // M3, defined below
+
 void MainWindow::updateProperties() {
     const auto id = tree_ ? tree_->selectedObject() : std::nullopt;
     const Project& p = session_->project();
@@ -534,8 +537,58 @@ void MainWindow::updateProperties() {
             html += QStringLiteral("<br>%1 sill %2, A %3").arg(qstr(structure_type_name(s.type))).arg(s.sill).arg(s.length);
         }
         html += QStringLiteral("</p>");
+    } else if (const auto* g = p.get(Ref<Grid>{*id})) {
+        // M3: geometry and band metadata (e.g. the std-dev convention of a variance band).
+        html += QStringLiteral("<p><b>Grid</b>: %1 x %2 x %3, cell %4 x %5 x %6</p><ul>")
+                    .arg(g->def.nx)
+                    .arg(g->def.ny)
+                    .arg(g->def.nz)
+                    .arg(g->def.xsiz)
+                    .arg(g->def.ysiz)
+                    .arg(g->def.zsiz);
+        for (const auto& b : g->band_names) {
+            const auto note = g->band_note(b);
+            html += note.empty() ? QStringLiteral("<li>%1</li>").arg(qstr(b).toHtmlEscaped())
+                                 : QStringLiteral("<li>%1: <i>%2</i></li>")
+                                       .arg(qstr(b).toHtmlEscaped(), qstr(std::string(note)).toHtmlEscaped());
+        }
+        html += QStringLiteral("</ul>");
     }
+    // M3: the run's parameters and notes, for a run record and for the objects it made.
+    const RunRecord* run = p.get(Ref<RunRecord>{*id});
+    if (!run) {
+        const auto runs = p.runs();
+        for (auto it = runs.rbegin(); it != runs.rend() && !run; ++it) {
+            const RunRecord* rec = p.get(Ref<RunRecord>{*it});
+            if (rec && std::find(rec->outputs.begin(), rec->outputs.end(), *id) != rec->outputs.end()) run = rec;
+        }
+    }
+    if (run) html += runPropertiesHtml(*run);
     properties_->setHtml(html);
+}
+
+static QString runPropertiesHtml(const RunRecord& rec) {
+    QString html = QStringLiteral("<p><b>Run</b>: %1 (%2, %3)</p>")
+                       .arg(qstr(rec.operation).toHtmlEscaped(), qstr(std::string(backend_name(rec.backend))),
+                            qstr(std::string(run_state_name(rec.state))));
+    if (rec.parameters.is_object() && !rec.parameters.empty()) {
+        html += QStringLiteral("<p><b>Parameters</b></p><table>");
+        for (const auto& [key, value] : rec.parameters.items()) {
+            // replace: a GSLIB parameter may hold text that is not valid UTF-8 (dump() would throw).
+            QString text = qstr(value.is_string() ? value.get<std::string>()
+                                                  : value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+            if (text.size() > 160) text = text.left(157) + QStringLiteral("...");
+            html += QStringLiteral("<tr><td>%1</td><td><tt>%2</tt></td></tr>")
+                        .arg(qstr(key).toHtmlEscaped(), text.toHtmlEscaped());
+        }
+        html += QStringLiteral("</table>");
+    }
+    if (!rec.notes.empty()) {
+        html += QStringLiteral("<p><b>Notes</b></p><ul>");
+        for (const auto& n : rec.notes) html += QStringLiteral("<li>%1</li>").arg(qstr(n).toHtmlEscaped());
+        html += QStringLiteral("</ul>");
+    }
+    return html;
 }
 
 void MainWindow::appendMessage(const QString& text) {
@@ -615,7 +668,10 @@ QString MainWindow::objectDetailsText(ObjectId id) const {
         if (!rec->log_tail.empty()) out += QStringLiteral("\nlog:\n%1\n").arg(qstr(rec->log_tail));
     }
     out += QStringLiteral("\n");
-    out += qstr(persistence::encode_object(*info, *v).value("payload", nlohmann::json::object()).dump(2));
+    // Not-UTF-8 text (e.g. a GSLIB path in the ANSI code page) is replaced, not thrown on.
+    out += qstr(persistence::encode_object(*info, *v)
+                    .value("payload", nlohmann::json::object())
+                    .dump(2, ' ', false, nlohmann::json::error_handler_t::replace));
     return out;
 }
 

@@ -30,6 +30,7 @@ bool writeSequence(const QVector<SequenceEntry> &sequence,
                     const QVariantMap &scope, QTextStream &out, QString *errorOut,
                     bool writeComments) {
     for (const SequenceEntry &entry : sequence) {
+        if (!sequenceEntryActive(entry, scope)) continue;  // GW-ADAPT: "when" (cokb3d MM1)
         switch (entry.kind) {
             case SequenceKind::Line: {
                 QStringList tokens, labels;
@@ -79,6 +80,7 @@ bool readSequence(const QVector<SequenceEntry> &sequence,
                    const QStringList &lines, int &idx,
                    QVariantMap &scope, QString *errorOut) {
     for (const SequenceEntry &entry : sequence) {
+        if (!sequenceEntryActive(entry, scope)) continue;  // GW-ADAPT: "when" (cokb3d MM1)
         switch (entry.kind) {
             case SequenceKind::Line: {
                 if (idx >= lines.size()) {

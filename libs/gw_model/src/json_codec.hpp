@@ -47,6 +47,11 @@ struct DecodeError : std::runtime_error {
 [[nodiscard]] GridDef decode_griddef(const json&);
 [[nodiscard]] json encode_variogram_model(const VariogramModel&);
 [[nodiscard]] VariogramModel decode_variogram_model(const json&);
+// coregionalization_model payload, schema 2 (LMC matrices); the decoder also
+// reads the version-1 layout. migrate_coregionalization_v1: schema 1 -> 2.
+[[nodiscard]] json encode_coregionalization(const CoregionalizationModel&);
+[[nodiscard]] CoregionalizationModel decode_coregionalization(const json&);
+[[nodiscard]] json migrate_coregionalization_v1(const json&);
 [[nodiscard]] json encode_run_record(const RunRecord&);
 [[nodiscard]] RunRecord decode_run_record(const json&);
 [[nodiscard]] json encode_dataset_meta(const Dataset&);   // everything except column values

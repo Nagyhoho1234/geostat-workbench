@@ -22,9 +22,16 @@ void usage() {
         "commands:\n"
         "  gslib list|show|bind|run ...   GSLIB programs (gwb gslib --help)\n"
         "  data import-csv ...            point data from a CSV/semicolon/tab file (gwb data --help)\n"
+        "  data import-vector ...         point layer of a Shapefile/GeoPackage/GeoJSON/... (GDAL)\n"
+        "  data import-grid ...           a grid from Surfer .grd, GeoTIFF, .asc, .vtk or GeoEAS\n"
         "  grid list|create ...           grid definitions (gwb grid --help)\n"
+        "  grid data|methods ...          deterministic gridding: IDW, RBF, minimum curvature, ...\n"
         "  krige ...                      kriging / cross-validation, native or GSLIB (gwb krige --help)\n"
+        "  cokrige ...                    cokriging (LMC or Markov model 1), native or GSLIB cokb3d\n"
+        "  lmc fit ...                    fit a coregionalization model (Goulard-Voltz) to direct + cross variograms\n"
         "  simulate ...                   SGSIM / SISIM, native or GSLIB (gwb simulate --help)\n"
+        "  vario ...                      experimental variogram or map via a registered engine (gwb vario --help)\n"
+        "  fit ...                        variogram model fit via a registered fitter (gwb fit --help)\n"
         "  declus ...                     native declustering -> weight set (gwb declus --help)\n"
         "  nscore ...                     native normal score -> transform table (gwb nscore --help)\n"
         "  export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)\n"
@@ -42,7 +49,7 @@ int services_main() {
     gw::app::register_all_services(registry);
     using K = gw::engines::ServiceKind;
     for (K k : {K::ExperimentalEngine, K::VariogramMapEngine, K::VariogramFitter, K::Declusterer, K::Transform,
-                K::Estimator, K::Simulator, K::Operation}) {
+                K::Estimator, K::Cokriger, K::Interpolator, K::Simulator, K::Operation}) {
         const auto list = registry.list(k);
         if (list.empty()) continue;
         std::printf("%s:\n", std::string(gw::engines::service_kind_name(k)).c_str());
@@ -156,7 +163,11 @@ int run_command(int argc, char** argv) {
     if (args[0] == "data") return gwb::data_main(rest);
     if (args[0] == "grid") return gwb::grid_main(rest);
     if (args[0] == "krige") return gwb::krige_main(rest);
+    if (args[0] == "cokrige") return gwb::cokrige_main(rest);
+    if (args[0] == "lmc") return gwb::lmc_main(rest);
     if (args[0] == "simulate") return gwb::simulate_main(rest);
+    if (args[0] == "vario") return gwb::vario_main(rest);
+    if (args[0] == "fit") return gwb::fit_main(rest);
     if (args[0] == "declus") return gwb::declus_main(rest);
     if (args[0] == "nscore") return gwb::nscore_main(rest);
     if (args[0] == "export") return gwb::export_main(rest);

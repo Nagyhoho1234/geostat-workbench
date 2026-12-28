@@ -5,6 +5,8 @@ Wave-4 dialogs for preparing data and targets. Every dialog writes through one u
 | Menu entry | Tree entry on | Result |
 |---|---|---|
 | Import CSV points… | — | A dataset from a delimited text file, made active |
+| Import vector points… | — | A dataset from a point layer of a Shapefile, GeoPackage, GeoJSON, … (GDAL), made active |
+| Import grid… | — | A grid from Surfer `.grd`, GeoTIFF, ESRI ASCII, VTK or GeoEAS (and optionally its grid definition) |
 | New grid definition… | Dataset | A grid definition (`GridDef`), made active |
 | (Edit grid definition…) | Grid definition | The same object, changed |
 | Decluster… | Dataset | A weight set on the dataset and a declustering summary |
@@ -32,6 +34,21 @@ A column with any value that is neither a number nor a missing token (a sample i
 Then choose the X and Y columns (detected from names such as `x`, `east…`, `easting`, `y`, `north…`; otherwise the first two columns), the Z column (detected from `z`, `elev…`, `depth…`; choose "(none)" for a 2D dataset), the variables (default: every other column) and the name (default: the file name). The dataset gets the same X/Y/Z and Variable roles as a GeoEAS import, becomes the active dataset, and one undo removes it.
 
 The parser is `gw/model/csv.hpp` (gw_model), shared with `gwb data import-csv` ([CLI](cli.md#gwb-data)).
+
+## Vector point import
+
+**Data → Import vector points…** reads Shapefile, GeoPackage, GeoJSON, GML, GPX, KML/KMZ, MapInfo and DXF files through GDAL/OGR (Gridding Studio's `gs_io` vector codecs). When several layers hold points, the layer is asked for.
+
+- The point geometry gives the X and Y columns, and Z when the layer has 3D points. A multi-point gives one row per point, each with the feature's attributes.
+- Numeric attribute fields (integer or real) become variables; a field that is unset on a feature is a missing value. Text fields are left out and named in the log.
+- Layers with lines or polygons are refused. No centroids are made: a polygon centroid is not a sample location.
+- The dataset has no place for a coordinate reference system. The file's CRS is named in the log and is not stored.
+
+The code is `gw/app/vector_import.hpp`, shared with `gwb data import-vector` ([CLI](cli.md#gwb-data)).
+
+## Grid import
+
+**Data → Import grid…** is the inverse of the grid export below: Surfer `.grd` (Surfer 6 ASCII/binary and Surfer 7), GeoTIFF, ESRI ASCII and VTK give one band named `value`. Blank nodes (the Surfer blank value 1.70141e38 and above, the file's no-data value) become missing values. The grid geometry comes from the file (cell centres are the file's nodes; a one-row or one-column grid takes the cell size of the other axis). A GeoEAS `.dat` file has no geometry: a grid definition of the project is asked for, and every column becomes a band. Optionally the grid's geometry is also added as a grid definition, to krige or simulate on the same nodes. The band note says which file the grid came from. A VTK file written by the export holds blanks as 0, so they do not come back as missing.
 
 ## Grid definitions
 

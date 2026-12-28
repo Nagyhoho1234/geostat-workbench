@@ -163,7 +163,7 @@ public:
         FitResult out;
         if (horizontal) {
             auto g = to_gs_model(start);
-            if (!g) return g.error();
+            if (!g) return with_cancel_code(g.error());   // review L2
         } else if (!std::isfinite(start.gamma(lags.front().dx, lags.front().dy, lags.front().dz))) {
             return not_implemented("3D model evaluation for dipping curves (WS5 VariogramModel::gamma)");
         }
@@ -203,7 +203,7 @@ public:
         po.max_iterations = spec.max_iterations;
         po.tolerance = spec.tolerance;
         const PowellResult pr = powell_minimize(objective, x0, lo, hi, po, [&] { return ctx.is_cancelled(); });
-        if (pr.cancelled) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+        if (pr.cancelled) return cancelled_error("Powell fit");
 
         out.model = start;
         for (std::size_t i = 0; i < params.size(); ++i) set(out.model, params[i], pr.x[i]);

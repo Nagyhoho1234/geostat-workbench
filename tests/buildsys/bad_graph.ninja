@@ -1,0 +1,20 @@
+# Fixture for test_gw_build_graph_detects: lib\a.lib has two writers and
+# bin\t.exe reads lib\b.lib without an input edge.
+build lib\a.lib: CXX_STATIC_LIBRARY_LINKER__a_Release x\a1.obj
+build lib\a.lib: CXX_STATIC_LIBRARY_LINKER__a2_Release x\a2.obj
+build lib\b.lib: CXX_STATIC_LIBRARY_LINKER__b_Release x\b.obj
+build lib\c.lib: CXX_STATIC_LIBRARY_LINKER__c_Release x\c.obj
+build lib\d.lib: CXX_STATIC_LIBRARY_LINKER__d_Release x\d.obj
+build lib\e.lib: CXX_STATIC_LIBRARY_LINKER__e_Release x\e.obj
+build lib\copy.lib: CUSTOM_COMMAND lib\a.lib
+build bin\t.exe: CXX_EXECUTABLE_LINKER__t_Release x\t.obj | lib\a.lib
+  LINK_LIBRARIES = lib\a.lib  lib\b.lib  kernel32.lib
+  TARGET_IMPLIB = lib\t.lib
+build bin\u.exe: CXX_EXECUTABLE_LINKER__u_Release x\u.obj | lib\c.lib
+  LINK_LIBRARIES = lib\c.lib
+build bin\v.exe: CXX_EXECUTABLE_LINKER__v_Release x\v.obj | lib\c.lib
+  LINK_LIBRARIES = lib\c.lib
+build bin\w.exe: CXX_EXECUTABLE_LINKER__w_Release x\w.obj | lib\d.lib
+  LINK_LIBRARIES = lib\d.lib
+build bin\x.exe: CXX_EXECUTABLE_LINKER__x_Release x\x.obj | lib\e.lib
+  LINK_LIBRARIES = lib\e.lib

@@ -68,6 +68,35 @@ if(TARGET geostat-workbench)
     cmake_language(EVAL CODE "cmake_language(DEFER DIRECTORY [[${CMAKE_SOURCE_DIR}]] CALL _gw_apps_add_project_test [[${_gw_apps_qt_bin}]] [[${CMAKE_CURRENT_BINARY_DIR}/work]])")
 endif()
 
+# User-guide screenshots (E-D-1): gw_doc_screenshots writes them offscreen
+# from the sample project into the build tree; a second test checks the PNGs.
+# docs/dev/testing.md has the command that refreshes docs/user/images/.
+if(TARGET gw_ui)
+    add_subdirectory("${CMAKE_SOURCE_DIR}/tools/doc_screenshots" doc_screenshots)
+    set(GW_DOC_SCREENSHOT_NAMES
+        main-window studio-model studio-map krige-dialog chart-kriged-grid chart-location-map gslib-toolbox simulate-dialog view3d)
+    function(_gw_apps_add_doc_screenshots _qt_bin _work _names _check)
+        if(NOT TARGET gw_doc_screenshots OR NOT TARGET gw_make_sample_project)
+            return()
+        endif()
+        add_test(NAME docs_screenshots
+                 COMMAND gw_doc_screenshots "${_work}/doc_screenshots" "${_work}/cluster-kt3d.gwproj")
+        set_tests_properties(docs_screenshots PROPERTIES LABELS "docs;ui" TIMEOUT 600
+            FIXTURES_REQUIRED gw_app_sample_project FIXTURES_SETUP gw_doc_screenshots
+            PASS_REGULAR_EXPRESSION "gw_doc_screenshots: OK")
+        set_property(TEST docs_screenshots APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(_qt_bin)
+            set_property(TEST docs_screenshots APPEND PROPERTY ENVIRONMENT_MODIFICATION
+                "PATH=path_list_prepend:${_qt_bin}")
+        endif()
+        add_test(NAME docs_screenshots_check
+                 COMMAND "${CMAKE_COMMAND}" "-DDIR=${_work}/doc_screenshots" "-DNAMES=${_names}" -P "${_check}")
+        set_tests_properties(docs_screenshots_check PROPERTIES LABELS "docs" FIXTURES_REQUIRED gw_doc_screenshots)
+    endfunction()
+    string(REPLACE ";" "," _gw_doc_names "${GW_DOC_SCREENSHOT_NAMES}")
+    cmake_language(EVAL CODE "cmake_language(DEFER DIRECTORY [[${CMAKE_SOURCE_DIR}]] CALL _gw_apps_add_doc_screenshots [[${_gw_apps_qt_bin}]] [[${CMAKE_CURRENT_BINARY_DIR}/work]] [[${_gw_doc_names}]] [[${CMAKE_SOURCE_DIR}/tools/doc_screenshots/check_pngs.cmake]])")
+endif()
+
 # LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt is up to date with the Qt SBOMs of
 # the Qt used for the build, and every SPDX id it uses has a text (E-P-5).
 find_package(Python3 3.9 COMPONENTS Interpreter)

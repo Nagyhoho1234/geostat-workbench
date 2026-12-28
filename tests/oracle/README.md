@@ -74,6 +74,10 @@ python tools/generate_gslib_oracle.py make-inputs                 # rewrite test
 | `kt3d_3d_ok_rot` | kt3d | pts3d.dat, 20x20x10 grid; OK; rotated anisotropic model (ang 30/20/10, anis 0.5/0.2, sph+exp), octant search (2 per octant), search ellipsoid = model | `kt3d.out` |
 | `kt3d_3d_sk_rot` | kt3d | pts3d.dat, 20x20x10 grid; SK (mean 10); rotated anisotropic model (ang 30/20/10, anis 0.5/0.2, sph+exp), octant search (2 per octant), search ellipsoid = model | `kt3d.out` |
 | `kt3d_3d_ok_block` | kt3d | pts3d.dat, 20x20x10 grid; OK block kriging 3x3x3; rotated anisotropic model (ang 30/20/10, anis 0.5/0.2, sph+exp), octant search (2 per octant), search ellipsoid = model | `kt3d.out` |
+| `kt3d_2d_ked` | kt3d | ked2d.dat 2D, 25x25 grid of 2.0; external drift (ktype 3), drift2d.dat column 1 as extfl (needs the GW-ADAPT kt3d.f) | `kt3d.out` |
+| `kt3d_2d_ked_lin` | kt3d | as `kt3d_2d_ked` plus the linear trend x, y (idrif 1 1) | `kt3d.out` |
+| `kt3d_2d_lvm` | kt3d | SK with a locally varying mean (ktype 2), mean column 5 at the data, drift2d.dat column 2 at the nodes | `kt3d.out` |
+| `kt3d_2d_ked_xval` | kt3d | external drift cross validation (option 1), drift column 4 at the data | `kt3d.out` |
 | `cokb3d_lmc_ok` | cokb3d | cluster.dat primary + secondary (all at data points), full cokriging, OK (standardized), LMC sph 15; 50x50 grid | `cokb3d.out` |
 | `cokb3d_lmc_oktrad` | cokb3d | As cokb3d_lmc_ok with traditional OK constraints (ktype 2) | `cokb3d.out` |
 | `cokb3d_coloc_mm1` | cokb3d | Colocated SK with Markov model 1 (rho 0.6), secondary = true.dat column 2 on the 50x50 grid | `cokb3d.out` |

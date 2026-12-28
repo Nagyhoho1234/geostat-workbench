@@ -2,6 +2,8 @@
 
 ## 3D view
 
+![3D view of ten SGSIM realizations](images/view3d.png)
+
 Right-click a grid or a realization stack → **3D view**, or **Analysis → 3D view** (it opens the grid or stack selected in the tree, else the most recent one). The view opens as a closable page.
 
 The bar at the top:
@@ -25,6 +27,10 @@ The view is drawn with QPainter (orthographic camera, painter's algorithm), not 
 The view follows the project: if the object changes or is removed, the view updates or says so.
 
 ## Chart views
+
+![Histogram of a kriged grid](images/chart-kriged-grid.png)
+
+![Location map of cluster.dat](images/chart-location-map.png)
 
 Double-click an object in the tree (or right-click → Open chart view) to open a chart page. Toolbox results open the same way. The charts are WinGslib's Qt Charts views fed from the project.
 

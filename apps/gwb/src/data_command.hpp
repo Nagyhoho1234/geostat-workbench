@@ -1,5 +1,5 @@
 #pragma once
-// gwb data import-csv: a point dataset from a CSV / semicolon / tab file (gw/model/csv.hpp).
+// gwb data import-csv | import-vector | import-grid: point datasets from CSV / vector files, grids.
 #include <string>
 #include <vector>
 
