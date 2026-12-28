@@ -345,6 +345,26 @@ TEST_CASE("grid export: GeoEAS round trip, other formats by extension", "[gw_app
     fs::remove_all(dir);
 }
 
+// N-53: a Surfer grid under a path outside the ANSI code page.
+TEST_CASE("grid export to a non-ANSI path (N-53)", "[gw_app][export][unicode]") {
+    if (!app::export_format_available(app::GridExportFormat::SurferGrd)) SKIP("no Surfer support in this build");
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() / fs::path(u8"gw_export_Δοκιμή_őű");
+    fs::create_directories(dir);
+    Grid g;
+    g.def.nx = 4;
+    g.def.ny = 3;
+    g.band_names = {"estimate"};
+    g.bands = {std::vector<double>(12, 2.5)};
+    const auto path = dir / fs::path(u8"Müller_Δ.grd");
+    auto r = app::export_grid(g, path);
+    INFO((r ? std::string() : r.error().message));
+    REQUIRE(r.has_value());
+    CHECK(fs::exists(path));
+    CHECK(fs::file_size(path) > 0);
+    fs::remove_all(dir);
+}
+
 // ---- re-run of stale results (gw/app/rerun.hpp) ---------------------------------------------------
 namespace {
 

@@ -28,13 +28,36 @@ bool close_angle(double a, double b) {
     d = std::min(d, 360.0 - d);
     return d <= 1e-9;
 }
+// N-73: two structures have the same anisotropy when their distance metrics
+// M = Rᵀ·diag(1, 1/anis1², 1/anis2²)·R agree, not their raw angles: the
+// azimuth of an isotropic structure means nothing.
+detail::Mat3 metric(const Structure& s) {
+    const auto r = detail::setrot_rotation(s.aniso.azimuth, s.aniso.dip, s.aniso.plunge);
+    const double w[3] = {1.0, 1.0 / (s.aniso.anis1 * s.aniso.anis1), 1.0 / (s.aniso.anis2 * s.aniso.anis2)};
+    detail::Mat3 m{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            for (int k = 0; k < 3; ++k) m[i][j] += r[k][i] * w[k] * r[k][j];
+    return m;
+}
+bool same_anisotropy(const Structure& a, const Structure& b) {
+    if (close_angle(a.aniso.azimuth, b.aniso.azimuth) && close_angle(a.aniso.dip, b.aniso.dip) &&
+        close_angle(a.aniso.plunge, b.aniso.plunge) && close(a.aniso.anis1, b.aniso.anis1) &&
+        close(a.aniso.anis2, b.aniso.anis2))
+        return true;
+    const auto ma = metric(a), mb = metric(b);
+    double scale = 0.0;
+    for (int i = 0; i < 3; ++i) scale = std::max({scale, std::abs(ma[i][i]), std::abs(mb[i][i])});
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            if (std::abs(ma[i][j] - mb[i][j]) > 1e-9 * std::max(1.0, scale)) return false;
+    return true;
+}
 bool same_basic_structure(const Structure& a, const Structure& b) {
     if (a.type != b.type) return false;
     if (!close(a.length, b.length)) return false;
     if (a.type == StructureType::Power && !close(a.power, b.power)) return false;
-    return close_angle(a.aniso.azimuth, b.aniso.azimuth) && close_angle(a.aniso.dip, b.aniso.dip) &&
-           close_angle(a.aniso.plunge, b.aniso.plunge) && close(a.aniso.anis1, b.aniso.anis1) &&
-           close(a.aniso.anis2, b.aniso.anis2);
+    return same_anisotropy(a, b);
 }
 
 // Eigenvalues of a symmetric matrix by cyclic Jacobi rotations.

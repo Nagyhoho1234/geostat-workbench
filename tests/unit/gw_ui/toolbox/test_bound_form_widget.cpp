@@ -10,6 +10,9 @@
 #include <QSpinBox>
 #include <QtTest>
 
+#include <QFile>
+#include <QTemporaryDir>
+
 using namespace gw;
 using namespace gw::ui;
 using gw::test::FakeBinder;
@@ -41,6 +44,7 @@ private slots:
     void activeSelectionChangeRebinds();
     void overridesPersistAndUndo();
     void refusalBlocksRunUntilResolved();
+    void numbersKeepFullRangeAndPrecision();
 };
 
 void TestBoundFormWidget::bindsFromSessionWithMarkers() {
@@ -268,6 +272,62 @@ void TestBoundFormWidget::refusalBlocksRunUntilResolved() {
     QVERIFY(!w.canRun());
     w.pin("structures");
     QVERIFY(w.canRun());
+}
+
+// N-41: the form widgets neither round tiny sills to 0 nor clamp seeds and
+// large values; numbers can be typed in scientific notation; a schema range
+// ("min"/"max") is honoured.
+void TestBoundFormWidget::numbersKeepFullRangeAndPrecision() {
+    auto sg = test::load_schema("sgsim");
+    QVERIFY(sg);
+    ParameterFormWidget form(*sg);
+    QVariantMap v = form.values();
+    v["seed"] = 2000000001;
+    form.setValues(v);
+    QCOMPARE(form.values().value("seed").toInt(), 2000000001);
+
+    auto kt = test::load_schema("kt3d");
+    QVERIFY(kt);
+    ParameterFormWidget kform(*kt);
+    QVariantMap k = kform.values();
+    k["c0"] = 3.7e-7;
+    k["radius"] = 1e21;
+    kform.setValues(k);
+    QCOMPARE(kform.values().value("c0").toDouble(), 3.7e-7);
+    QCOMPARE(kform.values().value("radius").toDouble(), 1e21);
+    auto* c0 = qobject_cast<QDoubleSpinBox*>(kform.fieldWidget("c0"));
+    QVERIFY(c0);
+    QString t = QStringLiteral("5e-7");
+    int pos = 0;
+    QCOMPARE(c0->validate(t, pos), QValidator::Acceptable);
+    QCOMPARE(c0->valueFromText(t), 5e-7);
+    QCOMPARE(c0->textFromValue(1e21), QStringLiteral("1e+21"));
+    t = QStringLiteral("2.5e");
+    QCOMPARE(c0->validate(t, pos), QValidator::Intermediate);
+    t = QStringLiteral("abc");
+    QCOMPARE(c0->validate(t, pos), QValidator::Invalid);
+
+    // A schema range limits the widget.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("ranged.json"));
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"({"program": "ranged", "executable": "ranged.exe",
+                   "fields": [{"name": "n", "type": "Int", "label": "n", "default": 5, "min": 1, "max": 10},
+                              {"name": "x", "type": "Float", "label": "x", "default": 0.5, "min": 0, "max": 1}],
+                   "sequence": [{"kind": "line", "fields": ["n", "x"]}]})");
+    }
+    auto ranged = loadProgramSchema(path);
+    QVERIFY(ranged);
+    ParameterFormWidget rform(*ranged);
+    auto* n = qobject_cast<QSpinBox*>(rform.fieldWidget("n"));
+    auto* x = qobject_cast<QDoubleSpinBox*>(rform.fieldWidget("x"));
+    QVERIFY(n && x);
+    QCOMPARE(n->minimum(), 1);
+    QCOMPARE(n->maximum(), 10);
+    QCOMPARE(x->maximum(), 1.0);
 }
 
 QTEST_MAIN(TestBoundFormWidget)

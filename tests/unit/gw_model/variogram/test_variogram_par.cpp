@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <clocale>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -249,4 +250,31 @@ TEST_CASE("text reader: separators, Fortran exponents, errors", "[variogram][par
         CHECK(detail_code(r.error()) == kInvalidModel);
         CHECK(p == 0);  // position untouched on error
     }
+}
+
+// N-45: lines read from a CRLF file keep their '\r'; with exactly the values
+// on a line (no trailing comment), it must still read as a separator.
+TEST_CASE("par block lines with a trailing CR (N-45)", "[variogram][par]") {
+    const std::vector<std::string> lines = {"1 0.1\r", "1 0.9 30 0 0\r", "10 5 2\r"};
+    std::size_t pos = 0;
+    auto r = par::read_lines(lines, pos, par::Shape::Gslib3d2Line);
+    REQUIRE(r.has_value());
+    CHECK(r->c0 == 0.1);
+    REQUIRE(r->structures.size() == 1);
+    CHECK(r->structures[0].aa_vert == 2.0);
+    CHECK(pos == 3);
+}
+
+// N-18: the .par writer does not follow LC_NUMERIC.
+TEST_CASE("par block numbers ignore a comma-decimal C locale (N-18)", "[variogram][par]") {
+    struct Restore {
+        ~Restore() { std::setlocale(LC_ALL, "C"); }
+    } restore;
+    if (!std::setlocale(LC_ALL, "de-DE") && !std::setlocale(LC_ALL, "de_DE.UTF-8")) SKIP("no German locale");
+    GslibModel g;
+    g.c0 = 0.25;
+    g.structures.push_back(GslibStructure{1, 0.75, 12.5, 6.5, 1.5, 0.0, 0.0, 0.0});
+    const auto lines = par::write_lines(g, par::Shape::Gslib3d2Line);
+    CHECK(lines.at(0).find("0.25") != std::string::npos);
+    CHECK(lines.at(0).find("0,25") == std::string::npos);
 }

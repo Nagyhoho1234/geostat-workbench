@@ -18,6 +18,7 @@
 #include <QString>
 #include <QVector>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -65,6 +66,10 @@ struct GridSlice {
 [[nodiscard]] VariogramChartView::Series model_series(const VariogramModel& model, double azimuth_deg,
                                                       double dip_deg, double max_lag, int samples,
                                                       const QString& name);
+// The same along a unit vector (x east, y north, z up), e.g. a principal axis.
+[[nodiscard]] VariogramChartView::Series model_series_along(const VariogramModel& model,
+                                                            const std::array<double, 3>& unit, double max_lag,
+                                                            int samples, const QString& name);
 // Name of a curve: "<est> az 45 dip 0 (Cu)".
 [[nodiscard]] QString curve_name(const DirectionalCurve& curve);
 

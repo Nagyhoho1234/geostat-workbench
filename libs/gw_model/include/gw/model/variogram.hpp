@@ -32,6 +32,7 @@
 
 #include "gw/model/ids.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -71,6 +72,11 @@ struct Anisotropy3 {
     }
     friend bool operator==(const Anisotropy3&, const Anisotropy3&) = default;
 };
+
+// Unit vectors (x east, y north, z up) of the ellipsoid's major, minor and
+// third ("vertical") principal axes, as GSLIB setrot rotates them. With dip or
+// plunge != 0 the minor axis is not az + 90 and the third axis is not vertical.
+[[nodiscard]] std::array<std::array<double, 3>, 3> principal_axes(const Anisotropy3&) noexcept;
 
 struct Structure {
     StructureType type = StructureType::Spherical;

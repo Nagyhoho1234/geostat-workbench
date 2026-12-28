@@ -279,6 +279,30 @@ private slots:
         QVERIFY(z[0] > 1.0 && z[0] < 3.5);
     }
 
+    // N-77: typed limits accept a decimal comma; text that does not parse is
+    // reported instead of silently using the data limit.
+    void nscoreLimitParsing() {
+        QCOMPARE(parseUserNumber(QStringLiteral(" 0,5 ")), std::optional<double>(0.5));
+        QCOMPARE(parseUserNumber(QStringLiteral("1e-3")), std::optional<double>(1e-3));
+        QVERIFY(!parseUserNumber(QStringLiteral("1,000.5")));
+        QVERIFY(!parseUserNumber(QStringLiteral("10a")));
+        QVERIFY(!parseUserNumber(QStringLiteral("inf")));
+        Session s;
+        auto did = s.addObject(ObjectValue{points(50)}, QStringLiteral("pts"));
+        QVERIFY(did);
+        data::NscoreDialog nd(&s);
+        QVERIFY(nd.setDataset(*did));
+        QVERIFY(nd.setVariable(QStringLiteral("v")));
+        auto* zmin = nd.findChild<QLineEdit*>(QStringLiteral("zminEdit"));
+        QVERIFY(zmin);
+        zmin->setText(QStringLiteral("0,5"));
+        QCOMPARE(nd.params().zmin, std::optional<double>(0.5));
+        zmin->setText(QStringLiteral("10a"));
+        QVERIFY(!nd.run());
+        QVERIFY(nd.statusText().contains(QStringLiteral("not a number")));
+        QVERIFY(!nd.lastTable());
+    }
+
     // Gap 5: indicator model set editor → native SISIM from the GUI.
     void indicatorModelsAndSisim() {
         Session s;

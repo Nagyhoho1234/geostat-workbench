@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <set>
+#include <stdexcept>
 
 using namespace gw;
 using gwtest::add;
@@ -320,4 +321,47 @@ TEST_CASE("undo/redo labels and clearing", "[project]") {
     CHECK(p.redo_label() == "Add grid one");
     p.clear_undo_stack();
     CHECK_FALSE(p.can_redo());
+}
+
+// N-70: undoing a removal gives back only the roles the removal cleared.
+TEST_CASE("undo of remove restores only the removed object's roles (N-70)", "[project]") {
+    Project p;
+    const auto d = add(p, gwtest::sample_dataset(1), "d");
+    const auto m = add(p, gwtest::sample_model(1), "m");
+    ActiveSelection a;
+    a.dataset = Ref<Dataset>{d};
+    a.variables = {"Cu"};
+    a.model = Ref<VariogramModel>{m};
+    p.set_active(a);
+    run(p, remove_object(p, m));
+    CHECK_FALSE(p.active().model);
+    ActiveSelection cleared = p.active();   // the user clears the dataset afterwards
+    cleared.dataset.reset();
+    cleared.variables.clear();
+    p.set_active(cleared);
+    Recorder rec(p);
+    REQUIRE(p.undo());
+    CHECK(p.active().model == Ref<VariogramModel>{m});
+    CHECK_FALSE(p.active().dataset);
+    CHECK(p.active().variables.empty());
+    CHECK(rec.count(ChangeKind::ActiveChanged) == 1);
+
+    // Nothing to give back: no ActiveChanged.
+    run(p, remove_object(p, d));
+    Recorder rec2(p);
+    REQUIRE(p.undo());
+    CHECK(rec2.count(ChangeKind::ActiveChanged) == 0);
+}
+
+// N-71: a listener that throws does not leave the project locked.
+TEST_CASE("a throwing listener does not lock the project (N-71)", "[project]") {
+    Project p;
+    bool armed = true;
+    const int tok = p.subscribe([&](std::span<const ChangeEvent>) {
+        if (armed) throw std::runtime_error("listener failed");
+    });
+    CHECK_THROWS(p.execute(add_object(p, ObjectId::generate(), GridDef{}, "g", {})));
+    armed = false;
+    CHECK(p.execute(add_object(p, ObjectId::generate(), GridDef{}, "g2", {})));
+    p.unsubscribe(tok);
 }

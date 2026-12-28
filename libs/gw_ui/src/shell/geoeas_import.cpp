@@ -158,9 +158,7 @@ GeoEasImportOptions GeoEasImportDialog::options() const {
             o.variables << item->text();
     }
     for (const QString& tok : unestEdit_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
-        bool ok = false;
-        const double v = tok.toDouble(&ok);
-        if (ok) o.unest << v;
+        if (const auto v = parseUserNumber(tok)) o.unest << *v;
     }
     o.name = nameEdit_->text().trimmed();
     return o;

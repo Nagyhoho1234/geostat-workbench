@@ -1,9 +1,25 @@
 #include "gw/ui/shell/qt_types.hpp"
 
+#include <QLocale>
+
+#include <cmath>
+
 namespace gw::ui {
 
 std::optional<ObjectId> parseId(const QString& s) {
     return ObjectId::parse(stdstr(s.trimmed()));
+}
+
+std::optional<double> parseUserNumber(const QString& text) {
+    QString t = text.trimmed();
+    if (t.isEmpty()) return std::nullopt;
+    if (!t.contains(QLatin1Char('.')) && t.count(QLatin1Char(',')) == 1) t.replace(QLatin1Char(','), QLatin1Char('.'));
+    bool ok = false;
+    QLocale c = QLocale::c();
+    c.setNumberOptions(QLocale::RejectGroupSeparator);   // "1,000.5" is not a number
+    const double v = c.toDouble(t, &ok);
+    if (!ok || !std::isfinite(v)) return std::nullopt;
+    return v;
 }
 
 QString kindGroupLabel(ObjectKind k) {

@@ -449,6 +449,57 @@ private slots:
         QVERIFY(details->toPlainText().contains(QStringLiteral("fix_angles")));
     }
 
+    // N-80: a 3D curve with dip_tol >= 90 (gamv atol 22.5, dtol 90) loads with
+    // its dip and its own dip tolerance, and Compute accepts it.
+    void loaded3dCurveWithWideDipTolerance() {
+        MainWindow w;
+        w.setInteractive(false);
+        Dataset ds;
+        ds.name = "pts3d";
+        Column x{"X", {}}, y{"Y", {}}, z{"Z", {}}, v{"v", {}};
+        for (int i = 0; i < 60; ++i) {
+            x.values.push_back(std::fmod(i * 7.3, 50.0));
+            y.values.push_back(std::fmod(i * 3.1, 40.0));
+            z.values.push_back(std::fmod(i * 1.7, 10.0));
+            v.values.push_back(std::sin(i * 0.37) + 0.01 * i);
+        }
+        ds.columns = {x, y, z, v};
+        ds.roles[ColumnRole::X] = {0};
+        ds.roles[ColumnRole::Y] = {1};
+        ds.roles[ColumnRole::Z] = {2};
+        ds.roles[ColumnRole::Variable] = {3};
+        auto did = w.session()->addObject(ObjectValue{ds}, QStringLiteral("pts3d"));
+        QVERIFY(did);
+        VariogramStudio* studio = w.variogramStudio();
+        QVERIFY(studio->setDataset(*did));
+        QVERIFY(studio->setVariable(QStringLiteral("v")));
+        QVERIFY(studio->datasetIs3D());
+
+        ExperimentalVariogram ev;
+        ev.lag_spacing = 5.0;
+        ev.nlags = 4;
+        DirectionalCurve c;
+        c.dir.azimuth = 0.0;
+        c.dir.az_tol = 22.5;
+        c.dir.dip = 0.0;
+        c.dir.dip_tol = 90.0;
+        c.head = c.tail = "v";
+        c.lags = {LagBin{5.0, 5.0, 10, 10.0, 0.5}};
+        ev.curves = {c};
+        auto eid = w.session()->addObject(ObjectValue{ev}, QStringLiteral("gamv import"));
+        QVERIFY(eid);
+        ExperimentalTab* tab = studio->experimentalTab();
+        tab->setCurrentObject(*eid);
+        QVERIFY2(tab->compute(), qPrintable(tab->statusText()));
+        const auto out = tab->currentObject();
+        QVERIFY(out);
+        const auto* e = w.session()->project().get(Ref<ExperimentalVariogram>{*out});
+        QVERIFY(e);
+        QCOMPARE(e->curves.size(), std::size_t{1});
+        QCOMPARE(e->curves[0].dir.az_tol, 22.5);
+        QCOMPARE(e->curves[0].dir.dip_tol, 90.0);
+    }
+
     void angleConventionToggle() {
         MainWindow w;
         w.setInteractive(false);

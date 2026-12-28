@@ -192,11 +192,14 @@ void ProjectAccess::emit(Project& p, ChangeEvent ev) {
     m.dirty = true;
     const std::vector<ChangeEvent> one{ev};
     auto listeners = m.listeners;   // listeners may (un)subscribe while called
-    const bool was = m.delivering;
+    struct Restore {   // N-71: also when a listener throws
+        Project::Impl& m;
+        bool was;
+        ~Restore() { m.delivering = was; }
+    } restore{m, m.delivering};
     m.delivering = true;
     for (auto& [tok, fn] : listeners)
         if (fn && m.listeners.contains(tok)) fn(std::span<const ChangeEvent>(one));
-    m.delivering = was;
 }
 
 // ---- Project: lifetime and identity -----------------------------------------------------
@@ -347,6 +350,15 @@ template <class Fn, class After>
 Result<void> run_batch(Project& p, Fn&& apply, After&& on_applied) {
     auto& m = ProjectAccess::impl(p);
     if (m.executing || m.delivering) return reentrant_error();
+    // N-71: an exception (bad_alloc, a throwing listener) must not leave the
+    // project locked in "executing"/"delivering" for good.
+    struct Reset {
+        Project::Impl& m;
+        ~Reset() {
+            m.executing = false;
+            m.delivering = false;
+        }
+    } reset{m};
     m.executing = true;
     m.batch.clear();
     m.stale_before = m.stale_set();

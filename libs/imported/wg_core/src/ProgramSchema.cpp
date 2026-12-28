@@ -44,6 +44,9 @@ QVector<ParameterField> parseFields(const QJsonArray &arr) {
         if (f.contains("options"))
             field.options = parseFieldOptions(f.value("options").toArray());
         field.help = f.value("help").toString();
+        // GW-ADAPT (review N-41): optional numeric range.
+        if (f.value("min").isDouble()) field.minimum = f.value("min").toDouble();
+        if (f.value("max").isDouble()) field.maximum = f.value("max").toDouble();
         fields.append(field);
     }
     return fields;

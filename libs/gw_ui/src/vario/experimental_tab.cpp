@@ -74,8 +74,12 @@ private:
 };
 
 // Direction list item payload: azimuth, azimuth tolerance, dip (NaN = 2D).
-QVariantList directionPayload(double azimuth, double tol, std::optional<double> dip) {
-    return {azimuth, tol, dip ? QVariant(*dip) : QVariant()};
+// [azimuth, tolerance, dip or invalid, dip tolerance or invalid]. The dip
+// tolerance is set only when it differs from the azimuth tolerance (a loaded
+// GSLIB/gamv curve); directions added in the tab use one tolerance for both.
+QVariantList directionPayload(double azimuth, double tol, std::optional<double> dip,
+                              std::optional<double> dip_tol = std::nullopt) {
+    return {azimuth, tol, dip ? QVariant(*dip) : QVariant(), dip && dip_tol ? QVariant(*dip_tol) : QVariant()};
 }
 
 }  // namespace
@@ -256,6 +260,7 @@ void ExperimentalTab::rebuildDirectionLabels() {
                                          .arg(studio_->toDisplayAngle(d.value(0).toDouble()))
                                          .arg(tol);
         if (d.value(2).isValid()) text += QStringLiteral(", dip=%1\u00b0").arg(d.value(2).toDouble());
+        if (d.value(3).isValid()) text += QStringLiteral(" (\u00b1%1\u00b0)").arg(d.value(3).toDouble());
         item->setText(text);
     }
 }
@@ -295,13 +300,13 @@ bool ExperimentalTab::compute() {
     params.lag_tol = lagTolSpin_->value();   // 0 = half the lag spacing
     params.weight_set = studio_->weightSet();
 
-    auto makeDir = [&](double azimuth, double tol, const QVariant& dip) {
+    auto makeDir = [&](double azimuth, double tol, const QVariant& dip, const QVariant& dip_tol = {}) {
         Direction3 d;
         d.azimuth = azimuth;
         d.az_tol = tol;
         if (is3D && dip.isValid()) {
             d.dip = dip.toDouble();
-            d.dip_tol = tol;
+            d.dip_tol = dip_tol.isValid() ? dip_tol.toDouble() : tol;   // N-80
         }
         return d;
     };
@@ -317,7 +322,7 @@ bool ExperimentalTab::compute() {
                                           .arg(is3D ? QStringLiteral("3D") : QStringLiteral("2D")));
                 return false;
             }
-            params.directions.push_back(makeDir(d.value(0).toDouble(), d.value(1).toDouble(), d.value(2)));
+            params.directions.push_back(makeDir(d.value(0).toDouble(), d.value(1).toDouble(), d.value(2), d.value(3)));
         }
     } else {
         // No list entries: the pending direction/tolerance/dip spin boxes form one
@@ -393,9 +398,14 @@ void ExperimentalTab::loadObject(ObjectId id) {
     directionList_->clear();
     for (const DirectionalCurve& c : ev->curves) {
         auto* item = new QListWidgetItem;
-        std::optional<double> dip;
-        if (c.dir.dip_tol < 90.0) dip = c.dir.dip;
-        item->setData(Qt::UserRole, directionPayload(c.dir.azimuth, c.dir.az_tol, dip));
+        // N-80: a 3D curve keeps its dip even with dip_tol >= 90 (gamv atol 22.5,
+        // dtol 90), else Compute refuses it; only a fully omnidirectional curve
+        // has none. Its own dip tolerance travels along.
+        std::optional<double> dip, dip_tol;
+        const bool omni = c.dir.az_tol >= 90.0 && c.dir.dip_tol >= 90.0;
+        if (c.dir.dip_tol < 90.0 || (studio_->datasetIs3D() && !omni)) dip = c.dir.dip;
+        if (c.dir.dip_tol != c.dir.az_tol) dip_tol = c.dir.dip_tol;
+        item->setData(Qt::UserRole, directionPayload(c.dir.azimuth, c.dir.az_tol, dip, dip_tol));
         directionList_->addItem(item);
         for (std::size_t m = 0; m < std::size(vario::kEstimators); ++m)
             if (vario::kEstimators[m].est == c.est) {

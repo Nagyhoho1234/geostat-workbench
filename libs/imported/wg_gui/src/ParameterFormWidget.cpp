@@ -11,6 +11,50 @@
 #include <QFileDialog>
 #include <QDir>
 #include <QFileInfo>
+#include <QLocale>    // GW-ADAPT
+#include <algorithm>  // GW-ADAPT
+#include <cfloat>     // GW-ADAPT
+#include <climits>    // GW-ADAPT
+#include <cmath>      // GW-ADAPT
+
+// GW-ADAPT (review N-41): a double spin box that neither rounds to a fixed
+// number of decimals nor clamps to +-1e9: it shows and accepts any finite
+// double in C-locale %g / scientific notation ("5e-7", "1e21"). Values set by
+// the binder therefore read back unchanged through value().
+namespace {
+class ScientificSpinBox : public QDoubleSpinBox {
+public:
+    explicit ScientificSpinBox(QWidget *parent = nullptr) : QDoubleSpinBox(parent) {
+        setDecimals(DBL_MAX_10_EXP + DBL_DIG);   // Qt's maximum: no rounding of the value
+        setRange(-DBL_MAX, DBL_MAX);
+    }
+    QString textFromValue(double v) const override { return QLocale::c().toString(v, 'g', 15); }
+    double valueFromText(const QString &text) const override {
+        bool ok = false;
+        const double v = QLocale::c().toDouble(cleaned(text), &ok);
+        return ok ? v : value();
+    }
+    QValidator::State validate(QString &text, int &) const override {
+        const QString t = cleaned(text);
+        if (t.isEmpty() || t == QLatin1String("-") || t == QLatin1String("+")) return QValidator::Intermediate;
+        bool ok = false;
+        const double v = QLocale::c().toDouble(t, &ok);
+        if (ok && std::isfinite(v)) return v < minimum() || v > maximum() ? QValidator::Intermediate : QValidator::Acceptable;
+        for (QChar c : t)
+            if (!c.isDigit() && !QStringLiteral("+-.eE").contains(c)) return QValidator::Invalid;
+        return QValidator::Intermediate;   // "1e", "2.5e-" while typing
+    }
+    void fixup(QString &text) const override { text = textFromValue(value()); }
+
+private:
+    QString cleaned(const QString &text) const {
+        QString t = text.trimmed();
+        if (!prefix().isEmpty() && t.startsWith(prefix())) t = t.mid(prefix().size());
+        if (!suffix().isEmpty() && t.endsWith(suffix())) t.chop(suffix().size());
+        return t.trimmed();
+    }
+};
+}  // namespace
 
 ParameterFormWidget::ParameterFormWidget(const ProgramSchema &schema, QWidget *parent)
     : QWidget(parent), m_schema(schema) {
@@ -41,16 +85,21 @@ QWidget *ParameterFormWidget::createFieldWidget(const ParameterField &field) {
                 widget = combo;
             } else {
                 auto *spin = new QSpinBox();
-                spin->setRange(-1000000, 1000000);
+                // GW-ADAPT (review N-41): the schema's range, else the full int range
+                // (GSLIB seeds go up to 2^31-1).
+                auto bound = [](std::optional<double> v, int fallback) {
+                    return v ? static_cast<int>(std::clamp(*v, double(INT_MIN), double(INT_MAX))) : fallback;
+                };
+                spin->setRange(bound(field.minimum, INT_MIN), bound(field.maximum, INT_MAX));
                 spin->setValue(field.defaultValue.toInt());
                 widget = spin;
             }
             break;
         }
         case FieldType::Float: {
-            auto *spin = new QDoubleSpinBox();
-            spin->setRange(-1e9, 1e9);
-            spin->setDecimals(6);
+            // GW-ADAPT (review N-41): scientific input, no rounding, schema range.
+            auto *spin = new ScientificSpinBox();
+            spin->setRange(field.minimum.value_or(-DBL_MAX), field.maximum.value_or(DBL_MAX));
             spin->setValue(field.defaultValue.toDouble());
             widget = spin;
             break;

@@ -82,6 +82,7 @@ public:
     [[nodiscard]] VariogramChartView* variogramChart() const noexcept { return vario_chart_; }
     [[nodiscard]] QChartView* histogramChart() const noexcept { return hist_chart_; }
     [[nodiscard]] QComboBox* curveBox() const noexcept { return curve_box_; }
+    [[nodiscard]] QPushButton* runButton() const noexcept { return run_button_; }
     // Realizations a run would use (0-based), from the count / list controls.
     [[nodiscard]] std::vector<std::int64_t> chosenRealizations() const;
 

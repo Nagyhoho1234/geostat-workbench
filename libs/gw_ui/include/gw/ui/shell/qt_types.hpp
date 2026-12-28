@@ -32,6 +32,11 @@ namespace gw::ui {
 // User-facing singular label ("Dataset", "Variogram model", …).
 [[nodiscard]] QString kindLabel(ObjectKind);
 
+// A number typed by the user: "0.5", "1e-3" and, with no '.' and a single
+// ',', the decimal comma "0,5" (review N-77). Independent of the Qt and C
+// locales; nullopt for empty, malformed or non-finite text.
+[[nodiscard]] std::optional<double> parseUserNumber(const QString&);
+
 // Registers the meta types above (idempotent). Called by Session.
 void registerMetaTypes();
 

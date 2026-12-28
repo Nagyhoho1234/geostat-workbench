@@ -90,3 +90,28 @@ TEST_CASE("malformed coregionalization models are invalid", "[variogram][lmc]") 
     c.models[0][0].structures[0].sill = -1;  // direct sills must be >= 0
     CHECK(detail_code(c.check_positive_semidefinite().error()) == kInvalidModel);
 }
+
+// N-73: an isotropic structure is the same basic structure whatever its azimuth.
+TEST_CASE("isotropic structures with different azimuths share a basic structure (N-73)", "[variogram][lmc]") {
+    auto iso = [](double sill, double az) {
+        VariogramModel m;
+        Anisotropy3 a;
+        a.azimuth = az;
+        m.structures.push_back({StructureType::Spherical, sill, 50.0, 1.5, a});
+        return m;
+    };
+    CoregionalizationModel c;
+    c.variables = {"Cu", "Au"};
+    c.models = {{iso(1.0, 0.0), iso(0.5, 90.0)}, {iso(0.5, 90.0), iso(1.0, 0.0)}};
+    CHECK(c.check_positive_semidefinite().has_value());
+    // Anisotropic structures still differ by azimuth.
+    c.models[0][0].structures[0].aniso.anis1 = 0.5;
+    c.models[1][1].structures[0].aniso.anis1 = 0.5;
+    c.models[0][1].structures[0].aniso.anis1 = 0.5;
+    c.models[1][0].structures[0].aniso.anis1 = 0.5;
+    CHECK_FALSE(c.check_positive_semidefinite().has_value());
+    // ... but azimuth 0 and 180 are the same ellipse.
+    c.models[0][1].structures[0].aniso.azimuth = 180.0;
+    c.models[1][0].structures[0].aniso.azimuth = 180.0;
+    CHECK(c.check_positive_semidefinite().has_value());
+}

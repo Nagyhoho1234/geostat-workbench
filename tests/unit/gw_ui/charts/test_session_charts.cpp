@@ -14,6 +14,8 @@
 #include "gui/charts/VariogramChartView.h"
 
 #include <QPointer>
+#include <QtCharts/QAbstractSeries>
+#include <QtCharts/QChartView>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -69,6 +71,7 @@ private slots:
     void variogramWithModelOverlay();
     void crossValidationScatter();
     void viewFollowsProject();
+    void modelCurvesFollowPrincipalAxes();
 };
 
 void TestSessionCharts::datasetToGeoEasDropsMissingRows() {
@@ -330,6 +333,39 @@ void TestSessionCharts::viewFollowsProject() {
     QVERIFY(!view.showObject(psid));
     QVERIFY(!view.chartWidget());
     QVERIFY(!create_view_for(p, psid));
+}
+
+// N-60: a model on its own is drawn along its principal axes (setrot), so a
+// plunge tilts the minor axis and the labels say where each curve points.
+void TestSessionCharts::modelCurvesFollowPrincipalAxes() {
+    VariogramModel m;
+    Structure s;
+    s.type = StructureType::Spherical;
+    s.sill = 1.0;
+    s.length = 30;
+    s.aniso.plunge = 30.0;
+    s.aniso.anis1 = 0.5;
+    s.aniso.anis2 = 0.25;
+    m.structures.push_back(s);
+    Project p;
+    const ObjectId mid = add(p, m, "plunged");
+    SessionChartView view(p);
+    QVERIFY(view.showObject(mid));
+    auto* vc = view.chartAs<VariogramChartView>();
+    QVERIFY(vc);
+    QCOMPARE(vc->seriesCount(), 3);
+    auto* cv = vc->findChild<QChartView*>();
+    QVERIFY(cv);
+    QStringList names;
+    for (auto* series : cv->chart()->series()) names << series->name();
+    QVERIFY2(names.contains(QStringLiteral("major (az 0, dip 0)")), qPrintable(names.join('|')));
+    QVERIFY2(names.contains(QStringLiteral("minor (az 270, dip 30)")), qPrintable(names.join('|')));
+    QVERIFY2(names.contains(QStringLiteral("third axis (az 90, dip 60)")), qPrintable(names.join('|')));
+    // Along the minor axis the model reaches its sill at the minor range (15).
+    const auto axes = principal_axes(s.aniso);
+    const auto minor = model_series_along(m, axes[1], 30.0, 31, "minor");
+    QVERIFY(std::abs(minor.points[15].y() - 1.0) < 1e-12);
+    QVERIFY(minor.points[14].y() < 1.0);
 }
 
 QTEST_MAIN(TestSessionCharts)

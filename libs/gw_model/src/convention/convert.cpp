@@ -193,6 +193,13 @@ Result<Converted<GslibModel>> to_gslib(const VariogramModel& m, const ToGslibOpt
     }
     if (dropped_vertical)
         out.notes.push_back({ConversionNote::Kind::Info, "2D target: vertical anisotropy not used"});
+    // N-44: GSLIB programs stop on nst < 1; a pure-nugget model gets one
+    // spherical structure with zero contribution.
+    if (g.structures.empty()) {
+        g.structures.push_back(GslibStructure{1, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0});
+        out.notes.push_back({ConversionNote::Kind::Info,
+                             "pure nugget model: one spherical structure with cc = 0 added (GSLIB needs nst >= 1)"});
+    }
 
     const bool rescale = opt.rescale_to_unit_sill || opt.normalize_sill_to_one;
     if (rescale || opt.require_unit_sill) {
@@ -271,6 +278,10 @@ Result<Converted<VariogramModel>> from_variowin(const VarioWinModel& v) {
         }
         if (!std::isfinite(s.range_major) || !(s.range_major > 0.0))
             return refuse(kInvalidModel, vw_where(i) + "rangeMajor must be finite and > 0");
+        // N-72: NaN/inf minor or vertical ranges are refused, not read as
+        // "non-positive" (NaN > 0 is false) and silently made isotropic.
+        if (s.type != T::Power && (!std::isfinite(s.range_minor) || (v.vertical_defined && !std::isfinite(s.range_vert))))
+            return refuse(kInvalidModel, vw_where(i) + "rangeMinor/rangeVert must be finite");
         Structure u;
         u.sill = s.sill;
         u.aniso.azimuth = reduce_deg(90.0 - s.angle_deg);

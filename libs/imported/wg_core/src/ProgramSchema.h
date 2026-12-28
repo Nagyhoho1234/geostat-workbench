@@ -42,6 +42,11 @@ struct ParameterField {
     // loadProgramSchema) -- purely presentational, does not affect .par file
     // content.
     QString help;
+    // GW-ADAPT (review N-41): optional "min"/"max" of an Int/Float field. When
+    // absent the form widget does not restrict the value (full int / double
+    // range); the .par writer and the binder never clamp.
+    std::optional<double> minimum;
+    std::optional<double> maximum;
 };
 
 enum class SequenceKind { Line, CountedList, RepeatGroup };

@@ -33,7 +33,12 @@ std::vector<DirectionalCurve> model_curves_like(const VariogramModel& model, con
     const double lag = ev.lag_spacing > 0.0 ? ev.lag_spacing : 1.0;
     const int nlags = ev.nlags > 0 ? ev.nlags : 10;
     for (const auto& src : ev.curves) {
-        DirectionalCurve c = model_curve(model, src.dir, lag, nlags);
+        // N-46: under GridSteps lag_spacing is only the first curve's step; each
+        // curve's own step is its first lag (k = 1, |step|).
+        double curve_lag = lag;
+        if (ev.bin_layout == BinLayout::GridSteps && !src.lags.empty() && src.lags.front().lag_center > 0.0)
+            curve_lag = src.lags.front().lag_center;
+        DirectionalCurve c = model_curve(model, src.dir, curve_lag, nlags);
         c.head = src.head;
         c.tail = src.tail;
         out.push_back(std::move(c));

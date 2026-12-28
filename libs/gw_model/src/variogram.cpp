@@ -64,6 +64,7 @@ double reduced_distance(const Structure& s, double dx, double dy, double dz) noe
 // The algebraic forms match the Gridding Studio table term for term, so values
 // agree with gs_gridding to rounding even at tiny lags (no expm1/log1p).
 double component(StructureType type, double c, double p, double h) noexcept {
+    if (std::isnan(h)) return std::numeric_limits<double>::quiet_NaN();   // N-74: not the nugget-only 0
     if (!(h > 0.0)) return 0.0;
     switch (type) {
         case StructureType::Spherical:
@@ -138,6 +139,10 @@ std::optional<StructureType> structure_type_from_name(std::string_view n) noexce
     for (std::size_t i = 0; i < kTypeNames.size(); ++i)
         if (kTypeNames[i] == n) return static_cast<StructureType>(i);
     return std::nullopt;
+}
+
+std::array<std::array<double, 3>, 3> principal_axes(const Anisotropy3& a) noexcept {
+    return detail::setrot_rotation(a.azimuth, a.dip, a.plunge);
 }
 
 bool is_bounded(StructureType t) noexcept {
