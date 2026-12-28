@@ -3,10 +3,13 @@
 #include "native_command.hpp"
 
 #include "gw/app/services.hpp"
+#include "gw/gslib/operation.hpp"
 
 #include <QCoreApplication>
 
 #include <cstdio>
+#include <filesystem>
+#include <system_error>
 #include <string>
 #include <vector>
 
@@ -21,7 +24,10 @@ void usage() {
         "  declus ...                     native declustering -> weight set (gwb declus --help)\n"
         "  nscore ...                     native normal score -> transform table (gwb nscore --help)\n"
         "  export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)\n"
-        "  services                       registered services by kind (default marked *)");
+        "  services                       registered services by kind (default marked *)\n"
+        "  self-test [--schemas DIR] [--gslib-bin DIR]\n"
+        "                                 installation check: services, schemas, bundled GSLIB;\n"
+        "                                 one result line, exit 0 = OK, 1 = a check failed");
 }
 
 // contracts-v3: the same registration as the GUI (gw::app::register_all_services).
@@ -39,6 +45,81 @@ int services_main() {
     }
     return 0;
 }
+// gwb self-test: services registered, the schemas directory found and every
+// schema parses, the GSLIB directory found (when present: it is optional).
+int self_test_main(const std::vector<std::string>& args) {
+    namespace fs = std::filesystem;
+    fs::path schemas, gslib;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if ((args[i] == "--schemas" || args[i] == "--gslib-bin") && i + 1 < args.size()) {
+            (args[i] == "--schemas" ? schemas : gslib) = fs::path(args[i + 1]);
+            ++i;
+        } else if (args[i] == "--help" || args[i] == "-h") {
+            std::puts("usage: gwb self-test [--schemas DIR] [--gslib-bin DIR]\n"
+                      "exit codes: 0 every check passed, 1 a check failed, 2 usage");
+            return 0;
+        } else {
+            std::fprintf(stderr, "gwb self-test: unknown option '%s'\n", args[i].c_str());
+            return 2;
+        }
+    }
+    std::vector<std::string> ok, failed;
+
+    gw::engines::ServiceRegistry registry;
+    gw::app::ServiceOptions opts;
+    opts.schemas_dir = schemas;
+    opts.gslib_bin_dir = gslib;
+    gw::app::register_all_services(registry, opts);
+    std::size_t nservices = 0, ngslib = 0;
+    using K = gw::engines::ServiceKind;
+    for (K k : {K::ExperimentalEngine, K::VariogramMapEngine, K::VariogramFitter, K::Declusterer, K::Transform,
+                K::Estimator, K::Simulator, K::Operation})
+        for (const auto& s : registry.list(k)) {
+            ++nservices;
+            if (s.id.rfind("gslib.", 0) == 0) ++ngslib;
+        }
+    if (nservices == 0) failed.push_back("no services registered");
+    if (gw::app::have_gslib_services() && ngslib == 0) failed.push_back("no GSLIB services registered");
+    ok.push_back(std::to_string(nservices) + " services");
+
+    std::error_code ec;
+    if (schemas.empty()) schemas = gw::gslib::default_schemas_dir();
+    if (!fs::is_directory(schemas, ec)) {
+        failed.push_back("schemas directory not found (" + schemas.string() + ")");
+    } else {
+        const auto files = gw::gslib::list_operation_files(schemas);
+        int bad = 0;
+        for (const auto& f : files)
+            if (!gw::gslib::load_operation(f)) {
+                ++bad;
+                failed.push_back("schema " + f.filename().string() + " does not load");
+            }
+        if (files.empty()) failed.push_back("no schemas in " + schemas.string());
+        ok.push_back(std::to_string(files.size() - bad) + "/" + std::to_string(files.size()) + " schemas in " +
+                     schemas.string());
+    }
+
+    if (gslib.empty()) gslib = gw::gslib::default_gslib_bin_dir();
+    if (!gslib.empty() && fs::is_directory(gslib, ec)) {
+        int n = 0;
+        for (const auto& e : fs::directory_iterator(gslib, ec))
+            if (e.is_regular_file() && e.path().extension() == ".exe") ++n;
+        ok.push_back("GSLIB " + std::to_string(n) + " programs in " + gslib.string());
+    } else {
+        ok.push_back("no GSLIB directory");
+    }
+
+    auto join = [](const std::vector<std::string>& v, const char* sep) {
+        std::string s;
+        for (const auto& x : v) s += (s.empty() ? "" : sep) + x;
+        return s;
+    };
+    if (failed.empty())
+        std::printf("gwb self-test: OK (%s)\n", join(ok, ", ").c_str());
+    else
+        std::printf("gwb self-test: FAILED: %s (%s)\n", join(failed, "; ").c_str(), join(ok, ", ").c_str());
+    return failed.empty() ? 0 : 1;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -50,6 +131,7 @@ int main(int argc, char** argv) {
     }
     if (args[0] == "services") return services_main();
     const std::vector<std::string> rest(args.begin() + 1, args.end());
+    if (args[0] == "self-test" || args[0] == "--self-test") return self_test_main(rest);
     if (args[0] == "gslib") return gwb::gslib_main(rest);
     if (args[0] == "grid") return gwb::grid_main(rest);
     if (args[0] == "krige") return gwb::krige_main(rest);

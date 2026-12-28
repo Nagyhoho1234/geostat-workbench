@@ -2,7 +2,7 @@
 
 Tests are registered with CTest. New code uses Catch2 (`gw_add_catch2_test`, one CTest test per test case); imported Qt code keeps QtTest (`gw_add_qt_test`). Both helpers are in `cmake/gw_helpers.cmake` (contract C7). Test names follow `test_<area>_<topic>.cpp`.
 
-The `msvc-local` build has 1033 tests (`ctest -N`).
+The `msvc-local` build has 1059 tests (`ctest -N`).
 
 ## Running
 
@@ -43,7 +43,12 @@ Finer labels mark the area: `gridding`, `gs_core`, `gs_crs`, `gs_expr`, `gs_geom
 | `tests/oracle` | GSLIB reference outputs and their manifest |
 | `tests/parity` | Native kriging and simulation against the oracle |
 | `tests/links` | Links 1–4, headless and GUI |
+| `tests/apps` | `--self-test` of both applications (`app_gwb_self_test*`, label `unit`; `app_gui_self_test*`, label `ui`, offscreen, one with the sample project) and `licenses_qt_attributions_current` (the committed Qt attribution file matches the Qt SBOMs) |
 | `tests/data` | Small shared inputs (owned by WS2 for GSLIB data, the lead for everything else) |
+
+## Package smoke test
+
+After `cmake --build <build> --target package`, `tools/package_smoke.ps1 -BuildDir <build>` unpacks the ZIP and runs, on a PATH that holds only the Windows directories: `gwb services`, `gwb gslib list`, `gwb gslib run kt3d` on the sample project, `gwb self-test`, and `GeostatWorkbench.exe --self-test <copy of the sample project>` with `QT_QPA_PLATFORM=offscreen` (exit code exactly 0; every DLL it loaded, listed through `GW_SELF_TEST_MODULES`, must come from the package or `C:\Windows`). It also checks `licenses/`: the LGPL-3.0 and GPL-3.0 texts in `licenses/Qt/`, `licenses/Qt/THIRD-PARTY-ATTRIBUTIONS.txt` for the Qt version of `Qt6Core.dll`, the CGAL GPL text, and that `THIRD-PARTY-NOTICES.txt` names the GPL parts and contains no "OPEN ITEM". The exit code is the number of failed checks.
 
 ## Oracle fixtures
 
