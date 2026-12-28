@@ -889,6 +889,8 @@ WS7a + WS5 ─► WS7b ─► WS11
 WS7 + WS8 + WS9 + WS10 ─► WS12
 ```
 
+**I3 checks (where they live).** Link 1/3: I2 tests. Link 2 for realizations: `tests/links/ws12/test_link2_realization_reproduction` (GSLIB ensembles) and `tests/links/test_links_i3` (native SGSIM ensemble of cluster.dat, check with its realizations, saved and reopened). Link 4: `tests/links/ws12/test_link4_krige_and_open_gslib_grid` (GUI) plus the zmn rule (conventions.md §4) in `test_links_i3`. Native SGSIM ensemble parity: WS11's `tests/parity/sim/test_parity_sim`. GUI: `tests/unit/gw_ui/i3/test_gui_simulate` and the cluster.dat workflow `test_gui_i3_workflow` (declus → nscore → variogram → fit → native SGSIM ×20 → reproduction check → postsim E-type → 3D view → save/reopen).
+
 At each integration milestone the lead freezes merges for about 1–2 days, merges in the order below, runs the full matrix plus `ctest -L links`, and tags `i1`/`i2`/`i3`.
 
 ### 8.4 Coordination rules

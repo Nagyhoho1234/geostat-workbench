@@ -5,6 +5,7 @@
 #   src/shell/, src/vario/      WS9  (app shell, project tree, Variogram Studio)
 #   src/toolbox/, src/charts/   WS10 (GSLIB Toolbox, chart views)
 #   src/checks/, src/view3d/    WS12 (wave 3)
+#   src/sim/                    lead (I3: Simulate / Postsim dialogs)
 # Public headers live under include/gw/ui/<area>/. WS10: if the toolbox needs
 # wg_gui or gw_gslib, they are linked below when the targets exist; ask WS9
 # (owner of this file) for anything else.
