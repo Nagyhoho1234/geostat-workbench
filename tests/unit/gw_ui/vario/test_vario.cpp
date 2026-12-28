@@ -2,6 +2,9 @@
 //   * fit model -> VariogramModel object updated and its dependents stale;
 //   * undo of a model edit (Edit > Undo restores object and widgets);
 //   * save/load round trip through the UI path (MainWindow file actions).
+#include "gw/app/rerun.hpp"
+#include "gw/app/vario_ops.hpp"
+#include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/main_window.hpp"
 #include "gw/ui/shell/project_tree.hpp"
 #include "gw/ui/shell/session.hpp"
@@ -86,9 +89,12 @@ private slots:
         QVERIFY(e->curves[0].lags.size() >= 8);
         QCOMPARE(e->lag_spacing, 5.0);
         QCOMPARE(e->curves[0].head, std::string("Primary"));
+        // Review UI H1 / services H4: depends on the dataset parts it read
+        // (coordinates and the variable) and has a producing run.
         const auto deps = p.dependencies_of(*ev);
-        QCOMPARE(deps.size(), std::size_t{1});
-        QVERIFY(p.get(Ref<Dataset>{deps[0].id}));
+        QCOMPARE(deps.size(), std::size_t{3});
+        for (const auto& d : deps) QVERIFY(p.get(Ref<Dataset>{d.id}) && !d.part.empty());
+        QVERIFY(app::producing_record(p, *ev));
 
         // Recompute overwrites the same object (one undo entry), no new object.
         ExperimentalTab* tab = w.variogramStudio()->experimentalTab();
@@ -314,6 +320,83 @@ private slots:
         }
         QVERIFY(!tab->pixelMap()->grab().isNull());
         QVERIFY(tab->pixelMap()->renderToImage().width() == 25);
+        // Review services H4: the map is a recorded run.
+        const RunRecord* rec = app::producing_record(w.session()->project(), *id);
+        QVERIFY(rec);
+        QVERIFY(app::is_variogram_map_operation(rec->operation));
+        QCOMPARE(rec->parameters.value("polar_angle_sectors", 0), 18);
+    }
+
+    // Review services H4, UI H4 / M2: Studio results are recorded runs; Compute
+    // after a variable switch creates a new object; stale Studio results re-run.
+    void studioRunsRecordedAndVariableSwitch() {
+        MainWindow w;
+        w.setInteractive(false);
+        auto ev = prepareVariogram(w);
+        QVERIFY(ev);
+        Session* s = w.session();
+        Project& p = s->project();
+        const RunRecord* rec = app::producing_record(p, *ev);
+        QVERIFY(rec);
+        QVERIFY(app::is_experimental_operation(rec->operation));
+        QCOMPARE(rec->parameters["variables"][0]["head"].get<std::string>(), std::string("Primary"));
+        QCOMPARE(rec->parameters["nlags"].get<int>(), 8);
+        QVERIFY(rec->bindings.contains("data"));
+
+        // Auto-fit: fitter, options and notes in the record.
+        ModelTab* mt = w.variogramStudio()->modelTab();
+        QVERIFY(mt->addStructure());
+        QVERIFY(mt->setFitterId(QStringLiteral("gs.powell")));
+        child<QPushButton>(mt, "autoFitButton")->click();
+        const auto model = mt->currentModel();
+        QVERIFY(model);
+        const RunRecord* fit = app::producing_record(p, *model);
+        QVERIFY2(fit, qPrintable(mt->statusText()));
+        QCOMPARE(fit->operation, std::string("gs.powell"));
+        QVERIFY(fit->parameters.contains("fix_angles"));
+        QVERIFY(fit->parameters.contains("weighting"));
+        QVERIFY(!fit->notes.empty());
+        QCOMPARE(fit->bindings["experimental"]["source"].get<std::string>(), ev->to_string());
+
+        // Variable switch, then Compute: a new object; the Primary variogram is kept.
+        ExperimentalTab* tab = w.variogramStudio()->experimentalTab();
+        QVERIFY(w.variogramStudio()->setVariable(QStringLiteral("Secondary")));
+        QCOMPARE(tab->currentObject(), ev);
+        QVERIFY(tab->compute());
+        QCOMPARE(p.list(ObjectKind::ExperimentalVariogram).size(), std::size_t{2});
+        QCOMPARE(p.get(Ref<ExperimentalVariogram>{*ev})->curves[0].head, std::string("Primary"));
+        QCOMPARE(p.name_of(*ev), std::string("Variogram Primary"));
+        const auto second = tab->currentObject();
+        QVERIFY(second && *second != *ev);
+        QCOMPARE(p.get(Ref<ExperimentalVariogram>{*second})->curves[0].head, std::string("Secondary"));
+        QCOMPARE(p.name_of(*second), std::string("Variogram Secondary"));
+        QVERIFY(!p.is_stale(*model));
+        // Selecting the first object restores its variable in the top bar.
+        tab->setCurrentObject(*ev);
+        QCOMPARE(w.variogramStudio()->variable(), QStringLiteral("Primary"));
+
+        // The data change: the Primary variogram is stale (Secondary's is not);
+        // re-running all stale runs refreshes the variogram, then the model.
+        const ObjectId ds = *w.variogramStudio()->datasetId();
+        Dataset edited = *p.get(Ref<Dataset>{ds});
+        edited.columns[*edited.column_index("Primary")].values[0] += 1.0;
+        QVERIFY(s->execute(replace_object(p, ds, ObjectValue{edited})));
+        QVERIFY(p.is_stale(*ev));
+        QVERIFY(!p.is_stale(*second));
+        QVERIFY(app::plan_rerun_for(p, s->services(), *ev).supported);
+        const app::Executor exec = [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
+            if (s->execute(std::move(c))) return {};
+            return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
+        };
+        for (int pass = 0; pass < 2; ++pass)
+            for (ObjectId run : app::stale_runs(p)) {
+                JobContext ctx;
+                const auto r = app::rerun(p, s->services(), run, exec, ctx);
+                QVERIFY2(r.ok, r.message.c_str());
+            }
+        QVERIFY(!p.is_stale(*ev));
+        QVERIFY(!p.is_stale(*model));
+        QCOMPARE(app::producing_record(p, *model)->operation, std::string("gs.powell"));
     }
 
     void angleConventionToggle() {

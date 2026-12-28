@@ -1,5 +1,7 @@
 #include "gw/app/rerun.hpp"
 
+#include "gw/app/vario_ops.hpp"
+
 #if defined(GW_APP_HAVE_ESTIM)
 #include "gw/estim/sim.hpp"
 #endif
@@ -90,6 +92,9 @@ RerunKind kind_of_run(const RunRecord& rec) {
     if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     const std::string& op = rec.operation;
     if (is_declus(op) || is_nscore(op) || is_backtr(op)) return RerunKind::NativeOperation;
+    // Review services H4: Variogram Studio runs.
+    if (is_experimental_operation(op) || is_variogram_map_operation(op) || is_fit_operation(op))
+        return RerunKind::NativeOperation;
     if (is_krige(op)) return is_cross_validation(rec) ? RerunKind::NativeOperation : RerunKind::NativeKrige;
     if (is_sim(op)) return RerunKind::NativeSimulation;
     if (op == kPostsimOperation) return RerunKind::NativePostsim;
@@ -420,6 +425,33 @@ NativeRun rerun_native_operation(Project& p, const engines::ServiceRegistry& reg
         if (is_cross_validation(rec))
             return commit_native(p, op, prepare_cross_validation(p, reg, *job, ctx, replace), exec, j);
         return commit_native(p, op, prepare_krige(p, reg, *job, ctx, replace), exec, j);
+    }
+    if (is_experimental_operation(op) || is_variogram_map_operation(op)) {
+        const auto ds = source_of(rec, "data");
+        if (!ds) return failed("the run record has no dataset binding");
+        auto params = exp_var_params_from_json(j);
+        if (!params) return failed(params.error().message);
+        const std::string name = plan.outputs.empty() ? std::string("Variogram") : p.name_of(plan.outputs.front());
+        if (is_experimental_operation(op))
+            return commit_native(p, op, prepare_experimental(p, reg, op, *ds, *params, ctx, name, replace), exec, j);
+        return commit_native(p, op, prepare_variogram_map(p, reg, op, *ds, *params, ctx, name, replace), exec, j);
+    }
+    if (is_fit_operation(op)) {
+        const auto ev = source_of(rec, "experimental");
+        if (!ev) return failed("the run record has no experimental variogram binding");
+        // The fit starts from the model as it is now (the earlier fit, possibly edited).
+        const VariogramModel* start = nullptr;
+        for (ObjectId o : plan.outputs)
+            if (const auto* m = p.get(Ref<VariogramModel>{o})) start = m;
+        if (!start)
+            if (const auto sm = source_of(rec, "start_model")) start = p.get(Ref<VariogramModel>{*sm});
+        if (!start) return failed("the fitted model is no longer in the project");
+        const VariogramModel start_copy = *start;
+        const std::string name = plan.outputs.empty() ? std::string("Model") : p.name_of(plan.outputs.front());
+        return commit_native(p, op,
+                             prepare_fit(p, reg, op, *ev, start_copy, fit_spec_from_json(j), ctx, name, replace,
+                                         plan.outputs.empty() ? std::nullopt : std::optional(plan.outputs.front())),
+                             exec, j);
     }
     return failed("there is no re-run for " + op + " runs");
 }

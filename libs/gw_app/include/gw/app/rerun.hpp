@@ -15,6 +15,11 @@
 //                       vw.nscore.back, cross-validation    commit_native: one undo entry
 //                       (native.krige3d / gs.kriging2d,
 //                       parameters.mode = cross-validation)
+//                       Variogram Studio (review services H4):
+//                       vw.directional, gs.polar_grid, gslib.gamv,
+//                       native.gridded, gs.polar_grid.map, gslib.varmap,
+//                       gs.powell, vw.lm (vario_ops.hpp; a fit restarts
+//                       from the current model)
 //    NativeKrige        native.krige3d, gs.kriging2d        GUI: NativeKrigeRunner (thread);
 //                                                           gwb: prepare_krige
 //    NativeSimulation   native.sgsim, native.sisim          GUI: NativeSimRunner; gwb: here
@@ -27,8 +32,8 @@
 //  input objects were removed, runs whose outputs are all gone, kriging with
 //  external or universal drift (the record does not keep the drift settings),
 //  services missing from this build, and operations without a re-run path.
-//  Objects without a producing run (Variogram Studio results, reproduction
-//  checks, imports) cannot be re-run: recompute them in their tool.
+//  Objects without a producing run (reproduction checks, imports, Studio
+//  results of older projects) cannot be re-run: recompute them in their tool.
 // =============================================================================
 
 #include "gw/app/native_ops.hpp"

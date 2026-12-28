@@ -2,6 +2,7 @@
 // showing a VariogramMap object computed from gs.polar_grid sectors.
 #include "gw/ui/vario/variogram_map_tab.hpp"
 
+#include "gw/app/vario_ops.hpp"
 #include "gw/engines/services.hpp"
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
@@ -120,32 +121,41 @@ bool VariogramMapTab::compute() {
     params.polar_angle_sectors = nsectors;
     params.weight_set = studio_->weightSet();
     // contracts-v3: the registry's variogram-map engine (default gs.polar_grid.map).
-    auto engine = s->services().create_default<engines::IVariogramMapEngine>();
-    if (!engine) {
+    // Review services H4: recorded as a native run; the selected map is replaced
+    // only when it was computed from the same dataset, variable and weight set.
+    const auto service = s->services().default_id(engines::ServiceKind::VariogramMapEngine);
+    if (!service) {
         statusLabel_->setText(QStringLiteral("Compute failed: no variogram map engine is available."));
         return false;
     }
+    Project& p = s->project();
+    app::ReplaceSpec replace;
+    std::optional<ObjectId> target = currentObject();
+    if (target && p.get(Ref<VariogramMap>{*target}) && app::same_experimental_inputs(p, *target, *dsId, params))
+        replace.outputs = {*target};
+    std::vector<std::string> taken;
+    for (ObjectId id : p.list(ObjectKind::VariogramMap)) taken.push_back(p.name_of(id));
+    const std::string name = app::unique_name(taken, "Variogram map " + stdstr(var));
     QApplication::setOverrideCursor(Qt::WaitCursor);
     JobContext ctx;
-    auto computed = engine->compute(*dataset, params, ctx);
+    auto prepared = app::prepare_variogram_map(p, s->services(), *service, *dsId, params, ctx, name, replace);
     QApplication::restoreOverrideCursor();
-    if (!computed) {
-        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(computed.error())));
-        s->reportError(QStringLiteral("Variogram map"), computed.error());
+    if (!prepared) {
+        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(prepared.error())));
+        s->reportError(QStringLiteral("Variogram map"), prepared.error());
         return false;
     }
-    VariogramMap map = std::move(*computed);
-    std::vector<Dependency> deps{s->dependencyOn(*dsId)};
-    std::optional<ObjectId> target = currentObject();
-    if (target && s->project().get(Ref<VariogramMap>{*target})) {
-        std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
-        cmds.push_back(replace_object(s->project(), *target, ObjectValue{std::move(map)}, std::move(deps)));
-        if (!s->executeMacro(QStringLiteral("Compute variogram map"), std::move(cmds))) return false;
-    } else {
-        target = s->addObject(ObjectValue{std::move(map)}, QStringLiteral("Variogram map %1").arg(var), std::move(deps));
-        if (!target) return false;
-        setCurrentObject(*target);
+    const auto exec = [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
+        if (s->execute(std::move(c))) return {};
+        return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
+    };
+    const auto run = app::commit_native(p, *service, std::move(prepared), exec, app::exp_var_parameters_json(params));
+    if (!run.ok || run.outputs.empty()) {
+        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(run.message)));
+        return false;
     }
+    target = run.outputs.front();
+    if (replace.outputs.empty()) setCurrentObject(*target);
     statusLabel_->setText(QStringLiteral("Computed %1 sectors x %2 lags.").arg(nsectors).arg(params.nlags));
     return true;
 }
