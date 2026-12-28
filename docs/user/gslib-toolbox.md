@@ -10,7 +10,7 @@ The Toolbox looks for the executables in this order:
 2. `gslibPath` in the Toolbox config file `<GenericConfigLocation>/GeostatWorkbench/gslib-toolbox.json` (on Windows `%LOCALAPPDATA%\GeostatWorkbench\gslib-toolbox.json`; the variable `GW_GSLIB_TOOLBOX_CONFIG` names another file), for example `{"gslibPath": "C:/gw/gslib/bin"}`;
 3. `<application directory>/gslib`.
 
-There is no setting for it in the GUI. A program whose executable is missing fails to start with `gw.gslib.no_executable`.
+**Tools → Settings… → GSLIB executables folder** edits item 2 (wave 4). A program whose executable is missing fails to start with `gw.gslib.no_executable`.
 
 The schemas are read from `GW_SCHEMAS_DIR`, else `<application directory>/schemas`, else the source tree's `schemas/` (compiled in).
 
@@ -99,6 +99,6 @@ A dataset change made by a run (new columns or weights) is two undo steps: the d
 ## Known limits
 
 - `gamv` and `varmap` schemas: one variable per run (direct variograms only), no indicator cutoff field, no declustering weights.
-- Overriding grid fields (`nx`, `xmn`, …) by hand while a grid definition is bound: the importer reads the output with the *bound* grid definition, so the run fails with `gw.geoeas.grid_size` when the sizes differ. Found with `gwb gslib run sgsim --set nx=20`. Change the grid definition object instead (which the GUI cannot do yet). Whether a run without any active grid definition imports with the typed values was not checked.
+- Overriding grid fields (`nx`, `xmn`, …) by hand while a grid definition is bound: since wave 4 (E-D-4) the outputs are read on the **effective** grid, the one written to the `.par`; the run log has the warning "grid fields overridden: outputs are read on the effective grid …". Without an active grid definition the typed grid fields define the output grid (realizations import too).
 - `postsim` (GSLIB) has no output binding; use the native Postsim dialog or `postsim2`.
 - Process-tree cancel is tested on Windows only.

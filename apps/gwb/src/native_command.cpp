@@ -460,9 +460,10 @@ int nscore_main(const std::vector<std::string>& args) {
         std::puts(
             "usage: gwb nscore --project DIR [--dataset NAME|ID] [--variable COLUMN] [--weights WEIGHTSET]\n"
             "                  [--column NAME] [--zmin Z] [--zmax Z] [--ltail 1|2] [--ltpar P]\n"
-            "                  [--utail 1|2|4] [--utpar P] [--no-save]\n"
+            "                  [--utail 1|2|4] [--utpar P] [--unweighted] [--no-save]\n"
             "  Adds a normal-score column to the dataset and a transform table (vw.nscore) that GSLIB\n"
-            "  forms and native SGSIM use for the back-transform. Default weight set: the active one.");
+            "  forms and native SGSIM use for the back-transform. Default weight set: the active one\n"
+            "  (--unweighted: equal weights).");
         return kOk;
     }
     std::string err;
