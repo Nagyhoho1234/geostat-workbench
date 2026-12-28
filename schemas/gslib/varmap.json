@@ -27,7 +27,7 @@
         {"name": "dylag", "type": "Float", "label": "dylag", "default": 70.0},
         {"name": "dzlag", "type": "Float", "label": "dzlag", "default": 3.0},
         {"name": "minnp", "type": "Int", "label": "minimum number of pairs", "default": 5},
-        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 1},
+        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 0},
         {"name": "nvarg", "type": "Int", "label": "number of variograms", "default": 1}
     ],
     "sequence": [

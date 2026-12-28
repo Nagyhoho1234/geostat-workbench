@@ -79,9 +79,14 @@ public:
 
         ExperimentalVariogram out;
         out.engine = ExperimentalVariogram::Engine::Directional;
+        out.bin_layout = BinLayout::CentredOnMultiples;   // bin k centred on k * lag_spacing, k = 0 .. nlags
         out.lag_spacing = p.lag_spacing;
         out.lag_tol = cp.lagTolerance;
         out.nlags = p.nlags;
+        // GSLIB isill: (indicator) semivariograms are divided by the data variance below.
+        out.standardized = p.standardize_sill && std::any_of(p.variables.begin(), p.variables.end(), [](const auto& v) {
+                               return v.est == Estimator::Semivariogram || v.est == Estimator::Indicator;
+                           });
 
         const double nvar = static_cast<double>(p.variables.size());
         for (std::size_t iv = 0; iv < p.variables.size(); ++iv) {
@@ -93,8 +98,9 @@ public:
             req.tmin = p.tmin;
             req.tmax = p.tmax;
             if (vp.est == Estimator::Indicator) {
-                const double cut = vp.cutoff;   // gamv continuous indicator: v < cut -> 0, else 1
-                req.value_transform = [cut](double v) { return v < cut ? 0.0 : 1.0; };
+                // cdf convention of ik3d/sisim (D-05): v <= cut -> 1, else 0 (gw::indicator_code)
+                const double cut = vp.cutoff;
+                req.value_transform = [cut](double v) { return indicator_code(v, cut); };
             }
             auto pts = extract_points(ds, req);
             if (!pts) return pts.error();

@@ -389,3 +389,50 @@ TEST_CASE("vw.nscore drops trimmed and zero-weight rows", "[vw][nscore]") {
     CHECK(out->table.table.size() == 3);
     CHECK(out->table.weight_set == std::optional<std::string>("w"));
 }
+
+TEST_CASE("vw.directional codes indicators like ik3d/sisim: a value at the cutoff is below (D-05)",
+          "[vw][directional][indicator]") {
+    // Half the values sit exactly at the cutoff (a detection limit), the rest above it.
+    auto ds = grid_dataset(6, 6, [](double x, double) { return x < 3.0 ? 0.05 : 1.0; });
+    ExpVarParams p = params_one(90.0);
+    p.variables = {{"v", "v", Estimator::Indicator, 0.05}};
+    JobContext ctx;
+    auto ev = registry()->create<IExperimentalEngine>(ids::kDirectional)->compute(ds, p, ctx);
+    REQUIRE(ev);
+    const auto& l = ev->curves[0].lags[1];
+    // gamv's "v < cut -> 0" would code every value 1 and give a flat zero variogram.
+    CHECK(l.value > 0.0);
+    CHECK(l.head_mean + l.tail_mean == Approx(1.0));   // F = 0.5 of the indicator 1{v <= 0.05}
+    CHECK(ev->curves[0].cutoff == 0.05);
+    CHECK_FALSE(ev->curves[0].categorical);
+}
+
+TEST_CASE("vw.directional reports its bin layout and standardisation (D-04, M2)", "[vw][directional]") {
+    auto ds = grid_dataset(5, 5, [](double x, double y) { return x * y; });
+    JobContext ctx;
+    auto eng = registry()->create<IExperimentalEngine>(ids::kDirectional);
+    auto plain = eng->compute(ds, params_one(0.0), ctx);
+    REQUIRE(plain);
+    CHECK(plain->bin_layout == BinLayout::CentredOnMultiples);
+    CHECK_FALSE(plain->standardized);
+    CHECK(is_zero_lag(plain->curves[0].lags[0]));
+    CHECK_FALSE(is_zero_lag(plain->curves[0].lags[1]));
+    ExpVarParams p = params_one(0.0);
+    p.standardize_sill = true;
+    auto st = eng->compute(ds, p, ctx);
+    REQUIRE(st);
+    CHECK(st->standardized);
+}
+
+TEST_CASE("rasterize_sector_curves records the nominal lag request (M4/D-06)", "[vw][map]") {
+    ExperimentalVariogram ev;
+    ev.lag_spacing = 4.0;
+    ev.nlags = 3;
+    ev.standardized = true;
+    const VariogramMap m = rasterize_sector_curves(ev, 4);
+    CHECK(m.lag_spacing == 4.0);
+    CHECK(m.nlags == 3);
+    CHECK(m.lag_grid.nx == 13);          // half-lag cells: 4·nlags + 1
+    CHECK(m.lag_grid.xsiz == 2.0);
+    CHECK(m.standardized);
+}

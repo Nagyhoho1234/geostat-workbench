@@ -55,6 +55,8 @@ public:
 
         ExperimentalVariogram out;
         out.engine = ExperimentalVariogram::Engine::PolarGrid;
+        out.bin_layout = BinLayout::HalfOpenFromZero;
+        out.standardized = false;   // isill is not applied by this engine (ExpVarParams::standardize_sill ignored)
         out.lag_spacing = p.lag_spacing;
         out.lag_tol = p.lag_spacing / 2.0;   // fixed bins; ExpVarParams::lag_tol is not used
         out.nlags = p.nlags;

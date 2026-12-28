@@ -33,6 +33,10 @@ public:
         out.nlags = p.nlags;
         out.lag_spacing = p.lag_spacing;
         out.lag_tol = 0.0;
+        out.bin_layout = BinLayout::GridSteps;
+        out.standardized = p.standardize_sill && std::any_of(p.variables.begin(), p.variables.end(), [](const auto& v) {
+                               return v.est == Estimator::Semivariogram || v.est == Estimator::Indicator;
+                           });
         std::vector<double> band(static_cast<std::size_t>(def.cell_count()));
         for (const auto& var : p.variables) {
             if (var.head != var.tail) return not_implemented("cross variograms in the gridded engine");

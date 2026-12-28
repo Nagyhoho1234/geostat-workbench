@@ -55,7 +55,8 @@ Some details of the binding:
 
 - **2D data on a grid at `zmn ≠ 0`.** For programs with a data Z column and a grid Z axis (kt3d, sgsim, sisim, ik3d, cokb3d, …), when the dataset has no Z column and the exported `zmn` is not 0, the export gets an extra column "z (grid zmn)" and the Z field binds to it ([conventions.md §4](../conventions.md#4-grids)).
 - **Large coordinates.** When any coordinate exceeds 1e5 in magnitude, the export subtracts an origin shift (a multiple of 1000 below the data minimum) so that GSLIB's single-precision reads stay exact; imports add it back.
-- **Missing values** are exported as 1e21 and trimmed with `tmax = 1e21`.
+- **Missing values** in point data are exported as 1e30 and the trimming limits are bound to `tmin = -1e21`, `tmax = 1e21`, so the sentinel lies strictly above `tmax` and is trimmed both by programs that test `value >= tmax` and by those that test `value > tmax` (gamv's pair loop, ik3d, bivplt, sasim, sisim_gs). A GridStack written for postsim or gam has missing cells as -1e30, below `tmin` (postsim tests only `value < tmin`). Programs without trimming limits (bootavg, bootcorr, maps, rotcoord, scatsmth) read the sentinel as a value; leave missing rows out of their data.
+- **Standardised sills** (`isill`) default to 0 in gamv, gam, varmap and newvarmap, as in the native engines. With `isill = 1` the imported variogram is marked "standardized" and the run notes say so: a model fitted to it has a total sill near 1.
 - **Indicator programs** (ik3d, sisim, …) without an indicator model set get the active model copied to every cutoff, with a warning.
 - **cokb3d** with a coregionalization model fills the secondary and residual blocks from it; without one, the active model fills both (recorded as an approximation).
 
@@ -98,11 +99,13 @@ Running a program is not undoable. The objects it adds are: undo removes them, t
 
 | Output kind | Becomes | Programs (examples) |
 |---|---|---|
-| `points` | new columns on the dataset; declus weights become a weight set | declus, nscore, kt3d cross-validation, backtr |
+| `points` | new columns on the dataset; declus weights become a weight set (rows declus trimmed, written as -999, have no weight) | declus, nscore, kt3d jackknife (`koption = 2`), backtr |
+| `cross_validation` | a cross-validation object (same view and ME/MSE/MSSE summary as the native one); the dataset is not changed, so nothing goes stale | kt3d `koption = 1` |
 | `transform_table` | a transform table (`.trn`) | nscore, sgsim |
-| `grid` | a grid (UNEST → missing) | kt3d, kb2d, ik3d, cokb3d, postsim, postsim2 (native band names, see [Simulation](simulation.md#gslib-postsim-and-postsim2)) |
+| `grid` | a grid (UNEST → missing); kt3d, kb2d and cokb3d grids get the native band names `estimate`, `variance` and a run note that the variance is the noise-free kriging variance | kt3d, kb2d, ik3d, cokb3d, postsim, postsim2 (native band names, see [Simulation](simulation.md#gslib-postsim-and-postsim2)) |
 | `realizations` | a realization stack | sgsim, sisim, lusim, sasim, dssim, ellipsim |
-| `experimental` | an experimental variogram (opens in the Variogram Studio) | gamv, gam |
+| `experimental` | an experimental variogram (opens in the Variogram Studio); lag il of gamv is centred on (il − 2)·xlag, as in `vw.directional` | gamv |
+| `experimental_gridded` | an experimental variogram with one curve per grid step (azimuth and dip from `ixd, iyd, izd` and the cell sizes), lags at k·\|step\|, pairs counted once (engine `gslib_gam`). With a GridStack in the project, gam reads the newest stack and takes its geometry; `isim` picks the realization | gam |
 | `varmap` | a variogram map | varmap, newvarmap |
 | `model_curve` | validated only, not stored (a run note says so) | vmodel, bigaus |
 

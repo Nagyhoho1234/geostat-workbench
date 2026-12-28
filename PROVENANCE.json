@@ -2387,7 +2387,7 @@
       "sha256_at_import": "465ba1805a90c379702d924bbe7164373a515f2c7b67d338fbca0a66969ce02d",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py). Integration review fixes: isill default 0 (M2); bindings: realizations input on datafl and output kind experimental_gridded (H1)."
     },
     {
       "path": "schemas/gslib/gammabar.json",
@@ -2405,7 +2405,7 @@
       "sha256_at_import": "821c7795c9748b0306e1604c4d95a070a07c592a629ae5a3d6a61507f450b47d",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py). Integration review fix: isill default 0 (M2)."
     },
     {
       "path": "schemas/gslib/getdata.json",
@@ -2720,7 +2720,7 @@
       "sha256_at_import": "0ee5eadb75e6b022108087ebc18baf6e2674d5da484c2038c033cd4ca79da07c",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py). Integration review fix: isill default 0 (M2)."
     },
     {
       "path": "schemas/gslib/varscale.json",
@@ -3915,7 +3915,7 @@
       "sha256_at_import": "ec5f3f0cf07694c6b9d0352bfe14f3e1a8cf6dae20193b79a00d0698b66ed9bd",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt."
+      "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt. isill default checked as 0 (integration review M2)."
     },
     {
       "path": "tests/imported/wingslib/test_schema_getdata.cpp",

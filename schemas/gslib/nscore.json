@@ -28,7 +28,7 @@
     "bindings": {
         "data": {"file": "datafile", "variables": ["variableColumn"], "weight": "weightColumn", "trim": ["tmin", "tmax"]},
         "outputs": [
-            {"field": "outfile", "kind": "points"},
+            {"field": "outfile", "kind": "points", "unest": -999.0},
             {"field": "transfile", "kind": "transform_table"}
         ]
     }

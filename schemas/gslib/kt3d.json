@@ -113,8 +113,10 @@
         "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
         "search": {"radii": ["radius", "radius1", "radius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
         "outputs": [
-            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "when": "koption==0"},
-            {"field": "outfile", "kind": "points", "when": "koption>0"}
+            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "when": "koption==0",
+             "bands": ["estimate", "variance"]},
+            {"field": "outfile", "kind": "cross_validation", "when": "koption==1"},
+            {"field": "outfile", "kind": "points", "when": "koption==2"}
         ]
     }
 }

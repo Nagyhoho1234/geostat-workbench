@@ -74,6 +74,14 @@ GridDef GridDef::from_gs2d(const gs::core::GridGeometry& g) {
     return d;
 }
 
+GridDef GridDef::from_gs2d(const gs::core::GridGeometry& g, double single_xsiz, double single_ysiz, double zmn) {
+    GridDef d = from_gs2d(g);
+    if (g.cols <= 1 && single_xsiz > 0.0) d.xsiz = single_xsiz;
+    if (g.rows <= 1 && single_ysiz > 0.0) d.ysiz = single_ysiz;
+    d.zmn = zmn;
+    return d;
+}
+
 Result<void> Grid::validate() const {
     if (auto r = def.validate(); !r) return r;
     if (band_names.size() != bands.size())

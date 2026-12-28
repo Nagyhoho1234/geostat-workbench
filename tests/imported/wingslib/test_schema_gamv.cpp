@@ -101,7 +101,9 @@ void TestSchemaGamv::loadsSchema() {
     QCOMPARE(byName["xlag"].defaultValue.toDouble(), 5.0);
     QCOMPARE(byName["xltol"].defaultValue.toDouble(), 3.0);
     QCOMPARE(byName["ndir"].defaultValue.toInt(), 1);
-    QCOMPARE(byName["isill"].defaultValue.toInt(), 1);
+    // GW-ADAPT: isill defaults to 0 in the Workbench schema (p5a2.par has 1): standardised sills
+    // are opt-in, as in every native engine (integration review M2).
+    QCOMPARE(byName["isill"].defaultValue.toInt(), 0);
     QCOMPARE(byName["nvarg"].defaultValue.toInt(), 1);
 }
 

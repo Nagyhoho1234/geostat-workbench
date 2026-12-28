@@ -386,6 +386,8 @@ the work folder; add stack and grid to `ActiveSelection` (or a picker in the for
 grid (GeoEAS, .grd)"; bind the `postik`, `gtsim`, `trans` outputs where the geometry is known from
 the input object.
 
+**Resolution (fix/a-gslib-exchange):** partly fixed (gam only): gam binds the newest GridStack as its gridded input and takes its geometry; the gam output is imported (services H1). Other gridded inputs and outputs are unchanged.
+
 ## M6. Nothing in the GUI creates a CoregionalizationModel, although cokb3d / newcokb3d bind one
 
 **Verified:** Code search (`CoregionalizationModel` is only read: tree labels, binder, `gwb --coreg`).
@@ -471,6 +473,8 @@ the Variable role (so they show up as variables to krige), and bumps the dataset
 
 **Suggested fix**
 Add an output kind `cross_validation` and map the kt3d / ik3d columns to it.
+
+**Resolution (fix/a-gslib-exchange):** fixed: see integration-services.md H2 (output kind `cross_validation` for kt3d `koption = 1`; ik3d keeps `points` because it writes ccdf columns).
 
 ## M10. A GSLIB import that changes the dataset is two undo steps
 

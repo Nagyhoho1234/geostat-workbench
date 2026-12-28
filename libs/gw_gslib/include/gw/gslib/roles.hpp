@@ -72,9 +72,11 @@ enum class OutputKind : std::uint8_t {
     TransformTable,  // "transform_table": .trn → TransformTable
     Grid,            // "grid": GeoEAS grid → Grid
     Realizations,    // "realizations": GeoEAS grid × nsim → GridStack
-    Experimental,    // "experimental": gamv/gam output → ExperimentalVariogram
+    Experimental,    // "experimental": gamv output → ExperimentalVariogram (engine GslibGamv)
     Varmap,          // "varmap": varmap output → VariogramMap
     ModelCurve,      // "model_curve": vmodel output (tests, overlays)
+    ExperimentalGridded,   // "experimental_gridded": gam output → ExperimentalVariogram (engine GslibGam, H1)
+    CrossValidation,       // "cross_validation": kt3d koption=1 output → CrossValidation; the dataset is unchanged (H2)
 };
 
 // Where search radii/angles come from when bound.
@@ -153,6 +155,7 @@ struct OutputBinding {
     std::string count;                        // field holding the realization count
     std::optional<double> unest;              // UNEST value mapped to NaN on import
     bool back_transformed = false;            // realizations are already in data units
+    std::vector<std::string> bands;           // grid: band names given to the file's columns (M9), if counts match
     std::string when;                         // condition, docs/schema-grammar.md §4 ("" = always)
 };
 struct OperationBindings {

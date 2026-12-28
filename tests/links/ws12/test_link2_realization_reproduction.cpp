@@ -142,7 +142,7 @@ TEST_CASE("link2_realization_reproduction: synthetic ensemble through the GSLIB 
     auto data_ev = dir_engine->compute(ds, ep, job);
     REQUIRE(data_ev.has_value());
     for (auto& c : data_ev->curves)   // drop the lag-0 bin
-        c.lags.erase(std::remove_if(c.lags.begin(), c.lags.end(), [](const LagBin& b) { return b.lag_center <= 0; }),
+        c.lags.erase(std::remove_if(c.lags.begin(), c.lags.end(), [](const LagBin& b) { return is_zero_lag(b); }),
                      c.lags.end());
 
     // The check, stored in a project with its inputs.

@@ -554,40 +554,7 @@ Result<CrossValidation> krige3d_cross_validate(const Dataset& data, const Variog
     auto ok = detail::parallel_chunks(n, chunk, workers, ctx, "cross-validation", body);
     if (!ok) return ok.error();
 
-    // Summary statistics over the estimated points (same definitions as gs.kriging2d).
-    double se = 0.0, sse = 0.0, ssse = 0.0;
-    std::size_t used = 0;
-    for (std::size_t i = 0; i < n; ++i) {
-        if (!std::isfinite(cv.estimate[i])) continue;
-        const double err = cv.estimate[i] - cv.true_value[i];
-        se += err;
-        sse += err * err;
-        if (cv.variance[i] > 0.0) ssse += err * err / cv.variance[i];
-        ++used;
-    }
-    if (used > 0) {
-        const double k = static_cast<double>(used);
-        cv.mean_error = se / k;
-        cv.mean_squared_error = sse / k;
-        cv.mean_standardized_squared_error = ssse / k;
-        double mt = 0.0, me = 0.0;
-        for (std::size_t i = 0; i < n; ++i)
-            if (std::isfinite(cv.estimate[i])) {
-                mt += cv.true_value[i];
-                me += cv.estimate[i];
-            }
-        mt /= k;
-        me /= k;
-        double cte = 0.0, ctt = 0.0, cee = 0.0;
-        for (std::size_t i = 0; i < n; ++i)
-            if (std::isfinite(cv.estimate[i])) {
-                const double a = cv.true_value[i] - mt, b = cv.estimate[i] - me;
-                cte += a * b;
-                ctt += a * a;
-                cee += b * b;
-            }
-        cv.correlation = (ctt > 0.0 && cee > 0.0) ? cte / std::sqrt(ctt * cee) : 0.0;
-    }
+    summarize(cv);   // gw/model/results.hpp: the definitions shared with gs.kriging2d and kt3d imports
     if (notes_out) *notes_out = std::move(notes);
     return cv;
 }

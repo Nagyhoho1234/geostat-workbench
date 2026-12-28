@@ -109,7 +109,7 @@ Result<GridStack> sisim(const SimInputs& in, const SimParams& p, const GridDef& 
     const double cat_tol = 1e-9;
     const auto indicator = [&](double z, std::size_t k) -> double {
         if (categorical) return std::abs(z - cut[k]) <= cat_tol * std::max(1.0, std::abs(cut[k])) ? 1.0 : 0.0;
-        return z <= cut[k] ? 1.0 : 0.0;
+        return indicator_code(z, cut[k]);   // cdf convention, gw/model/experimental.hpp (D-05)
     };
 
     // ---- global cdf / pdf (SK means) ----

@@ -89,6 +89,8 @@ write missing values as a number strictly above the bound `tmax` (for example se
 the binder and let `gslib.gamv`/`gslib.varmap` use the same export (see D-15). Add a link test with two
 variables and one missing value. Amend WS8-2.
 
+**Resolution (fix/a-gslib-exchange):** fixed. One export rule in `gw/gslib/exchange.hpp` (`point_table`, `write_points`, `auto_shift`, constants) used by the orchestrator and both `gslib.*` engines: NaN in point data is written as 1e30 with bound `tmin/tmax = ∓1e21`, so `.ge.` and `.gt.` both trim it; a GridStack written as GSLIB input uses -1e30, because postsim tests only `< tmin` (with -999 its missing cells were used as values). Checked every program that reads trimming limits (`grep` over `third_party/gslib`): `.gt. tmax` in gamv, ik3d, bivplt, sasim, sisim_gs; postsim/postsim2 `tmin` only; pfsim had limits but no `trim` binding (added). Programs with no limits (bootavg, bootcorr, maps, rotcoord, scatsmth) are documented. WS8-2 amended in open-decisions.md. Tests: unit (file text, binder limits for 7 schemas, realizations sentinel), live (gamv with two variables, missing values in the second: values finite and equal to a run without those rows).
+
 ### D-02 (High) The Krige and Simulate dialogs drop the search radii when the GSLIB engine is chosen
 
 **Where**
@@ -214,6 +216,8 @@ Fix the importer to `(r[0] − 2)·xlag`. Add a small enum to `ExperimentalVario
 helper `is_zero_lag(const LagBin&)` in `gw_model` for the panel and the link test
 (`tests/links/ws12/test_link2_realization_reproduction.cpp:145` repeats the same test by hand).
 
+**Resolution (fix/a-gslib-exchange):** fixed: importer off-by-one (`(il − 2)·xlag`), `BinLayout { CentredOnMultiples, HalfOpenFromZero, GridSteps }` on `ExperimentalVariogram` set by every engine (polar, directional, gridded, reproduction, gamv, gam) and stored in `.gwproj` (older files get the engine's layout), `gw::is_zero_lag` used by the reproduction panel and the link test. Tests in gw_model, engines, gw_gslib unit and live (see services M1).
+
 ### D-05 (Medium) Indicator coding at the cutoff differs between variogram engines and the simulators
 
 **Where**
@@ -246,6 +250,8 @@ One function in `gw_model`, for example `indicator_code(value, cutoff, Indicator
 `vw.directional`, `native.gridded`, the reproduction check and sisim. Use the cdf convention `v <= c`
 everywhere, and state in conventions.md that gamv results differ at ties. Split the estimator into continuous
 and categorical indicator (or add a flag on `DirectionalCurve`) so the gamv type survives import.
+
+**Resolution (fix/a-gslib-exchange):** fixed with the GSLIB cdf convention of ik3d/sisim/postik, i = 1 if z <= c: `gw::indicator_code` in `experimental.hpp`, used by `vw.directional` (was `v < c → 0`), `native.gridded` and `native.sisim`; GSLIB ik3d/sisim already code `<=`. The gamv path cannot run indicator types (ivtype 9/10 are not representable in the gamv/gam/varmap schemas and `gslib.gamv` refuses them), so gamv's complement coding is documented in conventions.md (same variogram without ties, means 1 − F). `DirectionalCurve::categorical` keeps ivtype 10 apart on import. Tests: tie at the detection limit in `vw.directional` and `native.gridded`; the gamv parity test now compares indicator means as 1 − F.
 
 ### D-06 (Medium) The variogram map tab treats every map as a polar raster
 
@@ -280,6 +286,8 @@ Store the lag spacing and lag count (and the producing service id) in `Variogram
 object only when it was made by the same service, otherwise add a new one. Show the layer with vertical lag 0.
 Do not send the weight set to an engine that cannot use it; say so in the status line.
 
+**Resolution (fix/a-gslib-exchange):** partly fixed (see services M4): `VariogramMap::lag_spacing/nlags` recorded and read back by the tab; 3D maps show the vertical-lag-0 layer. Replacing only same-service objects and the weight-set handling are Studio UI work, not changed.
+
 ### D-07 (Medium) Weights of trimmed rows: NaN from the native declusterers, −999 from GSLIB declus
 
 **Where** (by reading)
@@ -308,6 +316,8 @@ rows; native sgsim stops with "invalid weight". With the native cell declusterin
 Add `"unest": -999.0` to the declus output in `schemas/gslib/declus.json` (and check nscore, which writes
 −999 for trimmed rows at `nscore.f:306-307`). Document in conventions.md §1 that a `WeightSet` uses NaN for
 "no weight".
+
+**Resolution (fix/a-gslib-exchange):** fixed: `"unest": -999.0` on the declus and nscore `points` outputs, so a trimmed row has a NaN weight / score; conventions.md §6 states that a `WeightSet` uses NaN for "no weight". Test: unit (schemas and a declus file with -999).
 
 ### D-08 (Medium) `max_per_octant` has two meanings and the agreed documentation is missing
 
@@ -401,6 +411,8 @@ Add `gw::app::import_grid(path, format)` next to `export_grid`: `gs::io::load_gr
 `GridDef::from_gs2d` + blank value (1.70141e38) → NaN, and GeoEAS through `geoeas::read_grid` with a chosen
 `GridDef`. Let `from_gs2d` take the missing cell size and `zmn` as arguments.
 
+**Resolution (fix/a-gslib-exchange):** partly fixed: `GridDef::from_gs2d(geometry, single_xsiz, single_ysiz, zmn)` is the exact inverse of `to_gs2d` for profile grids and keeps `zmn` (test in `test_model_exchange_types.cpp`). The grid import feature (`gw::app::import_grid`, GUI/CLI actions) is new functionality outside the exchange layer and is not done here.
+
 ### D-11 (Medium) The two variogram fitters treat the same inputs differently
 
 **Where**
@@ -483,6 +495,8 @@ shows a binding refusal for the same selection.
 **Fix**: move `horizontal_section` into `gw_model` (it needs no heritage type) and use it in `to_gslib` for
 `target_2d`, with a conversion note.
 
+**Resolution (fix/a-gslib-exchange):** not changed: the kb2d refusal of dipping models is a documented convention (conventions.md §3.5, refusal `gw.convert.not_2d`, binder test). Replacing it with an automatic horizontal section changes a recorded decision; left for a decision.
+
 ### D-14 (Low) Coordinate-column detection and missing-value defaults are written twice
 
 **Where**: `libs/gw_ui/src/shell/geoeas_import.cpp:41-54` and `libs/gw_model/src/csv.cpp:396-414`. The CSV
@@ -498,6 +512,8 @@ becomes a 3D dataset whose only variable is gone (`gwb data import-csv` needs `-
 **Fix**: the GeoEAS dialog should call `csv::detect_coordinates`. Use one default list of missing codes for the
 three importers. When the detected Z column is the only remaining numeric column, keep it as the variable.
 
+**Resolution (fix/a-gslib-exchange):** fixed for GeoEAS/CSV: the GeoEAS dialog's `detectCoordinateColumns` now calls `csv::detect_coordinates` (one list, with "x(", "easting", …), and a Z-named column that is the only non-coordinate column stays a variable. Note: "Easting/Northing" was already detected by the old GeoEAS list ("east"/"north" prefixes); the differences were "x(" style names and the lone-Z case. The `.vwproj` missing-value default belongs to the VarioWin import (agent C) and is not changed. Tests: `test_model_csv.cpp`, `test_shell.cpp`.
+
 ### D-15 (Low) Origin shift and GeoEAS export are repeated inside the gslib services
 
 **Where**: `libs/gw_gslib/src/services.cpp:31-51` (`shifted_copy`) against `binder.cpp:35-50` (`auto_shift`);
@@ -509,6 +525,8 @@ engine and by the Toolbox gamv form.
 
 **Fix**: export through one function (`gw::gslib::export_dataset(ds, columns, shift)`) used by the
 orchestrator and by both services.
+
+**Resolution (fix/a-gslib-exchange):** fixed with D-01: `gw::gslib::exchange` holds the shift and export rule; `services.cpp` lost `shifted_copy` and its own write options, the binder uses `exchange::auto_shift`.
 
 ### D-16 (Low) The angle conversion "90° − angle" is implemented in seven places
 
@@ -538,6 +556,8 @@ result visibly today.
 **Fix**: write coordinates with 17 significant digits (GSLIB reads them into its own precision anyway), or
 state the precision in conventions.md §6.
 
+**Resolution (fix/a-gslib-exchange):** fixed: `geoeas::WriteOptions::precision` defaults to 0 = shortest exact round trip (`std::to_chars`), and `write_trn` writes the shortest exact text. Tests: GeoEAS round trip of 99999.123456 and 1/3; `.trn` round trip equality.
+
 ### D-18 (Low) `gslib.gamv` has no default direction
 
 **Where**: `libs/gw_gslib/src/services.cpp:90-95` writes `ndir = directions.size()`. `gs.polar_grid` and
@@ -548,6 +568,8 @@ two engines and a failed or empty GSLIB run from the third.
 
 **Fix**: put the default in one place, for example `ExpVarParams::effective_directions()`, and use it in all
 three engines.
+
+**Resolution (fix/a-gslib-exchange):** fixed in `gslib.gamv` (empty `directions` = one omnidirectional direction). Live test.
 
 ### D-19 (Low) `VariogramModel::vertical_defined` is set by converters only and read by one note
 

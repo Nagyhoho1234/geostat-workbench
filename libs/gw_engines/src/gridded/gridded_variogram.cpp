@@ -57,7 +57,7 @@ Result<ExperimentalVariogram> compute_impl(const GridDef& def, std::span<const T
             v[i] = kNaN;
             continue;
         }
-        if (p.est == Estimator::Indicator) x = x <= p.cutoff ? 1.0 : 0.0;
+        if (p.est == Estimator::Indicator) x = indicator_code(x, p.cutoff);   // cdf convention (D-05)
         v[i] = x;
         s1 += x;
         s2 += x * x;
@@ -72,6 +72,8 @@ Result<ExperimentalVariogram> compute_impl(const GridDef& def, std::span<const T
 
     ExperimentalVariogram out;
     out.engine = ExperimentalVariogram::Engine::Gridded;
+    out.bin_layout = BinLayout::GridSteps;
+    out.standardized = p.standardize_sill && (p.est == Estimator::Semivariogram || p.est == Estimator::Indicator);
     out.nlags = p.nlags;
     const auto nx = def.nx, ny = def.ny, nz = def.nz;
     const double total = static_cast<double>(steps.size()) * p.nlags;

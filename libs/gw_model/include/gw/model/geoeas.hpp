@@ -50,7 +50,7 @@ struct ReadOptions {
 
 struct WriteOptions {
     double unest = -999.0;        // written for NaN
-    int precision = 10;           // significant digits (%.*g)
+    int precision = 0;            // significant digits (%.*g); 0 = shortest exact round trip (D-17)
 };
 
 // ---- raw tables -----------------------------------------------------------------

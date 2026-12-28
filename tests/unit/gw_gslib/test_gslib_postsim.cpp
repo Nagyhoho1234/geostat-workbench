@@ -10,6 +10,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <limits>
 
 using namespace gw;
@@ -133,12 +135,18 @@ TEST_CASE("binder: postsim takes nx/ny/nz/nsim and the geometry from the newest 
     CHECK_FALSE(b->realizations_export);
 }
 
-TEST_CASE("write_realizations round trip (NaN as -999)", "[gslib][postsim]") {
+TEST_CASE("write_realizations round trip (NaN as -1e30, below every tmin)", "[gslib][postsim]") {
     const fs::path dir = gwtest::work_dir("postsim_write");
     const GridStack st = small_stack(dir / "s.gwgrid");
     REQUIRE(importers::write_realizations(dir / "r.dat", st).has_value());
-    geoeas::ReadOptions ro;
-    ro.unest = {-999.0};
+    // D-01: postsim trims only "v < tmin"; the sentinel must lie below the bound tmin = -1e21.
+    {
+        std::ifstream in(dir / "r.dat");
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        CHECK(text.find("-1e+30") != std::string::npos);
+        CHECK(text.find("-999") == std::string::npos);
+    }
+    geoeas::ReadOptions ro;   // default trimming limits: values < -1e21 are missing
     auto back = geoeas::read_realizations(dir / "r.dat", st.def(), 0, 0, dir / "back.gwgrid", ro);
     REQUIRE(back.has_value());
     REQUIRE(back->realizations() == 3);

@@ -35,7 +35,7 @@
     "bindings": {
         "data": {"file": "datafl", "x": "icolx", "y": "icoly", "z": "icolz", "variables": ["icolvr"], "trim": ["tmin", "tmax"]},
         "outputs": [
-            {"field": "outfile", "kind": "points"}
+            {"field": "outfile", "kind": "points", "unest": -999.0}
         ]
     }
 }

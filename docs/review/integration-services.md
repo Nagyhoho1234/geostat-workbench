@@ -41,6 +41,8 @@ Related gap: `gam` has no `realizations` input binding (only `postsim` has, `lib
 
 Fix: add a `gam` importer (`gam_setup`: direction = grid step from `ixd/iyd/izd` and the bound grid's cell sizes via `gridded::step_direction`, `lag_spacing = |step|`, `lag_center = il * |step|`, no halving, `engine = GslibGam`), dispatch on the program or add an `experimental_gridded` output kind (contract C5), and give `gam` the `realizations` input binding that `postsim` has.
 
+**Resolution (fix/a-gslib-exchange):** fixed. New output kind `experimental_gridded` for gam with `importers::gam_setup/gam`: one curve per grid step (`gridded::step_direction` from `ixd, iyd, izd` and the cell sizes), lag k at k·|step| (`BinLayout::GridSteps`), pairs not halved, `engine = GslibGam`, `isill` recorded. gam got a `realizations` binding (the newest GridStack is written as `datafl` and its geometry fills the grid fields). Tests: `test_gslib_exchange.cpp` (H1 importer, H1 binder), live `test_gslib_exchange_live.cpp` (gam on a GridStack equals `native.gridded`: directions, pairs 380/360/…, lag centres, values).
+
 ## H2. kt3d cross-validation comes back as seven dataset columns, not a `CrossValidation`, and makes every result stale
 
 Verified: **run**.
@@ -54,6 +56,8 @@ Reproduced on the sample project: after `gwb gslib run kt3d --set koption=1` the
 Failure scenario: a user validates a model with kt3d after kriging. All kriged grids, variograms and models now show "stale" although no input value changed; copies of X/Y/Z appear in every variable list; the result cannot be opened in the cross-validation view, and it has no ME/MSE/MSSE summary. The user guide mentions the columns (kriging.md) but not the stale cascade. The import fails when kt3d writes fewer rows than the dataset has (`importers.cpp:378-379`).
 
 Fix: add an output kind `cross_validation` (or special-case kt3d/ik3d `koption = 1` as `postsim` is special-cased): map rows back by coordinates, fill `CrossValidation` (rows, true, estimate, variance) and compute the summary with the code the native estimators share; do not touch the dataset. `koption = 2` (jackknife on another file) can stay `points`.
+
+**Resolution (fix/a-gslib-exchange):** fixed. New output kind `cross_validation` (kt3d `koption==1`; `koption==2` stays `points`): `importers::cross_validation` maps the rows in file order (`****` and -999 → NaN, true values taken exactly from the dataset, rows without a datum skipped) and fills the summary with the new shared `gw::summarize(CrossValidation&)`, now also used by `native.krige3d` and `gs.kriging2d`. The dataset is not touched, so nothing goes stale; the run notes carry the ME/MSE/MSSE line and the variance convention. ik3d `koption>0` writes ccdf columns, not an estimate/variance pair, and stays `points`. Tests: unit (oracle `kt3d_2d_xval`, overflow/-999 text) and live (dataset revision and columns unchanged, earlier kt3d grid not stale, 140 rows).
 
 ## H3. Kriging and simulation have no GSLIB services; the dialogs hand-wire kt3d/sgsim/sisim and drop most of the request
 
@@ -103,6 +107,8 @@ Failure scenario: `drop_zero_lags` (`reproduction_panel.cpp:59-65`) removes the 
 
 Fix: `lag_center = (il - 2) * xlag` in `gamv_text`; add a parity test that compares `lag_center` of `gslib.gamv` and `vw.directional` bin by bin.
 
+**Resolution (fix/a-gslib-exchange):** fixed in `gamv_text`: `lag_center = max(0, il − 2)·xlag`. `ExperimentalVariogram::bin_layout` (+ `gw::is_zero_lag`, `default_bin_layout`) is set by every engine and stored in `.gwproj`; `drop_zero_lags` and the link-2 test use `is_zero_lag`. Tests: unit (oracle gamv_2d: zero bin at 0, next at 2.5), live parity of `gslib.gamv` and `vw.directional` bin by bin (lag centre, pairs, zero-lag flag).
+
 ## M2. Standardised sills: Toolbox `gamv`/`gam`/`varmap` default to `isill = 1`, every service defaults to off, and the result types cannot tell
 
 Verified: **run** (schema defaults and the console echo "flag to standardize sills = 1").
@@ -115,6 +121,8 @@ Verified: **run** (schema defaults and the console echo "flag to standardize sil
 Failure scenario: link 2 says a Toolbox `gamv` result "can be shown and fitted like native ones". With the form defaults its values are divided by the data variance (0.91 in the test run), so a model fitted to it has a total sill near 1. Used for kriging raw data, the estimates are unchanged but every variance and standard deviation is scaled by 1/variance. Overlaid on a `vw.directional` curve of the same data the two do not match and nothing says why.
 
 Fix: add `bool standardized` to `ExperimentalVariogram` and `VariogramMap` (C2, additive; set by the importers from `isill` and by the engines), show it in the Studio and refuse or rescale in the fitters and the reproduction check when curves disagree. Consider `isill = 0` as the Workbench default of the three schemas.
+
+**Resolution (fix/a-gslib-exchange):** fixed both ways: `ExperimentalVariogram::standardized` and `VariogramMap::standardized` (stored in `.gwproj`) are set by the gamv/gam/varmap importers from `isill` (plus a run note) and by `vw.directional` / `native.gridded`; `gs.polar_grid` reports false (it ignores the flag). The `isill` default is 0 in gamv, gam and varmap (newvarmap already was), matching every service. Showing the flag in the Studio and refusing mixed fits are Studio/fitter work (agent C). `minnp` left as is: the engine uses 1 like the native map engines, the form keeps GSLIB's 5. Tests: unit (importer flags, schema defaults), engine tests (directional, gridded), codec round trip.
 
 ## M3. `vw.lm` and `gs.powell` do not accept the same input or return the same kind of model
 
@@ -150,6 +158,8 @@ Failure scenario: the user selects weight set "declus" in the Studio bar (needed
 
 Fix: add an engine combo to the tab (as the Variogram tab has), drop the weight set for engines without weights with a visible note instead of failing, store the nominal lag spacing and lag count in `VariogramMap` (or derive them from the map without assuming a layout), and make `pairs` mean the same in both engines.
 
+**Resolution (fix/a-gslib-exchange):** partly fixed (data-type part): `VariogramMap` records the nominal `lag_spacing` and `nlags` (set by `rasterize_sector_curves` and the varmap importer, stored in `.gwproj`), and the map tab reads them instead of assuming the polar raster (fallback for old objects); a 3D varmap shows the layer of vertical lag 0. The engine combo, the weight-set handling and the per-cell `pairs` meaning are Studio UI work, not changed here. Tests: codec round trip, `rasterize_sector_curves` and varmap importer checks.
+
 ## M5. `gslib.gamv` from the Studio pumps a nested event loop on the UI thread; native engines block; neither can be cancelled
 
 Verified: **code**.
@@ -161,6 +171,8 @@ Verified: **code**.
 Failure scenario: with "GSLIB gamv" selected the window stays live while the wait cursor shows. The user clicks Compute again, switches the dataset, or opens another project; the second action runs inside the first `compute()`, which later commits its result with ids captured before (`dsId`, `target`). Native engines cannot be re-entered this way, but freeze the window for large data. In both cases there is no Cancel.
 
 Fix: run Studio computations through a small runner (thread + `JobContext` + cancel button), as `NativeKrigeRunner` does; until then disable the Studio controls during `compute()` and pass `QEventLoop::ExcludeUserInputEvents` when `run_process` is called on the GUI thread. Return `outcome.start_error` / timeout as errors in the two `gslib.*` engines.
+
+**Resolution (fix/a-gslib-exchange):** partly fixed: `gslib.gamv` and `gslib.varmap` now return a start failure (`gw.gslib.start_failed`), a timeout (`gw.gslib.timeout`) or a cancellation as errors instead of falling through to the importer. The Studio runner / nested event loop part is UI work and not changed. Test: live, a 1 ms timeout on a 20000-point gamv gives `gw.gslib.timeout`.
 
 ## M6. "Search from the model" is implemented four times and the copies disagree
 
@@ -217,6 +229,8 @@ Failure scenario: `Grid::band("variance")` is null for a kt3d grid. Today that o
 
 Fix: per-program band names in the schema output declaration (`"bands": ["estimate", "variance"]`) applied at import, as for postsim; add the convention note ("kt3d: noise-free variance, no error nugget") in `RunOrchestrator::complete` for kriging programs.
 
+**Resolution (fix/a-gslib-exchange):** fixed: output declarations take `"bands"` (grid only; roles, bindings.schema.json, schema-grammar.md); kt3d, kb2d, cokb3d and newcokb3d grids are imported with `estimate`, `variance` when the column count matches, and the run gets the note "std-dev convention: <program> writes the kriging variance (not a standard deviation) of a noise-free surface …". Tests: unit (schemas, parse/encode, bad values), live (kt3d grid band names and note).
+
 ## M10. Implemented capabilities that no caller can reach, and the native-operation path that was never built
 
 Verified: **code**. Mostly documented in the user and developer guides.
@@ -247,6 +261,8 @@ Verified: **code**.
 - `IExperimentalEngine` and `IVariogramMapEngine` have no `run_notes()`, unlike estimators and simulators, so "options ignored go into run notes" (extending.md) cannot be followed.
 
 Fix: add `std::vector<std::string> notes` to `ExperimentalVariogram`/`VariogramMap` or `run_notes()` to the two interfaces; refuse bandwidths and `standardize_sill` in `gs.polar_grid`; default to one omnidirectional direction in `gslib.gamv`.
+
+**Resolution (fix/a-gslib-exchange):** partly fixed: `gslib.gamv` computes one omnidirectional direction when `directions` is empty (D-18). Notes channels for experimental/map engines and refusals in `gs.polar_grid` are engine-interface work and not changed. Test: live, empty directions give one omni curve.
 
 ## L2. The same failure has a different detail code in each engine
 

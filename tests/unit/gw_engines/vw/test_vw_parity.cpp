@@ -229,8 +229,12 @@ void check_curve(const DirectionalCurve& c, const test_vw::GamvBlock& b, bool om
         CHECK(close(l.mean_distance, g.dist, 1e-4, 5e-4));
         CHECK(close(l.value, g.gam, 1e-4, kPrint5));
         if (means) {
-            CHECK(close(l.head_mean, g.hm, 1e-4, kPrint5));
-            CHECK(close(l.tail_mean, g.tm, 1e-4, kPrint5));
+            // D-05: the engine codes the cdf indicator i = 1 if z <= c (ik3d/sisim); gamv
+            // ivtype 9 codes the complement (0 if z < c). Without ties at the cutoff the
+            // variogram is identical and the means are complementary.
+            const bool ind = c.est == Estimator::Indicator;
+            CHECK(close(l.head_mean, ind ? 1.0 - g.hm : g.hm, 1e-4, kPrint5));
+            CHECK(close(l.tail_mean, ind ? 1.0 - g.tm : g.tm, 1e-4, kPrint5));
         }
     }
 }

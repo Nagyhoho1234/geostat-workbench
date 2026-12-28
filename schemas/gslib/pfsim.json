@@ -57,7 +57,7 @@
     ],
     "bindings": {
         "_note": "Grid has only nx/ny/nz, so realizations are not imported through a grid binding.",
-        "data": {"file": "globalDistFile", "variables": ["ivr"], "weight": "iwt"},
+        "data": {"file": "globalDistFile", "variables": ["ivr"], "weight": "iwt", "trim": ["tmin", "tmax"]},
         "cutoffs": {"count": "ncat", "thresholds": "thresholds"},
         "count": "nsim"
     }
