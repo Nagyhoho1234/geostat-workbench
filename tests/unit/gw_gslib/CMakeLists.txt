@@ -33,7 +33,7 @@ set(_defs
 
 gw_add_catch2_test(test_gw_gslib
     SOURCES test_gslib_roles.cpp test_gslib_values.cpp test_gslib_importers.cpp
-            test_gslib_binder.cpp test_gslib_orchestrator.cpp gslib_test_support.cpp
+            test_gslib_binder.cpp test_gslib_orchestrator.cpp test_gslib_rerun.cpp gslib_test_support.cpp
     DEPS gw_gslib gw_engines gw_model
     LABELS unit)
 if(TARGET test_gw_gslib)

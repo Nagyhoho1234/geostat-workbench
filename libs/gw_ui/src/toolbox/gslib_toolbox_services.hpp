@@ -45,6 +45,16 @@ class QThread;
 
 namespace gw::ui {
 
+// E41 / WS8-4: per-program binding options set on the toolbox form
+// (ToolboxPanel "Binding options"); applied after BindingContext::from_active
+// and before the context hook.
+struct BindingOptions {
+    gslib::SillPolicy sill_policy = gslib::SillPolicy::Require;
+    bool fold_error_nugget = false;
+    std::optional<std::int64_t> seed;   // nullopt = the project seed sequence (drawn at run time)
+    friend bool operator==(const BindingOptions&, const BindingOptions&) = default;
+};
+
 class GslibBinder final : public IBinder {
 public:
     using ContextHook = std::function<void(gslib::BindingContext&, const Project&)>;
@@ -63,6 +73,11 @@ public:
     // The operation (schema + bindings) of a program schema; cached.
     [[nodiscard]] Result<gslib::Operation> operation(const ProgramSchema& schema);
     [[nodiscard]] gslib::BindingContext context(const Project& project) const;
+    // The context for one program: from_active, then its BindingOptions, then the hook.
+    [[nodiscard]] gslib::BindingContext context(const Project& project, const ProgramSchema& schema) const;
+
+    void setBindingOptions(const QString& program, const BindingOptions& options);
+    [[nodiscard]] BindingOptions bindingOptions(const QString& program) const;
 
     void setContextHook(ContextHook hook) { hook_ = std::move(hook); }
     [[nodiscard]] const std::filesystem::path& schemasDir() const noexcept { return schemas_dir_; }
@@ -73,6 +88,7 @@ public:
 private:
     std::filesystem::path schemas_dir_;
     std::map<std::string, gslib::Operation> ops_;
+    std::map<QString, BindingOptions> options_;
     gslib::Binder binder_;
     ContextHook hook_;
 };
@@ -85,6 +101,10 @@ public:
 
     [[nodiscard]] Result<ObjectId> start(Project& project, const ProgramSchema& schema, const BoundParameters& bound,
                                          std::optional<ObjectId> parameter_set) override;
+    // Re-run (rerun/rerun_tools.hpp): runs an already prepared run (e.g. from
+    // gslib::prepare_rerun) like start() does after preparing: process on a
+    // QThread, complete() on the UI thread, then finished(run, state).
+    [[nodiscard]] Result<ObjectId> startPrepared(Project& project, gslib::PreparedRun prepared);
     void cancel() override;
     [[nodiscard]] bool isRunning() const override { return running_; }
 

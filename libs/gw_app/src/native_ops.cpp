@@ -76,7 +76,20 @@ const char* krige_type_name(engines::KrigeParams::Type t) {
     return "?";
 }
 
+// add_object, or replace_object of `old` (keeps its id and name) on a re-run.
+std::unique_ptr<gs::core::ICommand> add_or_replace(Project& p, std::optional<ObjectId> old, ObjectId id,
+                                                   ObjectValue value, std::string name, std::vector<Dependency> deps) {
+    if (old) return replace_object(p, *old, std::move(value), std::move(deps));
+    return add_object(p, id, std::move(value), std::move(name), std::move(deps));
+}
+
 }  // namespace
+
+std::optional<ObjectId> ReplaceSpec::find(const Project& p, ObjectKind kind) const {
+    for (ObjectId id : outputs)
+        if (auto info = p.info(id); info && info->kind == kind) return id;
+    return std::nullopt;
+}
 
 std::string unique_name(const std::vector<std::string>& taken, const std::string& want) {
     auto used = [&](const std::string& n) { return std::find(taken.begin(), taken.end(), n) != taken.end(); };
@@ -94,10 +107,12 @@ std::unique_ptr<gs::core::ICommand> make_sequence_command(
 }
 
 // ---- grid definition ------------------------------------------------------------------------
-Result<NativeResult> prepare_grid_def(Project& p, const GridDef& g, std::string name, std::vector<Dependency> deps) {
+Result<NativeResult> prepare_grid_def(Project& p, const GridDef& g, std::string name, std::vector<Dependency> deps,
+                                      const ReplaceSpec& replace) {
     if (auto v = g.validate(); !v) return v.error();
     NativeResult r;
-    const ObjectId id = ObjectId::generate();
+    const auto old = replace.find(p, ObjectKind::GridDef);
+    const ObjectId id = old ? *old : ObjectId::generate();
     r.parameters = {{"nx", g.nx},     {"ny", g.ny},     {"nz", g.nz},     {"xmn", g.xmn},
                     {"ymn", g.ymn},   {"zmn", g.zmn},   {"xsiz", g.xsiz}, {"ysiz", g.ysiz},
                     {"zsiz", g.zsiz}, {"name", name}};
@@ -107,14 +122,15 @@ Result<NativeResult> prepare_grid_def(Project& p, const GridDef& g, std::string 
     std::snprintf(buf, sizeof buf, "grid definition %lld x %lld x %lld", static_cast<long long>(g.nx),
                   static_cast<long long>(g.ny), static_cast<long long>(g.nz));
     r.summary = buf;
-    r.command = add_object(p, id, ObjectValue{g}, std::move(name), std::move(deps));
+    r.command = add_or_replace(p, old, id, ObjectValue{g}, std::move(name), std::move(deps));
     r.outputs = {id};
     return r;
 }
 
 // ---- declustering ----------------------------------------------------------------------------
 Result<NativeResult> prepare_declustering(Project& p, const engines::ServiceRegistry& reg, std::string_view service,
-                                          ObjectId dataset, const engines::DeclusParams& params, JobContext& ctx) {
+                                          ObjectId dataset, const engines::DeclusParams& params, JobContext& ctx,
+                                          const ReplaceSpec& replace) {
     auto ds = p.snapshot(Ref<Dataset>{dataset});
     if (!ds) return missing("choose a dataset");
     if (!ds->column(params.variable)) return missing("the dataset has no column '" + params.variable + "'");
@@ -146,8 +162,15 @@ Result<NativeResult> prepare_declustering(Project& p, const engines::ServiceRegi
     std::vector<std::string> wnames;
     for (const auto& w : updated.weights) wnames.push_back(w.name);
     WeightSet ws = std::move(out->weights);
-    ws.name = unique_name(wnames, params.weight_set_name.empty() ? std::string("declus") : params.weight_set_name);
-    const ObjectId result_id = ObjectId::generate();
+    const auto old = replace.find(p, ObjectKind::DeclusterResult);
+    WeightSet* overwrite = nullptr;   // re-run: the weight set the replaced summary names
+    if (old)
+        if (const auto* od = p.get(Ref<DeclusterResult>{*old}))
+            for (auto& w : updated.weights)
+                if (!od->weight_set.empty() && w.name == od->weight_set) overwrite = &w;
+    ws.name = overwrite ? overwrite->name
+                        : unique_name(wnames, params.weight_set_name.empty() ? std::string("declus") : params.weight_set_name);
+    const ObjectId result_id = old ? *old : ObjectId::generate();
     ws.producer = result_id;
     DeclusterResult summary = std::move(out->summary);
     summary.weight_set = ws.name;
@@ -160,15 +183,17 @@ Result<NativeResult> prepare_declustering(Project& p, const engines::ServiceRegi
         std::snprintf(buf, sizeof buf, "chosen cell size %.6g", summary.chosen_cell_size);
         r.notes.emplace_back(buf);
     }
-    updated.weights.push_back(std::move(ws));
+    if (overwrite) *overwrite = std::move(ws);
+    else updated.weights.push_back(std::move(ws));
     const std::string name = std::string(service) + ": " + params.variable;
     Project* pp = &p;
     r.command = make_sequence_command(
-        "Decluster " + params.variable, replace_object(p, dataset, ObjectValue{std::move(updated)}),
-        [pp, dataset, result_id, name, summary = std::move(summary)]() mutable {
+        (old ? "Re-run decluster " : "Decluster ") + params.variable,
+        replace_object(p, dataset, ObjectValue{std::move(updated)}),
+        [pp, dataset, result_id, old, name, summary = std::move(summary)]() mutable {
             std::vector<std::unique_ptr<gs::core::ICommand>> v;
-            v.push_back(add_object(*pp, result_id, ObjectValue{summary}, name,
-                                   {Dependency{dataset, pp->revision_of(dataset)}}));
+            v.push_back(add_or_replace(*pp, old, result_id, ObjectValue{summary}, name,
+                                       {Dependency{dataset, pp->revision_of(dataset)}}));
             return v;
         });
     r.outputs = {dataset, result_id};
@@ -177,7 +202,8 @@ Result<NativeResult> prepare_declustering(Project& p, const engines::ServiceRegi
 
 // ---- normal score ------------------------------------------------------------------------------
 Result<NativeResult> prepare_normal_score(Project& p, const engines::ServiceRegistry& reg, std::string_view service,
-                                          ObjectId dataset, const engines::NscoreParams& params, JobContext& ctx) {
+                                          ObjectId dataset, const engines::NscoreParams& params, JobContext& ctx,
+                                          const ReplaceSpec& replace) {
     auto ds = p.snapshot(Ref<Dataset>{dataset});
     if (!ds) return missing("choose a dataset");
     if (!ds->column(params.variable)) return missing("the dataset has no column '" + params.variable + "'");
@@ -208,12 +234,25 @@ Result<NativeResult> prepare_normal_score(Project& p, const engines::ServiceRegi
     for (const auto& c : updated.columns) names.push_back(c.name);
     Column scores = std::move(out->scores);
     if (scores.name.empty()) scores.name = params.output_column.empty() ? params.variable + "_ns" : params.output_column;
-    scores.name = unique_name(names, scores.name);
-    const std::string col_name = scores.name;
-    updated.columns.push_back(std::move(scores));
-    updated.roles[ColumnRole::Variable].push_back(updated.columns.size() - 1);
-    const ObjectId tid = ObjectId::generate();
-    updated.transforms.push_back(Ref<TransformTable>{tid});
+    const auto old = replace.find(p, ObjectKind::TransformTable);
+    std::optional<std::size_t> overwrite;   // re-run: the score column of the earlier run
+    if (!replace.column.empty() && replace.column != params.variable) overwrite = updated.column_index(replace.column);
+    std::string col_name;
+    if (overwrite) {
+        col_name = updated.columns[*overwrite].name;
+        scores.name = col_name;
+        updated.columns[*overwrite] = std::move(scores);
+    } else {
+        scores.name = unique_name(names, scores.name);
+        col_name = scores.name;
+        updated.columns.push_back(std::move(scores));
+        updated.roles[ColumnRole::Variable].push_back(updated.columns.size() - 1);
+    }
+    r.parameters["column"] = col_name;
+    const ObjectId tid = old ? *old : ObjectId::generate();
+    if (std::none_of(updated.transforms.begin(), updated.transforms.end(),
+                     [&](const Ref<TransformTable>& t) { return t.id == tid; }))
+        updated.transforms.push_back(Ref<TransformTable>{tid});
     TransformTable table = std::move(out->table);
     if (table.source_variable.empty()) table.source_variable = params.variable;
     if (!table.weight_set && params.weight_set) table.weight_set = params.weight_set;
@@ -223,10 +262,12 @@ Result<NativeResult> prepare_normal_score(Project& p, const engines::ServiceRegi
     const std::string name = "nscore: " + params.variable;
     Project* pp = &p;
     r.command = make_sequence_command(
-        "Normal score " + params.variable, replace_object(p, dataset, ObjectValue{std::move(updated)}),
-        [pp, dataset, tid, name, table = std::move(table)]() mutable {
+        (old ? "Re-run normal score " : "Normal score ") + params.variable,
+        replace_object(p, dataset, ObjectValue{std::move(updated)}),
+        [pp, dataset, tid, old, name, table = std::move(table)]() mutable {
             std::vector<std::unique_ptr<gs::core::ICommand>> v;
-            v.push_back(add_object(*pp, tid, ObjectValue{table}, name, {Dependency{dataset, pp->revision_of(dataset)}}));
+            v.push_back(add_or_replace(*pp, old, tid, ObjectValue{table}, name,
+                                       {Dependency{dataset, pp->revision_of(dataset)}}));
             return v;
         });
     r.outputs = {dataset, tid};
@@ -236,7 +277,7 @@ Result<NativeResult> prepare_normal_score(Project& p, const engines::ServiceRegi
 // ---- back-transform -------------------------------------------------------------------------------
 Result<NativeResult> prepare_back_transform(Project& p, const engines::ServiceRegistry& reg, std::string_view service,
                                             ObjectId table, ObjectId grid, const std::vector<std::string>& bands,
-                                            JobContext& ctx, std::string output_name) {
+                                            JobContext& ctx, std::string output_name, const ReplaceSpec& replace) {
     auto t = p.snapshot(Ref<TransformTable>{table});
     if (!t) return missing("choose a transform table");
     auto g = p.snapshot(Ref<Grid>{grid});
@@ -279,10 +320,12 @@ Result<NativeResult> prepare_back_transform(Project& p, const engines::ServiceRe
             r.notes.push_back("band '" + b + "' is not a normal score; back-transforming it is not meaningful");
     r.notes.push_back("back-transform with the table's tails (GSLIB backtr semantics)");
     if (output_name.empty()) output_name = p.name_of(grid) + " (back-transformed)";
-    const ObjectId id = ObjectId::generate();
+    const auto old = replace.find(p, ObjectKind::Grid);
+    const ObjectId id = old ? *old : ObjectId::generate();
+    if (old) output_name = p.name_of(*old);
     r.summary = "back-transformed " + std::to_string(use.size()) + " band(s) into '" + output_name + "'";
-    r.command = add_object(p, id, ObjectValue{std::move(out)}, std::move(output_name),
-                           {Dependency{table, p.revision_of(table)}, Dependency{grid, p.revision_of(grid)}});
+    r.command = add_or_replace(p, old, id, ObjectValue{std::move(out)}, std::move(output_name),
+                               {Dependency{table, p.revision_of(table)}, Dependency{grid, p.revision_of(grid)}});
     r.outputs = {id};
     return r;
 }
@@ -335,6 +378,8 @@ json krige_parameters_json(const KrigeJob& job) {
                    {"max_data", p.search.max_data},
                    {"max_per_octant", p.search.max_per_octant}};
     j["block_discretization"] = p.block_discretization;
+    j["tmin"] = p.tmin;
+    j["tmax"] = p.tmax;
     j["variance_includes_error_nugget"] = p.variance_includes_error_nugget;
     j["report_stddev"] = p.report_stddev;
     j["output_variance"] = p.output_variance;
@@ -342,7 +387,7 @@ json krige_parameters_json(const KrigeJob& job) {
 }
 
 Result<NativeResult> prepare_krige(Project& p, const engines::ServiceRegistry& reg, const KrigeJob& job,
-                                   JobContext& ctx) {
+                                   JobContext& ctx, const ReplaceSpec& replace) {
     auto ds = p.snapshot(Ref<Dataset>{job.dataset});
     auto m = p.snapshot(Ref<VariogramModel>{job.model});
     auto g = p.snapshot(Ref<GridDef>{job.grid});
@@ -372,17 +417,18 @@ Result<NativeResult> prepare_krige(Project& p, const engines::ServiceRegistry& r
     r.summary = job.service + ": " + std::to_string(finite) + " of " + std::to_string(g->cell_count()) +
                 " nodes estimated";
     const std::string name = job.output_name.empty() ? job.variable + " kriged (" + job.service + ")" : job.output_name;
-    const ObjectId id = ObjectId::generate();
-    r.command = add_object(p, id, ObjectValue{std::move(*grid)}, name,
-                           {Dependency{job.dataset, p.revision_of(job.dataset)},
-                            Dependency{job.model, p.revision_of(job.model)},
-                            Dependency{job.grid, p.revision_of(job.grid)}});
+    const auto old = replace.find(p, ObjectKind::Grid);
+    const ObjectId id = old ? *old : ObjectId::generate();
+    r.command = add_or_replace(p, old, id, ObjectValue{std::move(*grid)}, name,
+                               {Dependency{job.dataset, p.revision_of(job.dataset)},
+                                Dependency{job.model, p.revision_of(job.model)},
+                                Dependency{job.grid, p.revision_of(job.grid)}});
     r.outputs = {id};
     return r;
 }
 
 Result<NativeResult> prepare_cross_validation(Project& p, const engines::ServiceRegistry& reg, const KrigeJob& job,
-                                              JobContext& ctx) {
+                                              JobContext& ctx, const ReplaceSpec& replace) {
     auto ds = p.snapshot(Ref<Dataset>{job.dataset});
     auto m = p.snapshot(Ref<VariogramModel>{job.model});
     if (!ds) return missing("choose a dataset");
@@ -419,8 +465,9 @@ Result<NativeResult> prepare_cross_validation(Project& p, const engines::Service
     r.summary = buf;
     const std::string name = job.output_name.empty() ? job.variable + " cross-validation (" + job.service + ")"
                                                      : job.output_name;
-    const ObjectId id = ObjectId::generate();
-    r.command = add_object(p, id, ObjectValue{std::move(*cv)}, name, std::move(deps));
+    const auto old = replace.find(p, ObjectKind::CrossValidation);
+    const ObjectId id = old ? *old : ObjectId::generate();
+    r.command = add_or_replace(p, old, id, ObjectValue{std::move(*cv)}, name, std::move(deps));
     r.outputs = {id};
     return r;
 }

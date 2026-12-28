@@ -68,7 +68,19 @@ When the model cannot be written exactly in the program's format, the form shows
 - more than 4 structures (`gw.convert.too_many_structures`);
 - a normal-score program (sgsim, sgsim_fc, …) and a total sill ≠ 1 (`gw.convert.sill_not_normalized`).
 
-A refusal stops blocking Run once every field it names is overridden. The GUI has no switch to rescale sills or fold the error nugget; `gwb` has `--rescale-sill`, `--sill-as-is` and `--fold-error-nugget`. The full list of refusal codes is in [conventions.md §3.5](../conventions.md#35-refusals).
+A refusal stops blocking Run once every field it names is overridden, or when a binding option resolves it: the sill and error-nugget refusals end with a pointer to the switch below ("set Sill policy to Rescale (or As is) under Binding options …", "tick Fold error nugget under Binding options …"). The full list of refusal codes is in [conventions.md §3.5](../conventions.md#35-refusals).
+
+### Binding options
+
+Programs with a variogram or a seed have a **Binding options** box above the form:
+
+| Control | Programs | Meaning |
+|---|---|---|
+| Sill policy | normal-score programs (sgsim, sgsim_fc, …) | **Require a total sill of 1** (default: refuse otherwise), **Rescale the sills to 1** (c0 and every cc divided by the total sill; recorded as an approximation), **As is** (sills written unchanged; recorded as a warning) |
+| Fold error nugget | every program with a variogram | Adds the model's error nugget to `c0`; kriging then becomes exact at the data points (recorded as an approximation) |
+| Seed | programs with a seed | **Project seed sequence** (default: drawn from the project at run time) or **Fixed** (the value given) |
+
+The options are kept per program for the session (not saved with the project). A change re-binds the form at once. Non-default options are written to the run notes as "binding option: sill policy rescale", "binding option: fold error nugget", so a [re-run](getting-started.md#re-running-stale-results) repeats them. `gwb gslib run` has the same switches: `--sill-policy require|rescale|as-is` (or `--rescale-sill`, `--sill-as-is`), `--fold-error-nugget`, `--seed N`.
 
 ## Running
 
@@ -76,7 +88,9 @@ A refusal stops blocking Run once every field it names is overridden. The GUI ha
 
 A run **succeeds when every declared output exists and parses**. The exit code is recorded but not used to decide success, because many GSLIB programs exit with 0 after an error.
 
-The run record (tree group "Runs") keeps the operation, the parameters after binding, the `.par` text, the bindings (field → source object and revision, overridden or not), the seed, the console tail, the exit code and notes (conversions, approximations).
+The run record (tree group "Runs") keeps the operation, the parameters after binding, the `.par` text, the bindings (field → source object and revision, overridden or not), the seed, the console tail, the exit code and notes (conversions, approximations, binding options).
+
+When an input changes, the results of a run turn stale. Right-click one → **Re-run** repeats the run through the same orchestrator with its recorded values on the current revisions of the same input objects (dataset, model, grid definition, transform table, …, the same variables and weight set, the recorded seed and binding options) and updates the results in place: the grid or table keeps its id and name, a points output overwrites the dataset column of the same name, declus overwrites the weight set its summary names. Programs that write to the dataset take two undo steps (the dataset update and the import), as any run does. See [Re-running stale results](getting-started.md#re-running-stale-results).
 
 Running a program is not undoable. The objects it adds are: undo removes them, the run record stays.
 

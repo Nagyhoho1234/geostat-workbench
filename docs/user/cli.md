@@ -13,7 +13,7 @@ The usage texts and outputs on this page were captured from `gwb.exe` built from
 
 ## What `gwb` does not do
 
-`gwb` cannot create a project, import data, compute variograms, fit models or simulate natively. Projects come from the GUI (or from code). The plan's `gwb data|vario|fit|project` commands do not exist.
+`gwb` cannot create a project, import data, compute variograms, fit models or simulate natively. Projects come from the GUI (or from code). The plan's `gwb data|vario|fit` commands do not exist; `gwb project` only lists and re-runs stale results.
 
 ## `gwb`
 
@@ -26,6 +26,7 @@ commands:
   declus ...                     native declustering -> weight set (gwb declus --help)
   nscore ...                     native normal score -> transform table (gwb nscore --help)
   export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)
+  project stale|rerun-stale ...  list / re-run the runs behind stale results (gwb project --help)
   services                       registered services by kind (default marked *)
   self-test [--schemas DIR] [--gslib-bin DIR]
                                  installation check: services, schemas, bundled GSLIB;
@@ -98,7 +99,9 @@ context (default: the project's active selection):
   --dataset NAME|ID  --variables A,B  --weights NAME  --secondary NAME
   --model NAME|ID  --indicator-models NAME|ID  --coreg NAME|ID
   --grid NAME|ID  --transform NAME|ID  --seed N  --nsim N
-  --rescale-sill | --sill-as-is   --fold-error-nugget
+  --sill-policy require|rescale|as-is   (normal-score programs; default require)
+  --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is
+  --fold-error-nugget   fold the model's error nugget into c0
   --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)
   --set FIELD=VALUE     form value (JSON or text); the field is pinned
 run options:
@@ -174,8 +177,9 @@ Without `--quiet` the program's console output is printed first. Ctrl+C cancels 
 | `--param-set NAME\|ID` | Starts from a saved parameter set; its pinned fields stay pinned |
 | `--dataset`, `--variables`, `--weights`, `--secondary`, `--model`, `--indicator-models`, `--coreg`, `--grid`, `--transform` | Replace parts of the active selection. A NAME matches the last object with that name |
 | `--seed N`, `--nsim N` | Seed and realization count |
-| `--rescale-sill` | Divide the sills by the total sill for normal-score programs (recorded as an approximation) |
-| `--sill-as-is` | Write the sills unchanged |
+| `--sill-policy require\|rescale\|as-is` | Normal-score programs: refuse a total sill ≠ 1 (default), divide the sills by the total sill (recorded as an approximation), or write them unchanged. The GUI's Sill policy control |
+| `--rescale-sill` | Same as `--sill-policy rescale` |
+| `--sill-as-is` | Same as `--sill-policy as-is` |
 | `--fold-error-nugget` | Add the error nugget to `c0` (recorded as an approximation) |
 | `--timeout SECONDS` | Stop the run after this time |
 | `--threads N` | `OMP_NUM_THREADS` for the program (default 1) |
@@ -239,6 +243,25 @@ run be95daef-…: succeeded
   weight set 'declus': naive mean 4.35043, declustered mean 2.50319
   note: chosen cell size 5
 ```
+
+## `gwb project`
+
+```text
+usage: gwb project stale --project DIR
+       gwb project rerun-stale --project DIR [--object NAME|ID] [--gslib-bin DIR] [--schemas DIR]
+                              [--no-save] [--quiet]
+```
+
+`stale` lists every stale object, the run that produced it and whether it can be re-run (and why not). `rerun-stale` repeats those runs, upstream first, with their recorded parameters on the current inputs and updates the stale results in place, as **Re-run all stale** in the GUI ([Re-running stale results](getting-started.md#re-running-stale-results)); `--object` re-runs the run of one object. Native kriging, cross-validation, declustering, normal score, back-transform, native simulation (recorded seed), postsim and GSLIB runs are covered. It prints one block per re-run and how many objects are still stale; exit code 1 when a re-run failed.
+
+```text
+re-run of native.krige3d (run 3f0c…): succeeded
+  new run 81d2…
+  native.krige3d: 2500 of 2500 nodes estimated
+  output 5b9e… grid 'k'
+```
+
+When a normal-score program refuses the model, `gwb gslib run` names the option after the error: "gwb: use --sill-policy rescale (or as-is) to run with this model" (and `--fold-error-nugget` for an error nugget).
 
 ## `gwb export`
 

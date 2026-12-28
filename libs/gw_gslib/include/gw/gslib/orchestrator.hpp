@@ -124,6 +124,13 @@ struct PreparedRun {
     std::vector<std::string> exported_names;   // column names of the data export
     std::optional<ObjectId> dataset;           // bound dataset (points outputs)
     bool keep_stage = false;
+    // Re-run (gw/gslib/rerun.hpp): outputs of an earlier run that complete()
+    // updates in place instead of adding new objects, matched by kind in order
+    // (they keep id and name, so their dependents see a revision bump). Dataset
+    // outputs: the weight set named by the replaced DeclusterResult and columns
+    // of the same name are overwritten, a replaced transform table keeps its
+    // place in Dataset::transforms. Empty = add new objects (the default).
+    std::vector<ObjectId> replace_outputs;
 
     PreparedRun() = default;
     PreparedRun(const PreparedRun&) = delete;

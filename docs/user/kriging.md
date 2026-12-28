@@ -75,3 +75,7 @@ estimator:
 ```
 
 Neither is marked as the default estimator.
+
+### Other Gridding Studio 2D methods
+
+Gridding Studio's library (`libs/imported/gs_gridding`) also has inverse distance, Shepard, minimum curvature, radial basis functions, natural neighbour, nearest neighbour, moving average, polynomial regression, triangulation with linear interpolation, cokriging and indicator kriging. None of them is registered as a service (only `gs.kriging2d` is an `IEstimator`), so neither the Krige dialog nor `gwb krige` offers them; they would first need an estimator adapter in `gw_engines`.

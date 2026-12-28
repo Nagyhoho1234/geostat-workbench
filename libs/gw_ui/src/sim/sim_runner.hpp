@@ -56,6 +56,9 @@ struct SimRequest {
     engines::SimParams params;
     bool project_seed = true;               // true: params.seed = Project::next_seed()
     QString output_name;                    // "" = "<variable> <service> ×N"
+    // Re-run: the GridStack of an earlier run to update in place (same id and
+    // name; one undo entry) instead of adding a new one.
+    std::optional<ObjectId> replace;
 };
 
 // Postsim outputs (estim::PostsimParams::Output order).
@@ -67,6 +70,7 @@ struct PostsimRequest {
     double param = 0.0;                     // cutoff / cdf value / probability
     double tmin = -1e21, tmax = 1e21;
     QString output_name;                    // "" = "<stack> E-type" etc.
+    std::optional<ObjectId> replace;        // re-run: the Grid to update in place
 };
 
 class NativeSimRunner : public QObject {

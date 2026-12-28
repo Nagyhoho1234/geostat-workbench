@@ -10,4 +10,6 @@ int krige_main(const std::vector<std::string>& args);
 int declus_main(const std::vector<std::string>& args);
 int nscore_main(const std::vector<std::string>& args);
 int export_main(const std::vector<std::string>& args);
+// gwb project stale | rerun-stale: list / re-run the runs that produced stale results.
+int project_main(const std::vector<std::string>& args);
 }  // namespace gwb

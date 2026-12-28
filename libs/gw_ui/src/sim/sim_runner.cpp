@@ -73,6 +73,7 @@ const char* postsim_name(PostsimOutput o) {
 struct NativeSimRunner::Job {
     ObjectId run;
     QString output_name;
+    std::optional<ObjectId> replace;   // re-run: object updated in place
     std::vector<Dependency> deps;
     JobContext ctx;
     // Work done on the thread; returns the output object (or an error).
@@ -177,6 +178,7 @@ std::optional<ObjectId> NativeSimRunner::start(const SimRequest& request) {
                            ? QStringLiteral("%1 %2 ×%3").arg(qstr(req.variable), qstr(req.service)).arg(req.params.realizations)
                            : req.output_name;
     job->summary = qstr(req.service);
+    job->replace = req.replace;
     Job* j = job.get();
     const engines::SimParams params = req.params;
     j->compute = [j, params, storage](JobContext& ctx) -> Result<ObjectValue> {
@@ -236,6 +238,7 @@ std::optional<ObjectId> NativeSimRunner::startPostsim(const PostsimRequest& requ
     }
     job->output_name = request.output_name.isEmpty() ? QStringLiteral("%1 %2").arg(base, what) : request.output_name;
     job->summary = QString::fromLatin1(kPostsimOperation);
+    job->replace = request.replace;
     estim::PostsimParams pp;
     pp.output = static_cast<estim::PostsimParams::Output>(static_cast<int>(request.output));
     pp.param = request.param;
@@ -311,7 +314,13 @@ void NativeSimRunner::commit() {
             what = tr("%1 realizations of %2 nodes").arg(st->realizations()).arg(st->def().cell_count());
         else if (const auto* g = std::get_if<Grid>(&value))
             what = tr("%1 bands of %2 nodes").arg(g->bands.size()).arg(g->def.cell_count());
-        auto id = session_->addObject(std::move(value), job->output_name, job->deps);
+        std::optional<ObjectId> id;
+        const auto old = project.info(job->replace.value_or(ObjectId{}));
+        if (job->replace && old && old->kind == kind_of(value)) {
+            if (session_->execute(replace_object(project, *job->replace, std::move(value), job->deps))) id = *job->replace;
+        } else {
+            id = session_->addObject(std::move(value), job->output_name, job->deps);
+        }
         if (!id) {
             done.state = RunRecord::State::Failed;
             done.log_tail = "could not add the result: " + stdstr(session_->lastError());

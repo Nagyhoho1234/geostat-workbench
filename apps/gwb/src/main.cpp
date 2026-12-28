@@ -24,6 +24,7 @@ void usage() {
         "  declus ...                     native declustering -> weight set (gwb declus --help)\n"
         "  nscore ...                     native normal score -> transform table (gwb nscore --help)\n"
         "  export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)\n"
+        "  project stale|rerun-stale ...  list / re-run the runs behind stale results (gwb project --help)\n"
         "  services                       registered services by kind (default marked *)\n"
         "  self-test [--schemas DIR] [--gslib-bin DIR]\n"
         "                                 installation check: services, schemas, bundled GSLIB;\n"
@@ -138,6 +139,7 @@ int main(int argc, char** argv) {
     if (args[0] == "declus") return gwb::declus_main(rest);
     if (args[0] == "nscore") return gwb::nscore_main(rest);
     if (args[0] == "export") return gwb::export_main(rest);
+    if (args[0] == "project") return gwb::project_main(rest);
     std::fprintf(stderr, "gwb: unknown command '%s'\n", args[0].c_str());
     usage();
     return 2;

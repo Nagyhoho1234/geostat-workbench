@@ -39,13 +39,34 @@ There is no CSV, Excel or GDAL vector import in the GUI yet.
 
 Objects are grouped by kind: Datasets, Variogram models, Indicator model sets, Coregionalization models, Experimental variograms, Variogram maps, Grid definitions, Grids, Realizations, Transform tables, Declustering results, Cross-validations, Reproduction checks, Parameter sets, Runs.
 
-- **Stale objects** are marked "(stale)". An object is stale when one of the objects it was built from has changed since. The tooltip lists which inputs changed. Nothing is recomputed automatically: run the operation again to refresh it.
+- **Stale objects** are marked "(stale)". An object is stale when one of the objects it was built from has changed since. The tooltip lists which inputs changed. Nothing is recomputed automatically: right-click → **Re-run** (see [below](#re-running-stale-results)) or run the operation again.
 - **Double-click** opens an object: experimental variograms and models open in the Variogram Studio, other objects open in a chart page.
 - **Right-click** gives: Set active, Open, Open chart view, Rename, Delete, and, depending on the kind:
   - Dataset, Variogram model, Grid definition: Krige…, Simulate…
   - Indicator model set, Transform table: Simulate…
   - Realizations: Check reproduction…, Postsim…, 3D view
   - Grid: 3D view
+  - any stale object: Re-run, Re-run all stale
+
+### Re-running stale results
+
+Right-click a stale object → **Re-run** repeats the run that produced it (the latest successful run record listing it as an output) with the parameters recorded in that run, on the **current** revisions of the same input objects, and replaces the stale result in place: it keeps its id and name, gets the new values and dependencies, and is fresh again. Objects built from it then turn stale in their turn (re-run them next). **Analysis → Re-run all stale** (also in the context menu) re-runs every stale object's run, upstream runs first, one after the other; the messages panel lists each re-run and every run it skipped with the reason. A re-run writes a new run record.
+
+| Produced by | How it re-runs | Undo |
+|---|---|---|
+| Data → Decluster… / Normal score… / Back-transform…, Krige → Cross-validate | on the spot; declustering overwrites its weight set, normal score its score column | one step |
+| Krige… (`native.krige3d`, `gs.kriging2d`) | in the background, like the dialog | one step |
+| Simulate… (`native.sgsim`, `native.sisim`), Postsim… | in the background, with the **recorded seed** | one step |
+| GSLIB Toolbox programs | through the Toolbox orchestrator with the recorded form values, bindings, seed and binding options | one step (two for programs that write to the dataset) |
+
+**Re-run** is disabled, with a tooltip saying why, when:
+
+- no run record produced the object (Variogram Studio results, reproduction checks, imported data, hand edits): recompute it in its tool;
+- an input object of the run was deleted;
+- the run was kriging with external or universal drift (the run record does not keep the drift settings);
+- the service is not in this build.
+
+The search radii, the realization count and every other parameter are taken from the run record as numbers: radii that were "0 = from the model" were recorded as the ranges of the model at that time. Declustering and normal score update the dataset, so re-running one makes the other's result stale again; re-run it too. `gwb project rerun-stale` does the same from the command line ([CLI](cli.md#gwb-project)).
 
 ### The active selection
 

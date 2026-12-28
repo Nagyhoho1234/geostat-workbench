@@ -351,7 +351,8 @@ Result<StandaloneRun> run_standalone(const Operation& op, json values, const std
 PreparedRun::PreparedRun(PreparedRun&& o) noexcept
     : run(o.run), op(std::move(o.op)), bound(std::move(o.bound)), values(std::move(o.values)), exe(std::move(o.exe)),
       stage(std::move(o.stage)), workdir(std::move(o.workdir)), par_name(std::move(o.par_name)),
-      exported_names(std::move(o.exported_names)), dataset(o.dataset), keep_stage(o.keep_stage) {
+      exported_names(std::move(o.exported_names)), dataset(o.dataset), keep_stage(o.keep_stage),
+      replace_outputs(std::move(o.replace_outputs)) {
     o.stage.clear();
 }
 
@@ -677,6 +678,26 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
         return finish(RunRecord::State::Failed, "the program reported an error (no outputs declared)", {});
 
     // ---- commit -----------------------------------------------------------------------------------
+    // Re-run: earlier outputs to update in place, taken by kind in order.
+    std::vector<ObjectId> replaceable;
+    for (ObjectId id : prep.replace_outputs)
+        if (project.contains(id) && !project.get(Ref<Dataset>{id})) replaceable.push_back(id);
+    auto take_old = [&](ObjectKind kind) -> std::optional<ObjectId> {
+        for (auto it = replaceable.begin(); it != replaceable.end(); ++it)
+            if (auto info = project.info(*it); info && info->kind == kind) {
+                const ObjectId id = *it;
+                replaceable.erase(it);
+                return id;
+            }
+        return std::nullopt;
+    };
+    const bool replacing = !prep.replace_outputs.empty();
+    std::optional<ObjectId> old_declus = declus_result ? take_old(ObjectKind::DeclusterResult) : std::nullopt;
+    std::vector<std::optional<ObjectId>> old_tables;
+    for (std::size_t i = 0; i < new_tables.size(); ++i) {
+        old_tables.push_back(take_old(ObjectKind::TransformTable));
+        if (old_tables.back()) new_tables[i].first = *old_tables.back();
+    }
     std::vector<ObjectId> created;
     std::map<ObjectId, Revision> dep_revs;
     for (const auto& fb : bound.bindings)
@@ -689,6 +710,11 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
         std::vector<std::string> names;
         for (const auto& c : updated.columns) names.push_back(c.name);
         for (auto& c : new_columns) {
+            if (replacing)
+                if (auto at = updated.column_index(c.name)) {   // re-run: overwrite the column of that name
+                    updated.columns[*at].values = std::move(c.values);
+                    continue;
+                }
             c.name = unique_name(names, c.name);
             names.push_back(c.name);
             updated.columns.push_back(std::move(c));
@@ -696,13 +722,32 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
         }
         std::vector<std::string> wnames;
         for (const auto& w : updated.weights) wnames.push_back(w.name);
+        std::optional<std::string> old_weight_name;
+        if (old_declus)
+            if (const auto* od = project.get(Ref<DeclusterResult>{*old_declus}); od && !od->weight_set.empty())
+                old_weight_name = od->weight_set;
         for (auto& w : new_weights) {
+            WeightSet* existing = nullptr;
+            if (old_weight_name)
+                for (auto& ow : updated.weights)
+                    if (ow.name == *old_weight_name) existing = &ow;
+            if (existing) {   // re-run: overwrite the weight set the replaced summary names
+                w.name = existing->name;
+                if (declus_result) declus_result->weight_set = w.name;
+                *existing = std::move(w);
+                old_weight_name.reset();
+                continue;
+            }
             w.name = unique_name(wnames, w.name);
             wnames.push_back(w.name);
             if (declus_result) declus_result->weight_set = w.name;
             updated.weights.push_back(std::move(w));
         }
-        for (const auto& [tid, t] : new_tables) updated.transforms.push_back(Ref<TransformTable>{tid});
+        for (const auto& [tid, t] : new_tables) {
+            const bool listed = std::any_of(updated.transforms.begin(), updated.transforms.end(),
+                                            [&](const Ref<TransformTable>& r) { return r.id == tid; });
+            if (!listed) updated.transforms.push_back(Ref<TransformTable>{tid});
+        }
         if (auto r = project.execute(replace_object(project, ds_id, ObjectValue{std::move(updated)})); !r)
             return finish(RunRecord::State::Failed, "cannot update the dataset: " + r.error().message, {});
         created.push_back(ds_id);
@@ -713,8 +758,10 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
 
     std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
     std::vector<ObjectId> added;
-    for (auto& [tid, t] : new_tables) {
-        cmds.push_back(add_object(project, tid, ObjectValue{std::move(t)}, program + ": transform table", deps));
+    for (std::size_t i = 0; i < new_tables.size(); ++i) {
+        auto& [tid, t] = new_tables[i];
+        if (old_tables[i]) cmds.push_back(replace_object(project, tid, ObjectValue{std::move(t)}, deps));
+        else cmds.push_back(add_object(project, tid, ObjectValue{std::move(t)}, program + ": transform table", deps));
         added.push_back(tid);
     }
     if (declus_result) {
@@ -734,17 +781,28 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
             if (auto c = number_value(values, b.data->variables.front());
                 c && *c >= 1 && *c <= static_cast<double>(exported_names.size()))
                 declus_result->variable = exported_names[static_cast<std::size_t>(*c) - 1];
-        const ObjectId id = ObjectId::generate();
-        cmds.push_back(add_object(project, id, ObjectValue{std::move(*declus_result)}, program + ": summary", deps));
-        added.push_back(id);
+        if (old_declus) {
+            cmds.push_back(replace_object(project, *old_declus, ObjectValue{std::move(*declus_result)}, deps));
+            added.push_back(*old_declus);
+        } else {
+            const ObjectId id = ObjectId::generate();
+            cmds.push_back(add_object(project, id, ObjectValue{std::move(*declus_result)}, program + ": summary", deps));
+            added.push_back(id);
+        }
     }
     for (auto& p : pending) {
+        if (auto old = replacing ? take_old(kind_of(p.value)) : std::nullopt) {
+            cmds.push_back(replace_object(project, *old, std::move(p.value), deps));
+            added.push_back(*old);
+            continue;
+        }
         const ObjectId id = ObjectId::generate();
         cmds.push_back(add_object(project, id, std::move(p.value), p.name, deps));
         added.push_back(id);
     }
     if (!cmds.empty()) {
-        if (auto r = project.execute(make_macro_command("Import " + op.id() + " results", std::move(cmds))); !r)
+        const std::string label = (replacing ? "Re-run " : "Import ") + op.id() + " results";
+        if (auto r = project.execute(make_macro_command(label, std::move(cmds))); !r)
             return finish(RunRecord::State::Failed, "cannot add the results: " + r.error().message, created);
         created.insert(created.end(), added.begin(), added.end());
     }
