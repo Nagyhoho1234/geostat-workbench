@@ -68,7 +68,9 @@ public static extern uint SetErrorMode(uint uMode);
 [void][GwSmoke.Native]::SetErrorMode(0x8003)   # SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX
 
 function Format-ExitCode([int]$code) {
-    $u = [uint32]([int64]$code -band 0xFFFFFFFF)
+    # Windows PowerShell parses 0xC0000135 as the Int32 -1073741515, the value
+    # the exit code has, so the cases compare Int32 to Int32.
+    $u = [int]$code
     $name = switch ($u) {
         0xC0000135 { 'missing DLL' }
         0xC0000139 { 'DLL entry point not found' }

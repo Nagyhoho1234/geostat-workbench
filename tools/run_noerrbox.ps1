@@ -33,7 +33,9 @@ public static extern uint SetErrorMode(uint uMode);
 }
 
 function Get-ExitCodeName([int]$code) {
-    $u = [uint32]([int64]$code -band 0xFFFFFFFF)
+    # Windows PowerShell parses 0xC0000135 as the Int32 -1073741515, the value
+    # the exit code has, so the cases compare Int32 to Int32.
+    $u = [int]$code
     switch ($u) {
         0xC0000135 { return 'missing DLL' }
         0xC0000139 { return 'DLL entry point not found' }
@@ -51,5 +53,5 @@ if ($Arguments) { & $Command @Arguments } else { & $Command }
 $rc = $LASTEXITCODE
 if ($null -eq $rc) { $rc = $(if ($?) { 0 } else { 1 }) }
 $name = Get-ExitCodeName $rc
-if ($name) { [Console]::Error.WriteLine(('run_noerrbox: exit 0x{0:X8} ({1})' -f ([uint32]([int64]$rc -band 0xFFFFFFFF)), $name)) }
+if ($name) { [Console]::Error.WriteLine(('run_noerrbox: exit 0x{0:X8} ({1})' -f [int]$rc, $name)) }
 exit $rc
