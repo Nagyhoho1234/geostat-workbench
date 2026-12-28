@@ -195,6 +195,21 @@ Result<Project> Project::open(const std::filesystem::path& dir) {
     m.name = header->name.empty() ? default_name(dir) : header->name;
     m.location = dir;
     m.active = header->active;
+    // Review UI L3: drop ids of objects that are not in the project (files of older versions).
+    {
+        auto& a = m.active;
+        auto gone = [&](const auto& field) { return field && !m.objects.contains(field->id); };
+        if (gone(a.dataset)) {
+            a.dataset.reset();
+            a.variables.clear();
+            a.weight_set.reset();
+        }
+        if (gone(a.model)) a.model.reset();
+        if (gone(a.indicator_models)) a.indicator_models.reset();
+        if (gone(a.coregionalization)) a.coregionalization.reset();
+        if (gone(a.grid)) a.grid.reset();
+        if (gone(a.transform)) a.transform.reset();
+    }
     m.next_seed = header->next_seed > 0 ? header->next_seed : kFirstSeed;
     m.saved_ids = header->objects;
     m.dirty = !m.force_write.empty();

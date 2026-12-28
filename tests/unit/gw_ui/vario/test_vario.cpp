@@ -229,6 +229,24 @@ private slots:
         QVERIFY(std::abs(s0.length * 3.0 - shown) < 1e-3);
     }
 
+    // Review UI L6: spin-box steps of one field are one undo entry.
+    void nuggetStepsMergeIntoOneUndo() {
+        MainWindow w;
+        w.setInteractive(false);
+        auto ev = prepareVariogram(w);
+        QVERIFY(ev);
+        const Project& p = w.session()->project();
+        ModelTab* tab = w.variogramStudio()->modelTab();
+        QVERIFY(tab->addStructure());
+        const ObjectId id = *tab->currentModel();
+        const double original = p.get(Ref<VariogramModel>{id})->nugget_micro;
+        for (double v : {1.0, 1.5, 2.0}) tab->nuggetSpin()->setValue(v);
+        QCOMPARE(p.get(Ref<VariogramModel>{id})->nugget_micro, 2.0);
+        QCOMPARE(w.session()->undoText(), QStringLiteral("Edit nugget"));
+        w.undoAction()->trigger();
+        QCOMPARE(p.get(Ref<VariogramModel>{id})->nugget_micro, original);
+    }
+
     void saveLoadRoundTripThroughUi() {
         const QString dir = workDir(QStringLiteral("roundtrip")) + QStringLiteral("/study.gwproj");
         ObjectId evId, modelId, datasetId;

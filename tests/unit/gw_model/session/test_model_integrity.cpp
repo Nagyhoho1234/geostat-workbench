@@ -181,3 +181,43 @@ TEST_CASE("H2: realizations survive Save As, Undo and Redo of an unsaved project
     CHECK(reopened->realizations() == 1);
     CHECK(reopened->read(0));
 }
+
+TEST_CASE("L3: removing an object clears it from the active selection; undo restores it", "[model][integrity][l3]") {
+    TempDir tmp("gw_l3");
+    Project p;
+    const ObjectId ds = add(p, xyv(), "d");
+    const ObjectId g = add(p, GridDef{def3()}, "g");
+    ActiveSelection a;
+    a.dataset = Ref<Dataset>{ds};
+    a.variables = {"v"};
+    a.grid = Ref<GridDef>{g};
+    p.set_active(a);
+    int active_events = 0;
+    const int tok = p.subscribe([&](std::span<const ChangeEvent> evs) {
+        for (const auto& e : evs) active_events += e.change == ChangeKind::ActiveChanged ? 1 : 0;
+    });
+    run(p, remove_object(p, g));
+    CHECK_FALSE(p.active().grid.has_value());
+    CHECK(p.active().dataset == a.dataset);
+    CHECK(active_events == 1);
+    REQUIRE(p.undo());
+    CHECK(p.active() == a);
+    REQUIRE(p.redo());
+    CHECK_FALSE(p.active().grid.has_value());
+    run(p, remove_object(p, ds));
+    CHECK_FALSE(p.active().dataset.has_value());
+    CHECK(p.active().variables.empty());
+    p.unsubscribe(tok);
+
+    // A dangling id in project.json (older files) is dropped on open.
+    REQUIRE(p.undo());
+    REQUIRE(p.undo());
+    ActiveSelection dangling = p.active();
+    dangling.model = Ref<VariogramModel>{ObjectId::generate()};
+    p.set_active(dangling);
+    REQUIRE(p.save_as(tmp / "p.gwproj"));
+    auto q = Project::open(tmp / "p.gwproj");
+    REQUIRE(q);
+    CHECK_FALSE(q->active().model.has_value());
+    CHECK(q->active().grid == a.grid);
+}

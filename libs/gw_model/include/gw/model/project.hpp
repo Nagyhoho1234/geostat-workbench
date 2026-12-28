@@ -285,12 +285,16 @@ struct ProjectAccess;
 // Replaces the value (same kind) and bumps the revision. Consecutive replaces of
 // the same object merge into one undo entry (slider drags).
 // new_dependencies: std::nullopt keeps the current list.
+// label: undo text ("" = "Edit <name>"); replaces merge only with the same label
+// (review UI L6: spin-box steps of one field are one undo entry).
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> replace_object(
     Project&, ObjectId, ObjectValue new_value,
-    std::optional<std::vector<Dependency>> new_dependencies = std::nullopt);
+    std::optional<std::vector<Dependency>> new_dependencies = std::nullopt, std::string label = {});
 // Emits Modified; the revision is unchanged, so dependents do not become stale.
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> rename_object(Project&, ObjectId, std::string new_name);
 // Removes the object; dependents become stale (their dependency lists are kept).
+// Review UI L3: entries of the active selection naming it are cleared (and
+// restored by undo).
 // RunRecords cannot be removed (the run log is append-only): detail
 // "gw.project.run_log_append_only".
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> remove_object(Project&, ObjectId);

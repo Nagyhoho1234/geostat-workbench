@@ -281,9 +281,9 @@ VariogramModel ModelTab::currentValue() const {
 bool ModelTab::commit(const VariogramModel& model, const QString& label) {
     Session* s = studio_->session();
     if (const auto id = currentModel(); id && s->project().get(Ref<VariogramModel>{*id})) {
-        std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
-        cmds.push_back(replace_object(s->project(), *id, ObjectValue{model}));
-        return s->executeMacro(label, std::move(cmds));
+        // Review UI L6: a labelled replace (not a macro), so consecutive steps of
+        // the same field merge into one undo entry.
+        return s->execute(replace_object(s->project(), *id, ObjectValue{model}, std::nullopt, stdstr(label)));
     }
     // No model object yet: the first edit creates it (and makes it active).
     QString name = studio_->variable().isEmpty() ? QStringLiteral("Variogram model")

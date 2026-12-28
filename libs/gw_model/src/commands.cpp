@@ -21,6 +21,24 @@ Error run_log_error() {
                          "run records are managed by begin_run/finish_run only");
 }
 
+// Clears every entry of the active selection that names `id` (a cleared dataset
+// takes its variables and weight set along). Review UI L3.
+void drop_from_active(ActiveSelection& a, const ObjectId& id) {
+    auto clear = [&](auto& field) {
+        if (field && field->id == id) field.reset();
+    };
+    if (a.dataset && a.dataset->id == id) {
+        a.dataset.reset();
+        a.variables.clear();
+        a.weight_set.reset();
+    }
+    clear(a.model);
+    clear(a.indicator_models);
+    clear(a.coregionalization);
+    clear(a.grid);
+    clear(a.transform);
+}
+
 // ---- add ------------------------------------------------------------------------------
 class AddObject final : public ICommand {
 public:
@@ -70,10 +88,13 @@ private:
 // ---- replace (merging) ----------------------------------------------------------------------
 class ReplaceObject final : public ICommand {
 public:
-    ReplaceObject(Project& p, ObjectId id, ObjectValue v, std::optional<std::vector<Dependency>> deps)
-        : p_(p), id_(id), value_(std::make_shared<const ObjectValue>(std::move(v))), deps_(std::move(deps)) {}
+    ReplaceObject(Project& p, ObjectId id, ObjectValue v, std::optional<std::vector<Dependency>> deps,
+                  std::string label)
+        : p_(p), id_(id), value_(std::make_shared<const ObjectValue>(std::move(v))), deps_(std::move(deps)),
+          label_(std::move(label)) {}
 
     std::string label() const override {
+        if (!label_.empty()) return label_;
         return "Edit " + (old_ ? old_->name : p_.name_of(id_));
     }
 
@@ -110,7 +131,7 @@ public:
     }
     bool can_merge_with(const ICommand& next) const override {
         const auto* n = dynamic_cast<const ReplaceObject*>(&next);
-        return n && n->id_ == id_ && &n->p_ == &p_ && old_ && n->new_;
+        return n && n->id_ == id_ && &n->p_ == &p_ && old_ && n->new_ && n->label_ == label_;
     }
     void merge_from(ICommand& next) override {
         auto& n = static_cast<ReplaceObject&>(next);
@@ -126,6 +147,7 @@ private:
     std::optional<std::vector<Dependency>> deps_;
     std::optional<Entry> old_;   // state before the (first) execution
     std::optional<Entry> new_;   // state after
+    std::string label_;
 };
 
 // ---- rename -----------------------------------------------------------------------------------
@@ -167,11 +189,41 @@ public:
         if (!r) return r.error();
         removed_ = std::move(r->first);
         pos_ = r->second;
+        // Review UI L3: the active selection does not keep the id of a removed object.
+        auto& active = ProjectAccess::impl(p_).active;
+        const ActiveSelection before = active;
+        drop_from_active(active, id_);
+        if (!(active == before)) {
+            active_before_ = before;
+            ProjectAccess::emit(p_, ChangeEvent{ObjectId{}, ObjectKind::Dataset, ChangeKind::ActiveChanged, 0});
+        } else {
+            active_before_.reset();
+        }
         return {};
     }
     Result<void> undo() override {
         if (!removed_) return unknown_object(id_);
-        return ProjectAccess::insert(p_, *removed_, pos_);
+        if (auto r = ProjectAccess::insert(p_, *removed_, pos_); !r) return r;
+        if (active_before_) {   // give the restored object its active role back, where still free
+            auto& a = ProjectAccess::impl(p_).active;
+            const ActiveSelection& b = *active_before_;
+            auto restore = [](auto& field, const auto& old) {
+                if (!field && old) field = old;
+            };
+            const bool had_dataset = a.dataset.has_value();
+            restore(a.dataset, b.dataset);
+            if (!had_dataset && a.dataset == b.dataset) {
+                a.variables = b.variables;
+                a.weight_set = b.weight_set;
+            }
+            restore(a.model, b.model);
+            restore(a.indicator_models, b.indicator_models);
+            restore(a.coregionalization, b.coregionalization);
+            restore(a.grid, b.grid);
+            restore(a.transform, b.transform);
+            ProjectAccess::emit(p_, ChangeEvent{ObjectId{}, ObjectKind::Dataset, ChangeKind::ActiveChanged, 0});
+        }
+        return {};
     }
 
 private:
@@ -179,6 +231,7 @@ private:
     ObjectId id_;
     std::optional<Entry> removed_;
     std::size_t pos_ = 0;
+    std::optional<ActiveSelection> active_before_;
 };
 
 // ---- binding override ---------------------------------------------------------------------------
@@ -269,8 +322,9 @@ std::unique_ptr<gs::core::ICommand> add_object(Project& p, ObjectId id, ObjectVa
     return std::make_unique<AddObject>(p, id, std::move(value), std::move(name), std::move(dependencies));
 }
 std::unique_ptr<gs::core::ICommand> replace_object(Project& p, ObjectId id, ObjectValue new_value,
-                                                   std::optional<std::vector<Dependency>> new_dependencies) {
-    return std::make_unique<ReplaceObject>(p, id, std::move(new_value), std::move(new_dependencies));
+                                                   std::optional<std::vector<Dependency>> new_dependencies,
+                                                   std::string label) {
+    return std::make_unique<ReplaceObject>(p, id, std::move(new_value), std::move(new_dependencies), std::move(label));
 }
 std::unique_ptr<gs::core::ICommand> rename_object(Project& p, ObjectId id, std::string new_name) {
     return std::make_unique<RenameObject>(p, id, std::move(new_name));
