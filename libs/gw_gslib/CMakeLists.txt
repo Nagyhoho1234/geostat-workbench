@@ -23,13 +23,3 @@ gw_add_library(gw_gslib
 get_filename_component(_gw_repo "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 target_compile_definitions(gw_gslib PRIVATE GW_SOURCE_SCHEMAS_DIR="${_gw_repo}/schemas")
 
-# Copies the Qt runtime DLLs next to an executable that links gw_gslib (Windows),
-# so tests and gwb run without PATH changes.
-function(gw_gslib_copy_runtime target)
-    if(WIN32)
-        add_custom_command(TARGET ${target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_RUNTIME_DLLS:${target}> $<TARGET_FILE_DIR:${target}>
-            COMMAND_EXPAND_LISTS)
-    endif()
-endfunction()

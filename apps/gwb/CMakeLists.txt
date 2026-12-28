@@ -7,4 +7,3 @@ file(GLOB GWB_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp" 
 add_executable(gwb ${GWB_SOURCES})
 target_link_libraries(gwb PRIVATE GW::BuildFlags gw_gslib gw_engines gw_model)
 target_include_directories(gwb PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-gw_gslib_copy_runtime(gwb)

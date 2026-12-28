@@ -39,7 +39,6 @@ gw_add_catch2_test(test_gw_gslib
 if(TARGET test_gw_gslib)
     target_compile_definitions(test_gw_gslib PRIVATE ${_defs})
     add_dependencies(test_gw_gslib fake_gslib)
-    gw_gslib_copy_runtime(test_gw_gslib)
 endif()
 
 gw_add_catch2_test(test_gw_gslib_live
@@ -48,5 +47,4 @@ gw_add_catch2_test(test_gw_gslib_live
     LABELS "unit;gslib_live")
 if(TARGET test_gw_gslib_live)
     target_compile_definitions(test_gw_gslib_live PRIVATE ${_defs})
-    gw_gslib_copy_runtime(test_gw_gslib_live)
 endif()
