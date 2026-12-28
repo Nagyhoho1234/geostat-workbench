@@ -13,6 +13,7 @@
 | | Search radii (major, minor, vertical) | 0 ("model") = the practical ranges of the model's longest structure, with its angles |
 | | Data (min, max, per octant) | Neighbour limits; per octant 0 = no octants |
 | | Block discretisation | 1 1 1 = point kriging |
+| | Block rule | `gs.kriging2d` block kriging only: "Gauss-Legendre 3x3 (Gridding Studio)" (default) or "Surfer-compatible"; see [Block rule](#block-rule). Disabled, with a tooltip, for `native.krige3d`, GSLIB kt3d and point kriging |
 | | Report standard deviation instead of variance | Second band named `stddev` instead of `variance` |
 | | Variance / std-dev convention | Surfer (default) or noise-free surface; see [below](#standard-deviation-convention). Disabled for GSLIB kt3d |
 | Buttons | Run, Cross-validate, Open result | |
@@ -63,6 +64,21 @@ The alternative, the noise-free-surface convention (Gridding Studio's own output
 - **Code:** `KrigeParams::variance_includes_error_nugget` (`true` = Surfer, default; `false` = noise-free surface), in `libs/gw_engines/include/gw/engines/services.hpp`.
 
 Every native kriging and cross-validation run records the choice twice: under `parameters.variance_includes_error_nugget` and as the **first run note**, for example "std-dev convention: Surfer (default): reported variance includes the error nugget (0.25) at points".
+
+## Block rule
+
+`gs.kriging2d` integrates block covariances over 3x3 Gauss-Legendre nodes per cell; the X/Y discretisation counts only switch block kriging on (above 1). Two weight tables are available ([validation finding V-F8](../validation/findings.md)):
+
+- **Gauss-Legendre 3x3 (Gridding Studio)**, the default: the normalised product weights, bit-identical to Gridding Studio.
+- **Surfer-compatible**: Surfer's table (corner weights 25/384 instead of 25/324). It reproduces Surfer's block grids, values and standard deviations, to about 1e-9.
+
+`native.krige3d` and GSLIB kt3d discretise blocks the kt3d way (`nxdis·nydis·nzdis` points) and have no block rule.
+
+- **Krige dialog:** "Block rule", enabled for `gs.kriging2d` with an X or Y block discretisation above 1.
+- **`gwb krige`:** `--block-rule gauss-legendre|surfer` (default `gauss-legendre`).
+- **Code:** `KrigeParams::block_rule` (`BlockRule::GaussLegendre`, default, or `BlockRule::Surfer`).
+
+Block kriging runs record the rule under `parameters.block_rule` (`"gauss-legendre"` or `"surfer"`) and as a run note, e.g. "block rule: Surfer-compatible (3x3 nodes, corner weights 25/384; …)". Re-running a stale result repeats the recorded rule; records written before the option existed re-run with Gauss-Legendre. If `native.krige3d` is given `--block-rule surfer`, the note says the rule was ignored.
 
 ## Kriging services
 
