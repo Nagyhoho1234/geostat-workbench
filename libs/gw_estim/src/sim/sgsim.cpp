@@ -68,6 +68,18 @@ Result<GridStack> sgsim(const SimInputs& in, const SimParams& p, const GridDef& 
         notes.push_back("sgsim: normal-score table built from the " + std::to_string(s.v.size()) +
                         " data (no session transform table given)");
     }
+    if (table && p.back_transform) {
+        // Tail parameters (N-27): the power tails use 1/param and the hyperbolic tail
+        // pow(z_last, param); a zero, negative or non-finite value gives NaN or Inf values.
+        const auto good = [](double w) { return std::isfinite(w) && w > 0.0; };
+        if (table->lower.option == 2 && !good(table->lower.param))
+            return bad("sgsim: the power lower tail needs a positive, finite parameter");
+        if ((table->upper.option == 2 || table->upper.option == 4) && !good(table->upper.param))
+            return bad("sgsim: the power/hyperbolic upper tail needs a positive, finite parameter");
+        if (table->upper.option == 4 && !table->table.empty() && !(table->table.back().first > 0.0))
+            return bad("sgsim: the hyperbolic upper tail needs a positive largest table value");
+        if (std::isnan(table->zmin) || std::isnan(table->zmax)) return bad("sgsim: zmin and zmax must be numbers");
+    }
     const bool gaussian = table.has_value();   // simulation in normal-score space
     const bool back = gaussian && p.back_transform;
     std::vector<double> yv(s.v.size());

@@ -11,8 +11,11 @@
 // Parameters: nugget_micro (unless fix_nugget; nugget_error is held), per
 // structure sill, length (not for Power/Linear, whose length is a pure
 // scale), power exponent (Power), anis1 (horizontal curves in >= 2 azimuths,
-// unless fix_anisotropy_ratios), anis2 (dipping curves), azimuth (unless
-// fix_angles). Structure types never change.
+// unless fix_anisotropy_ratios; also in a 3D fit, from its horizontal curves),
+// anis2 (dipping curves), azimuth (same condition as anis1, unless
+// fix_angles). With fewer than two horizontal azimuths anis1 and the azimuth
+// keep their start values (a note says so in a 3D fit). Structure types never
+// change.
 #if defined(GW_HAVE_GS_GRIDDING)
 
 #include "gs_adapters.hpp"
@@ -89,6 +92,7 @@ public:
         bool horizontal = true;
         bool omni = false;
         std::set<double> azimuths;
+        std::set<double> flat_azimuths;   // azimuths of horizontal directional curves (N-8)
         for (const std::size_t ci : idx) {
             if (ci >= ev.curves.size())
                 return make_gw_error(ErrorCode::InvalidArgument, kNoCurves, "curve index out of range");
@@ -99,6 +103,7 @@ public:
             horizontal = horizontal && c_flat;
             omni = omni || c_omni_h;
             if (!c_omni_h) azimuths.insert(std::fmod(std::fmod(c.dir.azimuth, 180.0) + 180.0, 180.0));
+            if (!c_omni_h && c_flat) flat_azimuths.insert(std::fmod(std::fmod(c.dir.azimuth, 180.0) + 180.0, 180.0));
             const double az = c.dir.azimuth * std::numbers::pi / 180.0;
             const double dip = c_flat ? 0.0 : c.dir.dip * std::numbers::pi / 180.0;
             for (const LagBin& b : c.lags) {
@@ -127,12 +132,22 @@ public:
             hi.push_back(std::max(b, v));
         };
         if (!spec.fix_nugget) add(Slot::NuggetMicro, 0, 0.0, 2.0 * gmax);
-        const bool fit_anis1 = !spec.fix_anisotropy_ratios && horizontal && azimuths.size() >= 2;
-        const bool fit_az = !spec.fix_angles && horizontal && azimuths.size() >= 2;
+        // N-8: a 3D fit also fits anis1/azimuth from its horizontal curves (the 3D
+        // evaluation uses the full VariogramModel::gamma, which honours both).
+        const bool fit_anis1 = !spec.fix_anisotropy_ratios && flat_azimuths.size() >= 2;
+        const bool fit_az = !spec.fix_angles && flat_azimuths.size() >= 2;
         for (std::size_t s = 0; s < start.structures.size(); ++s) {
             const StructureType t = start.structures[s].type;
             const bool bounded = is_bounded(t);
-            add(Slot::Sill, s, 0.0, (bounded ? 2.0 : 10.0) * gmax);
+            // N-37: Linear/Power keep their length A as a pure scale, γ = C·(h/A)^p, so the
+            // sill C needed to reach gmax at dmax grows like (A/dmax)^p (p <= 2).
+            double sill_hi = (bounded ? 2.0 : 10.0) * gmax;
+            if ((t == StructureType::Linear || t == StructureType::Power) && dmax > 0.0) {
+                const double a = start.structures[s].length;
+                const double ratio = std::isfinite(a) && a > dmax ? a / dmax : 1.0;
+                sill_hi *= t == StructureType::Linear ? ratio : ratio * ratio;
+            }
+            add(Slot::Sill, s, 0.0, sill_hi);
             if (t != StructureType::Power && t != StructureType::Linear) add(Slot::Length, s, dmax * 1e-3, 3.0 * dmax);
             if (t == StructureType::Power) add(Slot::Power, s, 0.01, 1.99);
             if (fit_anis1) add(Slot::Anis1, s, 0.02, fit_az ? 1.0 : 50.0);
@@ -204,6 +219,9 @@ public:
                             " evaluations");
         if (omni && fit_anis1)
             out.notes.push_back("omnidirectional curves are evaluated along their nominal azimuth");
+        if (!horizontal && !fit_anis1 && !spec.fix_anisotropy_ratios)
+            out.notes.push_back("3D fit: anis1 and azimuth held at their start values (fewer than two horizontal "
+                                "directions)");
         if (!spec.fix_nugget && start.nugget_error > 0.0)
             out.notes.push_back("nugget_error held at its start value; nugget_micro fitted");
         ctx.report_progress(1.0, "powell");

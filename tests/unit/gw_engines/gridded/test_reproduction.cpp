@@ -144,10 +144,10 @@ TEST_CASE("build_check interpolates realizations at the data lags and compares h
     CHECK(chk->p50[0][0] == Approx(1.25 * 9.0));
     CHECK(chk->p50[0][1] == Approx(4.5 * 9.0));   // h = 3 exact: (r+1)² 9 / 2 → median 40.5
     CHECK(chk->p05[0][1] < chk->p50[0][1]);
-    // Omni = x and y pooled (y is constant, γ = 0, and has pairs at 1 cell only):
-    // below x at h = 1.5, equal at h = 3.
-    CHECK(chk->p50[1][0] < chk->p50[0][0]);
-    CHECK(chk->p50[1][0] > 0.0);
+    // Omni = x and y pooled at the data lag distance (N-9). y is constant (γ = 0) and
+    // has pairs at 1 cell only, so it reaches neither h = 1.5 nor h = 3: omni equals x.
+    // (Pooling by step index used to mix y at 1 cell into x at 1 cell.)
+    CHECK(chk->p50[1][0] == Approx(chk->p50[0][0]));
     CHECK(chk->p50[1][1] == Approx(chk->p50[0][1]));
     // Declustered histogram: the low half weighs twice the high half.
     REQUIRE(chk->data_quantiles.size() == chk->quantile_levels.size());

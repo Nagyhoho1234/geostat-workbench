@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <vector>
 
 namespace gw::engines {
 
@@ -35,6 +36,17 @@ VariogramMap rasterize_sector_curves(const ExperimentalVariogram& ev, int nsecto
     map.pairs.assign(cells, 0);
     if (nsectors <= 0 || ev.curves.size() < static_cast<std::size_t>(nsectors)) return map;
     const double sector = 180.0 / nsectors;
+    // N-4: engines may skip empty lag bins, so curves[k].lags is sparse. Index each
+    // curve by its nominal bin [k·lag, (k+1)·lag) taken from lag_center.
+    std::vector<std::vector<const LagBin*>> dense(static_cast<std::size_t>(nsectors));
+    for (std::size_t k = 0; k < dense.size(); ++k) {
+        dense[k].assign(static_cast<std::size_t>(nlags), nullptr);
+        for (const LagBin& b : ev.curves[k].lags) {
+            if (!std::isfinite(b.lag_center) || b.lag_center < 0.0) continue;
+            const double slot = std::floor(b.lag_center / lag);
+            if (slot < static_cast<double>(nlags)) dense[k][static_cast<std::size_t>(slot)] = &b;
+        }
+    }
     for (std::int64_t iy = 0; iy < n; ++iy) {
         for (std::int64_t ix = 0; ix < n; ++ix) {
             const double x = map.lag_grid.xmn + static_cast<double>(ix) * cell;
@@ -45,9 +57,8 @@ VariogramMap rasterize_sector_curves(const ExperimentalVariogram& ev, int nsecto
             const auto bin = static_cast<std::size_t>(std::floor(h / lag));
             const double az = std::fmod(std::atan2(x, y) * 180.0 / std::numbers::pi + 360.0, 180.0);
             const auto k = static_cast<std::size_t>(std::lround(az / sector)) % static_cast<std::size_t>(nsectors);
-            const DirectionalCurve& c = ev.curves[k];
-            if (bin >= c.lags.size()) continue;
-            const LagBin& b = c.lags[bin];
+            if (bin >= static_cast<std::size_t>(nlags) || !dense[k][bin]) continue;
+            const LagBin& b = *dense[k][bin];
             const auto idx = static_cast<std::size_t>(ix + n * iy);
             map.pairs[idx] = b.pairs;
             if (b.pairs > 0) map.values[idx] = b.value;

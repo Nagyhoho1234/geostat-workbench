@@ -186,8 +186,10 @@ void NeighborSearch::gather_bins(double x0, double y0, double z0, Scratch& sc, d
         const double lo = (c[a] - half_extent_[a] - bmin_[a]) / bsiz_[a];
         const double hi = (c[a] + half_extent_[a] - bmin_[a]) / bsiz_[a];
         if (hi < 0.0 || lo > static_cast<double>(nb_[a])) return;   // the box misses the data
-        b0[a] = std::clamp<std::int64_t>(static_cast<std::int64_t>(std::floor(lo)), 0, nb_[a] - 1);
-        b1[a] = std::clamp<std::int64_t>(static_cast<std::int64_t>(std::floor(hi)), 0, nb_[a] - 1);
+        // Clamp in double before the cast: an "unlimited" axis (radius ~1e21) overflows int64 (N-2).
+        const double top = static_cast<double>(nb_[a] - 1);
+        b0[a] = static_cast<std::int64_t>(std::clamp(std::floor(lo), 0.0, top));
+        b1[a] = static_cast<std::int64_t>(std::clamp(std::floor(hi), 0.0, top));
     }
     for (std::int64_t k = b0[2]; k <= b1[2]; ++k)
         for (std::int64_t j = b0[1]; j <= b1[1]; ++j)

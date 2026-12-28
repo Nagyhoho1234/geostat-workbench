@@ -60,3 +60,13 @@ if(TARGET gw_estim)
         target_compile_definitions(test_gw_gslib_postsim_live PRIVATE ${_defs})
     endif()
 endif()
+
+# Neon review fix round n2: gslib.kt3d drift with the unlimited radius (N-12,
+# live, skipped without the executables) and the declus optimum (N-69).
+gw_add_catch2_test(test_gw_gslib_neon_n2
+    SOURCES test_gslib_neon_n2.cpp gslib_test_support.cpp
+    DEPS gw_gslib gw_engines gw_model
+    LABELS "unit;gslib_live")
+if(TARGET test_gw_gslib_neon_n2)
+    target_compile_definitions(test_gw_gslib_neon_n2 PRIVATE ${_defs})
+endif()

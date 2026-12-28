@@ -53,7 +53,9 @@ bool semivariogram_like(Estimator e) noexcept {   // as gs.powell
 std::int64_t total_pairs(const DirectionalCurve& c, double max_lag) {
     std::int64_t n = 0;
     for (const auto& l : c.lags)
-        if (l.pairs > 0 && (max_lag <= 0.0 || l.mean_distance <= max_lag)) n += l.pairs;
+        if (l.pairs > 0 && std::isfinite(l.value) && std::isfinite(l.mean_distance) &&
+            (max_lag <= 0.0 || l.mean_distance <= max_lag))
+            n += l.pairs;
     return n;
 }
 
@@ -117,7 +119,12 @@ public:
                         "vw.lm fits the exponent of a power structure, so a Linear structure cannot stay linear "
                         "(use gs.powell, or allow type changes)");
 
-        const auto is_omni = [](const DirectionalCurve* c) { return c->dir.az_tol >= 90.0; };
+        // N-7: omnidirectional only when the dip is unconstrained too (or the curve is
+        // horizontal), the predicate of gridded_engine/reproduction. A GSLIB vertical
+        // curve (az_tol 90, dip 90, dip_tol 22.5) is directional.
+        const auto is_omni = [](const DirectionalCurve* c) {
+            return c->dir.az_tol >= 90.0 && (c->dir.dip_tol >= 90.0 || c->dir.dip == 0.0);
+        };
         const bool mode3d = std::any_of(curves.begin(), curves.end(),
                                         [&](const DirectionalCurve* c) { return c->dir.dip != 0.0; });
         // Directional curves (omnidirectional ones are isotropic: never read as azimuth 0).
@@ -162,7 +169,10 @@ public:
             if (with_dip) d.dipDeg = c.dir.dip;
             for (const auto& l : c.lags) {
                 ::vw::VariogramLagBin b;
-                b.pairCount = l.pairs > 0 ? static_cast<std::size_t>(l.pairs) : 0;
+                // N-64: a non-finite bin (e.g. standardised by a zero variance) is skipped
+                // like an empty one, as gs.powell does.
+                const bool finite = std::isfinite(l.value) && std::isfinite(l.mean_distance);
+                b.pairCount = l.pairs > 0 && finite ? static_cast<std::size_t>(l.pairs) : 0;
                 b.meanDistance = l.mean_distance;
                 b.variogramValue = l.value;
                 d.lags.push_back(b);

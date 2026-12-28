@@ -370,7 +370,8 @@ Result<NodeTemplate> build_template(const NodeGrid& g, const engines::SearchPara
         } else {
             e = 1e15;
         }
-        half[a] = std::min<std::int64_t>(nn[a] - 1, static_cast<std::int64_t>(std::min(e, 1e15)));
+        // Same relative tolerance as the d2 test below, so nodes on the radius stay in (N-63).
+        half[a] = std::min<std::int64_t>(nn[a] - 1, static_cast<std::int64_t>(std::min(e * (1.0 + 1e-12), 1e15)));
     }
     // Keep the enumerated box to a few times the cap (shrinking every axis alike).
     const double box = static_cast<double>(2 * half[0] + 1) * static_cast<double>(2 * half[1] + 1) *
@@ -440,6 +441,7 @@ void draw_path(const std::vector<std::vector<std::int64_t>>& levels, Rng& rng, s
     for (const auto& lv : levels) {
         const std::size_t b = path.size();
         path.insert(path.end(), lv.begin(), lv.end());
+        if (path.size() - b < 2) continue;   // empty or single-node level: nothing to shuffle (N-1)
         // Fisher–Yates on [b, end).
         for (std::size_t i = path.size() - 1; i > b; --i) {
             const std::size_t j = b + static_cast<std::size_t>(rng.below(i - b + 1));
@@ -461,13 +463,18 @@ void Neighbourhood::gather(std::int64_t node, const std::vector<char>& known, st
         search_->find(x0, y0, z0, tmp, scratch);
         for (const auto& nb : tmp) {
             const std::size_t d = free_index_[nb.index];
-            out.push_back({s_.x[d], s_.y[d], s_.z[d], static_cast<std::int64_t>(d), -1});
+            out.push_back({s_.x[d], s_.y[d], s_.z[d], static_cast<std::int64_t>(d), -1, nb.sqdist});
         }
     }
     const std::size_t nfree = out.size();
     // Nodes through the template: assigned data (max_data) and simulated nodes (max_nodes).
-    int ndat = 0, nsim = 0;
+    // N-31: free and assigned data share one max_data budget (they used to get one each).
+    int ndat = static_cast<int>(nfree), nsim = 0;
     const int maxd = c_.max_data, maxn = c_.max_nodes;
+    const auto node_d2 = [&](double xn, double yn, double zn) {
+        return search_ ? search_->sqdist(xn - x0, yn - y0, zn - z0)
+                       : (xn - x0) * (xn - x0) + (yn - y0) * (yn - y0) + (zn - z0) * (zn - z0);
+    };
     for (const auto& o : t_.off) {
         if (ndat >= maxd && nsim >= maxn) break;
         const std::int64_t jx = ix + o[0], jy = iy + o[1], jz = iz + o[2];
@@ -478,7 +485,7 @@ void Neighbourhood::gather(std::int64_t node, const std::vector<char>& known, st
         if (d >= 0) {
             if (ndat >= maxd) continue;
             ++ndat;
-            out.push_back({g_.xc(jx), g_.yc(jy), g_.zc(jz), d, m});
+            out.push_back({g_.xc(jx), g_.yc(jy), g_.zc(jz), d, m, node_d2(g_.xc(jx), g_.yc(jy), g_.zc(jz))});
         } else {
             if (nsim >= maxn) continue;
             // A simulated node at the location of a free datum duplicates it.
@@ -493,9 +500,12 @@ void Neighbourhood::gather(std::int64_t node, const std::vector<char>& known, st
             }
             if (dup) continue;
             ++nsim;
-            out.push_back({xn, yn, zn, -1, m});
+            out.push_back({xn, yn, zn, -1, m, node_d2(xn, yn, zn)});
         }
     }
+    // Distance order (stable: ties keep free data, then template order), so the
+    // singular-system retry's pop_back() really drops the farthest neighbour (N-31).
+    std::stable_sort(out.begin(), out.end(), [](const Neigh& a, const Neigh& b) { return a.d2 < b.d2; });
 }
 
 // ---- kriging ---------------------------------------------------------------------------------------------------
@@ -536,7 +546,15 @@ bool krige(const CovarianceModel& cov, const std::vector<Neigh>& nb, double x0, 
     if (!ok) {
         Eigen::PartialPivLU<Eigen::MatrixXd> lu(wk.a);
         wk.w = lu.solve(wk.r);
-        ok = wk.w.allFinite() && (wk.a * wk.w - wk.r).cwiseAbs().maxCoeff() <= 1e-6 * std::max(1.0, cov.c0());
+        // Residual check per row scale (N-30): covariance rows are of order C(0), the
+        // unbiasedness row of order 1. An absolute floor of 1e-6 accepted singular
+        // systems whenever C(0) << 1e-6 (raw-unit variables).
+        if (wk.w.allFinite()) {
+            const Eigen::VectorXd res = (wk.a * wk.w - wk.r).cwiseAbs();
+            const double c0 = cov.c0() > 0.0 ? cov.c0() : 1.0;
+            ok = res.head(n).size() == 0 || res.head(n).maxCoeff() <= 1e-6 * c0;
+            if (ordinary) ok = ok && res(n) <= 1e-6 * std::max(1.0, wk.w.head(n).cwiseAbs().sum());
+        }
     }
     if (!ok) return false;
     double v = cov.c0();

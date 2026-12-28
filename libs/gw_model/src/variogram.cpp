@@ -64,6 +64,7 @@ double reduced_distance(const Structure& s, double dx, double dy, double dz) noe
 // The algebraic forms match the Gridding Studio table term for term, so values
 // agree with gs_gridding to rounding even at tiny lags (no expm1/log1p).
 double component(StructureType type, double c, double p, double h) noexcept {
+    if (std::isnan(h)) return h;   // N-74: garbage in must not come out as the nugget
     if (!(h > 0.0)) return 0.0;
     switch (type) {
         case StructureType::Spherical:

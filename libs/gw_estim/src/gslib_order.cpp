@@ -254,9 +254,19 @@ std::unique_ptr<GslibOrder> GslibOrder::kb2d(std::span<const double> x, std::spa
 void GslibOrder::select(double x0, double y0, double z0, std::vector<Neighbor>& cand, std::vector<Neighbor>& out,
                         double exclude_tol) const {
     out.clear();
-    if (kb2d_)
+    if (kb2d_) {
+        // N-28: find() hands the exclusion to the GSLIB order; kb2d has no
+        // cross-validation of its own, so drop the excluded data before its selection.
+        if (exclude_tol >= 0.0)
+            std::erase_if(cand, [&](const Neighbor& c) {
+                // kb2d is 2D: no z coordinates are kept (zf_ is empty).
+                const std::size_t i = c.index;
+                const double l1 = std::abs(static_cast<double>(xf_[i] - static_cast<float>(x0))) +
+                                  std::abs(static_cast<double>(yf_[i] - static_cast<float>(y0)));
+                return l1 <= exclude_tol;
+            });
         select_kb2d(static_cast<float>(x0), static_cast<float>(y0), cand, out);
-    else
+    } else
         select_kt3d(static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(z0), cand, out, exclude_tol);
 }
 

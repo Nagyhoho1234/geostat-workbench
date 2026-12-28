@@ -54,7 +54,9 @@ Result<gs::gridding::KrigingConfig> make_config(const Dataset&, const VariogramM
             const bool quad = t[3] && t[4] && t[6];
             if (lin && quad) cfg.drift = D::Quadratic;
             else if (lin && !t[3] && !t[4] && !t[6]) cfg.drift = D::Linear;
-            else if (!lin && !t[3] && !t[4] && !t[6]) cfg.drift = D::Ordinary;
+            // N-6: only "no horizontal term at all" is ordinary kriging; a partial linear
+            // drift (x only or y only) is not available in GS and must not degrade silently.
+            else if (!t[0] && !t[1] && !t[3] && !t[4] && !t[6]) cfg.drift = D::Ordinary;
             else return not_implemented("this drift-term combination (GS supports linear and full quadratic)");
             break;
         }
@@ -90,7 +92,9 @@ Result<gs::gridding::KrigingConfig> make_config(const Dataset&, const VariogramM
 
     const auto& s = p.search;
     double rmaj = s.radii[0], rmin = s.radii[1];
-    if (rmaj < kUnlimited) {
+    // N-33: an unlimited major radius with a finite minor radius is a band along the
+    // azimuth (native search.cpp limits the minor axis), not an unlimited search.
+    if (rmaj < kUnlimited || rmin < kUnlimited) {
         double az = s.angles[0];
         if (rmin > rmaj) {   // minor > major: swap the axes
             std::swap(rmaj, rmin);

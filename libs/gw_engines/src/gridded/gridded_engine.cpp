@@ -73,7 +73,9 @@ public:
                         double sv = 0, sd = 0, shm = 0, stm = 0;
                         for (const auto& c : ev->curves) {
                             const auto& b = c.lags[l];
-                            if (b.pairs <= 0) continue;
+                            // N-65: a NaN axis value (e.g. a correlogram with a constant
+                            // head on one axis) must not poison the pooled bin.
+                            if (b.pairs <= 0 || !std::isfinite(b.value)) continue;
                             const double w = static_cast<double>(b.pairs);
                             acc.pairs += b.pairs;
                             sv += w * b.value;

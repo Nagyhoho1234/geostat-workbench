@@ -214,3 +214,42 @@ Each finding was verified again on the branch before the fix. Tests: `tests/unit
 
 Not handled by n1 (other areas): N-21 (gw_model `.gwgrid` sizes, persistence: n3), N-26 (gw_ui RerunTools shutdown: n3), N-36 (gw_engines declusterer validation: n2), N-41 (forms widgets: n3). FALSE (skipped): N-51, N-59, N-61, N-79, N-81.
 Side fix: the orchestrator/rerun unit-test fixtures put the process id in their stage directory names; concurrent ctest processes collided on the old address-only names (seen once as a cancellation-test failure under `-j 12`).
+
+## Resolutions — fix round n2 (gw_estim / gw_engines; branch fix/n2-engines-estim)
+
+Regression tests: `tests/unit/neon_n2/` (target `test_neon_n2`, one test case per finding, named "N-x: …") and `tests/unit/gw_gslib/test_gslib_neon_n2.cpp` (`test_gw_gslib_neon_n2`). The gw_estim/gw_engines/gw_model test cases were run against the unfixed libraries and failed, except N-1, N-30, N-31 and N-63 (not re-run that way: they use internal helpers that changed with the fix) and N-10 (no code change). N-12 and N-69 were not re-run unfixed. Full ctest: 1170/1170 passed.
+
+- **N-1** Resolution: `draw_path` skips empty and single-node levels before Fisher–Yates (`sim_common.cpp`). Test: sgsim 5×5, 3 levels, datum on the only coarse node; `draw_path` with empty levels.
+- **N-2** Resolution: super-block bin limits are clamped in double before the int64 cast (`gw_estim/src/search.cpp`). Test: radii {50, 50, 1e21} equals brute force.
+- **N-3** Resolution: the LHS off-diagonal of two coincident data is C(0) − nugget_error, the rule `rhs_cov` uses (`krige3d.cpp`). Test (analytic): replicates and points 1e-9 apart with error nugget e give the mean and noise-free variance e/2.
+- **N-4** Resolution: `rasterize_sector_curves` indexes each curve's lag bins by `floor(lag_center / lag)`, so sparse curves no longer shift inward (`variogram_map.cpp`). Test: a curve with only bin 2.
+- **N-5** Resolution: `gs.polar_grid` cross variograms keep only the rows valid for both variables (collocated inputs); no such row is an error (`polar_grid_engine.cpp`). Test: equals the run on the pre-filtered dataset.
+- **N-6** Resolution: the Ordinary branch of `gs.kriging2d` UniversalDrift needs no x, y, xx, yy, xy term; x-only/y-only drift is `not_implemented` (`gs_kriging_adapter.cpp`). Test.
+- **N-7** Resolution: `vw.lm` treats a curve as omnidirectional only when `az_tol >= 90` and (`dip_tol >= 90` or dip = 0) (`lm_fitter.cpp`). Test: two horizontal curves plus a GSLIB vertical curve fit anis2.
+- **N-8** Resolution: `gs.powell` fits anis1/azimuth in a 3D fit from the horizontal curves (≥ 2 azimuths); otherwise a note says they are held; header comment corrected (`powell_fitter.cpp`). Test: 3D fit recovers anis1 0.5 and anis2 0.25.
+- **N-9** Resolution: omnidirectional reproduction curves interpolate each axis at the data lag distance and pool with the pair count of the nearest bin; each axis gets enough lags of its own step (`reproduction.cpp`). The old expectation in test_reproduction.cpp ("omni below x at h = 1.5") encoded the step-index pooling and was corrected. Test (analytic): 20×10 grid, xsiz 1, ysiz 3, field = ix: p50 = 4.5·170/350 at h = 3 and 18·140/300 at h = 6.
+- **N-10** Resolution (n2 side): verified that native sisim builds the categorical global pdf (not cdf) from the data and only takes `global_distribution` as given; no code change. Test: unconditional categorical proportions 0.2/0.5/0.3 from the data. The binder side (`bind_cutoffs` writing a cdf for ivtype 0) is n1's.
+- **N-12** Resolution (gw_gslib `engine_services.cpp`, assigned to n2): `session_of` replaces radii ≥ 1e20 with 10× the data+grid bounding-box diagonal for gslib.kt3d/sgsim/sisim, with a run note. Test (live, kt3d.exe): linear drift with the default radii reproduces a plane at every node (was −999). Programs reached only through the binder's own search rule (kb2d, ik3d, cokb3d) are n1's.
+- **N-27** Resolution: sgsim refuses power tails with a non-positive/non-finite parameter, a hyperbolic upper tail with a non-positive largest table value, and NaN zmin/zmax (`sgsim.cpp`). Test.
+- **N-28** Resolution: with `TieOrder::GslibKb2d` the exclusion tolerance is applied to the candidates before kb2d's selection (`gslib_order.cpp`). Test.
+- **N-29** Resolution: the lowest class is closed, [zmin, cut0]: tabulated lower tail uses `lower_bound` (`sisim.cpp`). Test: zero-inflated data reproduce exact zeros.
+- **N-30** Resolution: the LU residual check is per row scale: covariance rows against 1e-6·C(0), the unbiasedness row against 1e-6·max(1, Σ|w|) (`sim_common.cpp`). Test pins the scale-relative rule (a wrong finite LU answer could not be provoked).
+- **N-31** Resolution: free and node-assigned data share one `max_data` budget; neighbours carry their search distance and are sorted nearest first, so the singular retry drops the farthest (`sim_common.cpp/.hpp`). Test: 6 free + 6 node data with max_data 8 give 8, distance-ordered.
+- **N-32** Resolution: `gs.polar_grid.map` asks for 2·nsectors angular bins so sector edges fall on bin edges (`polar_grid_map_engine.cpp`); contract test v3 updated to the same setup. Test: sector pair sums equal the omni counts; map pairs equal the direct raster.
+- **N-33** Resolution (part 3): an unlimited major radius with a finite minor radius is passed to GS as a band (radius 1e21, minor finite) (`gs_kriging_adapter.cpp`). Test: only the datum along the azimuth is used.
+- **N-34** Resolution: gridded StandardizedSemivariogram is γ/(σ_head·σ_tail) per lag; `standardize_sill` keeps the global variance (`gridded_variogram.cpp`); documented in conventions.md. Test (analytic): v = x, lag 5 → 12.5/2.
+- **N-35** Resolution: `build_check` sets `standardize_sill` and the realization curves' `standardized` from the data curve (`reproduction.cpp`). Test (analytic): γ(1)/((20²−1)/12).
+- **N-36** Resolution: `vw.declus.cell` refuses non-finite or non-positive anisotropy, non-finite cell sizes, and a result with non-finite or zero total weight (`declusterers.cpp`). Test.
+- **N-37** Resolution: `gs.powell` widens the sill bound of Linear/Power by (A/dmax) resp. (A/dmax)² (`powell_fitter.cpp`). Test: slope 20 on lags ≤ 0.05 is recovered.
+- **N-44** Resolution: `to_gslib` writes one spherical structure with cc = 0 for a pure-nugget model, with an Info note (`convention/convert.cpp`). Test incl. round trip.
+- **N-46** Resolution: `model_curves_like` samples each GridSteps curve at its own step length (`model_curve.cpp`). Test (analytic spherical values).
+- **N-63** Resolution: the template half-width uses the same 1e-12 relative tolerance as the distance test (`sim_common.cpp`). Test: radius 0.7, xsiz 0.1 keeps offset 7.
+- **N-64** Resolution: `vw.lm` treats bins with non-finite value or distance as empty (`lm_fitter.cpp`). Test.
+- **N-65** Resolution: the gridded omni pooling skips non-finite axis values (`gridded_engine.cpp`). Test: correlogram with a constant-head axis.
+- **N-66** Resolution: `validate_transform_table` refuses NaN zmin/zmax and non-finite tail parameters (`vw/back_transform.cpp`). Test.
+- **N-69** Resolution (gw_gslib, assigned to n2): new `importers::declus_choose_optimum` follows declus.f (start at size 0 / naive mean, strictly better only; ncell = 1 takes the last size); the orchestrator uses it. Test incl. the declus_2d oracle summary.
+- **N-72** Resolution: `from_variowin` refuses a non-finite range_minor (and range_vert for 3D models) of non-power structures (`convention/convert.cpp`). Test.
+- **N-73** Resolution: `same_basic_structure` falls back to comparing the anisotropy metrics Rᵀ·diag(1, 1/a1², 1/a2²)·R, so azimuth is irrelevant for isotropic structures (`variogram_sets.cpp`). Test: isotropic cross at az 90 is PSD; anisotropic one is not; az 180 ≡ az 0.
+- **N-74** Resolution: `component()` returns NaN for a NaN distance, in gw_model and the bit-identical copy in gw_estim. Test.
+
+Not handled by n2: N-11, N-13, N-14, N-15, N-16…N-26, N-38…N-43, N-45, N-47…N-50, N-52…N-54, N-56…N-58, N-60, N-62, N-67, N-68, N-70, N-71, N-75…N-78, N-80 (n1/n3 areas); N-42 (gw_gslib GslibGamv/GslibVarmap engines, n1); N-55 (DUPLICATE, gw_app rerun, n1); N-51, N-59, N-61, N-79, N-81 (FALSE).

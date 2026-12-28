@@ -142,6 +142,11 @@ struct AppendedColumns {
 
 // ---- declus summary -----------------------------------------------------------------------------
 [[nodiscard]] Result<DeclusterResult> declus_summary(const std::filesystem::path&);
+// declus.f's optimum (N-69): start at (cell size 0, naive mean), take a size only
+// when its mean is strictly better (lower, or higher with maximize); with
+// ncell == 1 every size is taken, so the last one wins. Sets chosen_cell_size
+// and declustered_mean.
+void declus_choose_optimum(DeclusterResult&, bool maximize, int ncell);
 
 // ---- vmodel ---------------------------------------------------------------------------------------
 // One curve per direction: LagBin.mean_distance = lag distance, value = γ, pairs = 0.

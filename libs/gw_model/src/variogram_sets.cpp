@@ -28,13 +28,36 @@ bool close_angle(double a, double b) {
     d = std::min(d, 360.0 - d);
     return d <= 1e-9;
 }
+// Anisotropy metric M = Rᵀ·diag(1, 1/anis1², 1/anis2²)·R: the quadratic form of
+// the reduced distance. Two structures with the same M have the same γ(h).
+detail::Mat3 anisotropy_metric(const Anisotropy3& a) {
+    const detail::Mat3 r = detail::setrot_rotation(a.azimuth, a.dip, a.plunge);
+    const double f[3] = {1.0, 1.0 / (a.anis1 * a.anis1), 1.0 / (a.anis2 * a.anis2)};
+    detail::Mat3 m{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            for (int k = 0; k < 3; ++k) m[i][j] += r[k][i] * f[k] * r[k][j];
+    return m;
+}
 bool same_basic_structure(const Structure& a, const Structure& b) {
     if (a.type != b.type) return false;
     if (!close(a.length, b.length)) return false;
     if (a.type == StructureType::Power && !close(a.power, b.power)) return false;
-    return close_angle(a.aniso.azimuth, b.aniso.azimuth) && close_angle(a.aniso.dip, b.aniso.dip) &&
-           close_angle(a.aniso.plunge, b.aniso.plunge) && close(a.aniso.anis1, b.aniso.anis1) &&
-           close(a.aniso.anis2, b.aniso.anis2);
+    if (close_angle(a.aniso.azimuth, b.aniso.azimuth) && close_angle(a.aniso.dip, b.aniso.dip) &&
+        close_angle(a.aniso.plunge, b.aniso.plunge) && close(a.aniso.anis1, b.aniso.anis1) &&
+        close(a.aniso.anis2, b.aniso.anis2))
+        return true;
+    // N-73: angles do not matter where the ellipsoid is round (anis1 = anis2 = 1 at
+    // any azimuth). Compare the anisotropy metrics instead of the raw angles.
+    if (!(a.aniso.anis1 > 0.0 && a.aniso.anis2 > 0.0 && b.aniso.anis1 > 0.0 && b.aniso.anis2 > 0.0)) return false;
+    const auto ma = anisotropy_metric(a.aniso), mb = anisotropy_metric(b.aniso);
+    double scale = 0.0;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) scale = std::max({scale, std::abs(ma[i][j]), std::abs(mb[i][j])});
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            if (std::abs(ma[i][j] - mb[i][j]) > 1e-9 * std::max(scale, 1.0)) return false;
+    return true;
 }
 
 // Eigenvalues of a symmetric matrix by cyclic Jacobi rotations.

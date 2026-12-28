@@ -910,22 +910,9 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
     }
     if (declus_result) {
         if (auto v = number_value(values, "iminmax")) {
-            // N-69: the same rule as declus.f: start at (0, naive mean), accept a
-            // size only when strictly better; with ncell = 1 the last size tried wins.
-            const bool maximize = *v != 0.0;
+            // N-69: the size whose weights declus.out holds (declus.f's own rule).
             const auto nc = number_value(values, "ncell");
-            const bool take_last = nc && *nc == 1.0;
-            double best_size = 0.0, best_mean = declus_result->naive_mean;
-            for (std::size_t i = 0; i < declus_result->declustered_means.size() && i < declus_result->cell_sizes.size();
-                 ++i) {
-                const double m = declus_result->declustered_means[i];
-                if (take_last || (maximize ? m > best_mean : m < best_mean)) {
-                    best_size = declus_result->cell_sizes[i];
-                    best_mean = m;
-                }
-            }
-            declus_result->chosen_cell_size = best_size;
-            declus_result->declustered_mean = best_mean;
+            importers::declus_choose_optimum(*declus_result, *v != 0.0, nc ? static_cast<int>(*nc) : 0);
         }
         if (bound.data_export && ds && b.data && !b.data->variables.empty())
             if (auto c = number_value(values, b.data->variables.front());

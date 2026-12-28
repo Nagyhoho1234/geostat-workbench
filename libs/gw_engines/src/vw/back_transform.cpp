@@ -56,15 +56,17 @@ Result<void> validate_transform_table(const TransformTable& t) {
         if (i > 0 && (tab[i].first < tab[i - 1].first || tab[i].second < tab[i - 1].second))
             return bad_table("transform table must be monotonic increasing (row " + std::to_string(i + 1) + ")");
     }
+    // NaN bounds or tail parameters slip through every ordered comparison (N-66).
+    if (std::isnan(t.zmin) || std::isnan(t.zmax)) return bad_table("zmin and zmax must be numbers");
     if (t.zmin > tab.front().first)
         return bad_table("zmin must not be larger than the first table value");
     if (t.zmax < tab.back().first)
         return bad_table("zmax must not be less than the last table value");
     if (t.upper.option == 4 && tab.back().first <= 0.0)
         return bad_table("the hyperbolic upper tail needs a positive last table value");
-    if (t.lower.option == 2 && !(t.lower.param > 0.0))
+    if (t.lower.option == 2 && !(t.lower.param > 0.0 && std::isfinite(t.lower.param)))
         return bad_table("the power lower tail needs a positive parameter");
-    if ((t.upper.option == 2 || t.upper.option == 4) && !(t.upper.param > 0.0))
+    if ((t.upper.option == 2 || t.upper.option == 4) && !(t.upper.param > 0.0 && std::isfinite(t.upper.param)))
         return bad_table("the power/hyperbolic upper tail needs a positive parameter");
     return {};
 }

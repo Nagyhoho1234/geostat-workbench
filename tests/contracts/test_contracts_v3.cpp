@@ -176,6 +176,7 @@ TEST_CASE("contracts-v3: variogram map engine", "[contracts][v3]") {
     auto pg = reg.create<IExperimentalEngine>(ids::kPolarGrid);
     REQUIRE(pg);
     ExpVarParams q = p;
+    q.polar_angle_sectors = 12;   // N-32: the map engine uses two angular bins per sector
     for (int k = 0; k < 6; ++k) {
         Direction3 dir;
         dir.azimuth = k * 30.0;

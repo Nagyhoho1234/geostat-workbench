@@ -16,7 +16,10 @@ public:
             return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.no_variable", "variogram map: no variable");
         const int nsectors = in.polar_angle_sectors > 0 ? in.polar_angle_sectors : 18;
         ExpVarParams p = in;
-        p.polar_angle_sectors = nsectors;
+        // N-32: two angular bins per sector, so the sector edges k·w ± w/2 fall on bin
+        // edges. With one bin per sector the edges ran through bin centres and every
+        // bin was selected by both neighbouring sectors (pairs counted twice).
+        p.polar_angle_sectors = 2 * nsectors;
         p.directions.clear();
         const double half = 90.0 / nsectors;
         for (int k = 0; k < nsectors; ++k) {
