@@ -1,0 +1,67 @@
+# Provenance and imported code
+
+The Workbench is built from copies of Gridding Studio, VarioWin, WinGslib and gslib-reborn (decision D10). The copies are reused, not rewritten (D16), and there is no back-flow to the sources (D18). Every imported file is recorded so the license obligations can be checked.
+
+## Where imported code lives
+
+| Area | Source |
+|---|---|
+| `libs/imported/gs_*` | gridding-software (`gs::` namespaces) |
+| `libs/imported/vw_core`, `vw_io`, `vw_gui` | VarioWin (`vw::`) |
+| `libs/imported/wg_core`, `wg_gui` | WinGslib (global classes) |
+| `schemas/gslib/` | WinGslib schemas, plus schemas written in the Workbench from GSLIB `readparm` routines |
+| `third_party/gslib/` | gslib-reborn Fortran sources, data and smoke-test files |
+| `tests/imported/` | the sources' own tests |
+
+Imported code keeps its names, namespaces and formatting. Some imported files live elsewhere: for example `libs/gw_model/src/import/vwproj.cpp` is VarioWin's `Project.cpp` reworked into an importer, and it has an entry too.
+
+## `PROVENANCE.json`
+
+One entry per imported file (711 entries at `i3`):
+
+```json
+{"path": "libs/imported/vw_core/vw_geometry/include/vw/geometry/cell_declustering.hpp",
+ "source": "variowin",
+ "source_path": "VarioWinReborn/src/core/vw_geometry/include/vw/geometry/cell_declustering.hpp",
+ "sha256_at_import": "e5b17713…",
+ "status": "verbatim+notice",
+ "notices": ["stanford-gslib"],
+ "note": "Stanford notice added (D20): cellWeightsForSize is a direct port of declus.f's per-cell-size inner loop"}
+```
+
+`sources` names each source repository with its URL, commit and license: `gridding-software`, `wingslib`, `variowin`, `gslib-reborn`, and `geostat-workbench` for files written here but kept in an imported area.
+
+| `status` | Meaning |
+|---|---|
+| `verbatim` | Unchanged since import; the SHA-256 must still match |
+| `verbatim+notice` | Unchanged except for an added notice (Stanford, D20) |
+| `adapted` | Changed in the Workbench; needs a `note` describing the change |
+| `reference-only` | Kept for reference, never built or packaged (Statios `sgsim2.f`, `sgsim2.inc`) |
+
+## Changing imported code: `GW-ADAPT`
+
+Allowed only in the stream that owns the directory. For every change:
+
+1. Mark each edit in the code with a `// GW-ADAPT:` comment (`c GW-ADAPT:` in fixed-form Fortran) that says what and why.
+2. Set the file's `status` to `adapted` and describe the change in `note`. For JSON schemas, which cannot hold comments, the note is the only marker.
+3. Keep the change small. If a large rework is needed, put new code in a `gw_*` library and leave the copy alone (as the Variogram Studio does with VarioWin's tab widgets, E-WS9-1).
+
+## Notices
+
+- **Stanford (GSLIB).** Any C++ translated from GSLIB Fortran carries the Stanford notice (D20). Examples: `libs/gw_estim/src/gslib_order.cpp`, `libs/gw_engines/src/vw/back_transform.cpp`, VarioWin's `cell_declustering.*` and `variogram_model.cpp`. Files in imported areas flagged `"notices": ["stanford-gslib"]` must contain the text "Stanford Center for Reservoir Forecasting"; the checker verifies it. Code written from the method (as `native.sgsim`, `native.sisim`, `native.gridded` were) needs no notice. New Workbench files outside the imported areas are not listed in `PROVENANCE.json`, so the checker does not see their notices: add the notice by hand when you translate.
+- **Statios.** `third_party/gslib/sgsim/sgsim2.*` are kept per decision U1, never built, and excluded from installers. See `third_party/gslib/STATIOS-REFERENCE.md`.
+- **MIT** (WinGslib, VarioWin) and **LessStrict** (Gridding Studio): the license files stay in `libs/imported/wg_core/LICENSE`, `vw_core/LICENSE`, `gs_core/LICENSE`.
+
+## Tools
+
+```sh
+python tools/check_provenance.py
+```
+
+Checks that every file under `libs/imported`, `schemas/gslib`, `third_party/gslib`, `samples` and `tests/imported` has exactly one entry (build glue such as `CMakeLists.txt`, `README.md`, `NOTICE`, `STATIOS-REFERENCE.md` and `gw_external.cmake` is ignored), that listed files exist, that `verbatim` hashes match, that `adapted` entries have a note, that Stanford-flagged files contain the notice, and that the status and source are valid. Exit code 1 on any problem. At `i3`: "provenance: 711 entries, 0 problems".
+
+```sh
+python tools/import_snapshot.py tools/import_specs/<source>.json [--source-repo PATH]
+```
+
+Imports a verbatim snapshot of a source repository from a spec (`tools/import_specs/`: `gridding-software.json`, `gridding-software-tests.json`, `variowin.json`, `wingslib.json`, `gslib-reborn.json`). Files are read with `git show <commit>:<path>` and get `verbatim` entries. Re-running replaces unchanged `verbatim` entries and stops at adapted files. Imports are committed as snapshot commits (one per source, unchanged files), followed by separate adaptation commits. The script's docstring refers to `docs/provenance.md`; this page is that document.
