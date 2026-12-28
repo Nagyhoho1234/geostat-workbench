@@ -1,0 +1,95 @@
+# Testing
+
+Tests are registered with CTest. New code uses Catch2 (`gw_add_catch2_test`, one CTest test per test case); imported Qt code keeps QtTest (`gw_add_qt_test`). Both helpers are in `cmake/gw_helpers.cmake` (contract C7). Test names follow `test_<area>_<topic>.cpp`.
+
+The `msvc-local` build has 1033 tests (`ctest -N`).
+
+## Running
+
+From the build directory, with Qt's `bin` on `PATH` (UI tests prepend it themselves):
+
+```bat
+ctest --preset msvc-local                       :: everything, 8 jobs
+ctest -L "unit|imported" -j8                    :: the per-PR gate of plan §8.4
+ctest -L links -j4                              :: the four links
+ctest -L oracle                                 :: offline oracle fixture check
+ctest -LE gslib_live -j8                        :: everything that needs no GSLIB executables
+ctest -R test_gui_i3_workflow --output-on-failure
+```
+
+Verified for this guide on `C:\gw\build\msvc-local`: `ctest -L links -j4` (15 tests passed), `ctest -L oracle` (1 passed), `ctest -R contracts` (19 passed).
+
+## Labels
+
+| Label | What |
+|---|---|
+| `unit` | Unit tests of new and imported code |
+| `imported` | The sources' own tests (`tests/imported/`), added automatically by `gs_add_catch2_test` for Gridding Studio tests |
+| `oracle` | Offline check of the GSLIB oracle fixtures (`tests/oracle`) |
+| `gslib_live` | Runs the GSLIB executables |
+| `parity` | Native code against GSLIB oracle fixtures or against Gridding Studio (`tests/parity/kriging`, `tests/parity/sim`) |
+| `links` | End-to-end tests of the four links (`tests/links`, `tests/links/ws12`, some GUI tests) |
+| `ui` | Qt Widgets tests, offscreen |
+
+Finer labels mark the area: `gridding`, `gs_core`, `gs_crs`, `gs_expr`, `gs_geom`, `gs_gridding`, `gs_io`, `gs_mathtext`, `charconv`, `gw_engines`, `gw_estim`, `geostat` (statistical ensemble tests). The plan also names a `stress` label; no test uses it yet.
+
+## Test directories
+
+| Directory | Content |
+|---|---|
+| `tests/contracts` | Compiles every contract header; `test_contracts_v3`, `test_contracts_v4` check the additive changes |
+| `tests/unit/<lib>` | Unit tests per library: `gw_model` (session, persistence, crash safety, undo property test, variogram model and converters), `gw_engines`, `gw_engines_gs`, `gw_estim`, `gw_gslib`, `gw_ui` |
+| `tests/imported/{gridding,variowin,wingslib}` | Migrated tests of the sources, including one `test_schema_<program>` per GSLIB schema and the schema-bindings check |
+| `tests/oracle` | GSLIB reference outputs and their manifest |
+| `tests/parity` | Native kriging and simulation against the oracle |
+| `tests/links` | Links 1–4, headless and GUI |
+| `tests/data` | Small shared inputs (owned by WS2 for GSLIB data, the lead for everything else) |
+
+## Oracle fixtures
+
+`tests/oracle/v1/` holds outputs of the pinned GSLIB programs (ifx 2025.3, Windows, serial) with a manifest: the build description, the source tree hash, and per case the `.par`, inputs and outputs with SHA-256. Native code is tested against them (declustering, normal scores, back-transform, gamv, varmap, vmodel, kb2d, kt3d, cokb3d, ik3d, sgsim, sisim, postsim, lusim). See [../../tests/oracle/README.md](../../tests/oracle/README.md).
+
+```sh
+python tools/generate_gslib_oracle.py check                          # ctest -L oracle
+python tools/generate_gslib_oracle.py live --bin <gslib bin dir>     # regenerate and compare
+python tools/generate_gslib_oracle.py generate --bin <gslib bin dir> # rewrite fixtures (WS2 only)
+```
+
+The live comparison accepts one unit in the last printed digit and 1e-4 relative for summaries; it is also the Windows-ifx = Linux-ifx determinism gate. Fixtures are generated only by `tools/generate_gslib_oracle.py`; never edit them by hand.
+
+Tolerances in parity tests: native kriging matches kt3d at print precision except at neighbour ties on the max-data boundary (the GSLIB tie order is available through `Krige3DOptions::tie_order` for parity tests). Native SGSIM/SISIM are compared as ensembles at statistical bounds, not value by value (decision D11).
+
+## Live GSLIB tests
+
+Tests that run GSLIB executables need them at configure time:
+
+```bat
+cmake --preset msvc-local -DGW_GSLIB_BIN_DIR=C:/gw/build/i1-gslib/bin
+```
+
+CMake turns this into `GW_GSLIB_RUNTIME_DIR` and passes it to the tests. Without it, `oracle_gslib_live` exits with 77 (reported as skipped) and the Catch2 live tests call `SKIP("GSLIB executables not available")`. `tests/unit/gw_gslib/fake_gslib.cpp` builds a fake executable for orchestrator tests that must not depend on GSLIB.
+
+`test_golden_par_roundtrip` is always skipped: it needs the proprietary Statios tree (E20).
+
+## Offscreen UI tests
+
+`gw_add_qt_test` sets `QT_QPA_PLATFORM=offscreen` on every Qt test, so UI tests need no display. `tests/unit/gw_ui/CMakeLists.txt` adds `gw_ui_add_test(<name> SOURCES ...)`, which links `gw_ui`, adds the label `ui`, defines `GW_REPO_ROOT` and `GW_TEST_WORK_DIR`, and prepends Qt's `bin` to `PATH`.
+
+GUI tests drive the real widgets: `MainWindow` with `setInteractive(false)` (no message boxes), the project tree's context-menu actions, dialog setters, and `QWidget::grab()` to check that views paint. Examples:
+
+- `tests/unit/gw_ui/i2/test_gui_workflow.cpp`: declus → nscore → Studio variogram and fit → kt3d on `cluster.dat` (GSLIB live).
+- `tests/unit/gw_ui/i3/test_gui_i3_workflow.cpp`: declus → nscore (native, through the session) → variogram → fit → native SGSIM ×20 → reproduction check → postsim E-type → 3D view → save and reopen. Needs no GSLIB executables.
+
+The 3D view uses QPainter, not OpenGL, so it renders offscreen.
+
+## Schema checks
+
+```sh
+python tests/imported/wingslib/check_schema_bindings.py schemas
+```
+
+Validates every `bindings` block against `schemas/bindings.schema.json` and checks field names (CTest `wingslib_schema_bindings`; reports "skipped" with exit code 4 when the Python `jsonschema` package is missing). At `i3`: "bindings: 58 schemas checked (jsonschema + names), 0 problems".
+
+## CI
+
+`.github/workflows/ci.yml` defines GSLIB builds (Windows/Linux ifx, macOS gfortran), C++ builds on the three platforms, sanitizers and a provenance job ([../plan.md §6.2](../plan.md#62-ci-matrix-github-actions)). **It has not been run** (open decision E9), so Linux and macOS are untested.

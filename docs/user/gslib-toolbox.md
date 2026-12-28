@@ -1,0 +1,104 @@
+# GSLIB Toolbox
+
+The GSLIB Toolbox is the second central page. It runs the GSLIB Fortran programs (`third_party/gslib`, built with Intel ifx) as separate processes. Each program has a form generated from its schema in `schemas/gslib/`. Fields tagged with a *role* are filled from the project; outputs are imported back as project objects.
+
+## GSLIB executables
+
+The Toolbox looks for the executables in this order:
+
+1. the environment variable `GW_GSLIB_BIN_DIR`;
+2. `gslibPath` in the Toolbox config file `<GenericConfigLocation>/GeostatWorkbench/gslib-toolbox.json` (on Windows `%LOCALAPPDATA%\GeostatWorkbench\gslib-toolbox.json`; the variable `GW_GSLIB_TOOLBOX_CONFIG` names another file), for example `{"gslibPath": "C:/gw/gslib/bin"}`;
+3. `<application directory>/gslib`.
+
+There is no setting for it in the GUI. A program whose executable is missing fails to start with `gw.gslib.no_executable`.
+
+The schemas are read from `GW_SCHEMAS_DIR`, else `<application directory>/schemas`, else the source tree's `schemas/` (compiled in).
+
+The Windows `%LOCALAPPDATA%` location is what Qt's `GenericConfigLocation` usually resolves to; it was not checked on this machine.
+
+## The page
+
+- **Program list** (left): the GSLIB programs that have a schema. Choose one to open its panel. Each program keeps its own panel and console; different programs can run at the same time.
+- **Form**: the program's parameters, in `.par` order. Repeat groups (variogram structures, cutoffs) grow and shrink with their count field.
+- **Run / Cancel**, a status line, the **console** (stdout and stderr, live), and a **Results** list. Activating a result opens it in a chart page.
+
+The form values are stored in a *parameter set* object for the program (tree group "Parameter sets"). The panel reopens with the program's latest parameter set.
+
+## Bound fields: linked, overridden, pinned
+
+A field with a role is bound to a project object. Its marker and tooltip say which:
+
+| State | Meaning | How you get there |
+|---|---|---|
+| **Linked** | Shows the current value of the source object (for example "Model 'Cu sph+exp' rev 7, converted: exp range ×3"). Follows every change of the source | Default for a bound field |
+| **Overridden** | Your value is kept; the source no longer controls the field | Type in the field |
+| **Pinned** | Frozen at the source's current value; it does not follow later changes | Right-click → Pin current value |
+
+Right-click → **Relink to source** returns a field to Linked. **Relink all** drops every override in the form. The first override and each relink are undo steps; later typing in an already overridden field is saved with the parameter set when you run.
+
+What is bound (see [../schema-grammar.md §5](../schema-grammar.md#5-bindings) for the full list):
+
+| Role | Source | Example fields |
+|---|---|---|
+| data | active dataset, exported as a GeoEAS file; columns of the X/Y/Z roles, the selected variables, the selected weight set, trimming limits | `datafl`, `ixl iyl izl`, `ivrl`, `iwt`, `tmin tmax` |
+| grid | active grid definition | `nx xmn xsiz` … |
+| variogram | active model, converted to GSLIB units (practical ranges, `ang1..3`, `c0`) | `nst`, `c0`, structures |
+| search | longest structure of the model (practical ranges and angles) | `radius radius1 radius2`, `sang1..3` |
+| transform | the dataset's transform table, written as a `.trn` file | `itrans`, `transfl`, tails |
+| seed, count | the project seed sequence (odd, distinct per run); realization count | `seed`, `nsim` |
+| cutoffs | quantiles of the declustered distribution, or the indicator set's cutoffs | `thresholds`, `cdf` |
+| output | the run directory, short file names | `outfl` |
+
+Column numbers in the form are 1-based indices of the exported GeoEAS file, not of the dataset in memory.
+
+Some details of the binding:
+
+- **2D data on a grid at `zmn ≠ 0`.** For programs with a data Z column and a grid Z axis (kt3d, sgsim, sisim, ik3d, cokb3d, …), when the dataset has no Z column and the exported `zmn` is not 0, the export gets an extra column "z (grid zmn)" and the Z field binds to it ([conventions.md §4](../conventions.md#4-grids)).
+- **Large coordinates.** When any coordinate exceeds 1e5 in magnitude, the export subtracts an origin shift (a multiple of 1000 below the data minimum) so that GSLIB's single-precision reads stay exact; imports add it back.
+- **Missing values** are exported as 1e21 and trimmed with `tmax = 1e21`.
+- **Indicator programs** (ik3d, sisim, …) without an indicator model set get the active model copied to every cutoff, with a warning.
+- **cokb3d** with a coregionalization model fills the secondary and residual blocks from it; without one, the active model fills both (recorded as an approximation).
+
+### Refusals
+
+When the model cannot be written exactly in the program's format, the form shows a refusal and **Run** is blocked. Examples:
+
+- the model has an error nugget (`gw.convert.error_nugget`);
+- a structure type GSLIB does not have (`gw.convert.unsupported_type`);
+- more than 4 structures (`gw.convert.too_many_structures`);
+- a normal-score program (sgsim, sgsim_fc, …) and a total sill ≠ 1 (`gw.convert.sill_not_normalized`).
+
+A refusal stops blocking Run once every field it names is overridden. The GUI has no switch to rescale sills or fold the error nugget; `gwb` has `--rescale-sill`, `--sill-as-is` and `--fold-error-nugget`. The full list of refusal codes is in [conventions.md §3.5](../conventions.md#35-refusals).
+
+## Running
+
+**Run** re-binds the form with your overrides kept, writes the `.par` file, runs the executable in a short staging directory (`<temp>/gwr/<8 hex>`, because GSLIB reads file names into 40-character variables), and then copies everything into `runs/<run id>/` in the project.
+
+A run **succeeds when every declared output exists and parses**. The exit code is recorded but not used to decide success, because many GSLIB programs exit with 0 after an error.
+
+The run record (tree group "Runs") keeps the operation, the parameters after binding, the `.par` text, the bindings (field → source object and revision, overridden or not), the seed, the console tail, the exit code and notes (conversions, approximations).
+
+Running a program is not undoable. The objects it adds are: undo removes them, the run record stays.
+
+## Results as objects
+
+| Output kind | Becomes | Programs (examples) |
+|---|---|---|
+| `points` | new columns on the dataset; declus weights become a weight set | declus, nscore, kt3d cross-validation, backtr |
+| `transform_table` | a transform table (`.trn`) | nscore, sgsim |
+| `grid` | a grid (UNEST → missing) | kt3d, kb2d, ik3d, cokb3d, postsim2 |
+| `realizations` | a realization stack | sgsim, sisim, lusim, sasim, dssim, ellipsim |
+| `experimental` | an experimental variogram (opens in the Variogram Studio) | gamv, gam |
+| `varmap` | a variogram map | varmap, newvarmap |
+| `model_curve` | validated only, not stored (a run note says so) | vmodel, bigaus |
+
+`gwb gslib list` shows the roles and outputs of each schema. Programs with no output entry (plots, `postsim`, `anneal`, `fluvsim`, `gtsim`, …) run and keep their files in the run directory, but nothing is imported.
+
+A dataset change made by a run (new columns or weights) is two undo steps: the dataset update and "Import <program> results".
+
+## Known limits
+
+- `gamv` and `varmap` schemas: one variable per run (direct variograms only), no indicator cutoff field, no declustering weights.
+- Overriding grid fields (`nx`, `xmn`, …) by hand while a grid definition is bound: the importer reads the output with the *bound* grid definition, so the run fails with `gw.geoeas.grid_size` when the sizes differ. Found with `gwb gslib run sgsim --set nx=20`. Change the grid definition object instead (which the GUI cannot do yet). Whether a run without any active grid definition imports with the typed values was not checked.
+- `postsim` (GSLIB) has no output binding; use the native Postsim dialog or `postsim2`.
+- Process-tree cancel is tested on Windows only.
