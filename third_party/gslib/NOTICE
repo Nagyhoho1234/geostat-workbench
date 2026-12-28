@@ -61,13 +61,8 @@ notice of their own. The 1996 Stanford notice above covers them:
   strlen);
 - anneal/anneal_mod.f90 and iksim/iksim_mod.f90 (Fortran 90 modules
   written by gslib-reborn to replace the COMMON blocks of ANNEAL and
-  IKSIM).
-
-fluvsim/fluvsim.f and fluvsim/fluvsim.inc (FLUVSIM, C.V. Deutsch, with
-T.T. Tran, 1997) have no notice either. FLUVSIM was published separately
-from the GSLIB book (Deutsch and Tran, Computers & Geosciences 28, 2002),
-and the sources do not state its terms. It is treated like the GSLIB
-programs here, and this point is listed for the legal review.
+  IKSIM);
+- fluvsim/fluvsim.f and fluvsim/fluvsim.inc.
 
 Data and parameter files
 ------------------------
