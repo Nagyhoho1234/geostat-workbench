@@ -67,7 +67,7 @@ Converting a model with `nugget_error > 0` to GSLIB or VarioWin is **refused** (
 
 ### 3.4 Kriging variance and standard deviation (decision "Std-dev")
 
-**Default: the Surfer convention.** The reported kriging variance / standard deviation **includes the error nugget**: for point kriging `σ²_reported = σ²_noise-free + nugget_error`. `KrigeParams::variance_includes_error_nugget = true` by default; `false` selects the noise-free-surface convention (Gridding Studio's current output). The adjustment is made in the Workbench adapter; the copied `gs_gridding` is not modified. Block kriging is under separate investigation: until it is settled, nothing is added for blocks and the run carries a note.
+**Default: the Surfer convention.** The reported kriging variance / standard deviation **includes the error nugget**: for point kriging `σ²_reported = σ²_noise-free + nugget_error`. `KrigeParams::variance_includes_error_nugget = true` by default; `false` selects the noise-free-surface convention (Gridding Studio's current output). The adjustment is made in the Workbench adapter; the copied `gs_gridding` is not modified. Block kriging: nothing is added for blocks, which is Surfer's convention too (validation finding V-F8); the run carries a note. Surfer's block weights differ from Gridding Studio's (corner weight 25/384 instead of 25/324); `KrigeParams::block_rule = Surfer` selects them in `gs.kriging2d`.
 
 ### 3.5 Refusals
 

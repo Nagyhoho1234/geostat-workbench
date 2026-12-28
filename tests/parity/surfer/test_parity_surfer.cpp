@@ -13,9 +13,11 @@
 //     std-dev convention, Surfer's std-dev grid to 1e-6 × its maximum; with
 //     variance_includes_error_nugget = false, sd² + nugget_error reproduces
 //     Surfer's sd² (the convention is the only difference).
-//   class "block_open": block kriging. gs.kriging2d reproduces Gridding Studio;
-//     the difference to Surfer is pinned to the measured open interval
-//     "surfer_block_max_abs" so a change in either direction is noticed.
+//   class "block": block kriging. gs.kriging2d with block_rule "surfer" (Surfer's
+//     3x3 weight table, corners 25/384; docs/validation/findings.md V-F8) matches
+//     Surfer's value and std-dev grids in the tight class; with the default
+//     Gauss-Legendre weights (Gridding Studio) the gap is pinned to ±10 % of the
+//     measured "gauss_legendre_vs_surfer_max_abs".
 //   gs.kriging2d always reproduces Gridding Studio's value grid (regression
 //   oracle, plan §9.3) to "gs_tolerance" (0 = bit-identical).
 #include "surfer_case.hpp"
@@ -170,7 +172,9 @@ TEST_CASE("gs.kriging2d reproduces Gridding Studio (regression oracle)", "[parit
         if (!fx.contains("gridding_studio")) continue;
         DYNAMIC_SECTION(fx.at("name").get<std::string>()) {
             const double tol = fx.value("gs_tolerance", 0.0);
-            const Run r = run("gs.kriging2d", fx, false);
+            json req = fx;
+            req.erase("block_rule");   // Gridding Studio's block weights (Gauss-Legendre, the default)
+            const Run r = run("gs.kriging2d", req, false);
             const Diff dv = diff(r.estimate, arr(fx.at("gridding_studio").at("estimate")));
             INFO("value max abs " << dv.max_abs);
             CHECK(dv.mask_mismatch == 0);
@@ -184,20 +188,43 @@ TEST_CASE("gs.kriging2d reproduces Gridding Studio (regression oracle)", "[parit
     }
 }
 
-TEST_CASE("Block kriging: the open Surfer difference stays where it was measured", "[parity][surfer]") {
+TEST_CASE("Block kriging matches Surfer with Surfer's block weights (tight)", "[parity][surfer]") {
+    int n_block = 0;
     for (const auto& path : fixtures()) {
         const json fx = load(path);
-        if (fx.at("class") != "block_open") continue;
+        if (fx.at("class") != "block") continue;
+        ++n_block;
+        const double zr = fx.at("z_range").get<double>();
+        const auto s_est = arr(fx.at("surfer").at("estimate"));
+        const auto s_sd = arr(fx.at("surfer").at("stddev"));
+        const double scale = max_finite(s_sd);
         DYNAMIC_SECTION(fx.at("name").get<std::string>()) {
-            const auto bounds = fx.at("surfer_block_max_abs");
+            REQUIRE(fx.at("block_rule") == "surfer");
+            REQUIRE(fx.at("engines").size() == 1);
+            // Surfer's table: values and standard deviations in the tight class
             const Run r = run("gs.kriging2d", fx, true);
-            const Diff dv = diff(r.estimate, arr(fx.at("surfer").at("estimate")));
-            INFO("block value max abs vs Surfer " << dv.max_abs);
+            const Diff dv = diff(r.estimate, s_est);
+            INFO("value max abs " << dv.max_abs << " (z range " << zr << ")");
             CHECK(dv.mask_mismatch == 0);
-            CHECK(dv.max_abs >= bounds.at(0).get<double>());
-            CHECK(dv.max_abs <= bounds.at(1).get<double>());
+            CHECK(dv.max_abs <= 1e-6 * zr);
+            const Diff ds = diff(r.stddev, s_sd);
+            INFO("stddev max abs " << ds.max_abs << " (max " << scale << ")");
+            CHECK(ds.mask_mismatch == 0);
+            CHECK(ds.max_abs <= 1e-6 * scale);
+            // Surfer adds no error nugget to block variances: both conventions give its grid
+            const Run nf = run("gs.kriging2d", fx, false);
+            CHECK(diff(nf.stddev, s_sd).max_abs <= 1e-6 * scale);
+            // Gridding Studio's normalised Gauss-Legendre weights: the measured gap (±10 %)
+            json gl = fx;
+            gl["block_rule"] = "gauss-legendre";
+            const auto bounds = fx.at("gauss_legendre_vs_surfer_max_abs");
+            const Diff dg = diff(run("gs.kriging2d", gl, true).estimate, s_est);
+            INFO("Gauss-Legendre block value max abs vs Surfer " << dg.max_abs);
+            CHECK(dg.max_abs >= bounds.at(0).get<double>());
+            CHECK(dg.max_abs <= bounds.at(1).get<double>());
         }
     }
+    CHECK(n_block >= 8);
 }
 
 // Finding V-F1 (docs/validation/findings.md): GridDef::to_gs2d builds

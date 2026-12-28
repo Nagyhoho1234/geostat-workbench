@@ -8,18 +8,20 @@ Windows Python with numpy and pywin32: `C:\Program Files\Python312\python.exe` (
 | `surfer_cases/*.json` | new harness case specs (anisotropy, search, drift / model types, minimum curvature) |
 | `run_surfer_locked.py` | runs `C:\gridding\surfer-compare\surfer_compare.py` under the single-Surfer lock (`surfer.lock`; aborts if a lock exists while Surfer.exe runs; closes leftovers) |
 | `three_way.py` | compares stored Surfer / Gridding Studio grids with the Workbench (`gw_surfer_driver`) and kt3d; writes `docs/validation/three_way.{json,md}` and the parity fixtures |
-| `hypotheses.py` | numpy checks for findings V-F3 (sector ties), V-F4 (RBF constant) and the block-kriging hypotheses |
+| `hypotheses.py` | numpy checks for findings V-F3 (sector ties), V-F4 (RBF constant) and the block-kriging hypotheses, including V-F8 (Surfer's 25/384 corner weight) |
 
 ```text
 # 1. Surfer (only when new cases are added; one instance, lock handled by the script)
 py312 tools/validation/run_surfer_locked.py --out C:\gw\build\wsv\surfer-runs tools/validation/surfer_cases/w4_aniso.json tools/validation/surfer_cases/w4_search.json
 py312 tools/validation/run_surfer_locked.py --out C:\gw\build\wsv\surfer-runs tools/validation/surfer_cases/w4_other.json
+py312 tools/validation/run_surfer_locked.py --out C:\gw\build\dec-bk\surfer-runs tools/validation/surfer_cases/dec_block.json
 
 # 2. Workbench driver (built with the tree): <build>/bin/gw_surfer_driver.exe
 # 3. comparison + fixtures
 py312 tools/validation/three_way.py --driver C:\gw\build\wsv\msvc-local\bin\gw_surfer_driver.exe ^
   --kt3d C:\gw\build\i1-gslib\bin\kt3d.exe ^
   --results C:\gridding\surfer-compare\results --results C:\gw\build\wsv\surfer-runs ^
+  --results C:\gw\build\dec-bk\surfer-runs ^
   --cases C:\gridding\surfer-compare\cases\*.json tools\validation\surfer_cases\*.json ^
   --json docs/validation/three_way.json --md docs/validation/three_way.md ^
   --export-fixtures tests/parity/surfer/data

@@ -7,6 +7,9 @@ Reads stored Surfer grids only (harness results and the wave-4 runs); never star
   rbf     V-F4: Surfer multiquadric = MQ + constant (Σw = 0)
   block   block size × quadrature (Gauss-Legendre / regular, 1–7 points per axis) and centre
           shifts that might reproduce Surfer's block kriging (none does)
+  vf8     V-F8: Surfer's block weights = 3x3 Gauss-Legendre with corners 25/384 (not 25/324),
+          RHS / self-covariance in the variogram form C(0) - sum w gamma, sum(lambda) = 1:
+          reproduces the 4 lattice12 block grids (values and std-dev) to ~1e-9
 """
 from __future__ import annotations
 
@@ -139,6 +142,44 @@ def block_check() -> None:
           f"{np.abs(est(xi / 2, xi / 2, np.outer(w / 2, w / 2)) - S).max():.4f}")
 
 
+def vf8_check() -> None:
+    pts = np.array([[0, 0, 10.0], [2, 1, 12.5], [4, 0, 9.0], [1, 3, 14.2], [3, 3, 11.1], [4, 4, 8.3],
+                    [2, 2, 13.0], [0.5, 1.6, 11.7], [2.7, 0.4, 10.9], [3.4, 1.8, 12.2], [1.3, 3.7, 13.4],
+                    [0.2, 3.9, 12.8]])
+    n = len(pts)
+    C0, A = 3.0, 3.5
+    a = np.sqrt(0.6) / 2
+    qx = np.array([0, a, -a, 0, 0, a, a, -a, -a])
+    qy = np.array([0, 0, 0, a, -a, a, -a, a, -a])
+    for label, corner in (("Gauss-Legendre 25/324", 25 / 324), ("Surfer 25/384", 25 / 384)):
+        w = np.array([64 / 324] + [40 / 324] * 4 + [corner] * 4)
+        worst_v = worst_s = 0.0
+        for case, (e, m) in {"N0": (0, 0), "E": (1, 0), "M": (0, 1), "EM": (0.5, 0.5)}.items():
+            sill = C0 + e + m
+
+            def gamma(h):   # variogram incl. both nuggets, 0 at zero lag
+                r = np.minimum(h / A, 1.0)
+                return np.where(h > 0, e + m + C0 * (1.5 * r - 0.5 * r ** 3), 0.0)
+            d = np.hypot(pts[:, None, 0] - pts[None, :, 0], pts[:, None, 1] - pts[None, :, 1])
+            K = np.ones((n + 1, n + 1))
+            K[:n, :n] = sill - gamma(d)
+            K[n, n] = 0
+            Kinv = np.linalg.inv(K)
+            dq = np.hypot(qx[:, None] - qx[None, :], qy[:, None] - qy[None, :])
+            cbb = sill - (w[:, None] * w[None, :] * gamma(dq)).sum() - e * (w ** 2).sum()
+            S = read_grd(HARNESS + rf"\results\nugx_lat12_block_{case}\surfer.grd").z
+            Ssd = read_grd(HARNESS + rf"\results\nugx_lat12_block_{case}\surfer_sd.grd").z
+            for r in range(5):
+                for c in range(5):
+                    h = np.hypot(pts[:, 0, None] - c - qx[None, :], pts[:, 1, None] - r - qy[None, :])
+                    rhs = np.ones(n + 1)
+                    rhs[:n] = sill - (w[None, :] * gamma(h)).sum(1) - e * (w[None, :] * (h == 0)).sum(1)
+                    s = Kinv @ rhs
+                    worst_v = max(worst_v, abs(s[:n] @ pts[:, 2] - S[r, c]))
+                    worst_s = max(worst_s, abs(np.sqrt(max(cbb - s @ rhs, 0.0)) - Ssd[r, c]))
+        print(f"vf8     {label:22s}: max |numpy - Surfer| value {worst_v:.2e}, std-dev {worst_s:.2e} (4 cases)")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--surfer-runs", default=r"C:\gw\build\wsv\surfer-runs")
@@ -148,6 +189,7 @@ def main() -> int:
     rbf_check()
     if not a.skip_block:
         block_check()
+    vf8_check()
     return 0
 
 

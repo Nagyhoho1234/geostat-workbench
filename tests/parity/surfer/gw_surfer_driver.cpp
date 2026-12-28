@@ -11,6 +11,7 @@
 //   "points": [[x, y, z], ...]
 //   "variance_includes_error_nugget": bool (default true = Workbench default)
 //   "block_disc": int (native.krige3d block discretisation per axis, default 3)
+//   "block_rule": "gauss-legendre" (default) | "surfer" (gs.kriging2d block weights)
 // The response holds "estimate" and (kriging) "stddev" in Surfer order
 // (row 0 = ymin, col 0 = xmin), null = no data, plus "notes" and "seconds".
 //

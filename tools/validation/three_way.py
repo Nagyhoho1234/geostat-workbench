@@ -297,6 +297,18 @@ def main() -> int:
                     row.setdefault("driver_info", {})[f"{eng}.{k}"] = resp[k]
             if resp.get("notes"):
                 row["notes"] += [f"{eng}: {n}" for n in resp["notes"]]
+        if case["params"].get("krig_type", "point") == "block" and "gs.kriging2d" in wb:
+            # Surfer's block weight table (findings V-F8): gs.kriging2d with block_rule "surfer"
+            resp = run_driver(a.driver, dict(base_req, engine="gs.kriging2d", block_rule="surfer"), tmp)
+            if "error" in resp:
+                row["notes"].append(f"gs.kriging2d (surfer block rule): {resp['error']}")
+            else:
+                E = as_grid(resp["estimate"], rows, cols)
+                Esd = as_grid(resp["stddev"], rows, cols) if "stddev" in resp else None
+                wb["gs.kriging2d/surfer-block"] = (E, Esd, resp)
+                C["wb_gs_kriging2d_surferblock_vs_surfer"] = stats(E, S)
+                if Esd is not None and Ssd is not None:
+                    C["wb_gs_kriging2d_surferblock_sd_vs_surfer_sd"] = stats(Esd, Ssd)
         if "gs.kriging2d" in wb and "native.krige3d" in wb:
             C["wb_native_vs_wb_gs"] = stats(wb["native.krige3d"][0], wb["gs.kriging2d"][0])
         if Gsd is not None and Ssd is not None:
@@ -368,7 +380,15 @@ def export_fixture(dirpath, case, row, pts, S, Ssd, G, Gsd, wb, zr):
                 engines.append(eng)
         if not engines:
             return   # an open difference: documented in the report, not a parity fixture
-    fx = {"name": case["name"], "group": row["group"], "class": "block_open" if block else "tight",
+    else:
+        c = row["comparisons"].get("wb_gs_kriging2d_surferblock_vs_surfer")
+        sd = row["comparisons"].get("wb_gs_kriging2d_surferblock_sd_vs_surfer_sd")
+        sd_scale = float(np.nanmax(Ssd)) if Ssd is not None else 1.0
+        if (c and c["max_abs"] is not None and not c["mask_mismatch"] and c["max_abs"] <= 1e-6 * zr and
+                (sd is None or (sd["max_abs"] is not None and not sd["mask_mismatch"]
+                                and sd["max_abs"] <= 1e-6 * sd_scale))):
+            engines.append("gs.kriging2d")
+    fx = {"name": case["name"], "group": row["group"], "class": "block" if block else "tight",
           "source": "Surfer 30.01.218 via C:/gridding/surfer-compare (" + os.path.basename(row["results_dir"]) + ")",
           "grid": case["grid"], "params": case["params"], "points": pts.tolist(), "z_range": zr,
           "engines": engines, "surfer": {"estimate": lst(S)}}
@@ -385,8 +405,11 @@ def export_fixture(dirpath, case, row, pts, S, Ssd, G, Gsd, wb, zr):
             gsd["stddev"] = lst(Gsd)   # noise-free convention (gs_krige)
         fx["gridding_studio"] = gsd
     if block:
+        # engines (gs.kriging2d with block_rule "surfer") match Surfer in the tight class; the
+        # default Gauss-Legendre weights keep the measured gap, pinned to ±10 %
+        fx["block_rule"] = "surfer"
         m = row["comparisons"]["wb_gs_kriging2d_vs_surfer"]["max_abs"]
-        fx["surfer_block_max_abs"] = [0.9 * m, 1.1 * m]
+        fx["gauss_legendre_vs_surfer_max_abs"] = [0.9 * m, 1.1 * m]
     with open(os.path.join(dirpath, case["name"] + ".json"), "w", encoding="utf-8") as f:
         json.dump(fx, f, separators=(",", ":"))
 
@@ -420,11 +443,15 @@ def markdown(rows: list[dict]) -> str:
             r.get("kt3d", "–") if r["method"] == "kriging" else "–")
         wb_gs = "wb_gs_kriging2d_vs_surfer" if "wb_gs_kriging2d_vs_surfer" in C else next(
             (k for k in C if k.startswith("wb_gs_") and k.endswith("_vs_surfer")), "")
+        notes = list(r["notes"])
+        if "wb_gs_kriging2d_surferblock_vs_surfer" in C:
+            notes.insert(0, f"gs block_rule surfer: value {cell('wb_gs_kriging2d_surferblock_vs_surfer')}, "
+                            f"sd {cell('wb_gs_kriging2d_surferblock_sd_vs_surfer_sd')}")
         out.append(f"| {r['name']} | {r['group']} | {r['z_range']:.4g} | {cell('gs_vs_surfer')} | {cell(wb_gs)} | "
                    f"{cell('wb_native_krige3d_vs_surfer')} | "
                    f"{cell(wb_gs.replace('_vs_surfer', '_vs_gs')) if wb_gs else '–'} | "
                    f"{cell('wb_gs_kriging2d_sd_vs_surfer_sd')} | {cell('wb_native_krige3d_sd_vs_surfer_sd')} | "
-                   f"{cell('gs_sd_vs_surfer_sd_raw')} | {ktc} | {'; '.join(r['notes'])[:160]} |")
+                   f"{cell('gs_sd_vs_surfer_sd_raw')} | {ktc} | {'; '.join(notes)[:160]} |")
     out.append("")
     return "\n".join(out)
 

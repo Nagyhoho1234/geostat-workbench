@@ -7,6 +7,7 @@
 //   params.variogram[i] {type, scale, length | slope, power, aniso_ratio, aniso_angle}
 //   params.nugget_error, nugget_micro, krig_type point|block, drift none|linear|quadratic
 //   params.search {enable, sectors, radius1, radius2, angle, min_data, max_per_sector, max_data}
+//   block_rule (top level, Workbench only): "gauss-legendre" (default) | "surfer"
 // Mapping (docs/conventions.md): θ CCW from +X -> azimuth 90° − θ; ratio
 // (major/minor) -> anis1 = 1/ratio; length = A (formula length); linear with a
 // slope S -> sill S, length 1. Search: radius1/radius2 along the axis at θ and
@@ -119,6 +120,11 @@ inline std::string make_kriging_case(const nlohmann::json& req, const std::vecto
     if (p.value("krig_type", "point") == "block") {
         const int n = req.value("block_disc", 3);
         kp.block_discretization = {n, n, 1};
+        // gs.kriging2d block weights: "surfer" (Surfer's table, findings V-F8) or
+        // "gauss-legendre" (Gridding Studio, default)
+        const std::string rule = req.value("block_rule", "gauss-legendre");
+        if (rule == "surfer") kp.block_rule = engines::KrigeParams::BlockRule::Surfer;
+        else if (rule != "gauss-legendre") return "unknown block_rule " + rule;
     }
     const auto search = p.value("search", nlohmann::json::object());
     const int n = static_cast<int>(pts.size());

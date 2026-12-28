@@ -1033,6 +1033,18 @@
     "max_abs": 0.056089733407971964,
     "mean_abs": 0.04969652092691833
    },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 9.504326214937464e-10,
+    "mean_abs": 4.317691804089918e-10
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 5.432143623806951e-10,
+    "mean_abs": 3.2394072757568894e-10
+   },
    "wb_native_vs_wb_gs": {
     "n": 25,
     "mask_mismatch": 0,
@@ -1059,8 +1071,8 @@
    }
   },
   "notes": [
-   "gs.kriging2d: block kriging: the error nugget is not added to the block variance (open decision, docs/decisions.md)",
-   "native.krige3d: block kriging: the error nugget is not added to the block variance (convention under investigation, docs/decisions.md)"
+   "gs.kriging2d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)",
+   "native.krige3d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)"
   ],
   "kt3d": "compared (kt3d prints 3 decimals)"
  },
@@ -1145,6 +1157,18 @@
     "mask_mismatch": 0,
     "max_abs": 0.14060562393675557,
     "mean_abs": 0.04271039727208534
+   },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 9.342855378235981e-10,
+    "mean_abs": 4.1238450876335264e-10
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 7.334051144169962e-10,
+    "mean_abs": 3.547620197608126e-10
    },
    "wb_native_vs_wb_gs": {
     "n": 25,
@@ -1256,6 +1280,18 @@
     "max_abs": 0.09348608556308968,
     "mean_abs": 0.036350127096288494
    },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 9.342855378235981e-10,
+    "mean_abs": 4.2207680905903543e-10
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 6.278969566508863e-10,
+    "mean_abs": 3.3566245782878924e-10
+   },
    "wb_native_vs_wb_gs": {
     "n": 25,
     "mask_mismatch": 0,
@@ -1282,8 +1318,8 @@
    }
   },
   "notes": [
-   "gs.kriging2d: block kriging: the error nugget is not added to the block variance (open decision, docs/decisions.md)",
-   "native.krige3d: block kriging: the error nugget is not added to the block variance (convention under investigation, docs/decisions.md)"
+   "gs.kriging2d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)",
+   "native.krige3d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)"
   ],
   "kt3d": "compared (kt3d prints 3 decimals)"
  },
@@ -1368,6 +1404,18 @@
     "mask_mismatch": 0,
     "max_abs": 0.06224795440544656,
     "mean_abs": 0.04650082904706764
+   },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 1.1875229688484978e-09,
+    "mean_abs": 5.358888444106924e-10
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 7.421478431801631e-10,
+    "mean_abs": 2.989840042211256e-10
    },
    "wb_native_vs_wb_gs": {
     "n": 25,
@@ -6000,6 +6048,504 @@
    "gs.mincurv.iterations": 4887,
    "gs.mincurv.converged": true
   }
+ },
+ {
+  "name": "dec_block_lat12_rect_EM",
+  "group": "block",
+  "method": "kriging",
+  "n_data": 12,
+  "nodes": 36,
+  "on_data_nodes": 4,
+  "z_range": 5.899999999999999,
+  "results_dir": "C:\\gw\\build\\dec-bk\\surfer-runs\\dec_block_lat12_rect_EM",
+  "gs_source": "ours_lib.grd",
+  "params": {
+   "krig_type": "block",
+   "drift": "none",
+   "search": {
+    "enable": false
+   },
+   "stddev": true,
+   "variogram": [
+    {
+     "type": "spherical",
+     "scale": 3.0,
+     "length": 3.5
+    }
+   ],
+   "nugget_error": 0.3,
+   "nugget_micro": 0.5
+  },
+  "comparisons": {
+   "gs_vs_surfer": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.10928834665898357,
+    "mean_abs": 0.04311120226473881
+   },
+   "wb_gs_kriging2d_vs_surfer": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.10928834665898357,
+    "mean_abs": 0.04311120226473881
+   },
+   "wb_gs_kriging2d_vs_surfer_off_data": {
+    "n": 32,
+    "mask_mismatch": 0,
+    "max_abs": 0.1047288169191738,
+    "mean_abs": 0.0425271696815801
+   },
+   "wb_gs_kriging2d_vs_gs": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.0,
+    "mean_abs": 0.0
+   },
+   "wb_gs_kriging2d_sd_vs_surfer_sd": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.05042447179453413,
+    "mean_abs": 0.03839858713818975
+   },
+   "wb_native_krige3d_vs_surfer": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.1140610651358358,
+    "mean_abs": 0.04586961215568645
+   },
+   "wb_native_krige3d_vs_surfer_off_data": {
+    "n": 32,
+    "mask_mismatch": 0,
+    "max_abs": 0.1140610651358358,
+    "mean_abs": 0.04837350936122914
+   },
+   "wb_native_krige3d_vs_gs": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.06275000692257571,
+    "mean_abs": 0.011593484345321937
+   },
+   "wb_native_krige3d_sd_vs_surfer_sd": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.10639568807944422,
+    "mean_abs": 0.025744632184006598
+   },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 1.0917791115616637e-09,
+    "mean_abs": 4.749006620051609e-10
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 6.892273418657169e-10,
+    "mean_abs": 3.046575615241033e-10
+   },
+   "wb_native_vs_wb_gs": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.06275000692257571,
+    "mean_abs": 0.011593484345321937
+   },
+   "gs_sd_vs_surfer_sd_raw": {
+    "n": 36,
+    "mask_mismatch": 0,
+    "max_abs": 0.05042447179453413,
+    "mean_abs": 0.03839858713818975
+   },
+   "kt3d_vs_surfer_off_data": {
+    "n": 32,
+    "mask_mismatch": 0,
+    "max_abs": 0.11428867055774461,
+    "mean_abs": 0.048396263858360544
+   },
+   "kt3d_vs_wb_native_off_data": {
+    "n": 32,
+    "mask_mismatch": 0,
+    "max_abs": 0.0004698061691268407,
+    "mean_abs": 0.0002199860022468192
+   }
+  },
+  "notes": [
+   "gs.kriging2d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)",
+   "native.krige3d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)"
+  ],
+  "kt3d": "compared (kt3d prints 3 decimals)"
+ },
+ {
+  "name": "dec_block_lat12_aniso_M",
+  "group": "block",
+  "method": "kriging",
+  "n_data": 12,
+  "nodes": 25,
+  "on_data_nodes": 7,
+  "z_range": 5.899999999999999,
+  "results_dir": "C:\\gw\\build\\dec-bk\\surfer-runs\\dec_block_lat12_aniso_M",
+  "gs_source": "ours_lib.grd",
+  "params": {
+   "krig_type": "block",
+   "drift": "none",
+   "search": {
+    "enable": false
+   },
+   "stddev": true,
+   "variogram": [
+    {
+     "type": "spherical",
+     "scale": 3.0,
+     "length": 3.5,
+     "aniso_ratio": 2.0,
+     "aniso_angle": 30.0
+    }
+   ],
+   "nugget_error": 0.0,
+   "nugget_micro": 1.0
+  },
+  "comparisons": {
+   "gs_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.08193616557387884,
+    "mean_abs": 0.0341973085854017
+   },
+   "wb_gs_kriging2d_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.08193616557387884,
+    "mean_abs": 0.0341973085854017
+   },
+   "wb_gs_kriging2d_vs_surfer_off_data": {
+    "n": 18,
+    "mask_mismatch": 0,
+    "max_abs": 0.06405903457118,
+    "mean_abs": 0.029934942199240113
+   },
+   "wb_gs_kriging2d_vs_gs": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.0,
+    "mean_abs": 0.0
+   },
+   "wb_gs_kriging2d_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.048233650629617264,
+    "mean_abs": 0.04108320102229562
+   },
+   "wb_native_krige3d_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.07736742529636231,
+    "mean_abs": 0.034613073020807544
+   },
+   "wb_native_krige3d_vs_surfer_off_data": {
+    "n": 18,
+    "mask_mismatch": 0,
+    "max_abs": 0.07398757888402407,
+    "mean_abs": 0.03357316248773588
+   },
+   "wb_native_krige3d_vs_gs": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.14357909773776356,
+    "mean_abs": 0.026078185240327015
+   },
+   "wb_native_krige3d_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.13770944345091884,
+    "mean_abs": 0.04308413300758612
+   },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 6.935323426660034e-10,
+    "mean_abs": 2.7526176893388766e-10
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 7.067894047807499e-10,
+    "mean_abs": 2.9064104456466564e-10
+   },
+   "wb_native_vs_wb_gs": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.14357909773776356,
+    "mean_abs": 0.026078185240327015
+   },
+   "gs_sd_vs_surfer_sd_raw": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.048233650629617264,
+    "mean_abs": 0.04108320102229562
+   },
+   "kt3d_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.07768719919345557,
+    "mean_abs": 0.03459958806104041
+   },
+   "kt3d_vs_wb_native": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.00047347492891169907,
+    "mean_abs": 0.00027308465295561746
+   }
+  },
+  "notes": [],
+  "kt3d": "compared (kt3d prints 3 decimals)"
+ },
+ {
+  "name": "dec_block_lat12_gau_driftlin_N0",
+  "group": "block",
+  "method": "kriging",
+  "n_data": 12,
+  "nodes": 25,
+  "on_data_nodes": 7,
+  "z_range": 5.899999999999999,
+  "results_dir": "C:\\gw\\build\\dec-bk\\surfer-runs\\dec_block_lat12_gau_driftlin_N0",
+  "gs_source": "ours_lib.grd",
+  "params": {
+   "krig_type": "block",
+   "drift": "linear",
+   "search": {
+    "enable": false
+   },
+   "stddev": true,
+   "variogram": [
+    {
+     "type": "gaussian",
+     "scale": 3.0,
+     "length": 2.0
+    }
+   ],
+   "nugget_error": 0.0,
+   "nugget_micro": 0.0
+  },
+  "comparisons": {
+   "gs_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.15838499516087978,
+    "mean_abs": 0.06840401485993375
+   },
+   "wb_gs_kriging2d_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.15838499516087978,
+    "mean_abs": 0.06840401485993375
+   },
+   "wb_gs_kriging2d_vs_surfer_off_data": {
+    "n": 18,
+    "mask_mismatch": 0,
+    "max_abs": 0.12023182085457407,
+    "mean_abs": 0.06401220964266477
+   },
+   "wb_gs_kriging2d_vs_gs": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.0,
+    "mean_abs": 0.0
+   },
+   "wb_gs_kriging2d_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.03595672548828671,
+    "mean_abs": 0.019463096919015523
+   },
+   "wb_native_krige3d_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.1816468144951262,
+    "mean_abs": 0.07644268611574417
+   },
+   "wb_native_krige3d_vs_surfer_off_data": {
+    "n": 18,
+    "mask_mismatch": 0,
+    "max_abs": 0.12757411764554938,
+    "mean_abs": 0.07144750800440598
+   },
+   "wb_native_krige3d_vs_gs": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.023261819334246425,
+    "mean_abs": 0.008415482025736977
+   },
+   "wb_native_krige3d_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.04192465611652946,
+    "mean_abs": 0.022364025258822418
+   },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 1.5998313784848506e-09,
+    "mean_abs": 7.357430575893887e-10
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 8.24151316636268e-10,
+    "mean_abs": 2.3613378086206895e-10
+   },
+   "wb_native_vs_wb_gs": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.023261819334246425,
+    "mean_abs": 0.008415482025736977
+   },
+   "gs_sd_vs_surfer_sd_raw": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.03595672548828671,
+    "mean_abs": 0.019463096919015523
+   },
+   "kt3d_vs_surfer": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.18119142574717806,
+    "mean_abs": 0.07644416425727521
+   },
+   "kt3d_vs_wb_native": {
+    "n": 25,
+    "mask_mismatch": 0,
+    "max_abs": 0.0004702403848249048,
+    "mean_abs": 0.0002445524062375881
+   }
+  },
+  "notes": [],
+  "kt3d": "compared (kt3d prints 3 decimals)"
+ },
+ {
+  "name": "dec_block_diablo11_E",
+  "group": "block",
+  "method": "kriging",
+  "n_data": 20,
+  "nodes": 99,
+  "on_data_nodes": 1,
+  "z_range": 1004.87,
+  "results_dir": "C:\\gw\\build\\dec-bk\\surfer-runs\\dec_block_diablo11_E",
+  "gs_source": "ours_lib.grd",
+  "params": {
+   "krig_type": "block",
+   "drift": "none",
+   "search": {
+    "enable": false
+   },
+   "stddev": true,
+   "variogram": [
+    {
+     "type": "exponential",
+     "scale": 30000.0,
+     "length": 2000.0,
+     "aniso_ratio": 1.5,
+     "aniso_angle": 120.0
+    }
+   ],
+   "nugget_error": 2000.0,
+   "nugget_micro": 1000.0
+  },
+  "comparisons": {
+   "gs_vs_surfer": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 27.430866507429755,
+    "mean_abs": 19.485674865291774
+   },
+   "wb_gs_kriging2d_vs_surfer": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 27.430866507429755,
+    "mean_abs": 19.485674865291774
+   },
+   "wb_gs_kriging2d_vs_surfer_off_data": {
+    "n": 98,
+    "mask_mismatch": 0,
+    "max_abs": 27.430866507429755,
+    "mean_abs": 19.409857902086543
+   },
+   "wb_gs_kriging2d_vs_gs": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 0.0,
+    "mean_abs": 0.0
+   },
+   "wb_gs_kriging2d_sd_vs_surfer_sd": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 5.198260382724968,
+    "mean_abs": 4.172766928282301
+   },
+   "wb_native_krige3d_vs_surfer": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 27.665203261782153,
+    "mean_abs": 19.57786203327571
+   },
+   "wb_native_krige3d_vs_surfer_off_data": {
+    "n": 98,
+    "mask_mismatch": 0,
+    "max_abs": 27.665203261782153,
+    "mean_abs": 19.516555584886408
+   },
+   "wb_native_krige3d_vs_gs": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 1.3298432839765155,
+    "mean_abs": 0.12031435585075918
+   },
+   "wb_native_krige3d_sd_vs_surfer_sd": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 5.578324460720971,
+    "mean_abs": 4.006872080377002
+   },
+   "wb_gs_kriging2d_surferblock_vs_surfer": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 4.779028586199274e-07,
+    "mean_abs": 2.578208422063552e-07
+   },
+   "wb_gs_kriging2d_surferblock_sd_vs_surfer_sd": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 6.048033185379609e-08,
+    "mean_abs": 4.534544100030384e-08
+   },
+   "wb_native_vs_wb_gs": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 1.3298432839765155,
+    "mean_abs": 0.12031435585075918
+   },
+   "gs_sd_vs_surfer_sd_raw": {
+    "n": 99,
+    "mask_mismatch": 0,
+    "max_abs": 5.198260382724968,
+    "mean_abs": 4.172766928282301
+   },
+   "kt3d_vs_surfer_off_data": {
+    "n": 98,
+    "mask_mismatch": 0,
+    "max_abs": 27.664788996635934,
+    "mean_abs": 19.516524303333945
+   },
+   "kt3d_vs_wb_native_off_data": {
+    "n": 98,
+    "mask_mismatch": 0,
+    "max_abs": 0.0006585783680748136,
+    "mean_abs": 0.0002874998075238794
+   }
+  },
+  "notes": [
+   "gs.kriging2d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)",
+   "native.krige3d: block kriging: the error nugget is not added to the block variance (as in Surfer, docs/validation/findings.md V-F8)"
+  ],
+  "kt3d": "compared (kt3d prints 3 decimals)"
  },
  {
   "name": "w4_aniso_lat12_sph_r2a30_E",
