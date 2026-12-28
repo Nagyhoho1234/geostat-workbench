@@ -6,6 +6,7 @@
 #include "sim/simulate_dialog.hpp"
 
 #include "gw/app/grid_builder.hpp"
+#include "gw/app/rerun.hpp"
 #include "gw/ui/shell/main_window.hpp"
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/shell/settings.hpp"
@@ -175,6 +176,57 @@ private slots:
         QVERIFY2(dlg.crossValidate(), qPrintable(dlg.statusText()));
         QVERIFY(s.project().get(Ref<CrossValidation>{*dlg.lastOutput()}));
         QCOMPARE(s.project().get(Ref<CrossValidation>{*dlg.lastOutput()})->rows.size(), std::size_t{40});
+    }
+
+    // Block rule (findings V-F8): gs.kriging2d block kriging only; recorded and noted.
+    void krigeBlockRule() {
+        using R = engines::KrigeParams::BlockRule;
+        Session s;
+        auto did = s.addObject(ObjectValue{points(40)}, QStringLiteral("pts"));
+        auto mid = s.addObject(ObjectValue{sph(1.0, 10.0, 0.0)}, QStringLiteral("m"));
+        GridDef g;
+        g.nx = g.ny = 5;
+        g.xmn = g.ymn = 2.0;
+        g.xsiz = g.ysiz = 4.0;
+        auto gid = s.addObject(ObjectValue{g}, QStringLiteral("g"));
+        QVERIFY(did && mid && gid);
+        krige::KrigeDialog dlg(&s, nullptr);
+        QVERIFY(dlg.setDataset(*did));
+        QVERIFY(dlg.setVariable(QStringLiteral("v")));
+        QVERIFY(dlg.setModel(*mid));
+        QVERIFY(dlg.setGrid(*gid));
+        auto* box = dlg.findChild<QComboBox*>(QStringLiteral("blockRuleBox"));
+        QVERIFY(box);
+        QCOMPARE(dlg.blockRule(), R::GaussLegendre);   // default
+        QVERIFY(dlg.setEngine(krige::KrigeEngine::Native3D));
+        dlg.setBlockDiscretization(3, 3, 1);
+        QVERIFY(!box->isEnabled());                     // native.krige3d: kt3d discretisation
+        QVERIFY(box->toolTip().contains(QStringLiteral("native.krige3d")));
+        QVERIFY(dlg.setEngine(krige::KrigeEngine::Gs2D));
+        QVERIFY(box->isEnabled());
+        dlg.setBlockDiscretization(1, 1, 1);
+        QVERIFY(!box->isEnabled());                     // point kriging
+        dlg.setBlockDiscretization(3, 3, 1);
+        QVERIFY(box->isEnabled());
+        dlg.setBlockRule(R::Surfer);
+        QCOMPARE(box->currentText(), QStringLiteral("Surfer-compatible"));
+        QCOMPARE(dlg.request()->params.block_rule, R::Surfer);
+        QVERIFY2(dlg.run(), qPrintable(dlg.statusText()));
+        QVERIFY(dlg.waitForFinished(60000));
+        const RunRecord* rec = s.project().get(Ref<RunRecord>{*dlg.lastRun()});
+        QVERIFY(rec && rec->state == RunRecord::State::Succeeded);
+        QCOMPARE(rec->parameters["block_rule"].get<std::string>(), std::string("surfer"));
+        bool noted = false;
+        for (const auto& n : rec->notes) noted = noted || n.rfind("block rule: Surfer-compatible", 0) == 0;
+        QVERIFY(noted);
+        // Re-run reads the recorded rule back.
+        const auto job = app::krige_job_from_run(*rec);
+        QVERIFY(job.has_value());
+        QCOMPARE(job->params.block_rule, R::Surfer);
+        QCOMPARE(job->service, std::string(engines::ids::kGsKriging));
+        // The rule is gs.kriging2d's: native.krige3d records the default.
+        QVERIFY(dlg.setEngine(krige::KrigeEngine::Native3D));
+        QCOMPARE(dlg.request()->params.block_rule, R::GaussLegendre);
     }
 
     // Gap 4: native declustering, normal score and back-transform dialogs.

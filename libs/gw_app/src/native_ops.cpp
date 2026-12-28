@@ -345,6 +345,33 @@ std::string stddev_convention_note(const engines::KrigeParams& kp, const Variogr
     return buf;
 }
 
+const char* block_rule_name(engines::KrigeParams::BlockRule r) {
+    return r == engines::KrigeParams::BlockRule::Surfer ? "surfer" : "gauss-legendre";
+}
+
+std::optional<engines::KrigeParams::BlockRule> parse_block_rule(std::string_view s) {
+    using R = engines::KrigeParams::BlockRule;
+    if (s == "gauss-legendre" || s == "gs") return R::GaussLegendre;
+    if (s == "surfer") return R::Surfer;
+    return std::nullopt;
+}
+
+bool is_block_kriging(const engines::KrigeParams& kp) {
+    return kp.block_discretization[0] > 1 || kp.block_discretization[1] > 1;
+}
+
+std::string block_rule_note(const engines::KrigeParams& kp, std::string_view service) {
+    if (!is_block_kriging(kp)) return {};
+    const bool surfer = kp.block_rule == engines::KrigeParams::BlockRule::Surfer;
+    if (service != engines::ids::kGsKriging)
+        return surfer ? "block rule: Surfer-compatible was chosen but " + std::string(service) +
+                            " ignores it (kt3d block discretisation)"
+                      : std::string{};
+    return surfer ? "block rule: Surfer-compatible (3x3 nodes, corner weights 25/384; reproduces Surfer's block "
+                    "grids, findings V-F8)"
+                  : "block rule: Gauss-Legendre 3x3 (Gridding Studio, default)";
+}
+
 void fill_search_from_model(engines::SearchParams& s, const VariogramModel& vm) {
     std::array<double, 3> from_model{1e21, 1e21, 1e21};
     std::array<double, 3> angles{0, 0, 0};
@@ -378,6 +405,7 @@ json krige_parameters_json(const KrigeJob& job) {
                    {"max_data", p.search.max_data},
                    {"max_per_octant", p.search.max_per_octant}};
     j["block_discretization"] = p.block_discretization;
+    j["block_rule"] = block_rule_name(p.block_rule);
     j["tmin"] = p.tmin;
     j["tmax"] = p.tmax;
     j["variance_includes_error_nugget"] = p.variance_includes_error_nugget;
@@ -410,6 +438,7 @@ Result<NativeResult> prepare_krige(Project& p, const engines::ServiceRegistry& r
     r.bindings["variogram"] = binding(p, "variogram_model", job.model);
     r.bindings["grid"] = binding(p, "grid", job.grid);
     r.notes.push_back(stddev_convention_note(kp, *m));
+    if (auto n = block_rule_note(kp, job.service); !n.empty()) r.notes.push_back(std::move(n));
     for (auto& n : est->run_notes()) r.notes.push_back(std::move(n));
     std::size_t finite = 0;
     if (!grid->bands.empty())
@@ -457,6 +486,7 @@ Result<NativeResult> prepare_cross_validation(Project& p, const engines::Service
         deps.push_back(Dependency{job.grid, p.revision_of(job.grid)});
     }
     r.notes.push_back(stddev_convention_note(kp, *m));
+    if (auto n = block_rule_note(kp, job.service); !n.empty()) r.notes.push_back(std::move(n));
     for (auto& n : est->run_notes()) r.notes.push_back(std::move(n));
     char buf[240];
     std::snprintf(buf, sizeof buf, "cross-validation of %zu points: ME %.6g, MSE %.6g, MSSE %.6g, r %.4f",

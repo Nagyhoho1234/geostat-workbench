@@ -248,6 +248,11 @@ Result<KrigeJob> krige_job_from_run(const RunRecord& rec) {
     kp.simple_mean = num(j, "simple_mean", kp.simple_mean);
     search_from(j, kp.search);
     array_into(j, "block_discretization", kp.block_discretization);
+    if (j.contains("block_rule")) {   // absent in records older than the option: Gauss-Legendre
+        const auto rule = parse_block_rule(text(j, "block_rule"));
+        if (!rule) return bad_record("has an unknown block rule '" + text(j, "block_rule") + "'");
+        kp.block_rule = *rule;
+    }
     kp.tmin = num(j, "tmin", kp.tmin);
     kp.tmax = num(j, "tmax", kp.tmax);
     kp.output_variance = flag(j, "output_variance", kp.output_variance);

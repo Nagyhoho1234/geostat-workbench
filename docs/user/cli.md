@@ -261,7 +261,9 @@ grid 9c035ac6-… 'g2': 24 x 24 x 1, origin (1.5, 1.5, 0), cell (2, 2, 1)
 
 ## `gwb krige`
 
-Native kriging (`native.krige3d`, default, or `gs.kriging2d`) of the active (or given) dataset, variable, model and grid definition; a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object. Options: `--type ok|sk`, `--mean`, `--radii` (default: the model's longest structure), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--name`, and
+Native kriging (`native.krige3d`, default, or `gs.kriging2d`) of the active (or given) dataset, variable, model and grid definition; a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object. Options: `--type ok|sk`, `--mean`, `--radii` (default: the model's longest structure), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--name`,
+
+`--block-rule gauss-legendre|surfer` — the [block rule](kriging.md#block-rule) of `gs.kriging2d` block kriging (`--disc` with X or Y above 1): `gauss-legendre` (default, Gridding Studio) or `surfer` (reproduces Surfer's block grids). It is recorded as `parameters.block_rule` and as a run note "block rule: …"; `native.krige3d` ignores it. And
 
 `--stddev-convention surfer|noise-free` — the [std-dev convention](kriging.md#standard-deviation-convention); `surfer` (default) adds the error nugget to point variances. The first run note states the convention used:
 

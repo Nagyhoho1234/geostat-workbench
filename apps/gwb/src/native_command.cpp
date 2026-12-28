@@ -291,6 +291,10 @@ static void krige_help() {
         "  --radii A[,B[,C]]            search radii (default: the model's longest structure)\n"
         "  --ndmin N  --ndmax N  --noct N   data per estimate (1, 16, 0)\n"
         "  --disc NX,NY,NZ              block discretisation (1,1,1 = points)\n"
+        "  --block-rule gauss-legendre|surfer\n"
+        "                               block weights of gs.kriging2d: gauss-legendre (default, Gridding\n"
+        "                               Studio) or surfer (reproduces Surfer's block grids); native.krige3d\n"
+        "                               ignores it\n"
         "  --stddev                     band \"stddev\" instead of \"variance\"\n"
         "  --stddev-convention surfer|noise-free\n"
         "                               surfer (default): the error nugget is added to point variances;\n"
@@ -307,7 +311,8 @@ int krige_main(const std::vector<std::string>& args) {
     std::string err;
     auto a = parse_args(args, 0,
                         {"--project", "--dataset", "--variable", "--model", "--grid", "--service", "--type", "--mean",
-                         "--radii", "--ndmin", "--ndmax", "--noct", "--disc", "--stddev-convention", "--name"},
+                         "--radii", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule", "--stddev-convention",
+                         "--name"},
                         {"--stddev", "--xvalid", "--no-save"}, err);
     if (!a) {
         std::fprintf(stderr, "gwb krige: %s\n", err.c_str());
@@ -371,6 +376,14 @@ int krige_main(const std::vector<std::string>& args) {
             return kUsage;
         }
         for (std::size_t i = 0; i < 3; ++i) kp.block_discretization[i] = static_cast<int>((*v)[i]);
+    }
+    if (auto it = a->values.find("--block-rule"); it != a->values.end()) {
+        auto rule = app::parse_block_rule(it->second);
+        if (!rule) {
+            std::fprintf(stderr, "gwb krige: --block-rule is gauss-legendre or surfer\n");
+            return kUsage;
+        }
+        kp.block_rule = *rule;
     }
     kp.report_stddev = a->flags.contains("--stddev");
     if (auto it = a->values.find("--stddev-convention"); it != a->values.end()) {

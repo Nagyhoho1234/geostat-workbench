@@ -41,6 +41,7 @@ nlohmann::json params_json(const KrigeRequest& r) {
                    {"max_data", p.search.max_data},
                    {"max_per_octant", p.search.max_per_octant}};
     j["block_discretization"] = {p.block_discretization[0], p.block_discretization[1], p.block_discretization[2]};
+    j["block_rule"] = app::block_rule_name(p.block_rule);
     j["tmin"] = p.tmin;
     j["tmax"] = p.tmax;
     j["output_variance"] = p.output_variance;
@@ -164,6 +165,8 @@ void NativeKrigeRunner::commit() {
     Project::RunCompletion done;
     // Wave 4 (E-D-2): the std-dev convention is always recorded first.
     done.notes.push_back(app::stddev_convention_note(job->request.params, *job->model));
+    if (auto n = app::block_rule_note(job->request.params, job->request.service); !n.empty())
+        done.notes.push_back(std::move(n));
     done.notes.insert(done.notes.end(), job->notes.begin(), job->notes.end());
     bool ok = false;
     if (!job->result || !*job->result) {

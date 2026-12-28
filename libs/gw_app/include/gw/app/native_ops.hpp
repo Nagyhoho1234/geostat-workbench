@@ -99,6 +99,14 @@ struct KrigeJob {
 };
 // The run note describing KrigeParams::variance_includes_error_nugget (E-D-2).
 [[nodiscard]] std::string stddev_convention_note(const engines::KrigeParams&, const VariogramModel&);
+// KrigeParams::block_rule (findings V-F8): "gauss-legendre" / "surfer" (CLI and RunRecord spelling).
+[[nodiscard]] const char* block_rule_name(engines::KrigeParams::BlockRule);
+[[nodiscard]] std::optional<engines::KrigeParams::BlockRule> parse_block_rule(std::string_view);
+// True when gs.kriging2d would krige blocks (x or y discretisation above 1).
+[[nodiscard]] bool is_block_kriging(const engines::KrigeParams&);
+// The run note naming the block rule; "" for point kriging. Services other than
+// gs.kriging2d ignore the rule: a Surfer choice there is reported as ignored.
+[[nodiscard]] std::string block_rule_note(const engines::KrigeParams&, std::string_view service);
 // Search radii 0 → practical ranges of the model's longest structure (and its angles).
 void fill_search_from_model(engines::SearchParams&, const VariogramModel&);
 [[nodiscard]] nlohmann::json krige_parameters_json(const KrigeJob&);

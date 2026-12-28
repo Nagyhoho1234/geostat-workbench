@@ -18,6 +18,11 @@
 //  optional; disabled for kt3d, which is always noise-free); the runner writes
 //  the convention as the first run note.
 //
+//  "Block rule" (findings V-F8) sets KrigeParams::block_rule for block kriging
+//  with gs.kriging2d: Gauss-Legendre 3x3 (default) or Surfer-compatible. It is
+//  enabled only for gs.kriging2d with an x/y discretisation above 1; the runner
+//  records it in the parameters ("block_rule") and as a run note.
+//
 //  Every path produces a gw::Grid project object; runFinished() reports the
 //  RunRecord and the grid. The dialog stays open (non-modal use) so several
 //  runs can be compared. All controls have object names for tests.
@@ -71,6 +76,8 @@ public:
     // Wave 4 (E-D-2): true = Surfer convention (default), false = noise-free surface.
     void setVarianceIncludesErrorNugget(bool surfer);
     [[nodiscard]] bool varianceIncludesErrorNugget() const;
+    void setBlockRule(engines::KrigeParams::BlockRule rule);
+    [[nodiscard]] engines::KrigeParams::BlockRule blockRule() const;
 
     [[nodiscard]] KrigeEngine engine() const;
     [[nodiscard]] bool engineAvailable(KrigeEngine engine) const;
@@ -126,6 +133,7 @@ private:
     QSpinBox* disc_spin_[3] = {nullptr, nullptr, nullptr};
     QCheckBox* stddev_check_ = nullptr;
     QComboBox* convention_box_ = nullptr;
+    QComboBox* block_rule_box_ = nullptr;
     QLabel* status_ = nullptr;
     QPushButton* run_button_ = nullptr;
     QPushButton* open_button_ = nullptr;

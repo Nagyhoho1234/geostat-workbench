@@ -1,6 +1,8 @@
 // Wave 4 (gaps), headless:
 //   gwb_native_cli      gwb grid create/list, declus, nscore, krige (both std-dev
 //                       conventions), krige --xvalid, export on a saved cluster.dat project
+//   gwb_block_rule      gwb krige --block-rule (gs.kriging2d block weights, V-F8):
+//                       recorded in the parameters and as a run note
 //   ed4_override_cli    gwb gslib run sgsim --set nx=20 imports the 20-column
 //                       realizations (E-D-4); skipped without the executables
 //   ed4_override_pins   the Toolbox path: Binder pins on nx (a typed form value)
@@ -12,6 +14,8 @@
 
 #include <QProcess>
 #include <QStringList>
+
+#include <map>
 
 using Catch::Approx;
 using namespace gw;
@@ -147,6 +151,49 @@ TEST_CASE("gwb_native_cli", "[links][gwb][w4]") {
     c = gwb({"export", "--project", P, "--grid", "noise-free", "--band", "stddev", "--out", qpath(out / "k.grd")});
     CHECK(c.code == 0);
     CHECK(gwb({"export", "--project", P, "--grid", "nope", "--out", qpath(out / "x.dat")}).code == 3);
+#endif
+}
+
+TEST_CASE("gwb_block_rule", "[links][gwb][w4][block]") {
+#ifndef GW_GWB_EXE
+    SKIP("gwb not built");
+#else
+    ensure_qt_application();
+    const fs::path dir = make_project("w4_block_rule");
+    const QString P = qpath(dir);
+    const QStringList base = {"krige", "--project", P, "--variable", "Primary", "--service", "gs.kriging2d",
+                              "--disc", "3,3,1"};
+    auto c = gwb(base + QStringList{"--name", "gl"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    CHECK(c.out.find("block rule: Gauss-Legendre") != std::string::npos);
+    c = gwb(base + QStringList{"--block-rule", "surfer", "--name", "surfer"});
+    REQUIRE(c.code == 0);
+    CHECK(c.out.find("block rule: Surfer-compatible") != std::string::npos);
+    CHECK(gwb(base + QStringList{"--block-rule", "simpson"}).code == 2);
+    c = gwb({"krige", "--help"});
+    CHECK(c.out.find("--block-rule") != std::string::npos);
+
+    auto q = Project::open(dir);
+    REQUIRE(q.has_value());
+    std::map<std::string, std::string> rule_of;   // grid name -> recorded rule
+    for (auto r : q->runs()) {
+        const RunRecord* rec = q->get(Ref<RunRecord>{r});
+        REQUIRE(rec->state == RunRecord::State::Succeeded);
+        REQUIRE(rec->operation == "gs.kriging2d");
+        REQUIRE(rec->outputs.size() == 1);
+        rule_of[q->name_of(rec->outputs.front())] = rec->parameters.value("block_rule", "");
+    }
+    CHECK(rule_of["gl"] == "gauss-legendre");
+    CHECK(rule_of["surfer"] == "surfer");
+    const Grid* gl = nullptr;
+    const Grid* su = nullptr;
+    for (auto id : q->list(ObjectKind::Grid)) {
+        if (q->name_of(id) == "gl") gl = q->get(Ref<Grid>{id});
+        if (q->name_of(id) == "surfer") su = q->get(Ref<Grid>{id});
+    }
+    REQUIRE((gl && su));
+    CHECK(gl->bands.front() != su->bands.front());
 #endif
 }
 
