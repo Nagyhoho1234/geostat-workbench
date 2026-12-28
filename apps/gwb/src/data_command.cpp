@@ -36,7 +36,8 @@ void data_help() {
         "    --z COL|none            Z column (default: detected; none = 2D)\n"
         "    --variables A,B,...     variable columns (default: every other numeric column)\n"
         "    --name NAME             dataset name (default: the file stem)\n"
-        "    --activate              make the new dataset the active one\n"
+        "    --activate              make the new dataset the active one (always done when the\n"
+        "                            project has no active dataset)\n"
         "    --no-save               do not save the project\n"
         "  The project is created when DIR does not exist. Text columns are left out.");
 }

@@ -315,7 +315,7 @@ private slots:
         bool found = false;
         for (QAction* a : w.menuBar()->actions()) found = found || a->text().remove(QLatin1Char('&')) == QStringLiteral("Data");
         QVERIFY(found);
-        QCOMPARE(tools->menu()->actions().size(), 9);   // 6 entries + 3 separators
+        QCOMPARE(tools->menu()->actions().size(), 11);   // 7 entries (m7: Import CSV) + 4 separators
         auto did = w.session()->addObject(ObjectValue{points(20)}, QStringLiteral("pts"));
         QVERIFY(did);
         auto* gd = tools->openGridDefDialog(*did);
