@@ -720,7 +720,8 @@ private:
             const double big = diag > 0.0 ? std::max(10.0 * diag, 1.0) : 1e9;
             for (double& r : radii)
                 if (!std::isfinite(r) || r >= kUnlimited) r = big;
-            notes.emplace_back("unlimited search radii written as " + text::format_number(big, 6) +
+            // "approximation:" makes it a run note too (BoundParameters::all_notes).
+            notes.emplace_back("approximation: unlimited search radius written as " + text::format_number(big, 6) +
                                " (10 x the data/grid extent; GSLIB squares radii in single precision)");
         }
         // Swap only when all six fields are bound and none is pinned.
