@@ -134,6 +134,7 @@ public:
         auto done = complete_values(op_, std::move(values_));
         if (!done) return done.error();
         out_.values_json = std::move(*done);
+        if (b.grid) effective_grid(*b.grid);
         out_.values = to_variant_map(out_.values_json);
         return std::move(out_);
     }
@@ -292,6 +293,47 @@ private:
         axis(gb.x, g->nx, g->xmn, g->xsiz, shift_[0], Role::GridX);
         axis(gb.y, g->ny, g->ymn, g->ysiz, shift_[1], Role::GridY);
         axis(gb.z, g->nz, g->zmn, g->zsiz, shift_[2], Role::GridZ);
+    }
+
+    // E-D-4 (wave 4): the grid the program actually writes is the one in the final
+    // form values (a pinned/overridden nx, xmn, ... wins over the bound GridDef), so
+    // the importers must read outputs with that grid. Components equal to the bound
+    // GridDef (within rounding of the origin shift) keep the bound value exactly.
+    // Without an active GridDef the typed grid fields define the output grid.
+    void effective_grid(const GridBinding& gb) {
+        const json& v = out_.values_json;
+        GridDef g = out_.grid.value_or(GridDef{});
+        const std::optional<GridDef> bound = out_.grid;
+        bool ok = true;
+        auto same = [](double a, double b) { return std::abs(a - b) <= 1e-9 * std::max(1.0, std::abs(b)); };
+        auto axis = [&](const std::optional<std::array<std::string, 3>>& f, std::int64_t& n, double& mn,
+                        double& siz, double shift) {
+            if (!f) return;
+            const auto a = number_value(v, (*f)[0]), m = number_value(v, (*f)[1]), z = number_value(v, (*f)[2]);
+            if (!a || !m || !z) {
+                ok = false;
+                return;
+            }
+            const auto nn = static_cast<std::int64_t>(std::llround(*a));
+            if (nn != n) n = nn;
+            if (!bound || !same(*m + shift, mn)) mn = *m + shift;
+            if (!bound || !same(*z, siz)) siz = *z;
+        };
+        axis(gb.x, g.nx, g.xmn, g.xsiz, shift_[0]);
+        axis(gb.y, g.ny, g.ymn, g.ysiz, shift_[1]);
+        axis(gb.z, g.nz, g.zmn, g.zsiz, shift_[2]);
+        if (!ok || !g.validate()) return;
+        if (bound && !(g == *bound)) {
+            char buf[200];
+            std::snprintf(buf, sizeof buf,
+                          "grid fields overridden: outputs are read on the effective grid %lld x %lld x %lld "
+                          "(the bound grid definition is %lld x %lld x %lld)",
+                          static_cast<long long>(g.nx), static_cast<long long>(g.ny), static_cast<long long>(g.nz),
+                          static_cast<long long>(bound->nx), static_cast<long long>(bound->ny),
+                          static_cast<long long>(bound->nz));
+            out_.warnings.emplace_back(buf);
+        }
+        out_.grid = g;
     }
 
     // ---- cutoffs -----------------------------------------------------------------------
