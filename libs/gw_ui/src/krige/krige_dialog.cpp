@@ -124,6 +124,13 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
         disc->addWidget(disc_spin_[i]);
     }
     fm->addRow(tr("Block discretisation (1 1 1 = points)"), disc);
+    // Block weights of gs.kriging2d (findings V-F8); Gauss-Legendre is the default.
+    block_rule_box_ = new QComboBox(method);
+    block_rule_box_->setObjectName(QStringLiteral("blockRuleBox"));
+    block_rule_box_->addItem(tr("Gauss-Legendre 3x3 (Gridding Studio)"),
+                             static_cast<int>(engines::KrigeParams::BlockRule::GaussLegendre));
+    block_rule_box_->addItem(tr("Surfer-compatible"), static_cast<int>(engines::KrigeParams::BlockRule::Surfer));
+    fm->addRow(tr("Block rule"), block_rule_box_);
     stddev_check_ = new QCheckBox(tr("Report standard deviation instead of variance"), method);
     stddev_check_->setObjectName(QStringLiteral("stddevCheck"));
     fm->addRow(stddev_check_);
@@ -162,6 +169,7 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     connect(grid_box_, &QComboBox::currentIndexChanged, this, [this] { if (!reloading_) onGridChanged(); });
     connect(engine_box_, &QComboBox::currentIndexChanged, this, [this] { updateState(); });
     connect(type_box_, &QComboBox::currentIndexChanged, this, [this] { updateState(); });
+    for (auto* spin : disc_spin_) connect(spin, &QSpinBox::valueChanged, this, [this] { updateState(); });
     connect(runner_, &NativeKrigeRunner::finished, this, [this](ObjectId run, bool ok) {
         last_run_ = run;
         last_output_ = runner_->lastOutput();
@@ -264,6 +272,16 @@ void KrigeDialog::updateState() {
     }
     // kt3d has no error-nugget option: its variance is always noise-free.
     convention_box_->setEnabled(engine() != KrigeEngine::GslibKt3d);
+    // The block rule is a gs.kriging2d option; native.krige3d and kt3d discretise blocks their own way.
+    const bool blocks = disc_spin_[0]->value() > 1 || disc_spin_[1]->value() > 1;
+    const bool gs = engine() == KrigeEngine::Gs2D;
+    block_rule_box_->setEnabled(gs && blocks);
+    block_rule_box_->setToolTip(
+        !gs ? tr("Only gs.kriging2d has a block rule; native.krige3d and GSLIB kt3d use the kt3d block "
+                 "discretisation above.")
+        : !blocks ? tr("Block kriging only: set an X or Y block discretisation above 1.")
+                  : tr("Gauss-Legendre 3x3: Gridding Studio's weights. Surfer-compatible: corner weights 25/384 "
+                       "instead of 25/324, which reproduces Surfer's block grids."));
     run_button_->setEnabled(!isRunning());
     open_button_->setEnabled(last_output_.has_value());
 }
@@ -288,6 +306,14 @@ void KrigeDialog::setVarianceIncludesErrorNugget(bool surfer) {
 }
 
 bool KrigeDialog::varianceIncludesErrorNugget() const { return convention_box_->currentData().toBool(); }
+
+void KrigeDialog::setBlockRule(engines::KrigeParams::BlockRule rule) {
+    block_rule_box_->setCurrentIndex(block_rule_box_->findData(static_cast<int>(rule)));
+}
+
+engines::KrigeParams::BlockRule KrigeDialog::blockRule() const {
+    return static_cast<engines::KrigeParams::BlockRule>(block_rule_box_->currentData().toInt());
+}
 
 bool KrigeDialog::setGrid(ObjectId id) {
     if (!select_id(grid_box_, id)) return false;
@@ -365,6 +391,8 @@ std::optional<KrigeRequest> KrigeDialog::request() const {
     p.block_discretization = {disc_spin_[0]->value(), disc_spin_[1]->value(), disc_spin_[2]->value()};
     p.report_stddev = stddev_check_->isChecked();
     p.variance_includes_error_nugget = varianceIncludesErrorNugget();
+    // Only gs.kriging2d uses the rule; recording the default elsewhere keeps the parameters truthful.
+    p.block_rule = engine() == KrigeEngine::Gs2D ? blockRule() : engines::KrigeParams::BlockRule::GaussLegendre;
     return r;
 }
 
