@@ -476,6 +476,66 @@ TEST_CASE("rerun: kriging and cross-validation on a changed model, one undo entr
     CHECK(app::stale_runs(f.p).empty());
 }
 
+TEST_CASE("rerun: the gs.kriging2d block rule is recorded and repeated", "[gw_app][rerun][block]") {
+    using R = engines::KrigeParams::BlockRule;
+    CHECK(std::string(app::block_rule_name(R::Surfer)) == "surfer");
+    CHECK(app::parse_block_rule("gauss-legendre") == R::GaussLegendre);
+    CHECK_FALSE(app::parse_block_rule("simpson").has_value());
+    Fixture f;
+    ObjectId gid;
+    const ObjectId mid = add_model_and_grid(f, gid);
+    app::KrigeJob job;
+    job.dataset = f.ds;
+    job.model = mid;
+    job.grid = gid;
+    job.variable = "v";
+    job.service = std::string(engines::ids::kGsKriging);
+    job.params.block_discretization = {3, 3, 1};
+    app::fill_search_from_model(job.params.search, *f.p.get(Ref<VariogramModel>{mid}));
+    JobContext ctx;
+    auto gl = app::commit_native(f.p, job.service, app::prepare_krige(f.p, f.reg, job, ctx), f.exec);
+    REQUIRE(gl.ok);
+    job.params.block_rule = R::Surfer;
+    auto su = app::commit_native(f.p, job.service, app::prepare_krige(f.p, f.reg, job, ctx), f.exec);
+    REQUIRE(su.ok);
+    const RunRecord* rgl = f.p.get(Ref<RunRecord>{*gl.run});
+    const RunRecord* rsu = f.p.get(Ref<RunRecord>{*su.run});
+    CHECK(rgl->parameters["block_rule"] == "gauss-legendre");
+    CHECK(rsu->parameters["block_rule"] == "surfer");
+    auto has_note = [](const RunRecord* r, const std::string& what) {
+        return std::any_of(r->notes.begin(), r->notes.end(),
+                           [&](const std::string& n) { return n.rfind("block rule: " + what, 0) == 0; });
+    };
+    CHECK(has_note(rgl, "Gauss-Legendre"));
+    CHECK(has_note(rsu, "Surfer-compatible"));
+    const std::vector<double> surfer = f.p.get(Ref<Grid>{su.outputs.front()})->bands.front();
+    CHECK(f.p.get(Ref<Grid>{gl.outputs.front()})->bands.front() != surfer);   // the rule changes the estimate
+
+    // Re-run reads the rule back: same parameters, same grid.
+    const auto back = app::krige_job_from_run(*rsu);
+    REQUIRE(back.has_value());
+    CHECK(back->params.block_rule == R::Surfer);
+    CHECK(app::krige_job_from_run(*rgl)->params.block_rule == R::GaussLegendre);
+    auto r = app::rerun(f.p, f.reg, *su.run, f.exec, ctx);
+    REQUIRE(r.ok);
+    CHECK(r.outputs == su.outputs);
+    CHECK(f.p.get(Ref<Grid>{su.outputs.front()})->bands.front() == surfer);
+    CHECK(f.p.get(Ref<RunRecord>{*r.run})->parameters["block_rule"] == "surfer");
+
+    // Records older than the option default to Gauss-Legendre; an unknown rule is refused.
+    RunRecord old = *rsu;
+    old.parameters.erase("block_rule");
+    CHECK(app::krige_job_from_run(old)->params.block_rule == R::GaussLegendre);
+    old.parameters["block_rule"] = "simpson";
+    CHECK_FALSE(app::krige_job_from_run(old).has_value());
+
+    // native.krige3d ignores the rule and says so.
+    job.service = std::string(engines::ids::kKrige3D);
+    auto nk = app::commit_native(f.p, job.service, app::prepare_krige(f.p, f.reg, job, ctx), f.exec);
+    REQUIRE(nk.ok);
+    CHECK(has_note(f.p.get(Ref<RunRecord>{*nk.run}), "Surfer-compatible was chosen but native.krige3d ignores"));
+}
+
 TEST_CASE("rerun: what cannot be re-run says why", "[gw_app][rerun]") {
     Fixture f;
     ObjectId gid;
