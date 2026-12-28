@@ -1,0 +1,87 @@
+#pragma once
+// =============================================================================
+//  krige/krige_runner.hpp — native estimator runs from the GUI (link 4, WS12)
+// =============================================================================
+//  Closes E44: a native IEstimator (native.krige3d, gs.kriging2d) is run like
+//  a GSLIB program, with a RunRecord.
+//
+//    start()   UI thread: resolves the dataset, model and grid definition,
+//              takes snapshots, creates the estimator from the session's
+//              registry and calls Project::begin_run (operation = service id,
+//              backend native, parameters and bindings as JSON)
+//    compute   a QThread: IEstimator::run on the snapshots (cancellable)
+//    commit    UI thread: adds the Grid ("<variable> kriged (<service>)")
+//              depending on dataset, model and grid definition (their current
+//              revisions), and finish_run(RunCompletion) with the output, the
+//              estimator's run_notes() and a summary log tail
+//
+//  A project replacement (Session::projectAboutToBeReplaced) cancels a running
+//  job and records it as Cancelled on the old project.
+// =============================================================================
+
+#include "gw/engines/services.hpp"
+#include "gw/model/project.hpp"
+
+#include <QObject>
+#include <QString>
+
+#include <atomic>
+#include <memory>
+#include <optional>
+#include <string>
+
+class QThread;
+
+namespace gw::ui {
+class Session;
+}
+
+namespace gw::ui::krige {
+
+struct KrigeRequest {
+    ObjectId dataset;            // Dataset
+    std::string variable;        // column
+    ObjectId model;              // VariogramModel
+    ObjectId grid;               // GridDef
+    std::string service = std::string(engines::ids::kKrige3D);   // IEstimator id
+    engines::KrigeParams params; // variable is overwritten with `variable`
+    QString output_name;         // "" = "<variable> kriged (<service>)"
+};
+
+class NativeKrigeRunner : public QObject {
+    Q_OBJECT
+public:
+    explicit NativeKrigeRunner(Session* session, QObject* parent = nullptr);
+    ~NativeKrigeRunner() override;
+
+    // Starts a run; the RunRecord id, or nullopt (lastError()) when the inputs
+    // do not resolve or a run is in progress.
+    std::optional<ObjectId> start(const KrigeRequest& request);
+    void cancel();
+    [[nodiscard]] bool isRunning() const noexcept { return thread_ != nullptr; }
+    // Waits (processing events) until the run is committed; false on timeout.
+    bool waitForFinished(int timeout_ms);
+
+    [[nodiscard]] std::optional<ObjectId> lastRun() const noexcept { return last_run_; }
+    [[nodiscard]] std::optional<ObjectId> lastOutput() const noexcept { return last_output_; }
+    [[nodiscard]] QString lastError() const { return last_error_; }
+
+signals:
+    void started(gw::ObjectId run);
+    void progress(double fraction);
+    // After the commit (output added, finish_run written).
+    void finished(gw::ObjectId run, bool succeeded);
+
+private:
+    struct Job;
+    void commit();
+    void abandon();
+
+    Session* session_;
+    QThread* thread_ = nullptr;
+    std::unique_ptr<Job> job_;
+    std::optional<ObjectId> last_run_, last_output_;
+    QString last_error_;
+};
+
+}  // namespace gw::ui::krige

@@ -1,0 +1,142 @@
+#include "checks/analysis_tools.hpp"
+
+#include "checks/reproduction_panel.hpp"
+#include "krige/krige_dialog.hpp"
+#include "view3d/volume_view.hpp"
+
+#include "gw/ui/shell/main_window.hpp"
+#include "gw/ui/shell/project_tree.hpp"
+#include "gw/ui/shell/qt_types.hpp"
+#include "gw/ui/shell/session.hpp"
+
+#include <QAction>
+#include <QMenu>
+#include <QMenuBar>
+#include <QTabWidget>
+
+namespace gw::ui::checks {
+
+AnalysisTools* AnalysisTools::of(MainWindow* window) {
+    return window ? window->findChild<AnalysisTools*>(QStringLiteral("analysisTools"), Qt::FindDirectChildrenOnly)
+                  : nullptr;
+}
+
+AnalysisTools* AnalysisTools::install(MainWindow* window) {
+    if (auto* existing = of(window)) return existing;
+    return new AnalysisTools(window);
+}
+
+AnalysisTools::AnalysisTools(MainWindow* window) : QObject(window), window_(window) {
+    setObjectName(QStringLiteral("analysisTools"));
+    menu_ = new QMenu(tr("&Analysis"), window_);
+    menu_->setObjectName(QStringLiteral("analysisMenu"));
+    krige_act_ = menu_->addAction(tr("&Krige…"));
+    repro_act_ = menu_->addAction(tr("Check &reproduction…"));
+    view3d_act_ = menu_->addAction(tr("&3D view"));
+    QAction* help = nullptr;
+    for (QAction* a : window_->menuBar()->actions())
+        if (a->text().remove(QLatin1Char('&')) == QStringLiteral("Help")) help = a;
+    if (help) window_->menuBar()->insertMenu(help, menu_);
+    else window_->menuBar()->addMenu(menu_);
+
+    connect(krige_act_, &QAction::triggered, this, [this] { openKrigeDialog(); });
+    connect(repro_act_, &QAction::triggered, this, [this] { openReproduction(selectedOrLatest(false)); });
+    connect(view3d_act_, &QAction::triggered, this, [this] {
+        if (auto id = selectedOrLatest(true)) open3DView(*id);
+    });
+    connect(window_->projectTree(), &ProjectTreeWidget::objectActivated, this, [this](ObjectId id) {
+        if (window_->session()->project().get(Ref<ReproductionCheck>{id})) openReproduction(id);
+    });
+    connect(window_->pages(), &QTabWidget::tabCloseRequested, this, [this](int index) {
+        QWidget* w = window_->pages()->widget(index);
+        if (!pages_.contains(w)) return;
+        pages_.removeAll(w);
+        if (w == repro_) repro_ = nullptr;
+        window_->pages()->removeTab(index);
+        w->deleteLater();
+    });
+    connect(window_->session(), &Session::projectAboutToBeReplaced, this, [this] { dropPages(); });
+}
+
+void AnalysisTools::addTab(QWidget* page, const QString& title) {
+    pages_.append(page);
+    const int i = window_->addPage(page, title);
+    window_->pages()->setCurrentIndex(i);
+}
+
+void AnalysisTools::dropPages() {
+    for (QWidget* w : pages_) {
+        window_->pages()->removeTab(window_->pages()->indexOf(w));
+        delete w;
+    }
+    pages_.clear();
+    repro_ = nullptr;
+}
+
+std::optional<ObjectId> AnalysisTools::selectedOrLatest(bool grids) const {
+    const Project& p = window_->session()->project();
+    auto fits = [&](ObjectId id) {
+        const auto info = p.info(id);
+        if (!info) return false;
+        if (grids) return info->kind == ObjectKind::Grid || info->kind == ObjectKind::GridStack;
+        return info->kind == ObjectKind::GridStack || info->kind == ObjectKind::ReproductionCheck;
+    };
+    if (auto s = window_->projectTree()->selectedObject(); s && fits(*s)) return s;
+    std::optional<ObjectId> latest;
+    for (ObjectId id : p.list_all())
+        if (fits(id) && (grids || p.info(id)->kind == ObjectKind::GridStack)) latest = id;
+    return latest;
+}
+
+krige::KrigeDialog* AnalysisTools::openKrigeDialog() {
+    if (!krige_) {
+        krige_ = new krige::KrigeDialog(window_->session(), window_->toolbox(), window_);
+        connect(krige_, &krige::KrigeDialog::openRequested, this, [this](ObjectId id) {
+            const Grid* g = window_->session()->project().get(Ref<Grid>{id});
+            if (g && !g->def.is2d()) open3DView(id);
+            else window_->openChartView(id);
+        });
+        connect(krige_, &krige::KrigeDialog::runFinished, this, [this](ObjectId, bool ok) {
+            if (ok && krige_->lastOutput()) window_->projectTree()->selectObject(*krige_->lastOutput());
+        });
+    } else {
+        krige_->reloadChoices();
+    }
+    if (window_->isInteractive()) {
+        krige_->show();
+        krige_->raise();
+    }
+    return krige_;
+}
+
+ReproductionPanel* AnalysisTools::openReproduction(std::optional<ObjectId> id) {
+    if (!repro_) {
+        repro_ = new ReproductionPanel(window_->session(), window_->pages());
+        addTab(repro_, tr("Reproduction check"));
+    } else {
+        repro_->reloadChoices();
+        window_->pages()->setCurrentWidget(repro_);
+    }
+    if (id) {
+        const Project& p = window_->session()->project();
+        if (p.get(Ref<ReproductionCheck>{*id})) repro_->showCheck(*id);
+        else if (p.get(Ref<GridStack>{*id})) repro_->setStack(*id);
+    }
+    return repro_;
+}
+
+view3d::VolumeView* AnalysisTools::open3DView(ObjectId id) {
+    const Project& p = window_->session()->project();
+    if (!p.get(Ref<Grid>{id}) && !p.get(Ref<GridStack>{id})) return nullptr;
+    for (QWidget* w : pages_)
+        if (auto* v = qobject_cast<view3d::VolumeView*>(w); v && v->source() == id) {
+            window_->pages()->setCurrentWidget(w);
+            return v;
+        }
+    auto* view = new view3d::VolumeView(window_->session(), window_->pages());
+    view->setSource(id);
+    addTab(view, tr("3D: %1").arg(qstr(p.name_of(id))));
+    return view;
+}
+
+}  // namespace gw::ui::checks
