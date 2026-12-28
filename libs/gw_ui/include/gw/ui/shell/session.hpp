@@ -80,6 +80,9 @@ public slots:
     bool redo();
 
 signals:
+    // I2: emitted while the old project still exists, just before it is
+    // destroyed and replaced; views holding a Project& drop it here.
+    void projectAboutToBeReplaced();
     void projectReplaced();     // new or opened project; every view reloads
     void undoStateChanged();
     void documentStateChanged();  // location or dirty flag may have changed

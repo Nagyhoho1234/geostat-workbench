@@ -2,8 +2,9 @@
 // =============================================================================
 //  gw/ui/shell/main_window.hpp — the Workbench main window
 // =============================================================================
-//  Central area: a tab widget of pages (Variogram Studio; WS10 adds the GSLIB
-//  Toolbox through addPage()). Docks: project tree (left), object properties
+//  Central area: a tab widget of pages (Variogram Studio; the GSLIB Toolbox,
+//  added through addPage() at I2; chart views of project objects as closable
+//  tabs). Docks: project tree (left), object properties
 //  (right), messages (bottom). Edit > Undo/Redo are bound to the project's
 //  undo stack. File: New, Open/Save/Save As (.gwproj directories), recent
 //  projects, Import GeoEAS…, Import VarioWin project…; Tools > Settings.
@@ -31,6 +32,7 @@ namespace gw::ui {
 
 class ProjectTreeWidget;
 class Session;
+class ToolboxPage;
 class VariogramStudio;
 
 class MainWindow : public QMainWindow {
@@ -46,6 +48,7 @@ public:
     [[nodiscard]] QAction* undoAction() const noexcept { return undoAct_; }
     [[nodiscard]] QAction* redoAction() const noexcept { return redoAct_; }
     [[nodiscard]] QTabWidget* pages() const noexcept { return pages_; }
+    [[nodiscard]] ToolboxPage* toolbox() const noexcept { return toolbox_; }
 
     // Adds a central page (e.g. the GSLIB Toolbox) and returns its tab index.
     int addPage(QWidget* page, const QString& title);
@@ -63,8 +66,13 @@ public:
     std::optional<ObjectId> importGeoEas(const QString& path, const GeoEasImportOptions& options = {});
     bool importVarioWinProject(const QString& vwprojPath);
 
-    // Shows the object (tree selection, properties, matching Studio tab).
+    // Shows the object (tree selection, properties, matching Studio tab; a
+    // chart view for objects the Studio has no view for).
     void showObject(ObjectId id);
+    // Opens (or raises) a chart view tab of the object; nullptr if no chart applies.
+    QWidget* openChartView(ObjectId id);
+    // Open chart view tabs (in tab order).
+    [[nodiscard]] QList<QWidget*> chartViews() const;
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -94,6 +102,8 @@ private:
     VariogramStudio* studio_ = nullptr;
     ProjectTreeWidget* tree_ = nullptr;
     QTabWidget* pages_ = nullptr;
+    ToolboxPage* toolbox_ = nullptr;
+    QList<QWidget*> charts_;
     QTextBrowser* properties_ = nullptr;
     QPlainTextEdit* log_ = nullptr;
     QDockWidget* treeDock_ = nullptr;

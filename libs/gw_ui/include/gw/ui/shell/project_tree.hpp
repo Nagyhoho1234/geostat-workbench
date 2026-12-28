@@ -82,6 +82,7 @@ public:
 signals:
     void objectSelected(gw::ObjectId id);
     void objectActivated(gw::ObjectId id);   // double-click / Enter
+    void chartRequested(gw::ObjectId id);    // context menu "Open chart view" (I2)
 
 private:
     void showContextMenu(const QPoint& pos);

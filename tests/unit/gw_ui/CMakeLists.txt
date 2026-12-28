@@ -38,3 +38,4 @@ gw_add_optional_subdirectory(shell)     # WS9
 gw_add_optional_subdirectory(vario)     # WS9
 gw_add_optional_subdirectory(toolbox)   # WS10
 gw_add_optional_subdirectory(charts)    # WS10
+gw_add_optional_subdirectory(i2)        # lead (I2): GUI links + cluster.dat workflow

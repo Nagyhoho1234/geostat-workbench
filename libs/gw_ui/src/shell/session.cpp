@@ -58,6 +58,7 @@ Session::~Session() {
 }
 
 void Session::installProject(std::unique_ptr<Project> project) {
+    if (project_) emit projectAboutToBeReplaced();
     events_->attach(nullptr);
     project_ = std::move(project);
     events_->attach(project_.get());

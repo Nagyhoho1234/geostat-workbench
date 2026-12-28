@@ -292,6 +292,10 @@ void ProjectTreeWidget::showContextMenu(const QPoint& pos) {
         kind == ObjectKind::TransformTable)
         activeAct = menu.addAction(QStringLiteral("Set active"));
     QAction* openAct = menu.addAction(QStringLiteral("Open"));
+    // I2: every object with a chart (datasets, grids, variograms, maps, …) opens as a chart view.
+    QAction* chartAct = kind != ObjectKind::RunRecord && kind != ObjectKind::ParameterSet
+                            ? menu.addAction(QStringLiteral("Open chart view"))
+                            : nullptr;
     QAction* renameAct = nullptr;
     QAction* deleteAct = nullptr;
     if (kind != ObjectKind::RunRecord) {
@@ -303,6 +307,7 @@ void ProjectTreeWidget::showContextMenu(const QPoint& pos) {
     if (!chosen) return;
     if (chosen == activeAct) setActiveObject(*id);
     else if (chosen == openAct) emit objectActivated(*id);
+    else if (chosen == chartAct) emit chartRequested(*id);
     else if (chosen == renameAct) view_->edit(idx);
     else if (chosen == deleteAct) deleteObject(*id);
 }

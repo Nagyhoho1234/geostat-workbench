@@ -22,4 +22,3 @@ gw_add_library(gw_gslib
 
 get_filename_component(_gw_repo "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 target_compile_definitions(gw_gslib PRIVATE GW_SOURCE_SCHEMAS_DIR="${_gw_repo}/schemas")
-

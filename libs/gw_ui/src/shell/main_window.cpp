@@ -5,6 +5,8 @@
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/shell/settings.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
+#include "charts/session_chart_view.hpp"
+#include "toolbox/toolbox_page.hpp"
 
 #include <QAction>
 #include <QApplication>
@@ -20,6 +22,7 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QStatusBar>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTextBrowser>
 
@@ -37,6 +40,19 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     studio_ = new VariogramStudio(session_, pages_);
     pages_->addTab(studio_, QStringLiteral("Variogram Studio"));
     setCentralWidget(pages_);
+    // I2: the GSLIB Toolbox page (WS10) on WS8's binder/orchestrator.
+    toolbox_ = new ToolboxPage(session_, pages_);
+    addPage(toolbox_, QStringLiteral("GSLIB Toolbox"));
+    pages_->setTabsClosable(true);
+    for (int i = 0; i < pages_->count(); ++i)   // permanent pages have no close button
+        pages_->tabBar()->setTabButton(i, QTabBar::RightSide, nullptr);
+    connect(pages_, &QTabWidget::tabCloseRequested, this, [this](int index) {
+        QWidget* w = pages_->widget(index);
+        if (!charts_.contains(w)) return;   // only chart views close
+        charts_.removeAll(w);
+        pages_->removeTab(index);
+        w->deleteLater();
+    });
 
     createActions();
     createDocks();
@@ -52,6 +68,23 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(session_, &Session::errorOccurred, this, &MainWindow::appendError);
     connect(tree_, &ProjectTreeWidget::objectSelected, this, &MainWindow::updateProperties);
     connect(tree_, &ProjectTreeWidget::objectActivated, this, &MainWindow::showObject);
+    connect(tree_, &ProjectTreeWidget::chartRequested, this, [this](ObjectId id) { openChartView(id); });
+    connect(toolbox_, &ToolboxPage::openRequested, this, [this](ObjectId id) { openChartView(id); });
+    connect(toolbox_, &ToolboxPage::resultsReady, this, [this](const QVector<ObjectId>& outputs) {
+        updateUndoActions();
+        if (outputs.isEmpty()) return;
+        tree_->selectObject(outputs.front());
+        updateProperties();
+        session_->reportMessage(QStringLiteral("GSLIB run finished: %1 result(s)").arg(outputs.size()));
+    });
+    // Chart views hold the project: drop them before it is replaced.
+    connect(session_, &Session::projectAboutToBeReplaced, this, [this] {
+        for (QWidget* w : charts_) {
+            pages_->removeTab(pages_->indexOf(w));
+            delete w;
+        }
+        charts_.clear();
+    });
 
     resize(1280, 860);
     if (const QByteArray g = AppSettings::windowGeometry(); !g.isEmpty()) restoreGeometry(g);
@@ -61,7 +94,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     updateProperties();
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow() {
+    // Views holding Project& go before the Session (a child created first,
+    // hence deleted first by ~QObject) destroys the project.
+    for (QWidget* w : charts_) delete w;
+    charts_.clear();
+    delete toolbox_;
+    toolbox_ = nullptr;
+}
 
 void MainWindow::createActions() {
     newAct_ = new QAction(QStringLiteral("&New Project"), this);
@@ -435,6 +475,25 @@ void MainWindow::showObject(ObjectId id) {
     tree_->selectObject(id);
     updateProperties();
     if (studio_->showObject(id)) pages_->setCurrentWidget(studio_);
+    else openChartView(id);
 }
+
+QWidget* MainWindow::openChartView(ObjectId id) {
+    if (!session_->project().contains(id)) return nullptr;
+    for (QWidget* w : charts_)
+        if (auto* v = qobject_cast<charts::SessionChartView*>(w); v && v->source() == id) {
+            pages_->setCurrentWidget(w);
+            return w;
+        }
+    QWidget* view = charts::create_view_for(session_->project(), id, pages_);
+    if (!view) return nullptr;
+    view->setObjectName(QStringLiteral("chartView"));
+    charts_.append(view);
+    const int index = addPage(view, QStringLiteral("Chart: %1").arg(qstr(session_->project().name_of(id))));
+    pages_->setCurrentIndex(index);
+    return view;
+}
+
+QList<QWidget*> MainWindow::chartViews() const { return charts_; }
 
 }  // namespace gw::ui
