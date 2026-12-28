@@ -114,6 +114,20 @@ struct IndicatorModelSet {
 
 // Direct and cross models for cokriging (cokb3d). Linear model of coregionalization:
 // models[i][j] for variables i, j (symmetric; stored for i <= j).
+// Linear model of coregionalization (LMC) for n variables.
+//
+// Layout of `models` (contracts-v2, E21): n rows, one per variable in the
+// order of `variables`. Two shapes are accepted:
+//   * full n x n:            models[i][j] is the (cross-)variogram of variables
+//                            i and j; only the upper triangle i <= j is read,
+//                            models[j][i] is ignored (symmetry is assumed);
+//   * packed upper triangle: row i holds n - i models, models[i][k] is the
+//                            pair (i, i + k); models[i][0] is the direct model.
+// Direct members (i == j) are ordinary models; cross members (i != j) may carry
+// negative sills and nuggets. Every member uses the same basic structures with
+// their own sills; check_positive_semidefinite() groups structures by type,
+// length and anisotropy and checks each coefficient matrix (and both nugget
+// matrices).
 struct CoregionalizationModel {
     std::vector<std::string> variables;
     std::vector<std::vector<VariogramModel>> models;

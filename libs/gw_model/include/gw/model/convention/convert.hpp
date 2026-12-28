@@ -45,7 +45,11 @@ inline constexpr std::string_view kLmcNotPsd            = "gw.convert.lmc_not_ps
 
 struct ToGslibOptions {
     bool fold_error_nugget_into_c0 = false;   // approximation: estimate at data changes
-    bool normalize_sill_to_one = false;       // SGSIM/SISIM on normal scores
+    // Normal-score simulation (SGSIM/SISIM) needs a total sill of 1 (contracts-v2, E21):
+    bool require_unit_sill = false;           // refuse (kSillNotNormalized) unless |total − 1| <= 1e-6
+    bool rescale_to_unit_sill = false;        // rescale c0 and cc by 1/total (recorded as an approximation)
+    // Deprecated (contracts-v1 name): same as rescale_to_unit_sill. Removed in contracts-v3.
+    bool normalize_sill_to_one = false;
     bool target_2d = false;                   // kb2d one-line shape (requires dip = plunge = 0)
     int max_structures = 4;                   // GSLIB MAXNST
 };

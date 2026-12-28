@@ -1,12 +1,10 @@
 #pragma once
 // =============================================================================
-//  geoeas.hpp — GeoEAS / GSLIB text codec for points and grids (WS6)
+//  gw/model/geoeas.hpp — GeoEAS / GSLIB text codec for points and grids
+//  (contract C2 since contracts-v2, E32)
 // =============================================================================
 //  This is the session path for GeoEAS files (docs/plan.md §4.3): the binder
 //  exports points with it, the importers read GSLIB outputs with it.
-//
-//  NOTE: lives under src/ because the contract headers are frozen; requested
-//  for promotion to the public include tree as gw/model/geoeas.hpp (CCR).
 //
 //  Format: line 1 title; line 2 starts with nvar (GSLIB programs may append
 //  grid sizes, kept in 'header_extra'); nvar lines of variable names; then
@@ -27,6 +25,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>

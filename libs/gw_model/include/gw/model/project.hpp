@@ -16,8 +16,13 @@
 //    never observe half-applied state and must not call execute() re-entrantly
 //    (it fails with InvalidArgument, detail "gw.project.reentrant").
 //  * Staleness: when an object's revision bumps (or it is removed), every
-//    object whose dependency list names it is reported with BecameStale.
-//    Nothing is recomputed automatically.
+//    object whose dependency list names it is reported with StalenessChanged.
+//    The same event is sent when an object becomes fresh again (undo, or its
+//    dependency list is updated); listeners read is_stale(). Nothing is
+//    recomputed automatically.
+//  * Rename: rename_object emits Modified but does NOT bump the revision
+//    (names are not inputs of anything), so it never makes dependents stale.
+//    Revisions are never reused, also after undo (contracts-v2, E30/E32).
 //  * Run log: begin_run/finish_run are append-only and outside undo.
 //  * Threading: a Project is mutated on one thread (the UI thread). Jobs take
 //    immutable snapshots (snapshot<T>()) and post results back as commands.
@@ -121,7 +126,8 @@ enum class ChangeKind : std::uint8_t {
     Added,
     Modified,          // value, name or dependencies changed; rev bumped
     Removed,
-    BecameStale,       // a dependency changed; the object itself is unchanged
+    StalenessChanged,  // is_stale() flipped (either way); the object itself is unchanged.
+                       // contracts-v2: replaces BecameStale (same enumerator value).
     RunStateChanged,   // a RunRecord's state moved (begin_run/finish_run)
     ActiveChanged,     // ActiveSelection changed (id is null)
 };
@@ -148,6 +154,14 @@ public:
     void set_name(std::string);                         // not undoable; marks dirty
     // Project directory (.gwproj); empty until saved or opened.
     [[nodiscard]] const std::filesystem::path& location() const noexcept;
+    // Directory holding runs/<id>/ work directories (contracts-v2, E32):
+    //   saved/opened project: location() / "runs";
+    //   unsaved project:      <system temp>/geostat-workbench/unsaved-<session id>/runs,
+    //                         a per-Project scratch root (not created until a run needs it).
+    // The first save_as() moves the scratch runs/ into the project and deletes the
+    // scratch root. RunRecord::workdir ("runs/<id>") resolves against
+    // runs_root().parent_path().
+    [[nodiscard]] std::filesystem::path runs_root() const;
     [[nodiscard]] bool is_dirty() const noexcept;       // unsaved changes exist
 
     // -- read --
@@ -243,6 +257,7 @@ struct ProjectAccess;
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> replace_object(
     Project&, ObjectId, ObjectValue new_value,
     std::optional<std::vector<Dependency>> new_dependencies = std::nullopt);
+// Emits Modified; the revision is unchanged, so dependents do not become stale.
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> rename_object(Project&, ObjectId, std::string new_name);
 // Removes the object; dependents become stale (their dependency lists are kept).
 // RunRecords cannot be removed (the run log is append-only): detail

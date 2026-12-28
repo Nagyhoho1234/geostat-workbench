@@ -79,11 +79,21 @@ A conversion that cannot be exact returns an error, never a silent approximation
 | `gw.convert.error_nugget` | `nugget_error > 0` and no fold requested |
 | `gw.convert.too_many_structures` | More than 4 structures for GSLIB (`MAXNST`) |
 | `gw.convert.not_2d` | kb2d target with dip/plunge ≠ 0 |
-| `gw.convert.sill_not_normalized` | SGSIM/SISIM on normal scores with total sill ≠ 1 and no rescale requested |
+| `gw.convert.sill_not_normalized` | `ToGslibOptions::require_unit_sill` and total sill ≠ 1 (tolerance 1e-6), or a unit sill requested (`require_unit_sill` / `rescale_to_unit_sill`) for an unbounded model or a zero total sill |
 | `gw.convert.invalid_model` | Parameters out of range |
 | `gw.convert.lmc_not_psd` | Coregionalization model not positive semi-definite (reported, never auto-fixed) |
 
+Unit sill (contracts-v2): `require_unit_sill` refuses a model whose total sill is not 1; `rescale_to_unit_sill` divides `c0` and every `cc` by the total sill and records an approximation note. The contracts-v1 option `normalize_sill_to_one` is a deprecated alias of `rescale_to_unit_sill`.
+
 Unified → GS 2D uses the horizontal section of each structure's ellipsoid, which is exact for every separation with dz = 0, dipping and plunging models included.
+
+### 3.6 Coregionalization (LMC) layout
+
+`CoregionalizationModel::models` has one row per entry of `variables`, in the same order. Either the full n × n matrix (only `i ≤ j` is read; `models[j][i]` is ignored) or the packed upper triangle (row `i` holds `n − i` models; `models[i][k]` is the pair `(i, i + k)`, `models[i][0]` the direct model of variable `i`). Cross members may have negative sills and nuggets. Positive semi-definiteness is checked per basic structure (same type, length and anisotropy) and for both nugget matrices; it is reported, never auto-fixed.
+
+### 3.7 GSLIB variogram blocks in `.par` files
+
+`gw/model/convention/par_variogram.hpp` (public since contracts-v2) reads and writes the four block shapes `gslib3d-2line`, `gslib2d-1line`, `indicator-nested` and `coreg-fixed`, as form values or as text lines.
 
 ## 4. Grids
 
@@ -102,6 +112,11 @@ GSLIB column numbers are **1-based**, 0 = not used. The binder writes column ind
 - Declustering weights are normalised to mean 1 (GSLIB convention) and live on the dataset as a `WeightSet`.
 - A `TransformTable` is the content of a GSLIB `.trn` file: `(z, y)` pairs sorted by z, plus tail options (`ltail/ltpar/utail/utpar`) and `zmin/zmax`.
 - Random seeds come from `Project::next_seed()`: odd, distinct per call, recorded in the RunRecord.
+
+## 6a. Experimental variograms and declustering parameters (contracts-v2)
+
+- `LagBin::pairs` is the number of **distinct** data pairs in the bin for every engine: an unordered pair counts once, also for omnidirectional curves. GSLIB `gamv` counts each omni pair twice; the `gamv` importer (WS8, not written yet) must halve those counts. The VarioWin directional engine and the Gridding Studio polar grid already count distinct pairs. In a `VariogramMap`, a pair is counted in the cells of both h and −h.
+- `DeclusParams::minimize_mean` maps to GSLIB `iminmax`: `true` ↔ 0 (look for the minimum declustered mean), `false` ↔ 1 (maximum), as in GSLIB's `declus.par`.
 
 ## 7. Errors and identifiers
 

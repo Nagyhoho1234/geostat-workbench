@@ -193,16 +193,19 @@ Result<Converted<GslibModel>> to_gslib(const VariogramModel& m, const ToGslibOpt
     if (dropped_vertical)
         out.notes.push_back({ConversionNote::Kind::Info, "2D target: vertical anisotropy not used"});
 
-    if (opt.normalize_sill_to_one) {
+    const bool rescale = opt.rescale_to_unit_sill || opt.normalize_sill_to_one;
+    if (rescale || opt.require_unit_sill) {
         if (!m.bounded())
-            return refuse(kSillNotNormalized, "an unbounded model cannot be rescaled to a unit sill");
+            return refuse(kSillNotNormalized, "an unbounded model has no total sill (unit sill required)");
         const double total = g.c0 + [&] {
             double s = 0.0;
             for (const auto& o : g.structures) s += o.cc;
             return s;
         }();
         if (!(total > 0.0)) return refuse(kSillNotNormalized, "total sill is zero");
-        if (std::abs(total - 1.0) > 1e-12) {
+        if (!rescale && std::abs(total - 1.0) > 1e-6)
+            return refuse(kSillNotNormalized, "total sill is " + num(total) + ", 1 is required (normal scores)");
+        if (rescale && std::abs(total - 1.0) > 1e-12) {
             g.c0 /= total;
             for (auto& o : g.structures) o.cc /= total;
             out.notes.push_back({ConversionNote::Kind::Approximation,

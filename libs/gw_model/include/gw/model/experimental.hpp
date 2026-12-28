@@ -48,6 +48,12 @@ struct Direction3 {
 struct LagBin {
     double lag_center = 0.0;      // nominal lag
     double mean_distance = 0.0;   // average pair separation
+    // Number of DISTINCT data pairs in the bin, for every engine (contracts-v2, E36):
+    // an unordered pair {i, j} counts once, also for omnidirectional curves and
+    // symmetric direction tolerances. For cross variograms a pair is one
+    // (head sample, tail sample) combination counted once. GSLIB gamv counts an
+    // omni pair twice (once per direction of the separation vector); the gamv
+    // importer halves those counts. Fitter weights by pairs rely on this.
     std::int64_t pairs = 0;
     double weight_sum = 0.0;      // sum of pair weights (declustering), = pairs when unweighted
     double value = 0.0;           // estimator value
@@ -77,7 +83,8 @@ struct VariogramMap {
     Estimator est = Estimator::Semivariogram;
     std::string head, tail;
     std::vector<double> values;       // lag_grid.cell_count(); NaN = no pairs
-    std::vector<std::int64_t> pairs;
+    std::vector<std::int64_t> pairs;  // distinct pairs whose separation falls in the cell; each
+                                      // unordered pair appears in the cells of h and −h
 };
 
 }  // namespace gw

@@ -140,12 +140,12 @@ TEST_CASE("staleness follows revisions, removal, undo", "[project][stale]") {
     REQUIRE(rec.batches.size() == 1);
     REQUIRE(rec.batches[0].size() == 2);
     CHECK(rec.batches[0][0].change == ChangeKind::Modified);
-    CHECK(rec.batches[0][1].change == ChangeKind::BecameStale);
+    CHECK(rec.batches[0][1].change == ChangeKind::StalenessChanged);
     CHECK(rec.batches[0][1].id == e);
 
     REQUIRE(p.undo());   // dataset back at rev 1: fresh again, reported as a staleness flip
     CHECK_FALSE(p.is_stale(e));
-    CHECK(rec.count(ChangeKind::BecameStale) == 2);
+    CHECK(rec.count(ChangeKind::StalenessChanged) == 2);
 
     // Re-deriving: replace e with new deps → fresh.
     REQUIRE(p.redo());

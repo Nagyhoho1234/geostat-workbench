@@ -211,9 +211,11 @@ Result<void> Project::save_as(const std::filesystem::path& dir) {
             return make_gw_error(ErrorCode::InvalidArgument, "gw.persist.target_not_empty",
                                  dir.generic_string() + " is neither empty nor a project");
     }
-    // Run directories travel with the project.
-    if (!impl_->location.empty()) {
-        const auto from = Layout{impl_->location}.runs_dir();
+    // Run directories travel with the project. An unsaved project's runs live
+    // in its scratch root (Project::runs_root) and are moved on the first save.
+    const bool from_scratch = impl_->location.empty();
+    {
+        const auto from = from_scratch ? impl_->scratch_root() / "runs" : Layout{impl_->location}.runs_dir();
         if (std::filesystem::is_directory(from, ec)) {
             if (auto r = ensure_dir(Layout{dir}.runs_dir()); !r) return r;
             std::filesystem::copy(from, Layout{dir}.runs_dir(),
@@ -224,6 +226,7 @@ Result<void> Project::save_as(const std::filesystem::path& dir) {
     }
     auto r = ProjectSaver::save_to(*this, dir, true);
     if (!r) return r;
+    if (from_scratch) std::filesystem::remove_all(impl_->scratch_root(), ec);   // best effort
     impl_->location = dir;
     if (impl_->name.empty()) impl_->name = default_name(dir);
     impl_->removed_stacks.clear();

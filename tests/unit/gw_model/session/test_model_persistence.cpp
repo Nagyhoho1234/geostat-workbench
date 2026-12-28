@@ -493,3 +493,19 @@ TEST_CASE("time stamps keep full clock precision", "[persist]") {
               std::chrono::seconds{12});
     CHECK_THROWS(codec::parse_time("yesterday"));
 }
+
+TEST_CASE("runs of an unsaved project move into the project on first save", "[persist][runs]") {
+    gwtest::TempDir tmp("gwproj_runs");
+    Project p;
+    const auto scratch = p.runs_root();
+    CHECK(scratch.filename() == "runs");
+    CHECK(scratch.parent_path().filename().string().rfind("unsaved-", 0) == 0);
+    fs::create_directories(scratch / "r1");
+    { std::ofstream(scratch / "r1" / "out.txt") << "x"; }
+
+    const auto dir = tmp / "R.gwproj";
+    REQUIRE(p.save_as(dir).has_value());
+    CHECK(p.runs_root() == dir / "runs");
+    CHECK(fs::is_regular_file(dir / "runs" / "r1" / "out.txt"));
+    CHECK_FALSE(fs::exists(scratch.parent_path()));
+}

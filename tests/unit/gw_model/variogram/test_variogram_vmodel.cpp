@@ -13,7 +13,7 @@
 // method (γ = nugget + Σ structures); for such models the oracle value is
 // compared with γ − (c0 + Σ cc(non-power)). Models with more than one power
 // structure are not compared (cmax enters once per power structure).
-#include "convention/par_variogram.hpp"
+#include "gw/model/convention/par_variogram.hpp"
 #include "variogram_test_support.hpp"
 
 #include <catch2/catch_test_macros.hpp>

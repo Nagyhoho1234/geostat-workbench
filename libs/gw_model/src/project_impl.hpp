@@ -36,6 +36,13 @@ inline constexpr std::int64_t kFirstSeed = 69069;
 struct Project::Impl {
     std::string name;
     std::filesystem::path location;
+    ObjectId session = ObjectId::generate();   // names the scratch root of an unsaved project
+    [[nodiscard]] std::filesystem::path scratch_root() const {
+        std::error_code ec;
+        auto tmp = std::filesystem::temp_directory_path(ec);
+        if (ec) tmp = std::filesystem::current_path(ec);
+        return tmp / "geostat-workbench" / ("unsaved-" + session.to_string());
+    }
     ActiveSelection active;
     std::int64_t next_seed = kFirstSeed;
     bool dirty = false;

@@ -1,5 +1,5 @@
 // geoeas.cpp — GeoEAS / GSLIB text codec for points and grids.
-#include "geoeas.hpp"
+#include "gw/model/geoeas.hpp"
 
 #include "file_io.hpp"
 #include "gw/model/persistence.hpp"

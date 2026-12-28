@@ -98,7 +98,8 @@ struct DeclusParams {
     int ncell = 24;
     double cmin = 1.0, cmax = 25.0;
     int noff = 8;                            // origin offsets
-    bool minimize_mean = true;               // GSLIB iminmax: 0 = max, 1 = min
+    bool minimize_mean = true;               // GSLIB iminmax: 0 = look for the minimum declustered mean
+                                             // (minimize_mean = true), 1 = maximum (contracts-v2, E36)
     double fixed_cell_size = 0.0;            // > 0: use this size, skip the search
 };
 struct DeclusOutput {

@@ -1,5 +1,5 @@
 // .par variogram blocks in the four schema shapes (docs/plan.md §2.4).
-#include "convention/par_variogram.hpp"
+#include "gw/model/convention/par_variogram.hpp"
 #include "variogram_test_support.hpp"
 
 #include <catch2/catch_test_macros.hpp>

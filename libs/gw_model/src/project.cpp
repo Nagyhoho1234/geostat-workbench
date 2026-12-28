@@ -113,6 +113,9 @@ void Project::set_name(std::string n) {
     impl_->dirty = true;
 }
 const std::filesystem::path& Project::location() const noexcept { return impl_->location; }
+std::filesystem::path Project::runs_root() const {
+    return (impl_->location.empty() ? impl_->scratch_root() : impl_->location) / "runs";
+}
 bool Project::is_dirty() const noexcept { return impl_->dirty; }
 
 // ---- read ---------------------------------------------------------------------------------
@@ -224,7 +227,7 @@ Result<void> run_batch(Project& p, Fn&& apply) {
         const bool now = after.contains(id);
         if (was != now) {
             const Entry& e = m.objects.at(id);
-            m.batch.push_back(ChangeEvent{id, e.kind, ChangeKind::BecameStale, e.rev});
+            m.batch.push_back(ChangeEvent{id, e.kind, ChangeKind::StalenessChanged, e.rev});
         }
     }
     m.dirty = true;

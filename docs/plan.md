@@ -244,7 +244,7 @@ struct RunRecord {
 ```cpp
 // gw/model/project.hpp
 namespace gw {
-enum class ChangeKind { Added, Modified, Removed, BecameStale, RunStateChanged };
+enum class ChangeKind { Added, Modified, Removed, StalenessChanged, RunStateChanged, ActiveChanged };
 struct ChangeEvent { ObjectId id; ObjectKind kind; ChangeKind change; Revision rev; };
 
 class Project {
@@ -281,7 +281,7 @@ std::unique_ptr<gs::core::ICommand> set_binding_override(Project&, ObjectId para
 ```
 
 - **Events are batched per command.** One `execute()` delivers one span of events. Listeners never see half-applied state.
-- **Staleness:** when an object's revision bumps, every object whose `Dependency` list names it gets `BecameStale`. Nothing is recomputed automatically, because a GSLIB `sgsim` with 100 realizations must not start because someone nudged a sill. The UI shows a stale badge and offers "Re-run with current inputs", which replays the RunRecord with fresh bindings.
+- **Staleness:** when an object's revision bumps, every object whose `Dependency` list names it gets `StalenessChanged` (also sent when it becomes fresh again). Nothing is recomputed automatically, because a GSLIB `sgsim` with 100 realizations must not start because someone nudged a sill. The UI shows a stale badge and offers "Re-run with current inputs", which replays the RunRecord with fresh bindings.
 - **Undo scope:**
   - Undoable: edits to models, datasets (column roles, weight sets), parameter sets and binding overrides; adding or removing result objects.
   - Not undoable: run execution itself. The RunRecord log and the run directories stay; undoing "add result" removes only the object from the project.

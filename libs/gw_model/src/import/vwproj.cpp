@@ -26,7 +26,7 @@
 #include "gw/model/persistence.hpp"
 
 #include "../file_io.hpp"
-#include "../geoeas.hpp"
+#include "gw/model/geoeas.hpp"
 #include "gw/model/convention/convert.hpp"
 
 #include <cmath>

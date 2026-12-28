@@ -1,5 +1,5 @@
 // Variogram blocks of GSLIB .par files, four schema shapes (see par_variogram.hpp).
-#include "par_variogram.hpp"
+#include "gw/model/convention/par_variogram.hpp"
 
 #include <array>
 #include <cctype>

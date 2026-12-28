@@ -57,6 +57,7 @@ All text files are UTF-8 JSON without BOM. Paths inside JSON are relative to the
 ```
 
 - `kind` is `gw::object_kind_name()`: `dataset`, `variogram_model`, `indicator_model_set`, `coregionalization_model`, `experimental_variogram`, `variogram_map`, `grid_def`, `grid`, `grid_stack`, `transform_table`, `decluster_result`, `cross_validation`, `reproduction_check`, `parameter_set`, `run_record`.
+- Renaming an object (`rename_object`) changes `name` and emits `Modified` but does **not** bump `revision`, so it never makes dependents stale. Revisions are never reused, also after undo. Staleness flips in either direction are reported as `ChangeKind::StalenessChanged` (contracts-v2; replaces `BecameStale`).
 - `revision` and `dependencies` restore staleness exactly: an object is stale when a dependency's stored `rev` differs from that object's current `revision`, or the dependency no longer exists.
 - `schema_version` is per object. Payloads with a lower version are upgraded by `migrate_payload()` (in `gw_model`, one function per kind and step) before decoding. A higher version is refused (`gw.persist.newer_object_schema`). Every kind starts at 1.
 - Payload fields use the C++ member names in `snake_case`. Enums are written as lower-case names (`"exponential"`, `"semivariogram"`, `"succeeded"`), never as integers. NaN is written as `null`.
@@ -100,6 +101,7 @@ Header: `{"grid": {"nx":…, "ny":…, "nz":…, "xmn":…, "ymn":…, "zmn":…
 - Save order: sidecars (`data/`, `grids/`) → `objects/` → `project.json` last. A crash before the final rename leaves the previous `project.json`, which references only complete files.
 - Files of removed objects are deleted after `project.json` has been written.
 - `save_as` copies `runs/` and sidecars into the new directory, then writes as above.
+- Unsaved project (contracts-v2, E32): `Project::runs_root()` is `<system temp>/geostat-workbench/unsaved-<session uuid>/runs` until the first `save_as`, which moves that `runs/` into the project and deletes the scratch root. After that, and for opened projects, `runs_root()` is `<project>/runs`. `RunRecord::workdir` (`runs/<uuid>`) resolves against `runs_root().parent_path()`.
 
 ## 7. Runs
 

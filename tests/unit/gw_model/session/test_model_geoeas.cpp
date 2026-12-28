@@ -1,7 +1,7 @@
 // GeoEAS codec: points and grids, UNEST mapping, trimming, origin shift.
 #include "test_support.hpp"
 
-#include "geoeas.hpp"
+#include "gw/model/geoeas.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

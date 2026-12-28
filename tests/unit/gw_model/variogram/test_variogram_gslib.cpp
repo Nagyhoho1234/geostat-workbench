@@ -312,6 +312,23 @@ TEST_CASE("to_gslib refusals carry the documented detail codes", "[variogram][gs
         auto m = base;
         m.structures.push_back({StructureType::Power, 1.0, 1.0, 1.0, {}});
         expect_refused(to_gslib(m, o), kSillNotNormalized);
+        ToGslibOptions o2;  // contracts-v2 name, same behaviour
+        o2.rescale_to_unit_sill = true;
+        auto r2 = to_gslib(base, o2);
+        REQUIRE(r2.has_value());
+        CHECK(rel_close(r2->value.c0, 0.1 / 1.1));
+    }
+    {  // require_unit_sill refuses instead of rescaling
+        ToGslibOptions o;
+        o.require_unit_sill = true;
+        expect_refused(to_gslib(base, o), kSillNotNormalized);
+        ToGslibOptions res;
+        res.rescale_to_unit_sill = true;
+        auto unit = from_gslib(to_gslib(base, res)->value);
+        REQUIRE(unit.has_value());
+        auto r = to_gslib(unit->value, o);
+        REQUIRE(r.has_value());
+        for (const auto& n : r->notes) CHECK(n.kind != ConversionNote::Kind::Approximation);
     }
 }
 

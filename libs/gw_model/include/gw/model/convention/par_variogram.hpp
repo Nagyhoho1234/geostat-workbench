@@ -1,6 +1,6 @@
 #pragma once
 // =============================================================================
-//  par_variogram.hpp — read/write the variogram blocks of GSLIB .par files in
+//  gw/model/convention/par_variogram.hpp — contract C3 (contracts-v2): read/write the variogram blocks of GSLIB .par files in
 //  the four shapes found in the schemas (docs/plan.md §2.4):
 //
 //    gslib3d-2line     nst c0 / per structure: it cc ang1 ang2 ang3 / aa aa1 aa2
@@ -14,9 +14,8 @@
 //      taken from the schema binding (`item_fields`);
 //    * text lines exactly as GSLIB's list-directed reads consume them.
 //
-//  Provisional location: this header is not part of contract C3 yet. It is
-//  proposed for promotion to include/gw/model/convention/ (CCR) so the binder
-//  (WS8) can include it.
+//  Part of contract C3 since contracts-v2 (E21; promoted from src/convention/
+//  so the binder, WS8, can include it).
 // =============================================================================
 
 #include "gw/model/convention/convert.hpp"
@@ -24,6 +23,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>

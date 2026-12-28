@@ -4,8 +4,10 @@
 #include "gw/engines/services.hpp"
 #include "gw/gslib/roles.hpp"
 #include "gw/model/convention/convert.hpp"
+#include "gw/model/convention/par_variogram.hpp"
 #include "gw/model/dataset.hpp"
 #include "gw/model/experimental.hpp"
+#include "gw/model/geoeas.hpp"
 #include "gw/model/grid.hpp"
 #include "gw/model/ids.hpp"
 #include "gw/model/persistence.hpp"
@@ -214,7 +216,7 @@ TEST_CASE("model value types instantiate", "[contracts]") {
         CHECK(gw::kind_of(values[i]) == static_cast<gw::ObjectKind>(i));
 }
 
-TEST_CASE("project API compiles; stubs report gw.not_implemented", "[contracts]") {
+TEST_CASE("project API compiles and runs", "[contracts]") {
     gw::Project p;
     p.set_name("demo");
     CHECK(p.name() == "demo");
@@ -237,13 +239,17 @@ TEST_CASE("project API compiles; stubs report gw.not_implemented", "[contracts]"
     cmds.push_back(gw::remove_object(p, id));
     auto macro = gw::make_macro_command("edit", std::move(cmds));
     auto r = p.execute(std::move(macro));
-    if (!r) CHECK(gw::detail_code(r.error()) == gw::kNotImplemented);
+    // contracts-v2 (I1): the project is implemented (WS6). The macro fails on
+    // set_binding_override (the object is not a ParameterSet) and is rolled back.
+    REQUIRE_FALSE(r.has_value());
+    CHECK(gw::detail_code(r.error()) == "gw.project.kind_mismatch");
+    CHECK_FALSE(p.contains(id));
     (void)p.undo();
     (void)p.redo();
     (void)p.begin_run(gw::RunRecord{});
     (void)p.save_as("unused.gwproj");
     auto opened = gw::Project::open("unused.gwproj");
-    if (!opened) CHECK(gw::detail_code(opened.error()) == gw::kNotImplemented);
+    CHECK(opened.has_value());
 }
 
 TEST_CASE("persistence surface compiles", "[contracts]") {
