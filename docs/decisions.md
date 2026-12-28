@@ -50,7 +50,19 @@ ifx 2025.3.0 (Build 20251010) is installed: Fortran compiler only, Visual Studio
 | Visibility | **Private GitHub repository.** The Statios files are kept with a reference and left out of installers. | |
 | CI ifx | **CI may download Intel's ifx installer** (official URLs pinned to 2025.3), cached between runs. | |
 
+## Round 4 (2026-12-28), release review of the open decisions
+
+| # | Decision | Consequence |
+|---|---|---|
+| D21 | **GPL is accepted for the Qt Charts views.** Qt Charts is used under GPL-3.0-only. | Replaces the Round 3 "settle licensing before any release" item and closes E8. The Charts code stays in its own directories. THIRD-PARTY-NOTICES lists Qt Charts as a GPL-3.0 part and the package ships the GPL-3.0 text. |
+| D22 | **GPL is accepted for the CGAL triangulation.** CGAL's 2D (constrained) Delaunay triangulation packages are used under GPL-3.0-or-later. They are compiled in through the copied Gridding Studio geometry library (gs_geom). | Closes E-P-6. THIRD-PARTY-NOTICES lists CGAL as a GPL part, next to its LGPL support packages, and the package ships the licence texts. |
+| D23 | **FLUVSIM is part of GSLIB** and is under the same GSLIB (Stanford) licence. | Closes E7. FLUVSIM is treated exactly like the other GSLIB programs, and every special case is removed from the notices, provenance and docs. |
+| D24 | **Qt licence texts ship with the package**: LGPL-3.0 for the Qt modules used under the LGPL, GPL-3.0 for Qt Charts, and Qt's third-party attributions for the shipped modules. | Closes release blocker E-P-5. The texts are installed under licenses/, and tools/package_smoke.ps1 checks that they are there. |
+| D25 | **Nothing is pushed to GitHub, and CI does not run, until thorough testing is done.** | E9 and E10 stay parked. No remote, PR or CI run until the user says so. |
+| D26 | **The remaining digest items are left to Claude** ("do as you wish"). The choices: keep the native RNG (statistical parity, D11); keep the first-in-data tie rule, with the GSLIB order as an option; keep the VarioWin angle default and its toggle; keep GDAL in the package; keep the QPainter 3D view (VTK later); ZIP-only packaging for now (the installer is chosen at release); keep the other accepted defaults; implement the contained product gaps. | Recorded item by item in open-decisions.md. What is still unresolved is in its "Still open" list. |
+
+GPL-3.0 terms apply to any binary distribution that includes these parts. These records state the user's choice and are not legal advice.
+
 ## Still open
 
-- Visual Studio version on CI runners (VS 2022 is fine if GitHub doesn't offer VS 2026).
-- Qt Charts licence: before release.
+- Visual Studio version on CI runners (VS 2022 is fine if GitHub doesn't offer VS 2026). Parked with CI (D25).
