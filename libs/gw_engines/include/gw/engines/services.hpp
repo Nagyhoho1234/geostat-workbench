@@ -174,6 +174,7 @@ struct SimInputs {
 // ---- service interfaces ----------------------------------------------------------------------
 enum class ServiceKind : std::uint8_t {
     Operation, ExperimentalEngine, VariogramFitter, Declusterer, Transform, Estimator, Simulator,
+    VariogramMapEngine,   // contracts-v3
 };
 [[nodiscard]] std::string_view service_kind_name(ServiceKind) noexcept;
 
@@ -219,10 +220,21 @@ public:
     [[nodiscard]] virtual Result<Grid> run(const Dataset&, const VariogramModel&, const KrigeParams&,
                                            const GridDef&, JobContext&) = 0;
     // Leave-one-out cross-validation at the data points. Default: not implemented.
+    // contracts-v3: 'grid' (optional) is the target grid of the estimation the
+    // cross-validation accompanies; estimators whose search depends on a grid
+    // (GSLIB kt3d super blocks, native.krige3d with the GSLIB tie order) use it,
+    // others ignore it. Overriders repeat the default argument.
     [[nodiscard]] virtual Result<CrossValidation> cross_validate(const Dataset&, const VariogramModel&,
-                                                                 const KrigeParams&, JobContext&) {
+                                                                 const KrigeParams&, JobContext&,
+                                                                 const GridDef* grid = nullptr) {
+        (void)grid;
         return not_implemented("cross-validation for this estimator");
     }
+    // contracts-v3: run notes of the last run()/cross_validate() call on this
+    // instance (conventions applied, options ignored, approximations), in the
+    // order produced. Callers copy them into RunRecord::notes (finish_run's
+    // RunCompletion::notes). Default: none.
+    [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
 };
 
 class ISimulator : public IService {
@@ -232,6 +244,24 @@ public:
     [[nodiscard]] virtual Result<GridStack> run(const SimInputs&, const SimParams&, const GridDef&,
                                                 const std::filesystem::path& storage, JobContext&) = 0;
 };
+
+// contracts-v3: variogram map (lag grid) of one variable. Uses from ExpVarParams:
+// variables[0], lag_spacing and nlags (lag cells per half axis; the map is
+// centred on lag 0), weight_set, tmin/tmax, standardize_sill and, for sector
+// engines, polar_angle_sectors. directions are ignored. 2D maps (nz = 1) for
+// 2D data; engines may refuse 3D (gw.not_implemented).
+class IVariogramMapEngine : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::VariogramMapEngine;
+    [[nodiscard]] virtual Result<VariogramMap> compute(const Dataset&, const ExpVarParams&, JobContext&) = 0;
+};
+
+// Rasterises sector curves into a VariogramMap: `sectors` equal angular sectors
+// over [0°, 180°) (curve k centred on azimuth k·180/sectors, GSLIB azimuth),
+// fixed lag bins [k·lag, (k+1)·lag), on a lag grid of half-lag cells
+// ((4·nlags+1)² cells centred on lag 0). Used by gs.polar_grid.map (WS9's
+// Variogram Studio rasterisation, moved here at I2).
+[[nodiscard]] VariogramMap rasterize_sector_curves(const ExperimentalVariogram& sectors, int nsectors);
 
 // An operation prepared on the UI thread; computed on a worker; committed on the UI thread.
 class IPreparedRun {
@@ -272,6 +302,8 @@ inline constexpr std::string_view kPolarGrid       = "gs.polar_grid";      // IE
 inline constexpr std::string_view kDirectional     = "vw.directional";     // IExperimentalEngine (WS4)
 inline constexpr std::string_view kGslibGamv       = "gslib.gamv";         // IExperimentalEngine (WS8)
 inline constexpr std::string_view kGridded         = "native.gridded";     // IExperimentalEngine (WS12)
+inline constexpr std::string_view kPolarGridMap    = "gs.polar_grid.map";  // IVariogramMapEngine, default (contracts-v3)
+inline constexpr std::string_view kGslibVarmap     = "gslib.varmap";       // IVariogramMapEngine (contracts-v3, gw_gslib)
 inline constexpr std::string_view kPowell          = "gs.powell";          // IVariogramFitter, default (WS7a)
 inline constexpr std::string_view kLevenbergMarquardt = "vw.lm";           // IVariogramFitter (WS4)
 inline constexpr std::string_view kCellDeclus      = "vw.declus.cell";     // IDeclusterer (WS4)

@@ -8,6 +8,9 @@ if(NOT GW_CONTRACTS_ONLY)
     gw_add_optional_subdirectory(gw_estim) # WS7b, WS11
 endif()
 gw_add_optional_subdirectory(gw_gslib)     # WS8 (contract C5)
+if(NOT GW_CONTRACTS_ONLY)
+    gw_add_optional_subdirectory(gw_app)   # lead: register_all_services (contracts-v3)
+endif()
 if(GW_BUILD_GUI)
     gw_add_optional_subdirectory(gw_ui)    # WS9, WS10, WS12
 endif()

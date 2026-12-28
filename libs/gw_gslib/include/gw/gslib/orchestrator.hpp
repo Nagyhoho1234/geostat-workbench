@@ -109,6 +109,30 @@ struct RunResult {
     std::vector<std::string> console;          // full console output
 };
 
+// contracts-v3: a run staged and recorded (Running) by RunOrchestrator::prepare,
+// waiting for execute() and complete(). Move-only; the destructor removes the
+// stage directory unless GslibEnvironment::keep_stage.
+struct PreparedRun {
+    ObjectId run;                              // the RunRecord (state Running)
+    Operation op;
+    BoundParameters bound;
+    nlohmann::json values;                     // final values as written to the .par
+    std::filesystem::path exe;
+    std::filesystem::path stage;               // short temp directory (cwd of the process)
+    std::filesystem::path workdir;             // absolute runs/<id>/
+    std::string par_name;
+    std::vector<std::string> exported_names;   // column names of the data export
+    std::optional<ObjectId> dataset;           // bound dataset (points outputs)
+    bool keep_stage = false;
+
+    PreparedRun() = default;
+    PreparedRun(const PreparedRun&) = delete;
+    PreparedRun& operator=(const PreparedRun&) = delete;
+    PreparedRun(PreparedRun&&) noexcept;
+    PreparedRun& operator=(PreparedRun&&) noexcept;
+    ~PreparedRun();
+};
+
 class RunOrchestrator {
 public:
     explicit RunOrchestrator(GslibEnvironment env = {});
@@ -120,8 +144,22 @@ public:
     // a refusal in 'bound' (detail = the refusal's code), a native operation, a
     // missing executable, staging failures. Process-level failures are not errors:
     // they return a RunResult with state Failed / Cancelled and a RunRecord.
+    // = prepare + execute (with the output sink) + complete.
     [[nodiscard]] Result<RunResult> run(Project&, const Operation&, const BoundParameters&, JobContext&,
                                         std::optional<ObjectId> parameter_set = std::nullopt);
+
+    // ---- contracts-v3: the same in three phases (UI keeps responsive) ----
+    // UI thread: preconditions, seed, stage (data/.trn export, .par), begin_run.
+    // Errors as for run(); no RunRecord is written on error.
+    [[nodiscard]] Result<PreparedRun> prepare(Project&, const Operation&, const BoundParameters&,
+                                              std::optional<ObjectId> parameter_set = std::nullopt) const;
+    // Any thread (a QThread: the process runs in a local event loop). Never
+    // touches the project. Console lines go to 'sink' (stdout and stderr are
+    // merged by ProcessRunner).
+    [[nodiscard]] ProcessOutcome execute(const PreparedRun&, JobContext&, const LineSink& sink = {}) const;
+    // UI thread: check outputs, import, copy the stage to runs/<id>/ and
+    // finish_run (state, outputs, console tail, exit code, run notes).
+    [[nodiscard]] Result<RunResult> complete(Project&, PreparedRun&&, ProcessOutcome) const;
 
 private:
     GslibEnvironment env_;

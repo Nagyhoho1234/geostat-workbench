@@ -16,6 +16,7 @@ std::string_view service_kind_name(ServiceKind k) noexcept {
         case ServiceKind::Transform: return "transform";
         case ServiceKind::Estimator: return "estimator";
         case ServiceKind::Simulator: return "simulator";
+        case ServiceKind::VariogramMapEngine: return "variogram_map_engine";
     }
     return {};
 }

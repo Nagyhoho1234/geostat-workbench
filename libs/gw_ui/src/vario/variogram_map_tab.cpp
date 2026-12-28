@@ -95,48 +95,8 @@ void VariogramMapTab::reloadObjectCombo() {
 }
 
 VariogramMap VariogramMapTab::rasterize(const ExperimentalVariogram& ev, int nsectors) {
-    VariogramMap map;
-    const int nlags = std::max(1, ev.nlags);
-    const double lag = ev.lag_spacing > 0.0 ? ev.lag_spacing : 1.0;
-    // Cells of half a lag, so the first lag bin [0, lag) shows as a ring around (0, 0).
-    const double cell = 0.5 * lag;
-    const std::int64_t n = 4 * static_cast<std::int64_t>(nlags) + 1;
-    map.lag_grid.nx = n;
-    map.lag_grid.ny = n;
-    map.lag_grid.nz = 1;
-    map.lag_grid.xsiz = cell;
-    map.lag_grid.ysiz = cell;
-    map.lag_grid.xmn = -cell * static_cast<double>(2 * nlags);
-    map.lag_grid.ymn = -cell * static_cast<double>(2 * nlags);
-    if (!ev.curves.empty()) {
-        map.est = ev.curves.front().est;
-        map.head = ev.curves.front().head;
-        map.tail = ev.curves.front().tail;
-    }
-    const auto cells = static_cast<std::size_t>(n * n);
-    map.values.assign(cells, std::numeric_limits<double>::quiet_NaN());
-    map.pairs.assign(cells, 0);
-    if (nsectors <= 0 || ev.curves.size() < static_cast<std::size_t>(nsectors)) return map;
-    const double sector = 180.0 / nsectors;
-    for (std::int64_t iy = 0; iy < n; ++iy) {
-        for (std::int64_t ix = 0; ix < n; ++ix) {
-            const double x = map.lag_grid.xmn + static_cast<double>(ix) * cell;
-            const double y = map.lag_grid.ymn + static_cast<double>(iy) * cell;
-            const double h = std::hypot(x, y);
-            if (h <= 0.0) continue;
-            // Fixed bins [k·lag, (k+1)·lag) as the polar grid reports them.
-            const auto bin = static_cast<std::size_t>(std::floor(h / lag));
-            const double az = std::fmod(std::atan2(x, y) * 180.0 / vario::kPi + 360.0, 180.0);
-            const auto k = static_cast<std::size_t>(std::lround(az / sector)) % static_cast<std::size_t>(nsectors);
-            const DirectionalCurve& c = ev.curves[k];
-            if (bin >= c.lags.size()) continue;
-            const LagBin& b = c.lags[bin];
-            const auto idx = static_cast<std::size_t>(ix + n * iy);
-            map.pairs[idx] = b.pairs;
-            if (b.pairs > 0) map.values[idx] = b.value;
-        }
-    }
-    return map;
+    // contracts-v3: the rasterisation lives in gw_engines (gs.polar_grid.map).
+    return engines::rasterize_sector_curves(ev, nsectors);
 }
 
 bool VariogramMapTab::compute() {
@@ -159,28 +119,22 @@ bool VariogramMapTab::compute() {
     params.nlags = numLagsSpin_->value();
     params.polar_angle_sectors = nsectors;
     params.weight_set = studio_->weightSet();
-    const double half = 90.0 / nsectors;
-    for (int k = 0; k < nsectors; ++k) {
-        Direction3 d;
-        d.azimuth = k * (180.0 / nsectors);
-        d.az_tol = half;
-        params.directions.push_back(d);
-    }
-    auto engine = s->services().create<engines::IExperimentalEngine>(engines::ids::kPolarGrid);
+    // contracts-v3: the registry's variogram-map engine (default gs.polar_grid.map).
+    auto engine = s->services().create_default<engines::IVariogramMapEngine>();
     if (!engine) {
-        statusLabel_->setText(QStringLiteral("Compute failed: the polar-grid engine is not available."));
+        statusLabel_->setText(QStringLiteral("Compute failed: no variogram map engine is available."));
         return false;
     }
     QApplication::setOverrideCursor(Qt::WaitCursor);
     JobContext ctx;
-    auto ev = engine->compute(*dataset, params, ctx);
+    auto computed = engine->compute(*dataset, params, ctx);
     QApplication::restoreOverrideCursor();
-    if (!ev) {
-        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(ev.error())));
-        s->reportError(QStringLiteral("Variogram map"), ev.error());
+    if (!computed) {
+        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(computed.error())));
+        s->reportError(QStringLiteral("Variogram map"), computed.error());
         return false;
     }
-    VariogramMap map = rasterize(*ev, nsectors);
+    VariogramMap map = std::move(*computed);
     std::vector<Dependency> deps{s->dependencyOn(*dsId)};
     std::optional<ObjectId> target = currentObject();
     if (target && s->project().get(Ref<VariogramMap>{*target})) {

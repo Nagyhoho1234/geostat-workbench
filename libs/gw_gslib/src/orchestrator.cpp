@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <new>
 #include <random>
 #include <set>
 #include <sstream>
@@ -347,10 +348,38 @@ Result<StandaloneRun> run_standalone(const Operation& op, json values, const std
 }
 
 // ---- project layer -------------------------------------------------------------------------------
+PreparedRun::PreparedRun(PreparedRun&& o) noexcept
+    : run(o.run), op(std::move(o.op)), bound(std::move(o.bound)), values(std::move(o.values)), exe(std::move(o.exe)),
+      stage(std::move(o.stage)), workdir(std::move(o.workdir)), par_name(std::move(o.par_name)),
+      exported_names(std::move(o.exported_names)), dataset(o.dataset), keep_stage(o.keep_stage) {
+    o.stage.clear();
+}
+
+PreparedRun& PreparedRun::operator=(PreparedRun&& o) noexcept {
+    if (this != &o) {
+        this->~PreparedRun();
+        new (this) PreparedRun(std::move(o));
+    }
+    return *this;
+}
+
+PreparedRun::~PreparedRun() {
+    std::error_code e;
+    if (!keep_stage && !stage.empty()) fs::remove_all(stage, e);
+}
+
 RunOrchestrator::RunOrchestrator(GslibEnvironment env) : env_(std::move(env)) {}
 
 Result<RunResult> RunOrchestrator::run(Project& project, const Operation& op, const BoundParameters& bound,
                                        JobContext& ctx, std::optional<ObjectId> parameter_set) {
+    auto prep = prepare(project, op, bound, parameter_set);
+    if (!prep) return prep.error();
+    ProcessOutcome outcome = execute(*prep, ctx, sink_);
+    return complete(project, std::move(*prep), std::move(outcome));
+}
+
+Result<PreparedRun> RunOrchestrator::prepare(Project& project, const Operation& op, const BoundParameters& bound,
+                                             std::optional<ObjectId> parameter_set) const {
     // ---- preconditions (no RunRecord) ---------------------------------------------------------
     if (!bound.runnable()) {
         const Refusal& r = bound.refusals.front();
@@ -379,22 +408,15 @@ Result<RunResult> RunOrchestrator::run(Project& project, const Operation& op, co
     // ---- stage ------------------------------------------------------------------------------------
     auto stage_r = make_stage_dir(env_);
     if (!stage_r) return stage_r.error();
-    const fs::path stage = *stage_r;
-    struct StageGuard {
-        fs::path dir;
-        bool keep;
-        ~StageGuard() {
-            std::error_code e;
-            if (!keep && !dir.empty()) fs::remove_all(dir, e);
-        }
-    } guard{stage, env_.keep_stage};
+    PreparedRun prep;   // owns (and on error removes) the stage directory
+    prep.stage = *stage_r;
+    prep.keep_stage = env_.keep_stage;
+    const fs::path stage = prep.stage;
 
     std::set<std::string> fixed, outputs, taken;
-    std::vector<std::string> exported_names;
-    const Dataset* ds = nullptr;
     if (bound.data_export) {
         const auto& ex = *bound.data_export;
-        ds = project.get(Ref<Dataset>{ex.dataset});
+        const Dataset* ds = project.get(Ref<Dataset>{ex.dataset});
         if (!ds) return stage_error("the bound dataset is no longer in the project");
         Dataset copy = *ds;
         if (ex.origin_shift != std::array<double, 3>{0.0, 0.0, 0.0}) copy.origin_shift = ex.origin_shift;
@@ -406,10 +428,11 @@ Result<RunResult> RunOrchestrator::run(Project& project, const Operation& op, co
         wo.unest = 1.0e21;
         auto table = geoeas::from_dataset(copy, pe);
         if (!table) return table.error();
-        exported_names = table->names;
+        prep.exported_names = table->names;
         if (auto w = geoeas::write(stage / ex.file_name, *table, wo); !w) return w.error();
         fixed.insert(ex.field);
         values[ex.field] = ex.file_name;
+        prep.dataset = ex.dataset;
     }
     if (bound.transform_export) {
         const auto& tx = *bound.transform_export;
@@ -440,16 +463,40 @@ Result<RunResult> RunOrchestrator::run(Project& project, const Operation& op, co
     rec.bindings = bound.bindings_json();
     rec.notes = bound.all_notes();
     rec.seeds = seeds;
-    const ObjectId run_id = project.begin_run(rec);
-    RunResult result;
-    result.run = run_id;
-    result.workdir = project.runs_root() / run_id.to_string();
+    prep.run = project.begin_run(rec);
+    prep.workdir = project.runs_root() / prep.run.to_string();
+    prep.op = op;
+    prep.bound = bound;
+    prep.values = std::move(values);
+    prep.exe = exe;
+    prep.par_name = par_name;
+    return prep;
+}
 
-    // ---- run --------------------------------------------------------------------------------------
-    auto outcome_r = run_process(exe, op.schema.invocation, par_name, stage, env_, ctx, sink_);
+ProcessOutcome RunOrchestrator::execute(const PreparedRun& prep, JobContext& ctx, const LineSink& sink) const {
+    auto outcome_r = run_process(prep.exe, prep.op.schema.invocation, prep.par_name, prep.stage, env_, ctx, sink);
     ProcessOutcome outcome;
     if (outcome_r) outcome = std::move(*outcome_r);
     else outcome.start_error = outcome_r.error().message;
+    return outcome;
+}
+
+Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep_in, ProcessOutcome outcome) const {
+    PreparedRun prep = std::move(prep_in);   // owns the stage until this returns
+    const Operation& op = prep.op;
+    const BoundParameters& bound = prep.bound;
+    const auto& b = op.bindings;
+    json& values = prep.values;
+    const fs::path& stage = prep.stage;
+    const std::vector<std::string>& exported_names = prep.exported_names;
+    const ObjectId run_id = prep.run;
+    const Dataset* ds = prep.dataset ? project.get(Ref<Dataset>{*prep.dataset}) : nullptr;
+    std::error_code ec;
+    std::vector<std::string> notes;   // run notes added while importing (contracts-v3)
+
+    RunResult result;
+    result.run = run_id;
+    result.workdir = prep.workdir;
     result.exit_code = outcome.exit_code;
     result.console = outcome.console;
 
@@ -465,7 +512,13 @@ Result<RunResult> RunOrchestrator::run(Project& project, const Operation& op, co
             // Outputs were imported from the stage already; a copy failure is reported, not fatal.
             tail += c.error().message + "\n";
         }
-        if (auto f = project.finish_run(run_id, st, std::move(outs), tail); !f) return f.error();
+        Project::RunCompletion done;
+        done.state = st;
+        done.outputs = std::move(outs);
+        done.log_tail = std::move(tail);
+        done.exit_code = outcome.exit_code;
+        done.notes = notes;
+        if (auto f = project.finish_run(run_id, std::move(done)); !f) return f.error();
         return result;
     };
 
@@ -606,9 +659,11 @@ Result<RunResult> RunOrchestrator::run(Project& project, const Operation& op, co
                 break;
             }
             case OutputKind::ModelCurve: {
-                // Validated only: model curves have no object kind (CCR, see report).
+                // Validated only (contracts-v3): model curves are not stored; they are
+                // recomputed from the model with gw::model_curve (model_curve.hpp).
                 auto curves = importers::vmodel(file);
                 if (!curves) return finish(RunRecord::State::Failed, curves.error().message, {});
+                notes.push_back("model curves (" + fname + ") validated, not stored: recompute with gw::model_curve");
                 break;
             }
         }

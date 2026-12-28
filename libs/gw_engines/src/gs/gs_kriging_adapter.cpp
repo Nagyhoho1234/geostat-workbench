@@ -31,9 +31,10 @@ namespace {
 constexpr double kUnlimited = 1e20;   // GSLIB "no limit" radii are 1e21
 
 Result<gs::gridding::KrigingConfig> make_config(const Dataset&, const VariogramModel& model, const KrigeParams& p,
-                                                const GridDef& def, std::size_t nsamples) {
+                                                const GridDef& def, std::size_t nsamples,
+                                                std::vector<std::string>* notes = nullptr) {
     gs::gridding::KrigingConfig cfg;
-    auto gm = to_gs_model(model);
+    auto gm = to_gs_model(model, notes);
     if (!gm) return gm.error();
     cfg.model = std::move(*gm);
 
@@ -127,8 +128,12 @@ public:
         if (!geom) return geom.error();
         auto smp = extract_samples(data, p.variable, p.tmin, p.tmax);
         if (!smp) return smp.error();
-        auto cfg = make_config(data, model, p, def, smp->points.size());
+        notes_.clear();
+        auto cfg = make_config(data, model, p, def, smp->points.size(), &notes_);
         if (!cfg) return cfg.error();
+        if (cfg->kind == gs::gridding::KrigingKind::Block && model.nugget_error > 0.0 && p.output_variance)
+            notes_.emplace_back("block kriging: the error nugget is not added to the block variance "
+                                "(open decision, docs/decisions.md)");
         auto solver = gs::gridding::KrigingSolver::create(smp->points, *cfg, &ctx);
         if (!solver) return solver.error();
 
@@ -156,12 +161,15 @@ public:
     }
 
     // Leave-one-out at the data points with the same configuration.
+    // contracts-v3: 'grid' is not used (the GS search does not depend on a grid).
     Result<CrossValidation> cross_validate(const Dataset& data, const VariogramModel& model, const KrigeParams& p,
-                                           JobContext& ctx) override {
+                                           JobContext& ctx, const GridDef* grid = nullptr) override {
+        (void)grid;
+        notes_.clear();
         auto smp = extract_samples(data, p.variable, p.tmin, p.tmax);
         if (!smp) return smp.error();
         GridDef unit;   // block size for block kriging: not meaningful at points
-        auto cfg = make_config(data, model, p, unit, smp->points.size() - 1);
+        auto cfg = make_config(data, model, p, unit, smp->points.size() - 1, &notes_);
         if (!cfg) return cfg.error();
         cfg->kind = gs::gridding::KrigingKind::Point;
         cfg->solver_mode = gs::gridding::KrigingSolverMode::StdDev;
@@ -222,6 +230,12 @@ public:
         }
         return cv;
     }
+
+    // contracts-v3: conversion notes and conventions of the last call.
+    std::vector<std::string> run_notes() const override { return notes_; }
+
+private:
+    std::vector<std::string> notes_;
 };
 
 }  // namespace

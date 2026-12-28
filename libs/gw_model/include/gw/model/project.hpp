@@ -15,6 +15,8 @@
 //    span of ChangeEvents after the whole command has been applied. Listeners
 //    never observe half-applied state and must not call execute() re-entrantly
 //    (it fails with InvalidArgument, detail "gw.project.reentrant").
+//    contracts-v3: events are delivered AFTER the undo/redo stacks have been
+//    updated, so a listener sees can_undo()/undo_label() of the new state.
 //  * Staleness: when an object's revision bumps (or it is removed), every
 //    object whose dependency list names it is reported with StalenessChanged.
 //    The same event is sent when an object becomes fresh again (undo, or its
@@ -222,6 +224,17 @@ public:
     // Sets the final state (Succeeded/Failed/Cancelled), finished = now, outputs.
     Result<void> finish_run(ObjectId run, RunRecord::State final_state,
                             std::vector<ObjectId> outputs, std::string log_tail = {});
+    // contracts-v3: the same, plus the process exit code (GSLIB; informative)
+    // and run notes produced while running (estimator conventions, importer
+    // remarks), appended to RunRecord::notes after the binding notes.
+    struct RunCompletion {
+        RunRecord::State state = RunRecord::State::Succeeded;
+        std::vector<ObjectId> outputs;
+        std::string log_tail;
+        std::optional<int> exit_code;          // nullopt = keep RunRecord::exit_code
+        std::vector<std::string> notes;        // appended to RunRecord::notes
+    };
+    Result<void> finish_run(ObjectId run, RunCompletion completion);
     [[nodiscard]] std::vector<ObjectId> runs() const { return list(ObjectKind::RunRecord); }
 
     // -- persistence (docs/gwproj-v1.md) --

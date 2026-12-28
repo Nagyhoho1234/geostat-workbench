@@ -391,6 +391,9 @@ class IVariogramFitter { public: virtual Result<FitResult>
 class IDeclusterer { public: virtual Result<WeightSet> run(const Dataset&, const DeclusParams&, JobContext&) = 0; };
 class IEstimator { public: virtual Result<Grid> run(const Dataset&, const VariogramModel&, const KrigeParams&, const GridDef&, JobContext&) = 0; };
 class ServiceRegistry { /* id → factory; enumerated by UI and CLI */ };
+// contracts-v3 (I2, additive): IEstimator::run_notes(), cross_validate(..., const GridDef*),
+// IVariogramMapEngine (gs.polar_grid.map, gslib.varmap); gw::app::register_all_services
+// (libs/gw_app) is the one registration used by the GUI and gwb. See conventions.md §6b.
 }
 ```
 
@@ -591,6 +594,7 @@ geostat-workbench/
 │   ├── gw_engines/                 # NEW, Qt-free: service interfaces + adapters (GS, VarioWin), new native algorithms (back-transform, gridded variograms)
 │   ├── gw_estim/                   # NEW, Qt-free: 3D kriging, 3D cross-validation; later gw_sim (SGSIM/SISIM)
 │   ├── gw_gslib/                   # NEW, Qt Core: roles, binder, orchestrator, importers (uses wg_core)
+│   ├── gw_app/                     # I2 (contracts-v3): app-level glue, register_all_services (engines + estim + gslib)
 │   └── gw_ui/                      # NEW, Qt Widgets/Charts: session-aware panels wrapping wg_gui/vw_gui
 ├── apps/
 │   ├── workbench/                  # GUI executable "Geostatistics Workbench"
@@ -825,7 +829,7 @@ These are frozen and merged **before** any parallel work starts. Every workstrea
 | C1 | Core types | `libs/imported/gs_core/**` (verbatim) + `libs/gw_model/include/gw/model/ids.hpp` | `Result`, `Error`, `JobContext`, `ICommand` (from GS, unchanged); `ObjectId`, `Revision`, `Ref<T>`, `Dependency`, `ObjectKind` | Lead | User signs off (short) |
 | C2 | Session model | `gw/model/{dataset,grid,experimental,run_record,project}.hpp` | §2.2–2.3 types and the `Project` API (declarations + doc comments; implementation may be stubs) | Lead | User + one reviewer agent (fresh, not anchored) |
 | C3 | Unified variogram model | `gw/model/variogram.hpp`, `gw/model/convention/*.hpp` | §3.1 struct, `gamma()` contract, converter signatures, the `ConversionNote` / refusal error codes | Lead | User (conventions) |
-| C4 | Service interfaces | `gw/engines/services.hpp` | `IOperation`, `IExperimentalEngine`, `IVariogramFitter`, `IDeclusterer`, `ITransform`, `IEstimator`, `ISimulator`, `ServiceRegistry`, parameter structs | Lead | Reviewer agent |
+| C4 | Service interfaces | `gw/engines/services.hpp` | `IOperation`, `IExperimentalEngine`, `IVariogramFitter`, `IDeclusterer`, `ITransform`, `IEstimator`, `ISimulator`, `IVariogramMapEngine` (v3), `ServiceRegistry`, parameter structs | Lead | Reviewer agent |
 | C5 | Schema grammar + roles | `docs/schema-grammar.md`, `schemas/README.md`, `gw/gslib/roles.hpp`, `schemas/bindings.schema.json` (JSON Schema for the `bindings` block) | Role enum, shapes, output kinds, `backend` key | Lead | User |
 | C6 | Project format | `docs/gwproj-v1.md`, `gw/model/persistence.hpp` | §2.6 layout, file headers, versioning | Lead | Reviewer agent |
 | C7 | Build conventions | `cmake/gw_helpers.cmake`, root `CMakeLists.txt` with **all** library and test directories pre-registered (`add_subdirectory` guarded by `if(EXISTS …/CMakeLists.txt)`) | `gw_add_library`, `gw_add_catch2_test`, `gw_add_qt_test`, labels | Lead | CI |

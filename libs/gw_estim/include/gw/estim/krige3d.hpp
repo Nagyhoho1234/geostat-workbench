@@ -90,9 +90,14 @@ public:
     [[nodiscard]] std::string_view id() const override { return engines::ids::kKrige3D; }
     [[nodiscard]] Result<Grid> run(const Dataset&, const VariogramModel&, const engines::KrigeParams&,
                                    const GridDef&, JobContext&) override;
+    // contracts-v3: 'grid' = the estimation grid; with TieOrder::GslibKt3d and no
+    // Krige3DOptions::superblock_grid it serves as kt3d's super-block grid.
     [[nodiscard]] Result<CrossValidation> cross_validate(const Dataset&, const VariogramModel&,
-                                                         const engines::KrigeParams&, JobContext&) override;
+                                                         const engines::KrigeParams&, JobContext&,
+                                                         const GridDef* grid = nullptr) override;
     [[nodiscard]] const std::vector<std::string>& notes() const noexcept { return notes_; }
+    // contracts-v3 notes channel (same as notes()).
+    [[nodiscard]] std::vector<std::string> run_notes() const override { return notes_; }
 
 private:
     Krige3DOptions opt_;

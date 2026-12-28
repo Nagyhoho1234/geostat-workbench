@@ -9,6 +9,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <QCoreApplication>
 #include <QThread>
 #include <QTimer>
 
@@ -290,4 +291,52 @@ TEST_CASE("orchestrator: run records persist with the project", "[gslib][orchest
     CHECK(rec->state == RunRecord::State::Succeeded);
     CHECK(rec->outputs == r.outputs);
     CHECK(q->get(Ref<Grid>{r.outputs[0]}) != nullptr);
+}
+
+TEST_CASE("orchestrator: prepare / execute on a worker thread / complete (contracts-v3)", "[gslib][orchestrator]") {
+    Fixture f;
+    auto op = fake("fake_argv");
+    auto b = f.bind(op, {{"mode", 3}});
+    RunOrchestrator orch(f.env);
+    auto prep = orch.prepare(f.p, op, b);
+    REQUIRE(prep.has_value());
+    const ObjectId run = prep->run;
+    CHECK(record(f.p, run).state == RunRecord::State::Running);
+    CHECK(fs::exists(prep->stage / (op.program() + ".par")));
+    // The process phase never touches the project: run it on a QThread.
+    ProcessOutcome outcome;
+    std::vector<std::string> lines;
+    JobContext job;
+    QThread* worker = QThread::create([&] {
+        outcome = orch.execute(*prep, job, [&](std::string_view l) { lines.emplace_back(l); });
+    });
+    worker->start();
+    while (!worker->wait(10)) QCoreApplication::processEvents();
+    delete worker;
+    CHECK(outcome.started);
+    CHECK(outcome.exit_code == 3);
+    CHECK_FALSE(lines.empty());
+    const fs::path stage = prep->stage;
+    auto r = orch.complete(f.p, std::move(*prep), std::move(outcome));
+    REQUIRE(r.has_value());
+    CHECK(r->state == RunRecord::State::Succeeded);
+    const auto& rec = record(f.p, run);
+    CHECK(rec.state == RunRecord::State::Succeeded);
+    CHECK(rec.exit_code == 3);   // contracts-v3: finish_run records the exit code
+    CHECK(rec.outputs == r->outputs);
+    CHECK_FALSE(fs::exists(stage));
+}
+
+TEST_CASE("orchestrator: a prepared run that is dropped removes its stage", "[gslib][orchestrator]") {
+    Fixture f;
+    auto op = fake("fake_argv");
+    RunOrchestrator orch(f.env);
+    fs::path stage;
+    {
+        auto prep = orch.prepare(f.p, op, f.bind(op, {{"mode", 0}}));
+        REQUIRE(prep.has_value());
+        stage = prep->stage;
+        CHECK(fs::exists(stage));
+    }
+    CHECK_FALSE(fs::exists(stage));
 }

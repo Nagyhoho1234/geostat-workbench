@@ -106,6 +106,7 @@ Header: `{"grid": {"nx":…, "ny":…, "nz":…, "xmn":…, "ymn":…, "zmn":…
 ## 7. Runs
 
 - `Project::begin_run` records a run as `running` before it starts and writes `runs/<uuid>/run.json`.
+- `Project::finish_run` (contracts-v3: `RunCompletion`) writes the final state, outputs, console tail, the process `exit_code` and the run notes (appended to `notes`) to the object and to `run.json`. No format change: both fields already existed in version 1.
 - On load, a record still in `running` becomes `interrupted` (and is saved as such at the next save).
 - Run directories are never deleted by undo. Removing a RunRecord object is not possible through commands in v1.
 

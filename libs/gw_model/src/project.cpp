@@ -202,8 +202,11 @@ namespace {
 
 // Runs 'apply' as one batch: events are collected, staleness flips added, and
 // the whole batch delivered once after the command has been fully applied.
-template <class Fn>
-Result<void> run_batch(Project& p, Fn&& apply) {
+// contracts-v3: 'on_applied' runs after a successful apply and BEFORE the
+// events are delivered (undo/redo stack bookkeeping), so listeners observe
+// the final undo state.
+template <class Fn, class After>
+Result<void> run_batch(Project& p, Fn&& apply, After&& on_applied) {
     auto& m = ProjectAccess::impl(p);
     if (m.executing || m.delivering) return reentrant_error();
     m.executing = true;
@@ -234,6 +237,7 @@ Result<void> run_batch(Project& p, Fn&& apply) {
     std::vector<ChangeEvent> events = std::move(m.batch);
     m.batch.clear();
     m.executing = false;
+    on_applied();
     if (!events.empty()) {
         m.delivering = true;
         auto listeners = m.listeners;
@@ -250,16 +254,15 @@ Result<void> Project::execute(std::unique_ptr<gs::core::ICommand> cmd) {
     if (!cmd)
         return make_gw_error(ErrorCode::InvalidArgument, "gw.project.null_command", "command is null");
     gs::core::ICommand* raw = cmd.get();
-    auto r = run_batch(*this, [&] { return raw->execute(); });
-    if (!r) return r;
     auto& m = *impl_;
-    if (m.merge_allowed && !m.undo_stack.empty() && m.undo_stack.back()->can_merge_with(*cmd))
-        m.undo_stack.back()->merge_from(*cmd);
-    else
-        m.undo_stack.push_back(std::move(cmd));
-    m.redo_stack.clear();
-    m.merge_allowed = true;
-    return {};
+    return run_batch(*this, [&] { return raw->execute(); }, [&] {
+        if (m.merge_allowed && !m.undo_stack.empty() && m.undo_stack.back()->can_merge_with(*cmd))
+            m.undo_stack.back()->merge_from(*cmd);
+        else
+            m.undo_stack.push_back(std::move(cmd));
+        m.redo_stack.clear();
+        m.merge_allowed = true;
+    });
 }
 
 Result<void> Project::undo() {
@@ -268,12 +271,11 @@ Result<void> Project::undo() {
     if (m.undo_stack.empty())
         return make_gw_error(ErrorCode::InvalidArgument, "gw.project.nothing_to_undo", "nothing to undo");
     gs::core::ICommand* raw = m.undo_stack.back().get();
-    auto r = run_batch(*this, [&] { return raw->undo(); });
-    if (!r) return r;
-    m.redo_stack.push_back(std::move(m.undo_stack.back()));
-    m.undo_stack.pop_back();
-    m.merge_allowed = false;
-    return {};
+    return run_batch(*this, [&] { return raw->undo(); }, [&] {
+        m.redo_stack.push_back(std::move(m.undo_stack.back()));
+        m.undo_stack.pop_back();
+        m.merge_allowed = false;
+    });
 }
 
 Result<void> Project::redo() {
@@ -282,12 +284,11 @@ Result<void> Project::redo() {
     if (m.redo_stack.empty())
         return make_gw_error(ErrorCode::InvalidArgument, "gw.project.nothing_to_redo", "nothing to redo");
     gs::core::ICommand* raw = m.redo_stack.back().get();
-    auto r = run_batch(*this, [&] { return raw->execute(); });
-    if (!r) return r;
-    m.undo_stack.push_back(std::move(m.redo_stack.back()));
-    m.redo_stack.pop_back();
-    m.merge_allowed = false;
-    return {};
+    return run_batch(*this, [&] { return raw->execute(); }, [&] {
+        m.undo_stack.push_back(std::move(m.redo_stack.back()));
+        m.redo_stack.pop_back();
+        m.merge_allowed = false;
+    });
 }
 
 bool Project::can_undo() const noexcept { return !impl_->undo_stack.empty(); }
@@ -334,6 +335,15 @@ ObjectId Project::begin_run(RunRecord rec) {
 
 Result<void> Project::finish_run(ObjectId run, RunRecord::State final_state,
                                  std::vector<ObjectId> outputs, std::string log_tail) {
+    RunCompletion c;
+    c.state = final_state;
+    c.outputs = std::move(outputs);
+    c.log_tail = std::move(log_tail);
+    return finish_run(run, std::move(c));
+}
+
+Result<void> Project::finish_run(ObjectId run, RunCompletion completion) {
+    const RunRecord::State final_state = completion.state;
     const Entry* e = impl_->entry(run);
     if (!e || e->kind != ObjectKind::RunRecord)
         return make_gw_error(ErrorCode::InvalidArgument, "gw.project.unknown_object",
@@ -348,8 +358,10 @@ Result<void> Project::finish_run(ObjectId run, RunRecord::State final_state,
                              "run " + run.to_string() + " has already finished");
     rec.state = final_state;
     rec.finished = std::chrono::system_clock::now();
-    rec.outputs = std::move(outputs);
-    if (!log_tail.empty()) rec.log_tail = std::move(log_tail);
+    rec.outputs = std::move(completion.outputs);
+    if (!completion.log_tail.empty()) rec.log_tail = std::move(completion.log_tail);
+    if (completion.exit_code) rec.exit_code = *completion.exit_code;
+    for (auto& n : completion.notes) rec.notes.push_back(std::move(n));
     Entry ne = *e;
     ne.rev = ProjectAccess::next_revision(*this, run);
     ne.value = std::make_shared<const ObjectValue>(std::in_place_type<RunRecord>, std::move(rec));

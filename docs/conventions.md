@@ -118,6 +118,19 @@ GSLIB column numbers are **1-based**, 0 = not used. The binder writes column ind
 - `LagBin::pairs` is the number of **distinct** data pairs in the bin for every engine: an unordered pair counts once, also for omnidirectional curves. GSLIB `gamv` counts each omni pair twice; the `gamv` importer (WS8, not written yet) must halve those counts. The VarioWin directional engine and the Gridding Studio polar grid already count distinct pairs. In a `VariogramMap`, a pair is counted in the cells of both h and −h.
 - `DeclusParams::minimize_mean` maps to GSLIB `iminmax`: `true` ↔ 0 (look for the minimum declustered mean), `false` ↔ 1 (maximum), as in GSLIB's `declus.par`.
 
+## 6b. Runs, services and curves (contracts-v3, I2)
+
+All changes are additive; contracts-v2 code compiles unchanged.
+
+- **Event order (C2).** `Project::execute/undo/redo` update the undo and redo stacks *before* delivering the batch, so a listener reads `can_undo()`, `undo_label()` of the new state. The GUI's queued undo-state refresh (E-WS9-7) is gone.
+- **Run completion (C2).** `Project::finish_run(ObjectId, RunCompletion)` sets the state, outputs and console tail as before and also records the process exit code (`RunRecord::exit_code`, informative only) and run notes, which are appended to `RunRecord::notes` after the binding notes. The old overload remains. The GSLIB `RunOrchestrator` always passes the exit code.
+- **Estimator notes channel (C4).** `IEstimator::run_notes()` returns the notes of the last `run()`/`cross_validate()` on that instance (default: none); callers copy them into `RunCompletion::notes`. `native.krige3d` and `gs.kriging2d` report conventions such as "block kriging: the error nugget is not added".
+- **Cross-validation grid (C4).** `IEstimator::cross_validate(..., const GridDef* grid = nullptr)`: the target grid of the estimation the cross-validation accompanies. `native.krige3d` uses it as kt3d's super-block grid when the GSLIB tie order is requested; `gs.kriging2d` ignores it.
+- **Variogram maps (C4).** `ServiceKind::VariogramMapEngine` / `IVariogramMapEngine::compute(Dataset, ExpVarParams, JobContext) → VariogramMap`. It uses `variables[0]`, `lag_spacing`, `nlags` (cells per half axis), `weight_set`, trimming, `standardize_sill` and `polar_angle_sectors`; `directions` are ignored. Services: `gs.polar_grid.map` (default; polar-grid sectors rasterised by `rasterize_sector_curves`, the Variogram Studio map) and `gslib.varmap` (GSLIB varmap on points, 2D, unweighted).
+- **Model curves (C2/C3 helper).** Model curves are not project objects. `gw/model/model_curve.hpp`: `model_curve(model, direction, lag, nlags)` gives γ at k·lag (k = 1..nlags) along a direction, the layout of GSLIB `vmodel` output; `model_curves_like(model, ev)` follows an experimental variogram's directions. A GSLIB run with a `model_curve` output validates the file and adds a run note.
+- **Registration (application level).** `gw::app::register_all_services(registry, options)` in the new library `libs/gw_app` (it may depend on gw_engines, gw_estim and gw_gslib) registers `gs.*`, `vw.*`, `native.krige3d` and `gslib.gamv`/`gslib.varmap`. The GUI session and `gwb` (`gwb services`) use it.
+- **Phased GSLIB runs (C5 library, not a header contract).** `RunOrchestrator::prepare` (UI thread: stage, begin_run) → `execute` (any QThread, no project; stdout and stderr merged) → `complete` (UI thread: check, import, finish_run). `run()` is the three in sequence.
+
 ## 7. Errors and identifiers
 
 - Errors are `gs::core::Error`. Workbench codes are dotted, lower-case strings at the start of `Error::detail` (`"gw.convert.error_nugget"` or `"gw.convert.error_nugget: <text>"`). Unimplemented paths return `gw.not_implemented`.

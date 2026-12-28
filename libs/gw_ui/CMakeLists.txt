@@ -40,3 +40,8 @@ endif()
 if(TARGET gw_gslib)
     target_link_libraries(gw_ui PUBLIC gw_gslib)
 endif()
+if(TARGET gw_app)
+    # contracts-v3: Session registers every service through gw::app::register_all_services.
+    target_link_libraries(gw_ui PUBLIC gw_app)
+    target_compile_definitions(gw_ui PRIVATE GW_UI_HAVE_APP=1)
+endif()

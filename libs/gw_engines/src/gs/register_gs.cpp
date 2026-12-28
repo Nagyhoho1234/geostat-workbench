@@ -21,6 +21,9 @@ void register_gs_services([[maybe_unused]] ServiceRegistry& registry) {
     (void)registry.add({std::string(ids::kGsKriging), ServiceKind::Estimator,
                         "Kriging 2D (Gridding Studio)", false},
                        gsadapt::make_gs_kriging);
+    (void)registry.add({std::string(ids::kPolarGridMap), ServiceKind::VariogramMapEngine,
+                        "Variogram map (polar grid sectors)", true},
+                       gsadapt::make_polar_grid_map);
 #endif
 }
 

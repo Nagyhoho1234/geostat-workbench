@@ -28,6 +28,28 @@ int ivtype_of(Estimator e) {
     }
 }
 
+// Export with an automatic origin shift for large coordinates (> 1e5).
+Dataset shifted_copy(const Dataset& ds) {
+    Dataset copy = ds;
+    std::array<double, 3> shift{0.0, 0.0, 0.0};
+    if (!copy.origin_shift) {
+        const ColumnRole axes[3] = {ColumnRole::X, ColumnRole::Y, ColumnRole::Z};
+        for (std::size_t a = 0; a < 3; ++a) {
+            auto it = copy.roles.find(axes[a]);
+            if (it == copy.roles.end() || it->second.empty()) continue;
+            double lo = 1e300, amax = 0;
+            for (double x : copy.columns[it->second.front()].values)
+                if (std::isfinite(x)) {
+                    lo = std::min(lo, x);
+                    amax = std::max(amax, std::abs(x));
+                }
+            if (amax > 1e5) shift[a] = std::floor(lo / 1000.0) * 1000.0;
+        }
+        if (shift != std::array<double, 3>{0.0, 0.0, 0.0}) copy.origin_shift = shift;
+    }
+    return copy;
+}
+
 }  // namespace
 
 GslibGamvEngine::GslibGamvEngine(GslibEnvironment env, fs::path schemas_dir)
@@ -77,24 +99,7 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
     for (const auto& vp : p.variables) vgs.push_back({{"tailVar", 1}, {"headVar", 1}, {"variogramType", ivtype_of(vp.est)}});
     v["variograms"] = vgs;
 
-    // Export with an automatic origin shift for large coordinates.
-    Dataset copy = ds;
-    std::array<double, 3> shift{0.0, 0.0, 0.0};
-    if (!copy.origin_shift) {
-        const ColumnRole axes[3] = {ColumnRole::X, ColumnRole::Y, ColumnRole::Z};
-        for (std::size_t a = 0; a < 3; ++a) {
-            auto it = copy.roles.find(axes[a]);
-            if (it == copy.roles.end() || it->second.empty()) continue;
-            double lo = 1e300, amax = 0;
-            for (double x : copy.columns[it->second.front()].values)
-                if (std::isfinite(x)) {
-                    lo = std::min(lo, x);
-                    amax = std::max(amax, std::abs(x));
-                }
-            if (amax > 1e5) shift[a] = std::floor(lo / 1000.0) * 1000.0;
-        }
-        if (shift != std::array<double, 3>{0.0, 0.0, 0.0}) copy.origin_shift = shift;
-    }
+    Dataset copy = shifted_copy(ds);   // automatic origin shift for large coordinates
     StagedFile data{"data.dat", [&copy](const fs::path& path) -> Result<void> {
                         geoeas::WriteOptions wo;
                         wo.unest = 1.0e21;
@@ -124,6 +129,71 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
     return ev;
 }
 
+GslibVarmapEngine::GslibVarmapEngine(GslibEnvironment env, fs::path schemas_dir)
+    : env_(std::move(env)), schemas_dir_(std::move(schemas_dir)) {}
+
+Result<VariogramMap> GslibVarmapEngine::compute(const Dataset& ds, const engines::ExpVarParams& p, JobContext& ctx) {
+    if (p.variables.empty())
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no variable requested");
+    if (p.weight_set) return not_implemented("declustering weights in GSLIB varmap");
+    const auto& vp = p.variables.front();
+    if (vp.head != vp.tail || p.variables.size() > 1) return not_implemented("more than one variable in GSLIB varmap");
+    if (vp.est != Estimator::Semivariogram) return not_implemented("this estimator in gslib.varmap");
+    auto col = ds.column_index(vp.head);
+    if (!col) return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no column '" + vp.head + "'");
+    auto op = find_operation(schemas_dir_.empty() ? default_schemas_dir() : schemas_dir_, "varmap");
+    if (!op) return op.error();
+    auto role1 = [&](ColumnRole r) -> std::int64_t {
+        auto it = ds.roles.find(r);
+        return it == ds.roles.end() || it->second.empty() ? 0 : static_cast<std::int64_t>(it->second.front() + 1);
+    };
+    json v = default_values(*op);
+    v["datafl"] = "data.dat";
+    v["nvar"] = 1;
+    v["column"] = static_cast<std::int64_t>(*col + 1);
+    v["tmin"] = p.tmin;
+    v["tmax"] = p.tmax;
+    v["igrid"] = 0;
+    v["icolx"] = role1(ColumnRole::X);
+    v["icoly"] = role1(ColumnRole::Y);
+    v["icolz"] = role1(ColumnRole::Z);
+    v["outfile"] = "varmap.out";
+    v["nxlag"] = p.nlags;
+    v["nylag"] = p.nlags;
+    v["nzlag"] = 0;
+    v["dxlag"] = p.lag_spacing;
+    v["dylag"] = p.lag_spacing;
+    v["dzlag"] = p.lag_spacing;
+    v["minnp"] = 1;
+    v["isill"] = p.standardize_sill ? 1 : 0;
+    v["nvarg"] = 1;
+    v["variograms"] = json::array({{{"tailVar", 1}, {"headVar", 1}, {"variogramType", 1}}});
+    Dataset copy = shifted_copy(ds);
+    StagedFile data{"data.dat", [&copy](const fs::path& path) -> Result<void> {
+                        geoeas::WriteOptions wo;
+                        wo.unest = 1.0e21;
+                        return geoeas::write_points(path, copy, {}, wo);
+                    }};
+    auto run = run_standalone(*op, v, {data}, env_, ctx);
+    if (!run) return run.error();
+    struct Cleanup {
+        fs::path d;
+        bool keep;
+        ~Cleanup() {
+            std::error_code ec;
+            if (!keep) fs::remove_all(d, ec);
+        }
+    } cleanup{run->dir, env_.keep_stage};
+    if (run->outcome.cancelled) return make_gw_error(ErrorCode::Cancelled, "gw.gslib.cancelled", "varmap cancelled");
+    auto setup = importers::varmap_setup(run->values);
+    if (!setup) return setup.error();
+    setup->variable_names = {vp.head};
+    auto maps = importers::varmap(run->dir / run->values["outfile"].get<std::string>(), *setup);
+    if (!maps) return maps.error();
+    if (maps->empty()) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.bad_output", "varmap wrote no map");
+    return std::move(maps->front());
+}
+
 void register_gslib_services(engines::ServiceRegistry& reg, GslibEnvironment env, fs::path schemas_dir) {
     engines::ServiceInfo info;
     info.id = std::string(engines::ids::kGslibGamv);
@@ -131,6 +201,13 @@ void register_gslib_services(engines::ServiceRegistry& reg, GslibEnvironment env
     info.title = "GSLIB gamv";
     (void)reg.add(info, [env, schemas_dir]() -> std::unique_ptr<engines::IService> {
         return std::make_unique<GslibGamvEngine>(env, schemas_dir);
+    });
+    engines::ServiceInfo vm;
+    vm.id = std::string(engines::ids::kGslibVarmap);
+    vm.kind = engines::ServiceKind::VariogramMapEngine;
+    vm.title = "GSLIB varmap";
+    (void)reg.add(vm, [env, schemas_dir]() -> std::unique_ptr<engines::IService> {
+        return std::make_unique<GslibVarmapEngine>(env, schemas_dir);
     });
 }
 

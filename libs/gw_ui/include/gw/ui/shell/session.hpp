@@ -9,8 +9,8 @@
 //
 //  Replacing the project (newProject / open) emits projectReplaced(); views
 //  reload completely. Undo/redo state changes are reported by
-//  undoStateChanged() after every write made through this class (and, queued,
-//  after any write made directly on the project).
+//  undoStateChanged() after every write made through this class (and, from the
+//  project listener, after any write made directly on the project).
 // =============================================================================
 
 #include "gw/engines/services.hpp"
@@ -94,7 +94,6 @@ private:
     std::unique_ptr<engines::ServiceRegistry> services_;
     ProjectEvents* events_ = nullptr;
     QString lastError_;
-    bool undoRefreshQueued_ = false;
 };
 
 // Formats an error for display: "message (detail)".

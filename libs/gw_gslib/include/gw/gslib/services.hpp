@@ -29,6 +29,21 @@ private:
     std::filesystem::path schemas_dir_;
 };
 
+// "gslib.varmap" (engines::ids::kGslibVarmap, contracts-v3): IVariogramMapEngine
+// running GSLIB varmap on point data (igrid = 0) in a temporary directory:
+// nxlag = nylag = nlags, dxlag = dylag = lag_spacing, nzlag = 0 (2D map); one
+// variable, no weights (varmap has none), semivariogram only.
+class GslibVarmapEngine final : public engines::IVariogramMapEngine {
+public:
+    GslibVarmapEngine(GslibEnvironment env, std::filesystem::path schemas_dir);
+    [[nodiscard]] std::string_view id() const override { return engines::ids::kGslibVarmap; }
+    [[nodiscard]] Result<VariogramMap> compute(const Dataset&, const engines::ExpVarParams&, JobContext&) override;
+
+private:
+    GslibEnvironment env_;
+    std::filesystem::path schemas_dir_;
+};
+
 // Registers the GSLIB-backed services. schemas_dir "" = default_schemas_dir().
 void register_gslib_services(engines::ServiceRegistry&, GslibEnvironment env = {},
                              std::filesystem::path schemas_dir = {});

@@ -590,8 +590,13 @@ Result<Grid> Krige3D::run(const Dataset& data, const VariogramModel& model, cons
 }
 
 Result<CrossValidation> Krige3D::cross_validate(const Dataset& data, const VariogramModel& model,
-                                                const KrigeParams& p, JobContext& ctx) {
+                                                const KrigeParams& p, JobContext& ctx, const GridDef* grid) {
     notes_.clear();
+    if (grid && !opt_.superblock_grid) {
+        Krige3DOptions o = opt_;
+        o.superblock_grid = *grid;
+        return krige3d_cross_validate(data, model, p, ctx, o, &notes_);
+    }
     return krige3d_cross_validate(data, model, p, ctx, opt_, &notes_);
 }
 

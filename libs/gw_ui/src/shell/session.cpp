@@ -1,12 +1,13 @@
 #include "gw/ui/shell/session.hpp"
 
-#if defined(GW_UI_HAVE_ESTIM)
+#if defined(GW_UI_HAVE_APP)
+#include "gw/app/services.hpp"
+#elif defined(GW_UI_HAVE_ESTIM)
 #include "gw/estim/krige3d.hpp"
 #endif
 
 #include <QDir>
 #include <QFileInfo>
-#include <QTimer>
 
 #include <filesystem>
 
@@ -32,23 +33,22 @@ QString formatError(const gs::core::Error& error) {
 Session::Session(QObject* parent)
     : QObject(parent), services_(std::make_unique<engines::ServiceRegistry>()) {
     registerMetaTypes();
+#if defined(GW_UI_HAVE_APP)
+    // contracts-v3: one app-level registration (gw_engines + gw_estim + gw_gslib).
+    app::register_all_services(*services_);
+#else
     engines::register_engine_services(*services_);
 #if defined(GW_UI_HAVE_ESTIM)
     estim::register_estim_services(*services_);
 #endif
+#endif
     events_ = new ProjectEvents(this);
     // Writes made directly on the project (not through this class) still
-    // refresh undo/redo actions: the project reports events before it pushes
-    // the command, so the refresh is queued.
+    // refresh undo/redo actions. contracts-v3: the project delivers events
+    // after updating its undo stack, so the refresh is immediate (E-WS9-7).
     connect(events_, &ProjectEvents::changed, this, [this] {
+        emit undoStateChanged();
         emit documentStateChanged();
-        if (undoRefreshQueued_) return;
-        undoRefreshQueued_ = true;
-        QTimer::singleShot(0, this, [this] {
-            undoRefreshQueued_ = false;
-            emit undoStateChanged();
-            emit documentStateChanged();
-        });
     });
     installProject(std::make_unique<Project>());
 }
