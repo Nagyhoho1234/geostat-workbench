@@ -51,3 +51,6 @@ if(GW_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
+# ---- install rules and packaging (WS1, plan §6.3) ---------------------------------
+include(gw_install)
