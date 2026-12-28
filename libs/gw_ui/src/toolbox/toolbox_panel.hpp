@@ -21,9 +21,11 @@
 //                         programs (variogram.normalize_sill) only
 //    Fold error nugget    fold VariogramModel::nugget_error into c0
 //    Seed                 project seed sequence (default) / fixed value
-//  A change is stored per program (GslibBinder::setBindingOptions) and the
-//  form is re-bound; non-default options are written to the run notes
-//  ("binding option: …"), so a re-run repeats them.
+//  Fix round B: the three options are Project settings (Project::settings(),
+//  saved with the project, reset for a new project); a change here applies to
+//  every form, the Simulate dialog and gwb, and the form is re-bound.
+//  Non-default options are written to the run notes ("binding option: …"),
+//  so a re-run repeats them.
 // =============================================================================
 
 #include "toolbox/bound_form_widget.hpp"
@@ -48,6 +50,7 @@ class ToolboxPanel : public QWidget {
     Q_OBJECT
 public:
     // project, binder and runner must outlive the panel.
+    ~ToolboxPanel() override;
     ToolboxPanel(const ProgramSchema& schema, Project& project, IBinder& binder, IRunner& runner,
                  QWidget* parent = nullptr);
 
@@ -85,6 +88,7 @@ private:
     void onFinished(ObjectId run, RunRecord::State state);
     void buildBindingOptions(IBinder& binder);
     void applyBindingOptions();
+    void syncBindingOptions();   // controls ← Project settings
     void updateRunButton();
     Result<ObjectId> syncParameterSet();
 
@@ -102,6 +106,8 @@ private:
     QCheckBox* fold_check_ = nullptr;
     QComboBox* seed_mode_ = nullptr;
     QSpinBox* seed_spin_ = nullptr;
+    bool syncing_options_ = false;
+    int settings_token_ = -1;
     std::optional<ObjectId> run_id_;
     QVector<ObjectId> last_results_;
     QString last_error_;

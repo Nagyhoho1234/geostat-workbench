@@ -45,6 +45,7 @@ struct Project::Impl {
     }
     ActiveSelection active;
     std::int64_t next_seed = kFirstSeed;
+    ModellingSettings settings;
     bool dirty = false;
 
     std::unordered_map<ObjectId, Entry> objects;

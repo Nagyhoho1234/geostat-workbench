@@ -393,6 +393,7 @@ void BoundFormWidget::onProjectEvents(std::span<const ChangeEvent> events) {
         }
         switch (e.change) {
             case ChangeKind::ActiveChanged:
+            case ChangeKind::SettingsChanged:   // fix round B: binding options are project settings
                 need = true;
                 break;
             case ChangeKind::Modified:

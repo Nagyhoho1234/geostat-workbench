@@ -64,9 +64,9 @@ void help() {
         "  --dataset NAME|ID  --variables A,B  --weights NAME  --secondary NAME\n"
         "  --model NAME|ID  --indicator-models NAME|ID  --coreg NAME|ID\n"
         "  --grid NAME|ID  --transform NAME|ID  --seed N  --nsim N\n"
-        "  --sill-policy require|rescale|as-is   (normal-score programs; default require)\n"
+        "  --sill-policy require|rescale|as-is   (normal-score programs; default: the project setting)\n"
         "  --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is\n"
-        "  --fold-error-nugget   fold the model's error nugget into c0\n"
+        "  --fold-error-nugget   fold the model's error nugget into c0 (default: the project setting)\n"
         "  --stack NAME|ID    GridStack for a realizations input (postsim; default: the newest)\n"
         "  --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)\n"
         "  --set FIELD=VALUE     form value (JSON or text); the field is pinned\n"
@@ -81,7 +81,7 @@ struct Options {
     fs::path project, schemas, gslib_bin;
     std::map<std::string, std::string> ctx;   // context option -> value
     std::vector<std::pair<std::string, std::string>> sets;
-    bool rescale = false, as_is = false, fold = false, keep_stage = false, no_save = false, quiet = false;
+    bool rescale = false, as_is = false, require = false, fold = false, keep_stage = false, no_save = false, quiet = false;
     double timeout_s = 0;
     int threads = 1;
 };
@@ -144,6 +144,7 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
             }
             o.rescale = *sp == SillPolicy::Rescale;
             o.as_is = *sp == SillPolicy::AsIs;
+            o.require = *sp == SillPolicy::Require;
         } else if (k == "--set") {
             auto v = next();
             if (!v) return std::nullopt;
@@ -312,7 +313,8 @@ int gslib_main(const std::vector<std::string>& args) {
     if (auto it = o.ctx.find("--nsim"); it != o.ctx.end()) ctx.realizations = std::atoll(it->second.c_str());
     if (o.rescale) ctx.sill_policy = SillPolicy::Rescale;
     if (o.as_is) ctx.sill_policy = SillPolicy::AsIs;
-    ctx.fold_error_nugget = o.fold;
+    if (o.require) ctx.sill_policy = SillPolicy::Require;
+    if (o.fold) ctx.fold_error_nugget = true;   // else the project setting (from_active, fix round B)
 
     // ---- values + pins -------------------------------------------------------------------------
     json values = json::object();

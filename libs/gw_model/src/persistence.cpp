@@ -33,6 +33,42 @@ std::uint64_t checked_cells(std::uint64_t a, std::uint64_t b) {
 }  // namespace
 
 // ---- project.json ------------------------------------------------------------------------
+namespace {
+json encode_settings(const ModellingSettings& s) {
+    return json{{"sill_policy", std::string(sill_policy_name(s.sill_policy))},
+                {"fold_error_nugget", s.fold_error_nugget},
+                {"fixed_seed", s.fixed_seed ? json(*s.fixed_seed) : json(nullptr)},
+                {"variance_includes_error_nugget", s.variance_includes_error_nugget},
+                {"azimuth_angles", s.azimuth_angles}};
+}
+// Missing keys keep their defaults (projects written before a key existed);
+// unknown values are refused rather than guessed.
+ModellingSettings decode_settings(const json& j) {
+    ModellingSettings s;
+    if (!j.is_object()) throw codec::DecodeError("'settings' is not an object");
+    if (auto it = j.find("sill_policy"); it != j.end() && !it->is_null()) {
+        if (!it->is_string()) throw codec::DecodeError("'settings.sill_policy' is not a string");
+        auto p = sill_policy_from_name(it->get<std::string>());
+        if (!p) throw codec::DecodeError("unknown sill policy '" + it->get<std::string>() + "'");
+        s.sill_policy = *p;
+    }
+    auto boolean = [&](const char* key, bool& out) {
+        if (auto it = j.find(key); it != j.end() && !it->is_null()) {
+            if (!it->is_boolean()) throw codec::DecodeError(std::string("'settings.") + key + "' is not a boolean");
+            out = it->get<bool>();
+        }
+    };
+    boolean("fold_error_nugget", s.fold_error_nugget);
+    boolean("variance_includes_error_nugget", s.variance_includes_error_nugget);
+    boolean("azimuth_angles", s.azimuth_angles);
+    if (auto it = j.find("fixed_seed"); it != j.end() && !it->is_null()) {
+        if (!it->is_number_integer()) throw codec::DecodeError("'settings.fixed_seed' is not an integer");
+        s.fixed_seed = it->get<std::int64_t>();
+    }
+    return s;
+}
+}  // namespace
+
 json encode_header(const ProjectHeader& h) {
     json objs = json::array();
     for (const auto& id : h.objects) objs.push_back(id.to_string());
@@ -42,7 +78,8 @@ json encode_header(const ProjectHeader& h) {
                 {"name", h.name},
                 {"objects", std::move(objs)},
                 {"active", codec::encode_active(h.active)},
-                {"seeds", json{{"next", h.next_seed}}}};
+                {"seeds", json{{"next", h.next_seed}}},
+                {"settings", encode_settings(h.settings)}};
 }
 
 Result<ProjectHeader> decode_header(const json& j) {
@@ -71,6 +108,7 @@ Result<ProjectHeader> decode_header(const json& j) {
         if (auto it = j.find("seeds"); it != j.end() && it->is_object())
             if (auto n = it->find("next"); n != it->end() && n->is_number_integer())
                 h.next_seed = n->get<std::int64_t>();
+        if (auto it = j.find("settings"); it != j.end() && !it->is_null()) h.settings = decode_settings(*it);
         return h;
     } catch (const std::exception& e) {
         return decode_failure("project.json", e);

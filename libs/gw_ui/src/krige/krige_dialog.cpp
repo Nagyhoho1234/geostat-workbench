@@ -1,16 +1,12 @@
 #include "krige/krige_dialog.hpp"
 
 #include "krige/krige_runner.hpp"
-#include "toolbox/bound_form_widget.hpp"
-#include "toolbox/gslib_toolbox_services.hpp"
 #include "toolbox/toolbox_page.hpp"
-#include "toolbox/toolbox_panel.hpp"
 
 #include "gw/app/native_ops.hpp"
 #include "gw/ui/shell/qt_types.hpp"
+#include "gw/ui/shell/project_events.hpp"
 #include "gw/ui/shell/session.hpp"
-
-#include "ParameterFormWidget.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -74,9 +70,15 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     auto* fm = new QFormLayout(method);
     engine_box_ = new QComboBox(method);
     engine_box_->setObjectName(QStringLiteral("engineBox"));
-    engine_box_->addItem(tr("Native 3D kriging (native.krige3d)"), static_cast<int>(KrigeEngine::Native3D));
-    engine_box_->addItem(tr("Gridding Studio 2D kriging (gs.kriging2d)"), static_cast<int>(KrigeEngine::Gs2D));
-    engine_box_->addItem(tr("GSLIB kt3d (Toolbox)"), static_cast<int>(KrigeEngine::GslibKt3d));
+    // Fix round B (services H3, L4): the estimators of the registry, one request for all.
+    for (const auto& info : session_->services().list(engines::ServiceKind::Estimator)) {
+        const QString label = info.id == engines::ids::kKrige3D    ? tr("Native 3D kriging (native.krige3d)")
+                              : info.id == engines::ids::kGsKriging ? tr("Gridding Studio 2D kriging (gs.kriging2d)")
+                              : info.id == engines::ids::kGslibKt3d ? tr("GSLIB kt3d (gslib.kt3d)")
+                                                                    : QStringLiteral("%1 (%2)").arg(qstr(info.title), qstr(info.id));
+        engine_box_->addItem(label, qstr(info.id));
+    }
+    if (const int d = engine_box_->findData(qstr(engines::ids::kKrige3D)); d >= 0) engine_box_->setCurrentIndex(d);
     type_box_ = new QComboBox(method);
     type_box_->setObjectName(QStringLiteral("typeBox"));
     type_box_->addItem(tr("Ordinary"), static_cast<int>(engines::KrigeParams::Type::Ordinary));
@@ -112,6 +114,13 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     octant_spin_->setObjectName(QStringLiteral("maxPerOctantSpin"));
     octant_spin_->setRange(0, 1000);
     octant_spin_->setSpecialValueText(tr("no octants"));
+    // Decision E-V-5 (data D-08): one number, two sector rules; docs/conventions.md §4.
+    octant_spin_->setToolTip(
+        tr("Maximum data per octant (0 = no octant search).\n"
+           "native.krige3d and GSLIB kt3d: GSLIB octants, the eight sign combinations of dx, dy, dz in the "
+           "unrotated frame; data on a plane (2D) fall into 4 of them, so at most 4 x n data are used.\n"
+           "gs.kriging2d: eight 45-degree sectors of the search ellipse, so at most 8 x n data.\n"
+           "To compare gs.kriging2d with the others on 2D data, give the GSLIB-octant engines twice the value."));
     counts->addWidget(min_spin_);
     counts->addWidget(max_spin_);
     counts->addWidget(octant_spin_);
@@ -140,8 +149,9 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     convention_box_->addItem(tr("Surfer: includes the error nugget (default)"), true);
     convention_box_->addItem(tr("Noise-free surface: excludes the error nugget (Gridding Studio / GSLIB)"), false);
     convention_box_->setToolTip(
-        tr("Point kriging: the Surfer convention adds the model's error nugget to the reported variance. "
-           "GSLIB kt3d always reports the noise-free variance."));
+        tr("A project setting (one value for every window and gwb). Point kriging: the Surfer convention adds "
+           "the model's error nugget to the reported variance. GSLIB kt3d has no error nugget: with a model "
+           "that has one, kt3d needs 'fold error nugget' and its run notes say how the convention was met."));
     fm->addRow(tr("Variance / std-dev convention"), convention_box_);
     layout->addWidget(method);
 
@@ -173,7 +183,10 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     connect(runner_, &NativeKrigeRunner::finished, this, [this](ObjectId run, bool ok) {
         last_run_ = run;
         last_output_ = runner_->lastOutput();
-        setStatus(ok ? tr("Finished: %1").arg(qstr(session_->project().name_of(*last_output_)))
+        // Fix round B: options the engine could not honour are shown, not only recorded.
+        const QStringList notes = runner_->lastServiceNotes();
+        const QString tail = notes.isEmpty() ? QString() : tr(" — notes: %1").arg(notes.join(QStringLiteral("; ")));
+        setStatus(ok ? tr("Finished: %1%2").arg(qstr(session_->project().name_of(*last_output_)), tail)
                      : tr("Failed: %1").arg(runner_->lastError()));
         updateState();
         emit runFinished(run, ok);
@@ -181,12 +194,28 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     connect(runner_, &NativeKrigeRunner::progress, this, [this](double f) {
         setStatus(tr("Running… %1 %").arg(static_cast<int>(f * 100.0)));
     });
+    // Fix round B (UI M3): the std-dev convention is a Project setting.
+    connect(convention_box_, &QComboBox::currentIndexChanged, this, [this] {
+        if (syncing_) return;
+        ModellingSettings st = session_->project().settings();
+        st.variance_includes_error_nugget = convention_box_->currentData().toBool();
+        session_->project().set_settings(st);
+    });
+    connect(session_->events(), &ProjectEvents::settingsChanged, this, [this] { syncSettings(); });
     connect(session_, &Session::projectReplaced, this, [this] {
         last_run_.reset();
         last_output_.reset();
+        syncSettings();
         reloadChoices();
     });
+    syncSettings();
     reloadChoices();
+}
+
+void KrigeDialog::syncSettings() {
+    syncing_ = true;
+    convention_box_->setCurrentIndex(convention_box_->findData(session_->project().settings().variance_includes_error_nugget));
+    syncing_ = false;
 }
 
 KrigeDialog::~KrigeDialog() = default;
@@ -247,18 +276,44 @@ void KrigeDialog::onGridChanged() {
     updateState();
 }
 
-bool KrigeDialog::engineAvailable(KrigeEngine e) const {
+namespace {
+std::string_view service_of(KrigeEngine e) {
     switch (e) {
-        case KrigeEngine::Native3D: return session_->services().info(engines::ids::kKrige3D).has_value();
-        case KrigeEngine::Gs2D: {
-            if (!session_->services().info(engines::ids::kGsKriging)) return false;
-            const auto id = grid();
-            const GridDef* g = id ? session_->project().get(Ref<GridDef>{*id}) : nullptr;
-            return !g || g->is2d();
-        }
-        case KrigeEngine::GslibKt3d: return toolbox_ != nullptr && toolbox_->programs().contains(QStringLiteral("kt3d"));
+        case KrigeEngine::Native3D: return engines::ids::kKrige3D;
+        case KrigeEngine::Gs2D: return engines::ids::kGsKriging;
+        case KrigeEngine::GslibKt3d: return engines::ids::kGslibKt3d;
     }
-    return false;
+    return engines::ids::kKrige3D;
+}
+}  // namespace
+
+bool KrigeDialog::serviceAvailable(const QString& id) const {
+    const std::string sid = stdstr(id);
+    if (!app::service_runnable(session_->services(), sid)) return false;
+    if (sid == engines::ids::kGsKriging) {
+        // 2D grids only, and no Z column (E27; data D-21).
+        const auto gid = grid();
+        const GridDef* g = gid ? session_->project().get(Ref<GridDef>{*gid}) : nullptr;
+        if (g && !g->is2d()) return false;
+        const auto did = dataset();
+        const Dataset* ds = did ? session_->project().get(Ref<Dataset>{*did}) : nullptr;
+        if (ds) {
+            auto z = ds->roles.find(ColumnRole::Z);
+            if (z != ds->roles.end() && !z->second.empty()) return false;
+        }
+    }
+    return true;
+}
+
+bool KrigeDialog::engineAvailable(KrigeEngine e) const { return serviceAvailable(qstr(service_of(e))); }
+
+QString KrigeDialog::service() const { return engine_box_->currentData().toString(); }
+
+bool KrigeDialog::setService(const QString& id) {
+    const int i = engine_box_->findData(id);
+    if (i < 0 || !serviceAvailable(id)) return false;
+    engine_box_->setCurrentIndex(i);
+    return true;
 }
 
 void KrigeDialog::updateState() {
@@ -266,12 +321,14 @@ void KrigeDialog::updateState() {
                         engines::KrigeParams::Type::Simple;
     mean_spin_->setEnabled(simple);
     for (int i = 0; i < engine_box_->count(); ++i) {
-        const auto e = static_cast<KrigeEngine>(engine_box_->itemData(i).toInt());
+        const QString id = engine_box_->itemData(i).toString();
         // Unavailable entries are disabled (Qt::UserRole - 1 = item flags of the combo's model).
-        engine_box_->setItemData(i, engineAvailable(e) ? QVariant() : QVariant(0), Qt::UserRole - 1);
+        engine_box_->setItemData(i, serviceAvailable(id) ? QVariant() : QVariant(0), Qt::UserRole - 1);
+        if (id == qstr(engines::ids::kGsKriging))
+            engine_box_->setItemData(i, serviceAvailable(id) ? QString()
+                                                             : tr("2D grids and datasets without a Z column only"),
+                                     Qt::ToolTipRole);
     }
-    // kt3d has no error-nugget option: its variance is always noise-free.
-    convention_box_->setEnabled(engine() != KrigeEngine::GslibKt3d);
     // The block rule is a gs.kriging2d option; native.krige3d and kt3d discretise blocks their own way.
     const bool blocks = disc_spin_[0]->value() > 1 || disc_spin_[1]->value() > 1;
     const bool gs = engine() == KrigeEngine::Gs2D;
@@ -321,11 +378,7 @@ bool KrigeDialog::setGrid(ObjectId id) {
     return true;
 }
 
-bool KrigeDialog::setEngine(KrigeEngine e) {
-    if (!engineAvailable(e)) return false;
-    engine_box_->setCurrentIndex(engine_box_->findData(static_cast<int>(e)));
-    return true;
-}
+bool KrigeDialog::setEngine(KrigeEngine e) { return setService(qstr(service_of(e))); }
 
 void KrigeDialog::setKrigingType(engines::KrigeParams::Type type) {
     const int i = type_box_->findData(static_cast<int>(type));
@@ -348,7 +401,12 @@ void KrigeDialog::setBlockDiscretization(int nx, int ny, int nz) {
     disc_spin_[2]->setValue(nz);
 }
 
-KrigeEngine KrigeDialog::engine() const { return static_cast<KrigeEngine>(engine_box_->currentData().toInt()); }
+KrigeEngine KrigeDialog::engine() const {
+    const std::string id = stdstr(service());
+    if (id == engines::ids::kGsKriging) return KrigeEngine::Gs2D;
+    if (id == engines::ids::kGslibKt3d) return KrigeEngine::GslibKt3d;
+    return KrigeEngine::Native3D;
+}
 std::optional<ObjectId> KrigeDialog::dataset() const { return current_id(dataset_box_); }
 QString KrigeDialog::variable() const { return variable_box_->currentText(); }
 std::optional<ObjectId> KrigeDialog::model() const { return current_id(model_box_); }
@@ -362,52 +420,39 @@ std::optional<KrigeRequest> KrigeDialog::request() const {
     r.model = *m;
     r.grid = *g;
     r.variable = stdstr(variable());
-    r.service = std::string(engine() == KrigeEngine::Gs2D ? engines::ids::kGsKriging : engines::ids::kKrige3D);
+    r.service = stdstr(service());
     auto& p = r.params;
+    app::apply_project_settings(session_->project(), p);   // convention, fold error nugget
     p.type = static_cast<engines::KrigeParams::Type>(type_box_->currentData().toInt());
     p.simple_mean = mean_spin_->value();
     p.variable = r.variable;
-    // Radii: 0 = practical ranges of the model's longest structure along its axes.
-    const VariogramModel* vm = session_->project().get(Ref<VariogramModel>{*m});
-    std::array<double, 3> from_model{1e21, 1e21, 1e21};
-    std::array<double, 3> angles{0, 0, 0};
-    if (vm && !vm->structures.empty()) {
-        std::size_t longest = 0;
-        for (std::size_t i = 1; i < vm->structures.size(); ++i)
-            if (vm->practical_range(i) > vm->practical_range(longest)) longest = i;
-        const double a = vm->practical_range(longest);
-        const auto& an = vm->structures[longest].aniso;
-        if (std::isfinite(a) && a > 0) from_model = {a, a * an.anis1, a * an.anis2};
-        angles = {an.azimuth, an.dip, an.plunge};
-    }
-    for (int i = 0; i < 3; ++i) {
-        const double v = radius_spin_[i]->value();
-        p.search.radii[static_cast<std::size_t>(i)] = v > 0 ? v : from_model[static_cast<std::size_t>(i)];
-    }
-    p.search.angles = angles;
+    // Radii: 0 = from the model's longest bounded structure; one rule for every
+    // caller (gw/engines/search.hpp, services M6).
+    for (int i = 0; i < 3; ++i) p.search.radii[static_cast<std::size_t>(i)] = radius_spin_[i]->value();
+    if (const VariogramModel* vm = session_->project().get(Ref<VariogramModel>{*m}))
+        (void)app::fill_search_from_model(p.search, *vm);
     p.search.min_data = min_spin_->value();
     p.search.max_data = max_spin_->value();
     p.search.max_per_octant = octant_spin_->value();
     p.block_discretization = {disc_spin_[0]->value(), disc_spin_[1]->value(), disc_spin_[2]->value()};
     p.report_stddev = stddev_check_->isChecked();
-    p.variance_includes_error_nugget = varianceIncludesErrorNugget();
     // Only gs.kriging2d uses the rule; recording the default elsewhere keeps the parameters truthful.
-    p.block_rule = engine() == KrigeEngine::Gs2D ? blockRule() : engines::KrigeParams::BlockRule::GaussLegendre;
+    p.block_rule = r.service == engines::ids::kGsKriging ? blockRule() : engines::KrigeParams::BlockRule::GaussLegendre;
     return r;
 }
 
-bool KrigeDialog::isRunning() const { return runner_->isRunning() || gslib_running_; }
+bool KrigeDialog::isRunning() const { return runner_->isRunning(); }
 
 bool KrigeDialog::run() {
     if (isRunning()) {
         setStatus(tr("A run is in progress"));
         return false;
     }
-    if (!engineAvailable(engine())) {
-        setStatus(tr("This method is not available for the chosen grid or build"));
+    if (!serviceAvailable(service())) {
+        setStatus(tr("This method is not available for the chosen grid, dataset or build"));
         return false;
     }
-    if (engine() == KrigeEngine::GslibKt3d) return runGslib();
+    // Fix round B: every estimator (native or GSLIB) runs the same request through the runner.
     auto req = request();
     if (!req) {
         setStatus(tr("Choose a dataset, a variable, a variogram model and a grid"));
@@ -431,7 +476,8 @@ bool KrigeDialog::crossValidate() {
         return false;
     }
     if (engine() == KrigeEngine::GslibKt3d) {
-        setStatus(tr("Cross-validation runs with the native estimators; for kt3d set koption = 1 in the Toolbox"));
+        setStatus(tr("gslib.kt3d has no cross-validation through this dialog; use a native estimator, or set "
+                     "koption = 1 in the kt3d Toolbox form"));
         return false;
     }
     auto req = request();
@@ -465,78 +511,8 @@ bool KrigeDialog::crossValidate() {
     return r.ok;
 }
 
-bool KrigeDialog::runGslib() {
-    const auto ds = dataset(), m = model(), g = grid();
-    if (!ds || !m || !g || variable().isEmpty()) {
-        setStatus(tr("Choose a dataset, a variable, a variogram model and a grid"));
-        return false;
-    }
-    // The choices become the active selection, so the kt3d form binds them (link 1).
-    ActiveSelection a = session_->project().active();
-    if (!a.dataset || a.dataset->id != *ds) a.weight_set.reset();
-    a.dataset = Ref<Dataset>{*ds};
-    a.variables = {stdstr(variable())};
-    a.model = Ref<VariogramModel>{*m};
-    a.grid = Ref<GridDef>{*g};
-    session_->setActive(a);
-    ToolboxPanel* panel = toolbox_->openProgram(QStringLiteral("kt3d"));
-    if (!panel) {
-        setStatus(tr("The kt3d form is not available"));
-        return false;
-    }
-    QVariantMap v = panel->boundForm()->values();
-    const bool simple = static_cast<engines::KrigeParams::Type>(type_box_->currentData().toInt()) ==
-                        engines::KrigeParams::Type::Simple;
-    v[QStringLiteral("ktype")] = simple ? 0 : 1;
-    v[QStringLiteral("skmean")] = mean_spin_->value();
-    v[QStringLiteral("ndmin")] = min_spin_->value();
-    v[QStringLiteral("ndmax")] = max_spin_->value();
-    v[QStringLiteral("noct")] = octant_spin_->value();
-    v[QStringLiteral("nxdis")] = disc_spin_[0]->value();
-    v[QStringLiteral("nydis")] = disc_spin_[1]->value();
-    v[QStringLiteral("nzdis")] = disc_spin_[2]->value();
-    panel->boundForm()->form()->setValues(v);
-    auto conn = std::make_shared<QMetaObject::Connection>();
-    *conn = connect(panel, &ToolboxPanel::resultsReady, this, [this, panel, conn](const QVector<ObjectId>& outputs) {
-        disconnect(*conn);
-        gslib_running_ = false;
-        last_run_ = panel->currentRun();
-        last_output_.reset();
-        for (const ObjectId& id : outputs)
-            if (session_->project().get(Ref<Grid>{id})) {
-                last_output_ = id;
-                break;
-            }
-        const RunRecord* rec = last_run_ ? session_->project().get(Ref<RunRecord>{*last_run_}) : nullptr;
-        const bool ok = rec && rec->state == RunRecord::State::Succeeded && last_output_;
-        setStatus(ok ? tr("kt3d finished: %1").arg(qstr(session_->project().name_of(*last_output_)))
-                     : tr("kt3d failed: %1").arg(rec ? qstr(rec->log_tail).right(300) : panel->lastError()));
-        updateState();
-        if (last_run_) emit runFinished(*last_run_, ok);
-    });
-    gslib_running_ = true;
-    if (!panel->run()) {
-        disconnect(*conn);
-        gslib_running_ = false;
-        setStatus(tr("kt3d did not start: %1").arg(panel->lastError()));
-        updateState();
-        return false;
-    }
-    last_run_ = panel->currentRun();
-    last_output_.reset();
-    setStatus(tr("Running GSLIB kt3d…"));
-    updateState();
-    return true;
-}
-
 bool KrigeDialog::waitForFinished(int timeout_ms) {
     if (runner_->isRunning()) return runner_->waitForFinished(timeout_ms);
-    if (gslib_running_) {
-        GslibRunner* r = toolbox_ ? toolbox_->runner(QStringLiteral("kt3d")) : nullptr;
-        if (!r || !r->waitForFinished(timeout_ms)) return false;
-        for (int i = 0; i < 50 && gslib_running_; ++i) QCoreApplication::processEvents();
-        return !gslib_running_;
-    }
     return true;
 }
 

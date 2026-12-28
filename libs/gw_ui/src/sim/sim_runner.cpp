@@ -1,5 +1,6 @@
 #include "sim/sim_runner.hpp"
 
+#include "gw/app/native_ops.hpp"
 #include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/session.hpp"
 
@@ -20,41 +21,17 @@ namespace gw::ui::sim {
 
 namespace {
 
-const char* type_name(engines::KrigeParams::Type t) {
-    return t == engines::KrigeParams::Type::Simple ? "simple" : "ordinary";
-}
-
-nlohmann::json tail_json(const TransformTable::Tail& t) { return {{"option", t.option}, {"param", t.param}}; }
-
-nlohmann::json params_json(const SimRequest& r) {
-    const auto& p = r.params;
-    nlohmann::json j;
-    j["variable"] = r.variable;
-    j["method"] = p.method == engines::SimParams::Method::SequentialGaussian ? "sequential gaussian"
-                                                                             : "sequential indicator";
-    j["kriging_type"] = type_name(p.kriging.type);
-    j["simple_mean"] = p.kriging.simple_mean;
-    const auto& s = p.kriging.search;
-    j["search"] = {{"radii", {s.radii[0], s.radii[1], s.radii[2]}},
-                   {"angles", {s.angles[0], s.angles[1], s.angles[2]}},
-                   {"min_data", s.min_data},
-                   {"max_data", s.max_data},
-                   {"max_per_octant", s.max_per_octant}};
-    j["realizations"] = p.realizations;
-    j["seed"] = p.seed;
-    j["assign_data_to_nodes"] = p.assign_data_to_nodes;
-    j["multiple_grid_levels"] = p.multiple_grid_levels;
-    j["back_transform"] = p.back_transform;
-    // contracts-v4 fields
-    j["max_previous_nodes"] = p.max_previous_nodes;
-    j["categorical"] = p.categorical;
-    j["global_distribution"] = p.global_distribution;
-    j["zmin"] = p.zmin ? nlohmann::json(*p.zmin) : nlohmann::json(nullptr);
-    j["zmax"] = p.zmax ? nlohmann::json(*p.zmax) : nlohmann::json(nullptr);
-    j["lower_tail"] = tail_json(p.lower_tail);
-    j["middle_tail"] = tail_json(p.middle_tail);
-    j["upper_tail"] = tail_json(p.upper_tail);
-    j["weight_set"] = p.weight_set ? nlohmann::json(*p.weight_set) : nlohmann::json(nullptr);
+// Fix round B: the parameters / bindings of gwb simulate and re-run (gw_app).
+app::SimJob job_of(const SimRequest& r) {
+    app::SimJob j;
+    j.dataset = r.dataset;
+    j.grid = r.grid;
+    j.model = r.model;
+    j.indicator_models = r.indicator_models;
+    j.transform = r.transform;
+    j.variable = r.variable;
+    j.service = r.service;
+    j.params = r.params;
     return j;
 }
 
@@ -79,6 +56,8 @@ struct NativeSimRunner::Job {
     // Work done on the thread; returns the output object (or an error).
     std::function<Result<ObjectValue>(JobContext&)> compute;
     std::function<std::vector<std::string>()> notes_of;
+    std::function<std::optional<engines::BackendRun>()> backend_of;
+    std::optional<engines::BackendRun> backend;
     std::optional<Result<ObjectValue>> result;
     std::vector<std::string> notes;
     double seconds = 0;
@@ -146,28 +125,20 @@ std::optional<ObjectId> NativeSimRunner::start(const SimRequest& request) {
         return std::nullopt;
     }
     job->simulator = std::shared_ptr<engines::ISimulator>(std::move(sim));
-    if (req.project_seed) req.params.seed = project.next_seed();
+    // Fix round B: the Project's seed mode (fixed seed or the seed sequence).
+    if (req.project_seed) req.params.seed = project.draw_seed();
 
-    job->deps = {session_->dependencyOn(req.dataset), session_->dependencyOn(req.grid)};
-    if (sgs) job->deps.push_back(session_->dependencyOn(*req.model));
-    else job->deps.push_back(session_->dependencyOn(*req.indicator_models));
-    if (req.transform && sgs) job->deps.push_back(session_->dependencyOn(*req.transform));
+    const app::SimJob sj = job_of(req);
+    job->deps = app::sim_dependencies(project, sj);
 
     RunRecord rec;
     rec.operation = req.service;
-    rec.backend = RunRecord::Backend::Native;
-    rec.backend_version = "geostat-workbench native";
-    rec.parameters = params_json(req);
+    const bool gslib = app::is_gslib_service(req.service);
+    rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
+    rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
+    rec.parameters = app::sim_parameters_json(sj);
+    rec.bindings = app::sim_bindings_json(project, sj);
     rec.seeds = {req.params.seed};
-    auto bind = [&](const char* role, ObjectId id) {
-        return nlohmann::json{{"role", role}, {"source", id.to_string()}, {"rev", project.revision_of(id)},
-                              {"overridden", false}, {"notes", nlohmann::json::array()}};
-    };
-    rec.bindings["data"] = bind("dataset", req.dataset);
-    rec.bindings["grid"] = bind("grid", req.grid);
-    if (sgs) rec.bindings["variogram"] = bind("variogram_model", *req.model);
-    else rec.bindings["indicator_models"] = bind("indicator_model_set", *req.indicator_models);
-    if (req.transform && sgs) rec.bindings["transform"] = bind("transform_table", *req.transform);
     job->run = project.begin_run(std::move(rec));
 
     const std::filesystem::path dir = project.runs_root() / job->run.to_string();
@@ -192,6 +163,7 @@ std::optional<ObjectId> NativeSimRunner::start(const SimRequest& request) {
         return ObjectValue{std::move(*st)};
     };
     j->notes_of = [j] { return j->simulator->run_notes(); };   // contracts-v4 notes channel
+    j->backend_of = [j] { return j->simulator->backend_run(); };
     return launch(std::move(job));
 }
 
@@ -268,6 +240,7 @@ std::optional<ObjectId> NativeSimRunner::launch(std::unique_ptr<Job> job) {
         t.start();
         j->result = j->compute(j->ctx);
         j->notes = j->notes_of();
+        if (j->backend_of) j->backend = j->backend_of();
         j->seconds = static_cast<double>(t.elapsed()) / 1000.0;
     });
     connect(thread_, &QThread::finished, this, [this] { commit(); }, Qt::QueuedConnection);
@@ -301,6 +274,14 @@ void NativeSimRunner::commit() {
     Project& project = session_->project();
     Project::RunCompletion done;
     done.notes = job->notes;
+    last_notes_.clear();
+    for (const auto& n : job->notes) last_notes_ << qstr(n);
+    if (job->backend) {
+        done.par_text = job->backend->par_text;
+        done.backend_values = job->backend->values;
+        if (!job->backend->backend_version.empty()) done.backend_version = job->backend->backend_version;
+        done.exit_code = job->backend->exit_code;
+    }
     bool ok = false;
     if (!job->result || !*job->result) {
         const Error e = job->result ? job->result->error() : make_error(ErrorCode::InvalidArgument, "no result");

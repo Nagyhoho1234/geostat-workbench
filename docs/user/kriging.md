@@ -7,20 +7,22 @@
 | Group | Control | Meaning |
 |---|---|---|
 | Inputs | Dataset, Variable, Variogram model, Grid | The grid is a grid definition object |
-| Estimator | Method | Native 3D kriging (`native.krige3d`), Gridding Studio 2D kriging (`gs.kriging2d`), GSLIB kt3d (Toolbox). Unavailable entries are disabled |
+| Estimator | Method | The estimators of the service registry: Native 3D kriging (`native.krige3d`), Gridding Studio 2D kriging (`gs.kriging2d`), GSLIB kt3d (`gslib.kt3d`). Unavailable entries are disabled (`gs.kriging2d`: 3D grids and datasets with a Z column; `gslib.kt3d`: no kt3d executable) |
 | | Kriging type | Ordinary or Simple |
 | | Simple kriging mean | Simple kriging only |
-| | Search radii (major, minor, vertical) | 0 ("model") = the practical ranges of the model's longest structure, with its angles |
-| | Data (min, max, per octant) | Neighbour limits; per octant 0 = no octants |
+| | Search radii (major, minor, vertical) | 0 ("model") = the practical ranges of the model's longest **bounded** structure, with its angles ([conventions.md §4.1](../conventions.md#41-search-neighbourhood-searchparams-fix-round-b)); every engine, GSLIB kt3d included |
+| | Data (min, max, per octant) | Neighbour limits; per octant 0 = no octants. The octants are GSLIB octants (4 on a plane) for `native.krige3d` and kt3d, eight 45° sectors for `gs.kriging2d` (decision E-V-5; tooltip) |
 | | Block discretisation | 1 1 1 = point kriging |
 | | Block rule | `gs.kriging2d` block kriging only: "Gauss-Legendre 3x3 (Gridding Studio)" (default) or "Surfer-compatible"; see [Block rule](#block-rule). Disabled, with a tooltip, for `native.krige3d`, GSLIB kt3d and point kriging |
 | | Report standard deviation instead of variance | Second band named `stddev` instead of `variance` |
-| | Variance / std-dev convention | Surfer (default) or noise-free surface; see [below](#standard-deviation-convention). Disabled for GSLIB kt3d |
+| | Variance / std-dev convention | Surfer (default) or noise-free surface; see [below](#standard-deviation-convention). A **project setting**: one value for every window and `gwb`, saved with the project |
 | Buttons | Run, Cross-validate, Open result | |
 
 The run happens in the background; the status line shows progress. The result is a grid named "<variable> kriged (<service>)" with bands `estimate` and `variance` (or `stddev`), built from the dataset, the model and the grid definition. A run record keeps the parameters and the estimator's notes.
 
 The dialog offers only Ordinary and Simple kriging. Universal kriging, external drift and non-stationary SK are implemented in `native.krige3d` but have no GUI; use GSLIB kt3d (`ktype`) in the Toolbox.
+
+The status line ends with the estimator's notes ("notes: …"): what an engine did differently from the request (for example kt3d's noise-free variance, a clamped negative variance), so a switch of Method never changes the result silently.
 
 **Cross-validate** (native methods) runs leave-one-out cross-validation with the dialog's settings and adds a `CrossValidation` object; the run record's log line gives the point count, ME, MSE, MSSE and the correlation. Double-click the object in the project tree for the [cross-validation view](view3d.md#cross-validation-view) (table, statistics, scatter plot, error map). For GSLIB kt3d use `koption` = 1 in the Toolbox: the result is a `CrossValidation` object like the native one (kt3d writes estimates with three decimals; the true values are taken from the dataset), and the dataset is not changed.
 
@@ -37,11 +39,22 @@ The dialog offers only Ordinary and Simple kriging. Universal kriging, external 
 
 Native results match kt3d to its print precision except at ties on the max-data boundary (on the `kt3d_2d_ok` oracle case, 66 of 625 nodes differ, all at such ties).
 
-When you choose **GSLIB kt3d**, the dialog makes your choices the active selection, writes `ktype`, `skmean`, `ndmin`, `ndmax`, `noct` and `nxdis/nydis/nzdis` into the kt3d form of the Toolbox and runs it there. The result appears in the Toolbox results and in the tree.
+**GSLIB kt3d** (`gslib.kt3d`) is an estimator service like the native ones (fix round B): the dialog and `gwb krige` build one request and only the engine differs. The service maps every field of the request to kt3d or refuses / notes what kt3d cannot do:
+
+| Request field | kt3d |
+|---|---|
+| Kriging type | Simple → `ktype 0` + `skmean`; Ordinary → `ktype 1`; universal drift → `ktype 1` + `idrif`. External drift and non-stationary SK: refused (`gw.not_implemented`) |
+| Search radii and angles | `radius radius1 radius2`, `sang1 sang2 sang3` (as typed; 0 = from the model, the same rule as the native estimators) |
+| Data (min, max, per octant) | `ndmin`, `ndmax`, `noct` |
+| Block discretisation | `nxdis nydis nzdis` |
+| Report standard deviation | kt3d writes the variance; the service returns `sqrt` of it in a `stddev` band (negative variances clamped to 0, with a note) |
+| Std-dev convention | kt3d has no error nugget: a model with one is refused unless "fold error nugget" (a project setting, Toolbox binding options or `gwb krige --fold-error-nugget`) is on; the notes then say how the convention was met |
+
+The result is a grid with bands `estimate` and `variance` (or `stddev`), like the native ones; the run record (operation `gslib.kt3d`) holds the request, the kt3d values under `parameters.gslib`, and the `.par` text. Re-run repeats it through the service. The kt3d form of the Toolbox remains available for everything else (cross-validation, `koption`, drift terms, …).
 
 ### 2D data and the grid
 
-Data without a Z column lie on the grid's first layer, `z = zmn`, for `native.krige3d` (a run note appears when `zmn ≠ 0`) and for GSLIB kt3d (the binder exports a constant Z column). `gs.kriging2d` ignores z. Data with a Z column keep their coordinates. See [conventions.md §4](../conventions.md#4-grids).
+Data without a Z column lie on the grid's first layer, `z = zmn`, for `native.krige3d` (a run note appears when `zmn ≠ 0`) and for GSLIB kt3d (the binder exports a constant Z column). `gs.kriging2d` is 2D only and refuses a dataset with a Z column (the dialog disables it). Data with a Z column keep their coordinates. See [conventions.md §4](../conventions.md#4-grids).
 
 ## Standard-deviation convention
 
@@ -60,7 +73,7 @@ The alternative, the noise-free-surface convention (Gridding Studio's own output
 ### How to switch
 
 - **Krige dialog:** "Variance / std-dev convention" (Surfer, the default, or noise-free surface).
-- **`gwb krige`:** `--stddev-convention surfer|noise-free` (default `surfer`).
+- **`gwb krige`:** `--stddev-convention surfer|noise-free` (default: the project setting, `gwb project settings --stddev-convention`).
 - **Code:** `KrigeParams::variance_includes_error_nugget` (`true` = Surfer, default; `false` = noise-free surface), in `libs/gw_engines/include/gw/engines/services.hpp`.
 
 Every native kriging and cross-validation run records the choice twice: under `parameters.variance_includes_error_nugget` and as the **first run note**, for example "std-dev convention: Surfer (default): reported variance includes the error nugget (0.25) at points".
@@ -87,10 +100,11 @@ Block kriging runs record the rule under `parameters.block_rule` (`"gauss-legend
 ```text
 estimator:
     gs.kriging2d           Kriging 2D (Gridding Studio)
-    native.krige3d         Kriging 3D (native)
+    gslib.kt3d             GSLIB kt3d
+    native.krige3d         Kriging 3D (native)  (default)
 ```
 
-Neither is marked as the default estimator.
+`native.krige3d` is the default estimator (decision E-G-1). `gwb krige --service gslib.kt3d` runs the same request through kt3d.
 
 ### Other Gridding Studio 2D methods
 

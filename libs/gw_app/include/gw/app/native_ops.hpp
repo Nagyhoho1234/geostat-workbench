@@ -46,6 +46,8 @@ struct NativeResult {
     nlohmann::json bindings = nlohmann::json::object();
     std::vector<std::string> notes;                 // run notes (conventions, service notes)
     std::string summary;                            // RunRecord::log_tail
+    // Fix round B: the external program run behind a GSLIB service (par text, values).
+    std::optional<engines::BackendRun> backend;
 };
 
 // Re-run (gw/app/rerun.hpp): objects of an earlier run that a prepare_*
@@ -107,8 +109,26 @@ struct KrigeJob {
 // The run note naming the block rule; "" for point kriging. Services other than
 // gs.kriging2d ignore the rule: a Surfer choice there is reported as ignored.
 [[nodiscard]] std::string block_rule_note(const engines::KrigeParams&, std::string_view service);
-// Search radii 0 → practical ranges of the model's longest structure (and its angles).
-void fill_search_from_model(engines::SearchParams&, const VariogramModel&);
+// Search radii not given (<= 0) → practical ranges of the model's longest bounded
+// structure; angles from it unless keep_angles. One rule for every caller:
+// forwards to engines::fill_search_from_model (gw/engines/search.hpp). Returns a
+// note when the model has no bounded structure.
+std::string fill_search_from_model(engines::SearchParams&, const VariogramModel&, bool keep_angles = false);
+// Fix round B: the Project is the single source of the modelling settings
+// (gw/model/settings.hpp). These copy them into a request: std-dev convention
+// and fold error nugget (kriging), plus the sill policy (simulation).
+void apply_project_settings(const Project&, engines::KrigeParams&);
+void apply_project_settings(const Project&, engines::SimParams&);
+// True for services whose runs are GSLIB program runs (RunRecord backend gslib).
+[[nodiscard]] bool is_gslib_service(std::string_view service) noexcept;
+// True when 'service' can run here: registered, and for gslib.* services the
+// program's executable exists in the default GSLIB bin dir (fix round B: the
+// dialogs disable an engine that cannot run instead of failing at Run).
+[[nodiscard]] bool service_runnable(const engines::ServiceRegistry& reg, std::string_view service);
+// Notes on request options the service does not use: "fold error nugget" with a
+// native estimator (it models the error nugget exactly). "" when none.
+[[nodiscard]] std::string request_option_note(const engines::KrigeParams&, const VariogramModel&,
+                                              std::string_view service);
 [[nodiscard]] nlohmann::json krige_parameters_json(const KrigeJob&);
 [[nodiscard]] Result<NativeResult> prepare_krige(Project&, const engines::ServiceRegistry&, const KrigeJob&,
                                                  JobContext&, const ReplaceSpec& replace = {});
@@ -116,6 +136,22 @@ void fill_search_from_model(engines::SearchParams&, const VariogramModel&);
 [[nodiscard]] Result<NativeResult> prepare_cross_validation(Project&, const engines::ServiceRegistry&,
                                                             const KrigeJob&, JobContext&,
                                                             const ReplaceSpec& replace = {});
+
+// ---- simulation (fix round B: one request for native.* and gslib.*) ---------------------
+struct SimJob {
+    ObjectId dataset, grid;
+    std::optional<ObjectId> model, indicator_models, transform;
+    std::string variable;
+    std::string service = std::string(engines::ids::kSgsim);
+    engines::SimParams params;   // kriging.variable is overwritten with `variable`
+    std::string output_name;     // "" = "<variable> <service> xN"
+};
+// RunRecord parameters of a simulation (the GUI's NativeSimRunner, gwb simulate and
+// re-run write and read the same keys; app::sim_job_from_run parses them).
+[[nodiscard]] nlohmann::json sim_parameters_json(const SimJob&);
+// RunRecord bindings of a simulation.
+[[nodiscard]] nlohmann::json sim_bindings_json(const Project&, const SimJob&);
+[[nodiscard]] std::vector<Dependency> sim_dependencies(const Project&, const SimJob&);
 
 struct NativeRun {
     std::optional<ObjectId> run;
@@ -128,6 +164,12 @@ struct NativeRun {
 // preparation is recorded as a Failed run (parameters/bindings as given).
 NativeRun commit_native(Project&, std::string operation, Result<NativeResult> prepared, const Executor& exec,
                         nlohmann::json fallback_parameters = nlohmann::json::object());
+
+// Synchronous simulation (gwb simulate, re-run): begin_run → ISimulator::run
+// writing runs/<id>/realizations.gwgrid → add (or replace `replace`) the
+// GridStack → finish_run with the simulator's notes and backend run.
+NativeRun run_simulation(Project&, const engines::ServiceRegistry&, const SimJob&, const Executor& exec,
+                         JobContext&, std::optional<ObjectId> replace = std::nullopt);
 
 // "name", "name (2)", … not in `taken`.
 [[nodiscard]] std::string unique_name(const std::vector<std::string>& taken, const std::string& want);

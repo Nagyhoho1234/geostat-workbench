@@ -83,12 +83,29 @@ TransformTable::Tail tail_from(const json& j, const char* key, TransformTable::T
 bool is_declus(std::string_view op) { return op == engines::ids::kCellDeclus || op == engines::ids::kPolygonDeclus; }
 bool is_nscore(std::string_view op) { return op == engines::ids::kNormalScore; }
 bool is_backtr(const std::string& op) { return op == std::string(engines::ids::kNormalScore) + ".back"; }
-bool is_krige(std::string_view op) { return op == engines::ids::kKrige3D || op == engines::ids::kGsKriging; }
-bool is_sim(std::string_view op) { return op == engines::ids::kSgsim || op == engines::ids::kSisim; }
+bool is_krige(std::string_view op) {
+    return op == engines::ids::kKrige3D || op == engines::ids::kGsKriging || op == engines::ids::kGslibKt3d;
+}
+bool is_sim(std::string_view op) {
+    return op == engines::ids::kSgsim || op == engines::ids::kSisim || op == engines::ids::kGslibSgsim ||
+           op == engines::ids::kGslibSisim;
+}
+bool is_gaussian_sim(std::string_view op) { return op == engines::ids::kSgsim || op == engines::ids::kGslibSgsim; }
+
+// Fix round B: runs of the estimator / simulator services (native or GSLIB)
+// record the request (variable + search); Toolbox runs of the same programs
+// record the program's form values instead.
+bool is_request_record(const RunRecord& rec) {
+    return rec.parameters.is_object() && rec.parameters.contains("variable") && rec.parameters.contains("search");
+}
 
 RerunKind kind_of_run(const RunRecord& rec) {
-    if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     const std::string& op = rec.operation;
+    const bool request = is_request_record(rec);
+    if (request && is_krige(op))
+        return is_cross_validation(rec) ? RerunKind::NativeOperation : RerunKind::NativeKrige;
+    if (request && is_sim(op)) return RerunKind::NativeSimulation;
+    if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     if (is_declus(op) || is_nscore(op) || is_backtr(op)) return RerunKind::NativeOperation;
     if (is_krige(op)) return is_cross_validation(rec) ? RerunKind::NativeOperation : RerunKind::NativeKrige;
     if (is_sim(op)) return RerunKind::NativeSimulation;
@@ -244,7 +261,12 @@ Result<KrigeJob> krige_job_from_run(const RunRecord& rec) {
     if (type == "simple") kp.type = T::Simple;
     else if (type == "ordinary") kp.type = T::Ordinary;
     else if (type == "non-stationary simple") kp.type = T::NonStationarySimple;
-    else return bad_record("does not keep the drift settings of " + type + " kriging; run it again from the dialog");
+    else if ((type == "universal" || type == "universal drift") && j.contains("drift_terms") &&
+             j["drift_terms"].is_array()) {
+        kp.type = T::UniversalDrift;
+        for (std::size_t i = 0; i < 9 && i < j["drift_terms"].size(); ++i)
+            kp.drift_terms[i] = j["drift_terms"][i].is_boolean() && j["drift_terms"][i].get<bool>();
+    } else return bad_record("does not keep the drift settings of " + type + " kriging; run it again from the dialog");
     kp.simple_mean = num(j, "simple_mean", kp.simple_mean);
     search_from(j, kp.search);
     array_into(j, "block_discretization", kp.block_discretization);
@@ -258,6 +280,7 @@ Result<KrigeJob> krige_job_from_run(const RunRecord& rec) {
     kp.output_variance = flag(j, "output_variance", kp.output_variance);
     kp.report_stddev = flag(j, "report_stddev", kp.report_stddev);
     kp.variance_includes_error_nugget = flag(j, "variance_includes_error_nugget", kp.variance_includes_error_nugget);
+    kp.fold_error_nugget = flag(j, "fold_error_nugget", kp.fold_error_nugget);
     kp.variable = job.variable;
     return job;
 }
@@ -277,7 +300,7 @@ Result<SimJob> sim_job_from_run(const RunRecord& rec) {
     job.indicator_models = source_of(rec, "indicator_models");
     job.transform = source_of(rec, "transform");
     auto& sp = job.params;
-    const bool sgs = rec.operation == engines::ids::kSgsim;
+    const bool sgs = is_gaussian_sim(rec.operation);
     sp.method = sgs ? engines::SimParams::Method::SequentialGaussian : engines::SimParams::Method::SequentialIndicator;
     if (sgs && !job.model) return bad_record("has no variogram model binding");
     if (!sgs && !job.indicator_models) return bad_record("has no indicator model set binding");
@@ -302,6 +325,16 @@ Result<SimJob> sim_job_from_run(const RunRecord& rec) {
     sp.middle_tail = tail_from(j, "middle_tail", sp.middle_tail);
     sp.upper_tail = tail_from(j, "upper_tail", sp.upper_tail);
     sp.weight_set = opt_text(j, "weight_set");
+    // Records older than the Project settings (fix round B) used the native
+    // behaviour of that time: sills as given, error nugget simulated.
+    if (auto pol = opt_text(j, "sill_policy")) {
+        auto sp_pol = sill_policy_from_name(*pol);
+        if (!sp_pol) return bad_record("has an unknown sill policy '" + *pol + "'");
+        sp.sill_policy = *sp_pol;
+    } else {
+        sp.sill_policy = SillPolicy::AsIs;
+    }
+    sp.kriging.fold_error_nugget = flag(j, "fold_error_nugget", !j.contains("sill_policy"));
     return job;
 }
 
@@ -394,7 +427,7 @@ NativeRun rerun_native_operation(Project& p, const engines::ServiceRegistry& reg
 namespace {
 
 // begin_run → compute → replace the output → finish_run (simulation, postsim).
-NativeRun run_and_replace(Project& p, RunRecord rec, std::optional<ObjectId> old, const Executor& exec,
+[[maybe_unused]] NativeRun run_and_replace(Project& p, RunRecord rec, std::optional<ObjectId> old, const Executor& exec,
                           const std::function<Result<ObjectValue>(const std::filesystem::path& workdir)>& compute,
                           std::vector<Dependency> deps, std::string fallback_name,
                           const std::function<std::vector<std::string>()>& notes) {
@@ -432,7 +465,7 @@ NativeRun run_and_replace(Project& p, RunRecord rec, std::optional<ObjectId> old
     return out;
 }
 
-RunRecord native_record(const RunRecord& from) {
+[[maybe_unused]] RunRecord native_record(const RunRecord& from) {
     RunRecord rec;
     rec.operation = from.operation;
     rec.backend = RunRecord::Backend::Native;
@@ -442,7 +475,7 @@ RunRecord native_record(const RunRecord& from) {
     return rec;
 }
 
-json binding_json(const Project& p, const char* role, ObjectId id) {
+[[maybe_unused]] json binding_json(const Project& p, const char* role, ObjectId id) {
     return json{{"role", role}, {"source", id.to_string()}, {"rev", p.revision_of(id)}, {"overridden", false},
                 {"notes", json::array()}};
 }
@@ -466,49 +499,8 @@ NativeRun rerun(Project& p, const engines::ServiceRegistry& reg, ObjectId run, c
         case RerunKind::NativeSimulation: {
             auto job = sim_job_from_run(rec);
             if (!job) return failed(job.error().message);
-            auto data = p.snapshot(Ref<Dataset>{job->dataset});
-            auto grid = p.snapshot(Ref<GridDef>{job->grid});
-            std::shared_ptr<const VariogramModel> model;
-            std::shared_ptr<const IndicatorModelSet> ims;
-            std::shared_ptr<const TransformTable> table;
-            if (job->model) model = p.snapshot(Ref<VariogramModel>{*job->model});
-            if (job->indicator_models) ims = p.snapshot(Ref<IndicatorModelSet>{*job->indicator_models});
-            if (job->transform) table = p.snapshot(Ref<TransformTable>{*job->transform});
-            std::shared_ptr<engines::ISimulator> sim(reg.create<engines::ISimulator>(job->service));
-            if (!data || !grid || !sim) return failed("the simulation inputs are not available");
-            RunRecord nrec = native_record(rec);
-            const bool sgs = job->params.method == engines::SimParams::Method::SequentialGaussian;
-            std::vector<Dependency> deps = {{job->dataset, p.revision_of(job->dataset)}, {job->grid, p.revision_of(job->grid)}};
-            nrec.bindings["data"] = binding_json(p, "dataset", job->dataset);
-            nrec.bindings["grid"] = binding_json(p, "grid", job->grid);
-            if (sgs && job->model) {
-                nrec.bindings["variogram"] = binding_json(p, "variogram_model", *job->model);
-                deps.push_back({*job->model, p.revision_of(*job->model)});
-            }
-            if (!sgs && job->indicator_models) {
-                nrec.bindings["indicator_models"] = binding_json(p, "indicator_model_set", *job->indicator_models);
-                deps.push_back({*job->indicator_models, p.revision_of(*job->indicator_models)});
-            }
-            if (sgs && job->transform) {
-                nrec.bindings["transform"] = binding_json(p, "transform_table", *job->transform);
-                deps.push_back({*job->transform, p.revision_of(*job->transform)});
-            }
-            nrec.seeds = {job->params.seed};
-            const engines::SimParams params = job->params;
             auto old = plan.outputs.empty() ? std::nullopt : std::optional(plan.outputs.front());
-            return run_and_replace(
-                p, std::move(nrec), old, exec,
-                [&](const std::filesystem::path& dir) -> Result<ObjectValue> {
-                    engines::SimInputs in;
-                    in.data = data.get();
-                    in.model = model.get();
-                    in.indicator_models = ims.get();
-                    in.transform = table.get();
-                    auto st = sim->run(in, params, *grid, dir / "realizations.gwgrid", ctx);
-                    if (!st) return st.error();
-                    return ObjectValue{std::move(*st)};
-                },
-                std::move(deps), job->variable + " " + job->service, [&] { return sim->run_notes(); });
+            return run_simulation(p, reg, *job, exec, ctx, old);
         }
         case RerunKind::NativePostsim: {
 #if defined(GW_APP_HAVE_ESTIM)

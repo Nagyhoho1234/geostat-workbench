@@ -17,37 +17,16 @@ namespace gw::ui::krige {
 
 namespace {
 
-const char* type_name(engines::KrigeParams::Type t) {
-    using T = engines::KrigeParams::Type;
-    switch (t) {
-        case T::Simple: return "simple";
-        case T::Ordinary: return "ordinary";
-        case T::NonStationarySimple: return "non-stationary simple";
-        case T::ExternalDrift: return "external drift";
-        case T::UniversalDrift: return "universal drift";
-    }
-    return "?";
-}
-
+// Fix round B (UI L2): the parameters of gwb krige and re-run (app::krige_parameters_json).
 nlohmann::json params_json(const KrigeRequest& r) {
-    const auto& p = r.params;
-    nlohmann::json j;
-    j["variable"] = r.variable;
-    j["type"] = type_name(p.type);
-    j["simple_mean"] = p.simple_mean;
-    j["search"] = {{"radii", {p.search.radii[0], p.search.radii[1], p.search.radii[2]}},
-                   {"angles", {p.search.angles[0], p.search.angles[1], p.search.angles[2]}},
-                   {"min_data", p.search.min_data},
-                   {"max_data", p.search.max_data},
-                   {"max_per_octant", p.search.max_per_octant}};
-    j["block_discretization"] = {p.block_discretization[0], p.block_discretization[1], p.block_discretization[2]};
-    j["block_rule"] = app::block_rule_name(p.block_rule);
-    j["tmin"] = p.tmin;
-    j["tmax"] = p.tmax;
-    j["output_variance"] = p.output_variance;
-    j["report_stddev"] = p.report_stddev;
-    j["variance_includes_error_nugget"] = p.variance_includes_error_nugget;
-    return j;
+    app::KrigeJob job;
+    job.dataset = r.dataset;
+    job.model = r.model;
+    job.grid = r.grid;
+    job.variable = r.variable;
+    job.service = r.service;
+    job.params = r.params;
+    return app::krige_parameters_json(job);
 }
 
 }  // namespace
@@ -63,6 +42,7 @@ struct NativeKrigeRunner::Job {
     JobContext ctx;
     std::optional<Result<Grid>> result;
     std::vector<std::string> notes;
+    std::optional<engines::BackendRun> backend;
     double seconds = 0;
 };
 
@@ -107,8 +87,9 @@ std::optional<ObjectId> NativeKrigeRunner::start(const KrigeRequest& request) {
 
     RunRecord rec;
     rec.operation = request.service;
-    rec.backend = RunRecord::Backend::Native;
-    rec.backend_version = "geostat-workbench native";
+    const bool gslib = app::is_gslib_service(request.service);
+    rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
+    rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
     rec.parameters = params_json(job->request);
     auto bind = [&](const char* role, ObjectId id) {
         return nlohmann::json{{"role", role}, {"source", id.to_string()}, {"rev", project.revision_of(id)},
@@ -131,6 +112,7 @@ std::optional<ObjectId> NativeKrigeRunner::start(const KrigeRequest& request) {
         t.start();
         j->result = j->estimator->run(*j->data, *j->model, j->request.params, *j->grid, j->ctx);
         j->notes = j->estimator->run_notes();
+        j->backend = j->estimator->backend_run();
         j->seconds = static_cast<double>(t.elapsed()) / 1000.0;
     });
     connect(thread_, &QThread::finished, this, [this] { commit(); }, Qt::QueuedConnection);
@@ -167,7 +149,17 @@ void NativeKrigeRunner::commit() {
     done.notes.push_back(app::stddev_convention_note(job->request.params, *job->model));
     if (auto n = app::block_rule_note(job->request.params, job->request.service); !n.empty())
         done.notes.push_back(std::move(n));
+    if (auto n = app::request_option_note(job->request.params, *job->model, job->request.service); !n.empty())
+        done.notes.push_back(std::move(n));
     done.notes.insert(done.notes.end(), job->notes.begin(), job->notes.end());
+    last_notes_.clear();
+    for (const auto& n : job->notes) last_notes_ << qstr(n);
+    if (job->backend) {
+        done.par_text = job->backend->par_text;
+        done.backend_values = job->backend->values;
+        if (!job->backend->backend_version.empty()) done.backend_version = job->backend->backend_version;
+        done.exit_code = job->backend->exit_code;
+    }
     bool ok = false;
     if (!job->result || !*job->result) {
         const Error e = job->result ? job->result->error() : make_error(ErrorCode::InvalidArgument, "no result");

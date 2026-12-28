@@ -38,6 +38,7 @@
 #include "gw/model/ids.hpp"
 #include "gw/model/results.hpp"
 #include "gw/model/run_record.hpp"
+#include "gw/model/settings.hpp"
 #include "gw/model/variogram.hpp"
 
 #include "gs/core/command.hpp"
@@ -132,6 +133,7 @@ enum class ChangeKind : std::uint8_t {
                        // contracts-v2: replaces BecameStale (same enumerator value).
     RunStateChanged,   // a RunRecord's state moved (begin_run/finish_run)
     ActiveChanged,     // ActiveSelection changed (id is null)
+    SettingsChanged,   // ModellingSettings changed (id is null; fix round B)
 };
 
 struct ChangeEvent {
@@ -199,6 +201,12 @@ public:
 
     // -- seeds: odd, distinct per call, persisted so a reopened project continues --
     [[nodiscard]] std::int64_t next_seed();
+    // The seed of a new simulation: settings().fixed_seed when set, else next_seed().
+    [[nodiscard]] std::int64_t draw_seed();
+
+    // -- modelling settings (gw/model/settings.hpp; not undoable; emits SettingsChanged) --
+    [[nodiscard]] const ModellingSettings& settings() const noexcept;
+    void set_settings(ModellingSettings);
 
     // -- write: only through commands --
     // Executes and pushes onto the undo stack (merging with the top entry when
@@ -233,6 +241,13 @@ public:
         std::string log_tail;
         std::optional<int> exit_code;          // nullopt = keep RunRecord::exit_code
         std::vector<std::string> notes;        // appended to RunRecord::notes
+        // Fix round B: a service that ran an external program (gslib.kt3d,
+        // gslib.sgsim, gslib.sisim behind IEstimator / ISimulator) reports
+        // the .par text and the program's final values; stored in
+        // RunRecord::par_text and RunRecord::parameters["gslib"].
+        std::optional<std::string> par_text;
+        nlohmann::json backend_values;         // null = none
+        std::optional<std::string> backend_version;
     };
     Result<void> finish_run(ObjectId run, RunCompletion completion);
     [[nodiscard]] std::vector<ObjectId> runs() const { return list(ObjectKind::RunRecord); }

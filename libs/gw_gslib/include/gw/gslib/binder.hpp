@@ -52,14 +52,11 @@ inline constexpr std::string_view kMissingSource = "gw.gslib.missing_source";   
 inline constexpr std::string_view kRefused = "gw.gslib.refused";               // run blocked by a refusal
 
 // What a normal-score program (variogram.normalize_sill) does with a model whose
-// total sill is not 1.
-enum class SillPolicy : std::uint8_t {
-    Require,   // refuse (gw.convert.sill_not_normalized) — default
-    Rescale,   // rescale c0 and every cc by 1/total sill; recorded as an approximation
-    AsIs,      // write the sills unchanged (the user knows better); recorded as a warning
-};
-[[nodiscard]] std::string_view sill_policy_name(SillPolicy) noexcept;            // "require", "rescale", "as-is"
-[[nodiscard]] std::optional<SillPolicy> sill_policy_from_name(std::string_view) noexcept;
+// total sill is not 1. Fix round B: the enum moved to gw_model (Project
+// settings, gw/model/settings.hpp) so native and GSLIB engines share it.
+using SillPolicy = gw::SillPolicy;
+using gw::sill_policy_from_name;
+using gw::sill_policy_name;
 
 // Non-default binding options (E41/WS8-4) are written to BoundParameters::
 // warnings — and so to RunRecord::notes — as "binding option: sill policy
@@ -73,6 +70,9 @@ inline constexpr std::string_view kBindingOptionNote = "binding option: ";
 // "" for other codes. command_line: name the gwb options instead of the form controls.
 [[nodiscard]] std::string refusal_hint(std::string_view detail_code, bool command_line);
 
+// The search ellipsoid of a request (fix round B: set by the GSLIB estimator and
+// simulator services from KrigeParams::search). When set it is bound whatever
+// the schema's search.from says; nullopt = the schema's rule.
 struct SessionSearch {
     std::array<double, 3> radii{1e21, 1e21, 1e21};
     std::array<double, 3> angles{0.0, 0.0, 0.0};
@@ -94,14 +94,15 @@ struct BindingContext {
     // m7: GridStack for a "realizations" binding (postsim input). from_active
     // takes the newest GridStack of the project.
     std::optional<Ref<GridStack>> realizations_input;
-    std::optional<SessionSearch> session_search; // search.from == "session"
+    std::optional<SessionSearch> session_search; // wins over search.from when set (fix round B)
     SillPolicy sill_policy = SillPolicy::Require;
     bool fold_error_nugget = false;              // accept the documented approximation
     // Origin shift for the export; nullopt = Dataset::origin_shift, else automatic
     // (multiples of 1000 below the data minimum when |coordinates| > 1e5).
     std::optional<std::array<double, 3>> origin_shift;
 
-    // From Project::active().
+    // From Project::active() and Project::settings() (sill policy, fold error
+    // nugget, fixed seed: fix round B, one source for every form).
     [[nodiscard]] static BindingContext from_active(const Project&);
 };
 

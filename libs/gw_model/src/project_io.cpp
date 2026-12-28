@@ -113,6 +113,7 @@ struct ProjectSaver {
         h.objects = m.order;
         h.active = m.active;
         h.next_seed = m.next_seed;
+        h.settings = m.settings;
         if (auto r = persistence::write_json_atomic(layout.project_json(), persistence::encode_header(h)); !r) return r;
 
         // Committed. Clean up files of removed objects and crash leftovers. Grid
@@ -187,6 +188,7 @@ Result<Project> Project::open(const std::filesystem::path& dir) {
     m.location = dir;
     m.active = header->active;
     m.next_seed = header->next_seed > 0 ? header->next_seed : kFirstSeed;
+    m.settings = header->settings;
     m.saved_ids = header->objects;
     m.dirty = !m.force_write.empty();
     return p;

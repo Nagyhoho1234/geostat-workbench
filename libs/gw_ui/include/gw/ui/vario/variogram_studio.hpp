@@ -61,9 +61,11 @@ public:
     bool setWeightSet(const QString& name);   // "" = no weights
 
     // Angle display convention: false = VarioWin (degrees CCW from east),
-    // true = GSLIB azimuth (degrees CW from north). Stored in the settings.
+    // true = GSLIB azimuth (degrees CW from north). Fix round B: stored in the
+    // Project (ModellingSettings::azimuth_angles), one value for every window.
     [[nodiscard]] bool useAzimuth() const noexcept { return useAzimuth_; }
     void setUseAzimuth(bool on);
+    void syncAngleConvention();   // re-reads the Project setting
     // Azimuth (unified/GSLIB) <-> displayed angle.
     [[nodiscard]] double toDisplayAngle(double azimuth) const;
     [[nodiscard]] double fromDisplayAngle(double shown) const;

@@ -1,15 +1,13 @@
 #include "sim/simulate_dialog.hpp"
 
 #include "sim/sim_runner.hpp"
-#include "toolbox/bound_form_widget.hpp"
-#include "toolbox/gslib_toolbox_services.hpp"
 #include "toolbox/toolbox_page.hpp"
-#include "toolbox/toolbox_panel.hpp"
 
+#include "gw/app/native_ops.hpp"
+#include "gw/engines/search.hpp"
+#include "gw/ui/shell/project_events.hpp"
 #include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/session.hpp"
-
-#include "ParameterFormWidget.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -44,19 +42,17 @@ bool select_id(QComboBox* box, ObjectId id) {
     return true;
 }
 
-// Radii / angles of the model's longest structure (practical ranges along its axes).
-void search_from_model(const VariogramModel* vm, std::array<double, 3>& radii, std::array<double, 3>& angles) {
-    radii = {1e21, 1e21, 1e21};
-    angles = {0, 0, 0};
-    if (!vm || vm->structures.empty()) return;
-    std::size_t longest = 0;
-    for (std::size_t i = 1; i < vm->structures.size(); ++i)
-        if (vm->practical_range(i) > vm->practical_range(longest)) longest = i;
-    const double a = vm->practical_range(longest);
-    const auto& an = vm->structures[longest].aniso;
-    if (std::isfinite(a) && a > 0) radii = {a, a * an.anis1, a * an.anis2};
-    angles = {an.azimuth, an.dip, an.plunge};
+std::string_view service_of(SimEngine e) {
+    switch (e) {
+        case SimEngine::NativeSgsim: return engines::ids::kSgsim;
+        case SimEngine::NativeSisim: return engines::ids::kSisim;
+        case SimEngine::GslibSgsim: return engines::ids::kGslibSgsim;
+        case SimEngine::GslibSisim: return engines::ids::kGslibSisim;
+    }
+    return engines::ids::kSgsim;
 }
+
+bool is_gaussian(std::string_view id) { return id == engines::ids::kSgsim || id == engines::ids::kGslibSgsim; }
 
 }  // namespace
 
@@ -96,10 +92,16 @@ SimulateDialog::SimulateDialog(Session* session, ToolboxPage* toolbox, QWidget* 
     auto* fm = new QFormLayout(method);
     engine_box_ = new QComboBox(method);
     engine_box_->setObjectName(QStringLiteral("engineBox"));
-    engine_box_->addItem(tr("Native sequential Gaussian (native.sgsim)"), static_cast<int>(SimEngine::NativeSgsim));
-    engine_box_->addItem(tr("Native sequential indicator (native.sisim)"), static_cast<int>(SimEngine::NativeSisim));
-    engine_box_->addItem(tr("GSLIB sgsim (Toolbox)"), static_cast<int>(SimEngine::GslibSgsim));
-    engine_box_->addItem(tr("GSLIB sisim (Toolbox)"), static_cast<int>(SimEngine::GslibSisim));
+    // Fix round B (services H3, L4): the simulators of the registry, one request for all.
+    for (const auto& info : session_->services().list(engines::ServiceKind::Simulator)) {
+        const QString label = info.id == engines::ids::kSgsim        ? tr("Native sequential Gaussian (native.sgsim)")
+                              : info.id == engines::ids::kSisim      ? tr("Native sequential indicator (native.sisim)")
+                              : info.id == engines::ids::kGslibSgsim ? tr("GSLIB sgsim (gslib.sgsim)")
+                              : info.id == engines::ids::kGslibSisim ? tr("GSLIB sisim (gslib.sisim)")
+                                                                     : QStringLiteral("%1 (%2)").arg(qstr(info.title), qstr(info.id));
+        engine_box_->addItem(label, qstr(info.id));
+    }
+    if (const int d = engine_box_->findData(qstr(engines::ids::kSgsim)); d >= 0) engine_box_->setCurrentIndex(d);
     type_box_ = new QComboBox(method);
     type_box_->setObjectName(QStringLiteral("typeBox"));
     type_box_->addItem(tr("Simple"), static_cast<int>(engines::KrigeParams::Type::Simple));
@@ -146,6 +148,9 @@ SimulateDialog::SimulateDialog(Session* session, ToolboxPage* toolbox, QWidget* 
     prev_spin_ = spin("maxPreviousSpin", 0, 10000, 12);
     octant_spin_ = spin("maxPerOctantSpin", 0, 1000, 0);
     octant_spin_->setSpecialValueText(tr("no octants"));
+    octant_spin_->setToolTip(tr("Maximum data per octant (0 = no octant search): GSLIB octants, the eight sign "
+                                "combinations of dx, dy, dz in the unrotated frame; on a plane (2D) only 4 are "
+                                "used. docs/conventions.md §4."));
     fm->addRow(tr("Data (min, max), simulated nodes (max), per octant"), counts);
     mgrid_spin_ = new QSpinBox(method);
     mgrid_spin_->setObjectName(QStringLiteral("multipleGridSpin"));
@@ -163,6 +168,20 @@ SimulateDialog::SimulateDialog(Session* session, ToolboxPage* toolbox, QWidget* 
     fm->addRow(assign_check_);
     fm->addRow(back_check_);
     fm->addRow(categorical_check_);
+    // Fix round B (UI H5): Project settings shared with the Toolbox forms and gwb.
+    sill_box_ = new QComboBox(method);
+    sill_box_->setObjectName(QStringLiteral("sillPolicyBox"));
+    sill_box_->addItem(tr("Require a total sill of 1 (refuse otherwise)"), static_cast<int>(SillPolicy::Require));
+    sill_box_->addItem(tr("Rescale the sills to 1 (recorded approximation)"), static_cast<int>(SillPolicy::Rescale));
+    sill_box_->addItem(tr("As is (use the sills unchanged)"), static_cast<int>(SillPolicy::AsIs));
+    sill_box_->setToolTip(tr("SGSIM in normal-score space needs a model with total sill 1. A project setting: "
+                             "native.sgsim, gslib.sgsim and the sgsim Toolbox form apply it alike."));
+    fm->addRow(tr("Sill policy (SGSIM)"), sill_box_);
+    fold_check_ = new QCheckBox(tr("Fold the error nugget into the nugget effect"), method);
+    fold_check_->setObjectName(QStringLiteral("foldNuggetCheck"));
+    fold_check_->setToolTip(tr("Without it a model with an error nugget is refused by both engines (GSLIB has no "
+                               "error nugget). A project setting."));
+    fm->addRow(fold_check_);
     layout->addWidget(method);
 
     status_ = new QLabel(this);
@@ -188,20 +207,48 @@ SimulateDialog::SimulateDialog(Session* session, ToolboxPage* toolbox, QWidget* 
     connect(runner_, &NativeSimRunner::finished, this, [this](ObjectId run, bool ok) {
         last_run_ = run;
         last_output_ = runner_->lastOutput();
-        setStatus(ok ? tr("Finished: %1").arg(qstr(session_->project().name_of(*last_output_)))
+        const QStringList notes = runner_->lastServiceNotes();
+        const QString tail = notes.isEmpty() ? QString() : tr(" — notes: %1").arg(notes.join(QStringLiteral("; ")));
+        setStatus(ok ? tr("Finished: %1%2").arg(qstr(session_->project().name_of(*last_output_)), tail)
                      : tr("Failed: %1").arg(runner_->lastError()));
         updateState();
         emit runFinished(run, ok);
     });
     connect(runner_, &NativeSimRunner::progress, this,
             [this](double f) { setStatus(tr("Running… %1 %").arg(static_cast<int>(f * 100.0))); });
+    auto write_settings = [this] {
+        if (syncing_) return;
+        ModellingSettings st = session_->project().settings();
+        st.sill_policy = static_cast<SillPolicy>(sill_box_->currentData().toInt());
+        st.fold_error_nugget = fold_check_->isChecked();
+        session_->project().set_settings(st);
+    };
+    connect(sill_box_, &QComboBox::currentIndexChanged, this, write_settings);
+    connect(fold_check_, &QCheckBox::toggled, this, write_settings);
+    connect(session_->events(), &ProjectEvents::settingsChanged, this, [this] { syncSettings(); });
     connect(session_, &Session::projectReplaced, this, [this] {
         last_run_.reset();
         last_output_.reset();
+        syncSettings();
         reloadChoices();
     });
+    syncSettings();
     reloadChoices();
 }
+
+void SimulateDialog::syncSettings() {
+    syncing_ = true;
+    const ModellingSettings& st = session_->project().settings();
+    sill_box_->setCurrentIndex(sill_box_->findData(static_cast<int>(st.sill_policy)));
+    fold_check_->setChecked(st.fold_error_nugget);
+    syncing_ = false;
+}
+
+void SimulateDialog::setSillPolicy(SillPolicy policy) {
+    sill_box_->setCurrentIndex(sill_box_->findData(static_cast<int>(policy)));
+}
+
+void SimulateDialog::setFoldErrorNugget(bool on) { fold_check_->setChecked(on); }
 
 SimulateDialog::~SimulateDialog() = default;
 
@@ -271,31 +318,35 @@ void SimulateDialog::onDatasetChanged() {
     updateState();
 }
 
-bool SimulateDialog::engineAvailable(SimEngine e) const {
-    switch (e) {
-        case SimEngine::NativeSgsim: return session_->services().info(engines::ids::kSgsim).has_value();
-        case SimEngine::NativeSisim: return session_->services().info(engines::ids::kSisim).has_value();
-        case SimEngine::GslibSgsim: return toolbox_ && toolbox_->programs().contains(QStringLiteral("sgsim"));
-        case SimEngine::GslibSisim: return toolbox_ && toolbox_->programs().contains(QStringLiteral("sisim"));
-    }
-    return false;
+bool SimulateDialog::serviceAvailable(const QString& id) const {
+    return app::service_runnable(session_->services(), stdstr(id));
+}
+
+bool SimulateDialog::engineAvailable(SimEngine e) const { return serviceAvailable(qstr(service_of(e))); }
+
+QString SimulateDialog::service() const { return engine_box_->currentData().toString(); }
+
+bool SimulateDialog::setService(const QString& id) {
+    const int i = engine_box_->findData(id);
+    if (i < 0 || !serviceAvailable(id)) return false;
+    engine_box_->setCurrentIndex(i);
+    return true;
 }
 
 void SimulateDialog::updateState() {
     const bool simple = static_cast<engines::KrigeParams::Type>(type_box_->currentData().toInt()) ==
                         engines::KrigeParams::Type::Simple;
-    const SimEngine e = engine();
-    const bool gauss = e == SimEngine::NativeSgsim || e == SimEngine::GslibSgsim;
+    const bool gauss = is_gaussian(stdstr(service()));
     mean_spin_->setEnabled(simple && !gauss);
+    sill_box_->setEnabled(gauss);
     model_box_->setEnabled(gauss);
     transform_box_->setEnabled(gauss);
     back_check_->setEnabled(gauss);
     indicator_box_->setEnabled(!gauss);
     categorical_check_->setEnabled(!gauss);
-    for (int i = 0; i < engine_box_->count(); ++i) {
-        const auto ei = static_cast<SimEngine>(engine_box_->itemData(i).toInt());
-        engine_box_->setItemData(i, engineAvailable(ei) ? QVariant() : QVariant(0), Qt::UserRole - 1);
-    }
+    for (int i = 0; i < engine_box_->count(); ++i)
+        engine_box_->setItemData(i, serviceAvailable(engine_box_->itemData(i).toString()) ? QVariant() : QVariant(0),
+                                 Qt::UserRole - 1);
     run_button_->setEnabled(!isRunning());
     open_button_->setEnabled(last_output_.has_value());
 }
@@ -331,11 +382,7 @@ bool SimulateDialog::setTransform(std::optional<ObjectId> id) {
     return select_id(transform_box_, *id);
 }
 bool SimulateDialog::setGrid(ObjectId id) { return select_id(grid_box_, id); }
-bool SimulateDialog::setEngine(SimEngine e) {
-    if (!engineAvailable(e)) return false;
-    engine_box_->setCurrentIndex(engine_box_->findData(static_cast<int>(e)));
-    return true;
-}
+bool SimulateDialog::setEngine(SimEngine e) { return setService(qstr(service_of(e))); }
 void SimulateDialog::setKrigingType(engines::KrigeParams::Type type) {
     const int i = type_box_->findData(static_cast<int>(type));
     if (i >= 0) type_box_->setCurrentIndex(i);
@@ -359,11 +406,11 @@ bool SimulateDialog::preselect(ObjectId id) {
         case ObjectKind::Dataset: return setDataset(id);
         case ObjectKind::VariogramModel:
             if (!setModel(id)) return false;
-            if (engine() != SimEngine::NativeSgsim && engine() != SimEngine::GslibSgsim) setEngine(SimEngine::NativeSgsim);
+            if (!is_gaussian(stdstr(service()))) setEngine(SimEngine::NativeSgsim);
             return true;
         case ObjectKind::IndicatorModelSet:
             if (!setIndicatorModels(id)) return false;
-            if (engine() != SimEngine::NativeSisim && engine() != SimEngine::GslibSisim) setEngine(SimEngine::NativeSisim);
+            if (is_gaussian(stdstr(service()))) setEngine(SimEngine::NativeSisim);
             return true;
         case ObjectKind::TransformTable: return setTransform(id);
         case ObjectKind::GridDef: return setGrid(id);
@@ -371,7 +418,13 @@ bool SimulateDialog::preselect(ObjectId id) {
     }
 }
 
-SimEngine SimulateDialog::engine() const { return static_cast<SimEngine>(engine_box_->currentData().toInt()); }
+SimEngine SimulateDialog::engine() const {
+    const std::string id = stdstr(service());
+    if (id == engines::ids::kSisim) return SimEngine::NativeSisim;
+    if (id == engines::ids::kGslibSgsim) return SimEngine::GslibSgsim;
+    if (id == engines::ids::kGslibSisim) return SimEngine::GslibSisim;
+    return SimEngine::NativeSgsim;
+}
 std::optional<ObjectId> SimulateDialog::dataset() const { return current_id(dataset_box_); }
 QString SimulateDialog::variable() const { return variable_box_->currentText(); }
 std::optional<ObjectId> SimulateDialog::model() const { return current_id(model_box_); }
@@ -380,40 +433,38 @@ std::optional<ObjectId> SimulateDialog::transform() const { return current_id(tr
 std::optional<ObjectId> SimulateDialog::grid() const { return current_id(grid_box_); }
 
 std::optional<SimRequest> SimulateDialog::request() const {
-    const SimEngine e = engine();
-    const bool gauss = e == SimEngine::NativeSgsim || e == SimEngine::GslibSgsim;
+    const std::string svc = stdstr(service());
+    const bool gauss = is_gaussian(svc);
     const auto ds = dataset(), g = grid();
     if (!ds || !g || variable().isEmpty()) return std::nullopt;
     SimRequest r;
     r.dataset = *ds;
     r.grid = *g;
     r.variable = stdstr(variable());
-    r.service = std::string(gauss ? engines::ids::kSgsim : engines::ids::kSisim);
+    r.service = svc;
     const Project& p = session_->project();
-    const VariogramModel* search_model = nullptr;
+    std::vector<const VariogramModel*> search_models;
     if (gauss) {
         r.model = model();
         if (!r.model) return std::nullopt;
         r.transform = transform();
-        search_model = p.get(Ref<VariogramModel>{*r.model});
+        search_models.push_back(p.get(Ref<VariogramModel>{*r.model}));
     } else {
         r.indicator_models = indicatorModels();
         if (!r.indicator_models) return std::nullopt;
-        const auto* ims = p.get(Ref<IndicatorModelSet>{*r.indicator_models});
-        if (ims && !ims->models.empty()) search_model = &ims->models.front();
+        if (const auto* ims = p.get(Ref<IndicatorModelSet>{*r.indicator_models}))
+            for (const auto& m : ims->models) search_models.push_back(&m);
     }
     auto& sp = r.params;
+    app::apply_project_settings(p, sp);   // sill policy, fold error nugget, convention
     sp.method = gauss ? engines::SimParams::Method::SequentialGaussian : engines::SimParams::Method::SequentialIndicator;
     sp.kriging.type = static_cast<engines::KrigeParams::Type>(type_box_->currentData().toInt());
     sp.kriging.simple_mean = mean_spin_->value();
     sp.kriging.variable = r.variable;
-    std::array<double, 3> from_model{}, angles{};
-    search_from_model(search_model, from_model, angles);
-    for (std::size_t i = 0; i < 3; ++i) {
-        const double v = radius_spin_[i]->value();
-        sp.kriging.search.radii[i] = v > 0 ? v : from_model[i];
-    }
-    sp.kriging.search.angles = angles;
+    // Radii 0 = from the longest bounded structure (of every indicator model for
+    // SISIM, as the GSLIB binder); one rule for every caller (gw/engines/search.hpp).
+    for (std::size_t i = 0; i < 3; ++i) sp.kriging.search.radii[i] = radius_spin_[i]->value();
+    (void)engines::fill_search_from_models(sp.kriging.search, search_models);
     sp.kriging.search.min_data = min_spin_->value();
     sp.kriging.search.max_data = max_spin_->value();
     sp.kriging.search.max_per_octant = octant_spin_->value();
@@ -429,7 +480,7 @@ std::optional<SimRequest> SimulateDialog::request() const {
     return r;
 }
 
-bool SimulateDialog::isRunning() const { return runner_->isRunning() || gslib_running_; }
+bool SimulateDialog::isRunning() const { return runner_->isRunning(); }
 
 bool SimulateDialog::run() {
     if (isRunning()) {
@@ -440,7 +491,7 @@ bool SimulateDialog::run() {
         setStatus(tr("This method is not available in this build"));
         return false;
     }
-    if (engine() == SimEngine::GslibSgsim || engine() == SimEngine::GslibSisim) return runGslib();
+    // Fix round B: native and GSLIB simulators run the same request through the runner.
     auto req = request();
     if (!req) {
         setStatus(tr("Choose a dataset, a variable, a grid and a variogram model (SGSIM) or an indicator model set (SISIM)"));
@@ -458,94 +509,8 @@ bool SimulateDialog::run() {
     return true;
 }
 
-QString SimulateDialog::gslibProgram() const {
-    return engine() == SimEngine::GslibSisim ? QStringLiteral("sisim") : QStringLiteral("sgsim");
-}
-
-bool SimulateDialog::runGslib() {
-    auto req = request();
-    if (!req) {
-        setStatus(tr("Choose a dataset, a variable, a grid and a variogram model (SGSIM) or an indicator model set (SISIM)"));
-        return false;
-    }
-    const QString program = gslibProgram();
-    // The choices become the active selection, so the form binds them (links 1 and 3).
-    ActiveSelection a = session_->project().active();
-    a.dataset = Ref<Dataset>{req->dataset};
-    a.variables = {req->variable};
-    a.weight_set = req->params.weight_set;
-    a.grid = Ref<GridDef>{req->grid};
-    if (req->model) a.model = Ref<VariogramModel>{*req->model};
-    if (req->indicator_models) a.indicator_models = Ref<IndicatorModelSet>{*req->indicator_models};
-    if (req->transform) a.transform = Ref<TransformTable>{*req->transform};
-    else a.transform.reset();
-    session_->setActive(a);
-    ToolboxPanel* panel = toolbox_->openProgram(program);
-    if (!panel) {
-        setStatus(tr("The %1 form is not available").arg(program));
-        return false;
-    }
-    QVariantMap v = panel->boundForm()->values();
-    const auto& sp = req->params;
-    v[QStringLiteral("nsim")] = static_cast<int>(sp.realizations);
-    v[QStringLiteral("ndmax")] = sp.kriging.search.max_data;
-    v[QStringLiteral("nodmax")] = sp.max_previous_nodes;
-    v[QStringLiteral("noct")] = sp.kriging.search.max_per_octant;
-    v[QStringLiteral("sstrat")] = sp.assign_data_to_nodes ? 1 : 0;
-    v[QStringLiteral("mults")] = sp.multiple_grid_levels > 0 ? 1 : 0;
-    if (sp.multiple_grid_levels > 0) v[QStringLiteral("nmult")] = sp.multiple_grid_levels;
-    if (!req->project_seed) v[QStringLiteral("seed")] = static_cast<int>(sp.seed);
-    if (program == QStringLiteral("sgsim")) {
-        v[QStringLiteral("ndmin")] = sp.kriging.search.min_data;
-        v[QStringLiteral("ktype")] = sp.kriging.type == engines::KrigeParams::Type::Simple ? 0 : 1;
-    } else {
-        v[QStringLiteral("ivtype")] = sp.categorical ? 0 : 1;
-        v[QStringLiteral("ktype")] = sp.kriging.type == engines::KrigeParams::Type::Simple ? 0 : 1;
-    }
-    panel->boundForm()->form()->setValues(v);
-    auto conn = std::make_shared<QMetaObject::Connection>();
-    *conn = connect(panel, &ToolboxPanel::resultsReady, this,
-                    [this, panel, conn, program](const QVector<ObjectId>& outputs) {
-                        disconnect(*conn);
-                        gslib_running_ = false;
-                        last_run_ = panel->currentRun();
-                        last_output_.reset();
-                        for (const ObjectId& id : outputs)
-                            if (session_->project().get(Ref<GridStack>{id})) {
-                                last_output_ = id;
-                                break;
-                            }
-                        const RunRecord* rec = last_run_ ? session_->project().get(Ref<RunRecord>{*last_run_}) : nullptr;
-                        const bool ok = rec && rec->state == RunRecord::State::Succeeded && last_output_;
-                        setStatus(ok ? tr("%1 finished: %2").arg(program, qstr(session_->project().name_of(*last_output_)))
-                                     : tr("%1 failed: %2")
-                                           .arg(program, rec ? qstr(rec->log_tail).right(300) : panel->lastError()));
-                        updateState();
-                        if (last_run_) emit runFinished(*last_run_, ok);
-                    });
-    gslib_running_ = true;
-    if (!panel->run()) {
-        disconnect(*conn);
-        gslib_running_ = false;
-        setStatus(tr("%1 did not start: %2").arg(program, panel->lastError()));
-        updateState();
-        return false;
-    }
-    last_run_ = panel->currentRun();
-    last_output_.reset();
-    setStatus(tr("Running GSLIB %1…").arg(program));
-    updateState();
-    return true;
-}
-
 bool SimulateDialog::waitForFinished(int timeout_ms) {
     if (runner_->isRunning()) return runner_->waitForFinished(timeout_ms);
-    if (gslib_running_) {
-        GslibRunner* r = toolbox_ ? toolbox_->runner(gslibProgram()) : nullptr;
-        if (!r || !r->waitForFinished(timeout_ms)) return false;
-        for (int i = 0; i < 50 && gslib_running_; ++i) QCoreApplication::processEvents();
-        return !gslib_running_;
-    }
     return true;
 }
 

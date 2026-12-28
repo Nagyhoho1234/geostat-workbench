@@ -8,15 +8,21 @@
 //
 //    native.sgsim / native.sisim   NativeSimRunner (worker thread; RunRecord
 //                                  with the seed and the simulator's run notes)
-//    GSLIB sgsim / sisim           through the GSLIB Toolbox: the choices
-//                                  become the active selection (the form binds
-//                                  them, links 1 and 3), nsim / search counts /
-//                                  kriging type are written into the form and
-//                                  the Toolbox panel runs the program
+//    gslib.sgsim / gslib.sisim     the same runner and the SAME request (fix
+//                                  round B): the GSLIB simulator services map
+//                                  every SimParams field (search radii and
+//                                  angles, counts, tails, seed, …) or refuse /
+//                                  note what the program cannot do; notes are
+//                                  shown in the status line
+//
+//  The Method list is the registry's simulators. "Sill policy" and "Fold
+//  error nugget" are Project settings (UI H5), shared with the Toolbox forms
+//  and gwb, and applied identically by native.sgsim and gslib.sgsim.
 //
 //  Every path produces a gw::GridStack; runFinished() reports the RunRecord.
-//  Seed 0 = the project's next seed. Search radii 0 = the practical ranges of
-//  the model's longest structure along its axes (as KrigeDialog, WS8-7).
+//  Seed 0 = the project's seed mode (fixed seed or the next seed of the
+//  sequence). Search radii 0 = the practical ranges of the longest bounded
+//  structure (gw/engines/search.hpp; every indicator model for SISIM).
 //  Non-modal; all controls have object names for tests.
 // =============================================================================
 
@@ -61,6 +67,12 @@ public:
     bool setGrid(ObjectId id);
     bool setWeightSet(const QString& name);           // "" = none
     bool setEngine(SimEngine engine);
+    bool setService(const QString& id);   // registry id; false when unknown
+    [[nodiscard]] QString service() const;
+    [[nodiscard]] bool serviceAvailable(const QString& id) const;
+    // Project settings (fix round B).
+    void setSillPolicy(SillPolicy policy);
+    void setFoldErrorNugget(bool on);
     void setKrigingType(engines::KrigeParams::Type type);
     void setRealizations(int n);
     void setSeed(qint64 seed);                         // 0 = project seed
@@ -97,15 +109,14 @@ private:
     void onDatasetChanged();
     void updateState();
     void setStatus(const QString& text);
-    bool runGslib();
-    [[nodiscard]] QString gslibProgram() const;
+    void syncSettings();   // controls ← Project settings
 
     Session* session_;
     ToolboxPage* toolbox_;
     NativeSimRunner* runner_ = nullptr;
     std::optional<ObjectId> last_run_, last_output_;
-    bool gslib_running_ = false;
     bool reloading_ = false;
+    bool syncing_ = false;
 
     QComboBox* dataset_box_ = nullptr;
     QComboBox* variable_box_ = nullptr;
@@ -128,6 +139,8 @@ private:
     QCheckBox* assign_check_ = nullptr;
     QCheckBox* back_check_ = nullptr;
     QCheckBox* categorical_check_ = nullptr;
+    QComboBox* sill_box_ = nullptr;
+    QCheckBox* fold_check_ = nullptr;
     QLabel* status_ = nullptr;
     QPushButton* run_button_ = nullptr;
     QPushButton* open_button_ = nullptr;

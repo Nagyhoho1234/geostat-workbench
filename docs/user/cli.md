@@ -13,7 +13,7 @@ The usage texts and outputs on this page were captured from `gwb.exe` built from
 
 ## What `gwb` does not do
 
-`gwb` cannot compute variograms, fit models or simulate natively, and it imports point data from CSV only (`gwb data import-csv`, which also creates a project; GeoEAS import is GUI-only). The plan's `gwb vario|fit|project` commands do not exist.
+`gwb` cannot compute variograms or fit models, and it imports point data from CSV only (`gwb data import-csv`, which also creates a project; GeoEAS import is GUI-only). The plan's `gwb vario|fit|project` commands do not exist.
 
 ## `gwb`
 
@@ -23,11 +23,13 @@ commands:
   gslib list|show|bind|run ...   GSLIB programs (gwb gslib --help)
   data import-csv ...            point data from a CSV/semicolon/tab file (gwb data --help)
   grid list|create ...           grid definitions (gwb grid --help)
-  krige ...                      native kriging / cross-validation (gwb krige --help)
+  krige ...                      kriging / cross-validation, any estimator (gwb krige --help)
+  simulate ...                   sequential simulation, any simulator (gwb simulate --help)
   declus ...                     native declustering -> weight set (gwb declus --help)
   nscore ...                     native normal score -> transform table (gwb nscore --help)
   export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)
   project stale|rerun-stale ...  list / re-run the runs behind stale results (gwb project --help)
+  project settings ...           the project's modelling settings (sill policy, seed, conventions)
   services                       registered services by kind (default marked *)
   self-test [--schemas DIR] [--gslib-bin DIR]
                                  installation check: services, schemas, bundled GSLIB;
@@ -261,11 +263,11 @@ grid 9c035ac6-… 'g2': 24 x 24 x 1, origin (1.5, 1.5, 0), cell (2, 2, 1)
 
 ## `gwb krige`
 
-Native kriging (`native.krige3d`, default, or `gs.kriging2d`) of the active (or given) dataset, variable, model and grid definition; a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object. Options: `--type ok|sk`, `--mean`, `--radii` (default: the model's longest structure), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--name`,
+Kriging of the active (or given) dataset, variable, model and grid definition with any registered estimator (`--service native.krige3d`, the default, `gs.kriging2d` or `gslib.kt3d`: the same request, only the engine differs; see [GSLIB kt3d](kriging.md#native-or-gridding-studio-or-gslib)); a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object (native estimators). Options: `--type ok|sk`, `--mean`, `--radii R1[,R2[,R3]]` (missing or 0 = from the model's longest bounded structure), `--search-angles A1,A2,A3` (default: the model's angles), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--fold-error-nugget`, `--name`,
 
 `--block-rule gauss-legendre|surfer` — the [block rule](kriging.md#block-rule) of `gs.kriging2d` block kriging (`--disc` with X or Y above 1): `gauss-legendre` (default, Gridding Studio) or `surfer` (reproduces Surfer's block grids). It is recorded as `parameters.block_rule` and as a run note "block rule: …"; `native.krige3d` ignores it. And
 
-`--stddev-convention surfer|noise-free` — the [std-dev convention](kriging.md#standard-deviation-convention); `surfer` (default) adds the error nugget to point variances. The first run note states the convention used:
+`--stddev-convention surfer|noise-free` — the [std-dev convention](kriging.md#standard-deviation-convention); default: the project setting (`surfer` in a new project), which adds the error nugget to point variances. The first run note states the convention used:
 
 ```text
 run af47e731-…: succeeded
@@ -273,6 +275,20 @@ run af47e731-…: succeeded
   note: std-dev convention: noise-free surface (Gridding Studio / GSLIB): reported standard deviation excludes the error nugget (0)
   output b4e546e5-… grid 'Primary kriged (native.krige3d)'
 ```
+
+## `gwb simulate`
+
+Sequential simulation with any registered simulator (`--service native.sgsim`, the default, `native.sisim`, `gslib.sgsim` or `gslib.sisim`): the same request as the Simulate dialog, a realization stack and a run record. Options: `--dataset --variable --model --indicator-models --grid --transform` (default: the active selection), `--realizations N` (default 1), `--seed S` (default: the project's seed mode), `--type ok|sk`, `--mean`, `--radii`, `--search-angles`, `--ndmin --ndmax --noct --nodmax --mgrid`, `--sill-policy require|rescale|as-is`, `--fold-error-nugget` (default: the project settings), `--name`, `--no-save`. `gwb simulate --help` lists them all.
+
+## `gwb project settings`
+
+```text
+usage: gwb project settings --project DIR [--sill-policy require|rescale|as-is]
+                              [--fold-error-nugget on|off] [--seed N|sequence]
+                              [--stddev-convention surfer|noise-free] [--angles variowin|azimuth] [--no-save]
+```
+
+Prints the project's modelling settings ([conventions.md §6.1](../conventions.md#61-modelling-settings-projectsettings-fix-round-b)) and changes the ones given. The GUI shows the same values (Toolbox binding options, Simulate and Krige dialogs, Variogram Studio angle switch); `gwb gslib run`, `gwb krige` and `gwb simulate` use them as defaults.
 
 ## `gwb declus`, `gwb nscore`
 

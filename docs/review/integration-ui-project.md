@@ -158,6 +158,8 @@ object), set `BindingContext::session_search` from it (the binder already suppor
 pinned overrides in the form and show them as such. Forward `skmean` on the simulation path.
 Reset `koption` and other mode fields the dialog does not own before starting.
 
+**Resolution (fix round B):** Fixed (services H3): one request for every engine; GSLIB runs through `gslib.kt3d`/`gslib.sgsim`/`gslib.sisim`, which map radii, angles, std-dev, tails, etc. or refuse/note them; the notes are shown in the status line. Tests: `kt3dThroughToolbox` (radii 6/4 reach kt3d), `gslibSgsimHonoursRadiiAndSillPolicy`.
+
 ## H4. "Compute" in the Variogram tab overwrites the selected variogram object with whatever variable the Studio shows now
 
 **Verified:** Executed (probe P1).
@@ -232,6 +234,8 @@ the toolbox form (memory), the RunRecord notes (used by re-run) and the native e
 Store the options in the ParameterSet (and therefore in `.gwproj`), clear `options_` on
 `projectAboutToBeReplaced`, and give native sgsim the same three-way policy with the same default.
 Put the control in the Simulate dialog so that both engines use one setting.
+
+**Resolution (fix round B):** Fixed. `ModellingSettings` in the Project (`sill_policy`, `fold_error_nugget`, `fixed_seed`, plus the two conventions), saved as the additive `settings` key of `project.json` (missing key = defaults: migration; gwproj-v1.md §2), reset by a new project. The Toolbox binding options, the new Simulate dialog controls and `gwb project settings` read/write it; `BindingContext::from_active` takes it; native sgsim applies the same three-way policy and error-nugget rule (`engines::apply_normal_score_policy`) with the same default. Tests: `test_gui_rerun:bindingOptions`/`bindingOptionsArePerProject`, `test_fix_b_requests` (settings round trip/migration, native policy), `test_gui_i3_workflow` (refusal then as-is).
 
 ---
 
@@ -327,6 +331,8 @@ with a kt3d grid sees a constant offset with no explanation in the GUI.
 Make the convention a project setting (one value, shown in the dialog), record it on the Grid
 (band metadata, or a band name such as `variance (incl. error nugget)`), and show RunRecord
 parameters and notes in the properties panel of the run and of its outputs.
+
+**Resolution (fix round B):** Partly fixed: the convention is one Project setting shown in the Krige dialog and used by `gwb krige`; it stays recorded per run. Band metadata on the Grid and showing RunRecord parameters in the properties panel were not done (properties panel is outside this round).
 
 ## M4. Native operations have no schemas and no ParameterSet; dialog settings are private state
 
@@ -524,6 +530,8 @@ RunRecords written by the GUI and by `gwb` for the same job differ, and re-run h
 forms (`gw_app/src/rerun.cpp:247` refuses drift types). Fix: let the GUI runner call
 `krige_parameters_json` and one shared search-fill function.
 
+**Resolution (fix round B):** Fixed: `NativeKrigeRunner` writes `app::krige_parameters_json`, and the dialog uses the shared search fill (services M6). Test: `test_link4…:kt3dThroughToolbox` (`"service"` key), `test_fix_b_requests` (re-run of a request-format record).
+
 ## L3. The active selection keeps ids of deleted objects, also across save and reopen
 
 **Verified:** Executed (probe P11).
@@ -549,6 +557,8 @@ and Simulate dialogs, the GSLIB forms and the properties panel always show GSLIB
 stored model is the same, so this is display only, but with the default setting the same model
 reads 30° in one window and 60° in another, with no hint in the second one. Fix: one shared
 setting read by every view that prints an angle, with the convention named next to the number.
+
+**Resolution (fix round B):** Partly fixed: the angle convention is the Project setting `azimuth_angles` (no QSettings key), saved with the project and followed by the Studio on change. Other views still print GSLIB azimuths. Test: `test_gw_ui_vario:angleConventionToggle`.
 
 ## L5. Several object kinds have no viewer; "Open" does nothing
 

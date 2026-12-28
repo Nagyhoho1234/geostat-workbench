@@ -49,25 +49,8 @@ gslib::BindingContext GslibBinder::context(const Project& project) const {
     return ctx;
 }
 
-gslib::BindingContext GslibBinder::context(const Project& project, const ProgramSchema& schema) const {
-    gslib::BindingContext ctx = gslib::BindingContext::from_active(project);
-    if (auto it = options_.find(schema.program); it != options_.end()) {
-        ctx.sill_policy = it->second.sill_policy;
-        ctx.fold_error_nugget = it->second.fold_error_nugget;
-        if (it->second.seed) ctx.seed = *it->second.seed;
-    }
-    if (hook_) hook_(ctx, project);
-    return ctx;
-}
-
-void GslibBinder::setBindingOptions(const QString& program, const BindingOptions& options) {
-    if (options == BindingOptions{}) options_.erase(program);
-    else options_[program] = options;
-}
-
-BindingOptions GslibBinder::bindingOptions(const QString& program) const {
-    auto it = options_.find(program);
-    return it == options_.end() ? BindingOptions{} : it->second;
+gslib::BindingContext GslibBinder::context(const Project& project, const ProgramSchema&) const {
+    return context(project);
 }
 
 BoundParameters GslibBinder::convert(const gslib::BoundParameters& g) {

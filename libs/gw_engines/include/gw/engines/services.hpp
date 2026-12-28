@@ -123,6 +123,16 @@ struct NscoreOutput {
 };
 
 // Search neighbourhood (GSLIB conventions: radii along the rotated axes).
+// Defaults from a model: gw/engines/search.hpp (fill_search_from_model).
+//
+// max_per_octant (decision E-V-5, docs/conventions.md §4): the same number
+// means different sectors per engine. native.krige3d, native.sgsim/sisim and
+// GSLIB (kt3d, sgsim, sisim: noct) use GSLIB octants: the eight sign
+// combinations of dx, dy, dz in the UNROTATED frame; data on a plane (2D,
+// dz = 0) fall into 4 of them, so at most 4·n data are kept. gs.kriging2d
+// (Gridding Studio) uses 8 angular sectors of 45° in the search-ellipse frame,
+// so at most 8·n. Comparing gs.kriging2d with the others on 2D data, use
+// twice the value for the GSLIB-octant engines.
 struct SearchParams {
     std::array<double, 3> radii{1e21, 1e21, 1e21};   // major, minor, vertical
     std::array<double, 3> angles{0.0, 0.0, 0.0};     // sang1..3, GSLIB setrot
@@ -158,6 +168,12 @@ struct KrigeParams {
     // estimators say so in a run note.
     bool variance_includes_error_nugget = true;
     bool report_stddev = false;              // band "stddev" instead of "variance"
+    // Fix round B (additive; Project::settings().fold_error_nugget): GSLIB has
+    // no error nugget. true = GSLIB engines write nugget_error into c0 (an
+    // approximation, noted); false = they refuse such a model
+    // (gw.convert.error_nugget). Native estimators model the error nugget
+    // exactly and only note that the option does not apply.
+    bool fold_error_nugget = false;
 };
 
 struct SimParams {
@@ -190,6 +206,12 @@ struct SimParams {
     // Declustering weight set: SGSIM's own normal-score table / SISIM's global
     // cdf from the data and its tabulated tails. nullopt = equal weights.
     std::optional<std::string> weight_set;
+    // Fix round B (additive; Project::settings().sill_policy): Gaussian
+    // simulation in normal-score space with a model whose total sill is not 1.
+    // native.sgsim and gslib.sgsim apply it identically (engines::
+    // apply_normal_score_policy / the GSLIB converter). The error nugget is
+    // governed by kriging.fold_error_nugget in both. Ignored by SISIM.
+    SillPolicy sill_policy = SillPolicy::Require;
 };
 // What a simulator conditions on; pointers stay owned by the caller (snapshots).
 struct SimInputs {
@@ -241,6 +263,18 @@ public:
                                                            JobContext&) = 0;
 };
 
+// Fix round B: what an external program behind a service did (gslib.kt3d,
+// gslib.sgsim, gslib.sisim). Runners copy it into the RunRecord
+// (Project::RunCompletion::par_text / backend_values / backend_version).
+struct BackendRun {
+    std::string program;                     // "kt3d"
+    std::string backend_version;
+    std::string par_text;                    // the .par file as written
+    nlohmann::json values;                   // final program values (field -> value)
+    std::vector<std::string> console_tail;
+    int exit_code = 0;
+};
+
 class IEstimator : public IService {
 public:
     static constexpr ServiceKind kKind = ServiceKind::Estimator;
@@ -263,6 +297,8 @@ public:
     // order produced. Callers copy them into RunRecord::notes (finish_run's
     // RunCompletion::notes). Default: none.
     [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
+    // Fix round B: the external program run of the last call (GSLIB services); nullopt = native.
+    [[nodiscard]] virtual std::optional<BackendRun> backend_run() const { return std::nullopt; }
 };
 
 class ISimulator : public IService {
@@ -274,6 +310,8 @@ public:
     // contracts-v4: run notes of the last run() on this instance (as
     // IEstimator::run_notes); callers copy them into RunCompletion::notes.
     [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
+    // Fix round B: as IEstimator::backend_run.
+    [[nodiscard]] virtual std::optional<BackendRun> backend_run() const { return std::nullopt; }
 };
 
 // contracts-v3: variogram map (lag grid) of one variable. Uses from ExpVarParams:
@@ -344,6 +382,10 @@ inline constexpr std::string_view kGsKriging       = "gs.kriging2d";       // IE
 inline constexpr std::string_view kKrige3D         = "native.krige3d";     // IEstimator, 3D (WS7b)
 inline constexpr std::string_view kSgsim           = "native.sgsim";       // ISimulator (WS11)
 inline constexpr std::string_view kSisim           = "native.sisim";       // ISimulator (WS11)
+// Fix round B: GSLIB programs behind the same request types (gw_gslib).
+inline constexpr std::string_view kGslibKt3d       = "gslib.kt3d";         // IEstimator
+inline constexpr std::string_view kGslibSgsim      = "gslib.sgsim";        // ISimulator
+inline constexpr std::string_view kGslibSisim      = "gslib.sisim";        // ISimulator
 }  // namespace ids
 
 class ServiceRegistry {

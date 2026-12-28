@@ -2,8 +2,10 @@
 // =============================================================================
 //  krige/krige_runner.hpp — native estimator runs from the GUI (link 4, WS12)
 // =============================================================================
-//  Closes E44: a native IEstimator (native.krige3d, gs.kriging2d) is run like
-//  a GSLIB program, with a RunRecord.
+//  Closes E44: an IEstimator (native.krige3d, gs.kriging2d and, fix round B,
+//  gslib.kt3d) is run with a RunRecord; the parameters are app::
+//  krige_parameters_json (the same as gwb krige), GSLIB services add the .par
+//  text and program values (IEstimator::backend_run).
 //
 //    start()   UI thread: resolves the dataset, model and grid definition,
 //              takes snapshots, creates the estimator from the session's
@@ -24,6 +26,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <atomic>
 #include <memory>
@@ -69,6 +72,9 @@ public:
     [[nodiscard]] std::optional<ObjectId> lastRun() const noexcept { return last_run_; }
     [[nodiscard]] std::optional<ObjectId> lastOutput() const noexcept { return last_output_; }
     [[nodiscard]] QString lastError() const { return last_error_; }
+    // Fix round B: the estimator's run notes of the last run (options it could
+    // not honour, conventions); shown by the dialogs.
+    [[nodiscard]] QStringList lastServiceNotes() const { return last_notes_; }
 
 signals:
     void started(gw::ObjectId run);
@@ -86,6 +92,7 @@ private:
     std::unique_ptr<Job> job_;
     std::optional<ObjectId> last_run_, last_output_;
     QString last_error_;
+    QStringList last_notes_;
 };
 
 }  // namespace gw::ui::krige

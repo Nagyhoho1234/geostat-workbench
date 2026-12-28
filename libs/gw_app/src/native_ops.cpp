@@ -1,6 +1,12 @@
 #include "gw/app/native_ops.hpp"
 
+#include "gw/engines/search.hpp"
+#if defined(GW_APP_HAVE_GSLIB)
+#include "gw/gslib/orchestrator.hpp"
+#endif
+
 #include <algorithm>
+#include <filesystem>
 #include <cmath>
 #include <cstdio>
 #include <utility>
@@ -372,24 +378,39 @@ std::string block_rule_note(const engines::KrigeParams& kp, std::string_view ser
                   : "block rule: Gauss-Legendre 3x3 (Gridding Studio, default)";
 }
 
-void fill_search_from_model(engines::SearchParams& s, const VariogramModel& vm) {
-    std::array<double, 3> from_model{1e21, 1e21, 1e21};
-    std::array<double, 3> angles{0, 0, 0};
-    if (!vm.structures.empty()) {
-        std::size_t longest = 0;
-        for (std::size_t i = 1; i < vm.structures.size(); ++i)
-            if (vm.practical_range(i) > vm.practical_range(longest)) longest = i;
-        const double a = vm.practical_range(longest);
-        const auto& an = vm.structures[longest].aniso;
-        if (std::isfinite(a) && a > 0) from_model = {a, a * an.anis1, a * an.anis2};
-        angles = {an.azimuth, an.dip, an.plunge};
-    }
-    bool any_given = false;
-    for (std::size_t i = 0; i < 3; ++i) {
-        if (s.radii[i] > 0 && s.radii[i] < 1e20) any_given = true;
-        if (!(s.radii[i] > 0)) s.radii[i] = from_model[i];
-    }
-    if (!any_given) s.angles = angles;
+std::string fill_search_from_model(engines::SearchParams& s, const VariogramModel& vm, bool keep_angles) {
+    return engines::fill_search_from_model(s, vm, keep_angles);
+}
+
+void apply_project_settings(const Project& p, engines::KrigeParams& kp) {
+    const ModellingSettings& st = p.settings();
+    kp.variance_includes_error_nugget = st.variance_includes_error_nugget;
+    kp.fold_error_nugget = st.fold_error_nugget;
+}
+
+void apply_project_settings(const Project& p, engines::SimParams& sp) {
+    apply_project_settings(p, sp.kriging);
+    sp.sill_policy = p.settings().sill_policy;
+}
+
+bool is_gslib_service(std::string_view service) noexcept { return service.starts_with("gslib."); }
+
+bool service_runnable(const engines::ServiceRegistry& reg, std::string_view service) {
+    if (!reg.info(service)) return false;
+    if (!is_gslib_service(service)) return true;
+#if defined(GW_APP_HAVE_GSLIB)
+    std::error_code ec;
+    return std::filesystem::exists(gslib::GslibEnvironment{}.executable(service.substr(6)), ec);
+#else
+    return false;
+#endif
+}
+
+std::string request_option_note(const engines::KrigeParams& kp, const VariogramModel& m, std::string_view service) {
+    if (kp.fold_error_nugget && m.nugget_error > 0.0 && !is_gslib_service(service))
+        return std::string(service) + ": 'fold error nugget' applies to GSLIB engines only; the error nugget is "
+                                      "modelled exactly";
+    return {};
 }
 
 json krige_parameters_json(const KrigeJob& job) {
@@ -411,6 +432,12 @@ json krige_parameters_json(const KrigeJob& job) {
     j["variance_includes_error_nugget"] = p.variance_includes_error_nugget;
     j["report_stddev"] = p.report_stddev;
     j["output_variance"] = p.output_variance;
+    j["fold_error_nugget"] = p.fold_error_nugget;
+    if (p.type == engines::KrigeParams::Type::UniversalDrift) {
+        json d = json::array();
+        for (bool b : p.drift_terms) d.push_back(b);
+        j["drift_terms"] = std::move(d);
+    }
     return j;
 }
 
@@ -439,7 +466,9 @@ Result<NativeResult> prepare_krige(Project& p, const engines::ServiceRegistry& r
     r.bindings["grid"] = binding(p, "grid", job.grid);
     r.notes.push_back(stddev_convention_note(kp, *m));
     if (auto n = block_rule_note(kp, job.service); !n.empty()) r.notes.push_back(std::move(n));
+    if (auto n = request_option_note(kp, *m, job.service); !n.empty()) r.notes.push_back(std::move(n));
     for (auto& n : est->run_notes()) r.notes.push_back(std::move(n));
+    r.backend = est->backend_run();
     std::size_t finite = 0;
     if (!grid->bands.empty())
         for (double v : grid->bands.front()) finite += std::isfinite(v) ? 1 : 0;
@@ -508,8 +537,9 @@ NativeRun commit_native(Project& p, std::string operation, Result<NativeResult> 
     NativeRun out;
     RunRecord rec;
     rec.operation = std::move(operation);
-    rec.backend = RunRecord::Backend::Native;
-    rec.backend_version = "geostat-workbench native";
+    const bool gslib = is_gslib_service(rec.operation);
+    rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
+    rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
     if (prepared) {
         rec.parameters = prepared->parameters;
         rec.bindings = prepared->bindings;
@@ -526,6 +556,12 @@ NativeRun commit_native(Project& p, std::string operation, Result<NativeResult> 
         out.message = done.log_tail;
     } else {
         done.notes = prepared->notes;
+        if (prepared->backend) {
+            done.par_text = prepared->backend->par_text;
+            done.backend_values = prepared->backend->values;
+            if (!prepared->backend->backend_version.empty()) done.backend_version = prepared->backend->backend_version;
+            done.exit_code = prepared->backend->exit_code;
+        }
         auto r = exec(std::move(prepared->command));
         if (!r) {
             done.state = RunRecord::State::Failed;
@@ -541,6 +577,147 @@ NativeRun commit_native(Project& p, std::string operation, Result<NativeResult> 
         }
     }
     if (auto f = p.finish_run(run, std::move(done)); !f && out.message.empty()) out.message = f.error().message;
+    return out;
+}
+
+// ---- simulation -----------------------------------------------------------------------------------
+namespace {
+json tail_json(const TransformTable::Tail& t) { return {{"option", t.option}, {"param", t.param}}; }
+}  // namespace
+
+json sim_parameters_json(const SimJob& job) {
+    const auto& p = job.params;
+    json j;
+    j["service"] = job.service;
+    j["variable"] = job.variable;
+    j["method"] = p.method == engines::SimParams::Method::SequentialGaussian ? "sequential gaussian"
+                                                                             : "sequential indicator";
+    j["kriging_type"] = p.kriging.type == engines::KrigeParams::Type::Simple ? "simple" : "ordinary";
+    j["simple_mean"] = p.kriging.simple_mean;
+    const auto& s = p.kriging.search;
+    j["search"] = {{"radii", s.radii},
+                   {"angles", s.angles},
+                   {"min_data", s.min_data},
+                   {"max_data", s.max_data},
+                   {"max_per_octant", s.max_per_octant}};
+    j["realizations"] = p.realizations;
+    j["seed"] = p.seed;
+    j["assign_data_to_nodes"] = p.assign_data_to_nodes;
+    j["multiple_grid_levels"] = p.multiple_grid_levels;
+    j["back_transform"] = p.back_transform;
+    j["max_previous_nodes"] = p.max_previous_nodes;
+    j["categorical"] = p.categorical;
+    j["global_distribution"] = p.global_distribution;
+    j["zmin"] = p.zmin ? json(*p.zmin) : json(nullptr);
+    j["zmax"] = p.zmax ? json(*p.zmax) : json(nullptr);
+    j["lower_tail"] = tail_json(p.lower_tail);
+    j["middle_tail"] = tail_json(p.middle_tail);
+    j["upper_tail"] = tail_json(p.upper_tail);
+    j["weight_set"] = p.weight_set ? json(*p.weight_set) : json(nullptr);
+    j["sill_policy"] = std::string(sill_policy_name(p.sill_policy));
+    j["fold_error_nugget"] = p.kriging.fold_error_nugget;
+    return j;
+}
+
+json sim_bindings_json(const Project& p, const SimJob& job) {
+    const bool sgs = job.params.method == engines::SimParams::Method::SequentialGaussian;
+    json b = json::object();
+    b["data"] = binding(p, "dataset", job.dataset);
+    b["grid"] = binding(p, "grid", job.grid);
+    if (sgs && job.model) b["variogram"] = binding(p, "variogram_model", *job.model);
+    if (!sgs && job.indicator_models) b["indicator_models"] = binding(p, "indicator_model_set", *job.indicator_models);
+    if (sgs && job.transform) b["transform"] = binding(p, "transform_table", *job.transform);
+    return b;
+}
+
+std::vector<Dependency> sim_dependencies(const Project& p, const SimJob& job) {
+    const bool sgs = job.params.method == engines::SimParams::Method::SequentialGaussian;
+    std::vector<Dependency> deps = {{job.dataset, p.revision_of(job.dataset)}, {job.grid, p.revision_of(job.grid)}};
+    if (sgs && job.model) deps.push_back({*job.model, p.revision_of(*job.model)});
+    if (!sgs && job.indicator_models) deps.push_back({*job.indicator_models, p.revision_of(*job.indicator_models)});
+    if (sgs && job.transform) deps.push_back({*job.transform, p.revision_of(*job.transform)});
+    return deps;
+}
+
+NativeRun run_simulation(Project& p, const engines::ServiceRegistry& reg, const SimJob& in, const Executor& exec,
+                         JobContext& ctx, std::optional<ObjectId> replace) {
+    NativeRun out;
+    SimJob job = in;
+    job.params.kriging.variable = job.variable;
+    const bool sgs = job.params.method == engines::SimParams::Method::SequentialGaussian;
+    auto data = p.snapshot(Ref<Dataset>{job.dataset});
+    auto grid = p.snapshot(Ref<GridDef>{job.grid});
+    std::shared_ptr<const VariogramModel> model;
+    std::shared_ptr<const IndicatorModelSet> ims;
+    std::shared_ptr<const TransformTable> table;
+    if (job.model) model = p.snapshot(Ref<VariogramModel>{*job.model});
+    if (job.indicator_models) ims = p.snapshot(Ref<IndicatorModelSet>{*job.indicator_models});
+    if (job.transform) table = p.snapshot(Ref<TransformTable>{*job.transform});
+    std::shared_ptr<engines::ISimulator> sim(reg.create<engines::ISimulator>(job.service));
+    if (!data) out.message = "choose a dataset";
+    else if (!data->column(job.variable)) out.message = "the dataset has no column '" + job.variable + "'";
+    else if (!grid) out.message = "choose a grid definition";
+    else if (sgs && !model) out.message = "choose a variogram model";
+    else if (!sgs && !ims) out.message = "choose an indicator model set";
+    else if (job.transform && !table) out.message = "the transform table is not in the project";
+    else if (!sim) out.message = "simulator " + job.service + " is not available";
+    if (!out.message.empty()) return out;
+
+    RunRecord rec;
+    rec.operation = job.service;
+    const bool gslib = is_gslib_service(job.service);
+    rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
+    rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
+    rec.parameters = sim_parameters_json(job);
+    rec.bindings = sim_bindings_json(p, job);
+    rec.seeds = {job.params.seed};
+    auto deps = sim_dependencies(p, job);
+    const ObjectId run = p.begin_run(std::move(rec));
+    out.run = run;
+    const std::filesystem::path dir = p.runs_root() / run.to_string();
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    engines::SimInputs si;
+    si.data = data.get();
+    si.model = model.get();
+    si.indicator_models = ims.get();
+    si.transform = table.get();
+    auto st = sim->run(si, job.params, *grid, dir / "realizations.gwgrid", ctx);
+    Project::RunCompletion done;
+    done.notes = sim->run_notes();
+    if (auto b = sim->backend_run()) {
+        done.par_text = b->par_text;
+        done.backend_values = b->values;
+        if (!b->backend_version.empty()) done.backend_version = b->backend_version;
+        done.exit_code = b->exit_code;
+    }
+    if (!st) {
+        const Error& e = st.error();
+        done.state = e.code == ErrorCode::Cancelled ? RunRecord::State::Cancelled : RunRecord::State::Failed;
+        done.log_tail = e.message + (e.detail.empty() ? std::string{} : " (" + e.detail + ")");
+        out.message = done.log_tail;
+    } else {
+        const bool old = replace && p.get(Ref<GridStack>{*replace});
+        const ObjectId id = old ? *replace : ObjectId::generate();
+        const std::string name = job.output_name.empty()
+                                     ? job.variable + " " + job.service + " x" + std::to_string(job.params.realizations)
+                                     : job.output_name;
+        auto cmd = old ? replace_object(p, id, ObjectValue{std::move(*st)}, std::move(deps))
+                       : add_object(p, id, ObjectValue{std::move(*st)}, name, std::move(deps));
+        if (auto r = exec(std::move(cmd)); !r) {
+            done.state = RunRecord::State::Failed;
+            done.log_tail = "could not store the result: " + r.error().message;
+            out.message = done.log_tail;
+        } else {
+            done.state = RunRecord::State::Succeeded;
+            done.outputs = {id};
+            done.log_tail = job.service + ": " + std::to_string(job.params.realizations) + " realization(s)";
+            out.ok = true;
+            out.outputs = {id};
+            out.message = done.log_tail;
+        }
+    }
+    (void)p.finish_run(run, std::move(done));
     return out;
 }
 

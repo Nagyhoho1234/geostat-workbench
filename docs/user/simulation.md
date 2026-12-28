@@ -11,17 +11,19 @@
 | Indicator models (SISIM) | An indicator model set (one model per cutoff) |
 | Normal-score table (SGSIM) | A transform table, or "(none: built from the data)" |
 | Grid | A grid definition object |
-| Method | Native sequential Gaussian (`native.sgsim`), Native sequential indicator (`native.sisim`), GSLIB sgsim (Toolbox), GSLIB sisim (Toolbox) |
+| Method | The simulators of the service registry: Native sequential Gaussian (`native.sgsim`), Native sequential indicator (`native.sisim`), GSLIB sgsim (`gslib.sgsim`), GSLIB sisim (`gslib.sisim`) |
 | Kriging type | Simple (default) or Ordinary |
 | Simple kriging mean (raw data) | SK mean |
 | Realizations | Default 10 |
-| Seed | 0 = the next project seed (odd, distinct per run, recorded) |
-| Search radii | 0 ("model") = practical ranges of the longest structure (SISIM: of the first indicator model) |
+| Seed | 0 = the project's seed mode: its fixed seed when one is set, else the next seed of the sequence (odd, distinct per run, recorded) |
+| Search radii | 0 ("model") = practical ranges of the longest bounded structure (SISIM: over every indicator model), with its angles; every engine |
 | Data (min, max), simulated nodes (max), per octant | Default max data 16, max previously simulated nodes 12 |
 | Multiple-grid levels | "off" or the number of coarser grid levels visited first |
 | Assign data to grid nodes | The closest datum takes a node; others are dropped (run note) |
 | Back-transform normal scores (SGSIM) | Off: the output stays in normal-score units |
 | Categorical variable (SISIM) | Cutoffs are category codes; pdf instead of cdf |
+| Sill policy (SGSIM) | Require a total sill of 1 (default), Rescale to 1, or As is. A **project setting**, applied identically by `native.sgsim`, `gslib.sgsim` and the sgsim Toolbox form |
+| Fold the error nugget | Off (default): a model with an error nugget is refused by both engines; on: simulated as part of the nugget effect (note). A project setting |
 
 The run happens in the background. The realizations are written to `<runs>/<run id>/realizations.gwgrid` and moved into `grids/` when the project is saved. The new **Realizations** object depends on the data, grid, model and transform. The run record stores all parameters, the seed and the simulator's notes.
 
@@ -48,7 +50,7 @@ Nodes that hold a datum output the original datum value.
 | Error nugget | Simulated as part of the nugget (note) | Refused unless folded into `c0` |
 | SISIM order relations | Clip to [0, 1] and average upward/downward corrections (continuous); clip and renormalize (categorical) | GSLIB's |
 
-When you choose **GSLIB sgsim** or **GSLIB sisim**, the dialog makes your choices the active selection (it clears the transform when none is chosen), writes `nsim`, `ndmax`, `nodmax`, `noct`, `sstrat`, `mults`/`nmult`, `ktype` (sgsim also `ndmin`, sisim `ivtype`) and an explicit seed into the Toolbox form, and runs it there. Normal-score programs refuse a model whose total sill is not 1 (see [GSLIB Toolbox](gslib-toolbox.md#refusals)).
+**GSLIB sgsim** and **GSLIB sisim** (`gslib.sgsim`, `gslib.sisim`) are simulator services like the native ones (fix round B): the dialog and `gwb simulate` build one request and only the engine differs. The services map the request to the program (`nsim`, `seed`, search radii and angles, `ndmin`/`ndmax`/`nodmax`/`noct`, `sstrat`, `mults`/`nmult`, `ktype`, tails and `zmin`/`zmax`, sisim `ivtype`) and refuse or note what the program cannot do (a normal-score table without back-transform for sgsim, tabulated tails for sisim, sisim's `min_data`, the SK mean when sgsim simulates normal scores). The notes are shown at the end of the status line and kept in the run record with the `.par` text and the program values (`parameters.gslib`). The result is a realization stack, as for the native simulators; re-run repeats it through the service.
 
 The other GSLIB simulators (sgsim_fc, sisim_gs, sisim_lm, lusim, sasim, dssim, ellipsim, iksim, …) are run directly from the Toolbox.
 
