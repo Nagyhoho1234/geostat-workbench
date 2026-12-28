@@ -1270,7 +1270,7 @@
       "sha256_at_import": "b094632d59e07f7c2bddb806eff1787fc1dd04f1a8c81a820a6e05d285ccc489",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: vw_core umbrella INTERFACE target (GW_HAVE_VW_CORE, GW_HAVE_VW_POLYGON_DECLUSTERING) and deferred link of vw_core into gw_engines"
+      "note": "GW-ADAPT: vw_core umbrella INTERFACE target (GW_HAVE_VW_CORE, GW_HAVE_VW_POLYGON_DECLUSTERING); the link into gw_engines moved to libs/gw_engines/CMakeLists.txt at I1"
     },
     {
       "path": "libs/imported/vw_core/LICENSE",

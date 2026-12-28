@@ -17,3 +17,11 @@ if(TARGET gs_gridding)
     target_link_libraries(gw_engines PRIVATE gs_gridding)
     target_compile_definitions(gw_engines PRIVATE GW_HAVE_GS_GRIDDING=1)
 endif()
+
+# WS4: VarioWin adapters (src/vw/). vw_core is an INTERFACE umbrella target
+# defined in libs/imported/vw_core (configured before this directory); it
+# carries GW_HAVE_VW_CORE. Absent in GW_CONTRACTS_ONLY builds.
+get_target_property(_gw_engines_type gw_engines TYPE)
+if(TARGET vw_core AND NOT _gw_engines_type STREQUAL "INTERFACE_LIBRARY")
+    target_link_libraries(gw_engines PUBLIC vw_core)
+endif()

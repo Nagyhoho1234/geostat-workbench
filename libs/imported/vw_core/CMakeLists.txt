@@ -20,15 +20,5 @@ if(TARGET GEOS::geos_c)
 endif()
 add_library(VW::core ALIAS vw_core)
 
-# gw_engines (libs/gw_engines, configured after libs/imported) links vw_core.
-# Its CMakeLists globs sources only, so the link is added here, deferred to
-# the end of the top-level directory, when gw_engines exists.
-function(_gw_vw_link_into_engines)
-    if(TARGET gw_engines)
-        get_target_property(_gw_engines_type gw_engines TYPE)
-        if(NOT _gw_engines_type STREQUAL "INTERFACE_LIBRARY")
-            target_link_libraries(gw_engines PUBLIC vw_core)
-        endif()
-    endif()
-endfunction()
-cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _gw_vw_link_into_engines)
+# gw_engines links vw_core in libs/gw_engines/CMakeLists.txt (moved there at
+# integration I1; libs/imported is configured first).
