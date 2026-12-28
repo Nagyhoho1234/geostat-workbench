@@ -64,6 +64,19 @@ All text files are UTF-8 JSON without BOM. Paths inside JSON are relative to the
 - `kind` is `gw::object_kind_name()`: `dataset`, `variogram_model`, `indicator_model_set`, `coregionalization_model`, `experimental_variogram`, `variogram_map`, `grid_def`, `grid`, `grid_stack`, `transform_table`, `decluster_result`, `cross_validation`, `reproduction_check`, `parameter_set`, `run_record`.
 - Renaming an object (`rename_object`) changes `name` and emits `Modified` but does **not** bump `revision`, so it never makes dependents stale. Revisions are never reused, also after undo. Staleness flips in either direction are reported as `ChangeKind::StalenessChanged` (contracts-v2; replaces `BecameStale`).
 - `revision` and `dependencies` restore staleness exactly: an object is stale when a dependency's stored `rev` differs from that object's current `revision`, or the dependency no longer exists.
+- contracts-v5 (review UI H1): a dependency may carry `"part"` (`"column:<name>"`, `"weights:<name>"`,
+  `"roles"`, `"transforms"`, `"origin_shift"`); the object then has `"part_revisions": {"<part>": <rev>}`,
+  the revision at which each part of it last changed. A part dependency is stale when its part changed
+  after the stored `rev` (or is gone), or the object's `revision` is below it. Files without
+  `part_revisions` are read as if every part changed at the stored `revision`.
+- Additive keys of the m8 fix rounds, all within format version 1 and schema version 1 (no
+  migration step; a file without a key reads as the default given, and readers older than m8 ignore
+  the keys): `project.json` `settings` (round B, §2); dependency `part` and object `part_revisions`
+  (round C, above); `experimental_variogram` `bin_layout` (`"centred_on_multiples"`,
+  `"half_open_from_zero"`, `"grid_steps"`; default: the engine's own layout) and `standardized`
+  (default `false`), curve `categorical` (default `false`); `variogram_map` `standardized`,
+  `lag_spacing`, `nlags` (defaults `false`, 0, 0) (round A). A round-trip test saves and reloads a
+  project with all of them (`test_model_integrity.cpp`, "m8 keys round-trip").
 - `schema_version` is per object. Payloads with a lower version are upgraded by `migrate_payload()` (in `gw_model`, one function per kind and step) before decoding. A higher version is refused (`gw.persist.newer_object_schema`). Every kind starts at 1. Current versions: `reproduction_check` 2 (contracts-v4, I3: adds `realizations`, the 0-based stack realizations used; a version-1 payload is migrated to `0 â€¦ n-1`, one per stored realization variogram); every other kind 1.
 - Payload fields use the C++ member names in `snake_case`. Enums are written as lower-case names (`"exponential"`, `"semivariogram"`, `"succeeded"`), never as integers. NaN is written as `null`.
 - Bulk data is not inlined:

@@ -83,6 +83,8 @@ every click.
   replace when a re-run produces identical values; in `stale_runs`, stop after one pass over runs
   that write to their own input and report them instead of looping.
 
+**Resolution (fix/c-project-integrity):** Fixed. Dependencies can name a part of a dataset (`column:<name>`, `weights:<name>`, roles, transforms, origin shift) with per-part revisions saved in `.gwproj`; native operations, the GSLIB orchestrator and the Krige/Simulate runners depend only on the parts they read. Re-run-stale orders runs after the producers of their parts and `gwb rerun-stale` repeats while the stale count drops. Tests: `test_model_integrity.cpp` (H1), `test_gw_app.cpp` ("rerun-stale converges"), `test_gslib_rerun.cpp`.
+
 ## H2. GridStack keeps a dangling storage path in the undo stack after the first Save As: realizations become unreadable and Save fails
 
 **Verified:** Executed (probe P4).
@@ -120,6 +122,8 @@ Project resolves at read time (project folder or scratch root), or let `save_as`
 values held by the undo stack too. As a guard, `save_to` should detect a missing storage file and
 fall back to `grids/<id>.gwgrid` if it already exists. The realization file is also stored twice
 after saving (`runs/<run>/` and `grids/`); one of the two should be a reference.
+
+**Resolution (fix/c-project-integrity):** Fixed. Save As records the relocation of the scratch root and copied stack files; `ProjectAccess::insert/update` repoint GridStack storage on undo/redo, and save repoints instead of copying when the file was already moved. Test: `test_model_integrity.cpp` (H2 Save As / Undo / Redo).
 
 ## H3. Krige and Simulate dialogs silently drop the search radii (and other settings) when the engine is a GSLIB program
 
@@ -190,6 +194,8 @@ Store the variable, weight set and lag tolerance in `ExperimentalVariogram` and 
 `loadObject`. In `compute`, replace the selected object only when dataset and variable match;
 otherwise create a new object (or ask). Record the computation as a run (see M2) so that the
 inputs are part of the result.
+
+**Resolution (fix/c-project-integrity):** Fixed. Compute replaces the selected object only when its producing RunRecord has the same inputs (dataset, variable, weight set, parameters); otherwise it adds a new object. Test: `test_vario.cpp` `studioRunsRecordedAndVariableSwitch`.
 
 ## H5. Sill policy, "fold error nugget" and seed mode live in memory per program, leak across projects and disagree with the native path
 
@@ -274,6 +280,8 @@ Make the Model tab follow `ActiveChanged` (or show clearly "editing A, active is
 Connect both dialogs' `reloadChoices` to `ProjectEvents::changed`, keeping the current choice when
 it still exists.
 
+**Resolution (fix/c-project-integrity):** Fixed. The Model tab follows `activeChanged`; the Krige and Simulate dialogs reload their choices on object added/removed and keep the current choices. Tests: `test_vario.cpp` `modelTabFollowsActiveModel`, `test_checks.cpp` `krigeDialogListsNewObjects`.
+
 ## M2. Variogram Studio results have no RunRecord and no stored parameters
 
 **Verified:** Executed (probe P13).
@@ -302,6 +310,8 @@ Route the three Studio computations through `begin_run` / `finish_run` with oper
 `native.vario.directional`, `native.vario.map`, `native.vario.fit` (the `.vwproj` import already
 creates ParameterSets with the first name, `libs/gw_model/src/import/vwproj.cpp:221`), and add
 them to `RerunKind`.
+
+**Resolution (fix/c-project-integrity):** Fixed. Experimental, map and fit go through `gw_app/vario_ops` (`prepare_*` + `commit_native`) with a RunRecord, bindings and stored parameters; re-run-stale repeats them; loading an object restores variable, weight set and lag tolerance from its record. Tests: `test_vario.cpp`, GUI workflow run counts.
 
 ## M3. The std-dev convention is a per-dialog choice that is not visible on the result
 
@@ -442,6 +452,8 @@ model changes, but the only way to refresh it is this edit dialog, which resets 
 Store per-row source model ids (and the rescale flag) in the set, or store references and resolve
 at bind time. In edit mode keep rows as "stored model (unchanged)" unless the user picks another.
 
+**Resolution (fix/c-project-integrity):** Fixed. Rows of an edited set start on "(stored model k)", which keeps the stored model (not rescaled again); only rows given a project model change. Test: `test_gui_w4.cpp`.
+
 ## M8. GSLIB normal-score realizations cannot be back-transformed in the Workbench
 
 **Verified:** Code reading.
@@ -505,6 +517,8 @@ solves the "dependency on the new revision" problem).
 
 ---
 
+**Resolution (fix/c-project-integrity):** Fixed. The dataset replace is pushed into the same macro as the imported results. Test: `test_gslib_rerun.cpp` ("one undo step").
+
 # Low
 
 ## L1. Chart views ignore the project's declustering weights
@@ -547,6 +561,8 @@ forms (`gw_app/src/rerun.cpp:247` refuses drift types). Fix: let the GUI runner 
 another model is set active. Fix: clear (and restore on undo) the matching active entry inside
 `remove_object`, and drop dangling ids on load.
 
+**Resolution (fix/c-project-integrity):** Fixed. `remove_object` clears the active entries naming the object (undo restores them); `Project::open` drops dangling ids. Test: `test_model_integrity.cpp` (L3).
+
 ## L4. The angle-convention switch is an application setting that only the Studio reads
 
 **Verified:** Code reading. `libs/gw_ui/src/vario/variogram_studio.cpp:22, 250`
@@ -570,6 +586,8 @@ TransformTable, IndicatorModelSet (edit dialog only, see M7), RunRecord (paramet
 notes, log) and ParameterSet. Fix: a text / table view for the run and parameter kinds, the
 declustering curve chart, and the transform table as a Q-Q style plot.
 
+**Resolution (fix/c-project-integrity):** Fixed. Kinds with no chart open a read-only details page (payload, and a run's .par text and log). Test: `test_vario.cpp` (fit run record opens as details).
+
 ## L6. Smaller Studio items
 
 **Verified:** P2 for the first item, code reading for the rest.
@@ -586,3 +604,5 @@ declustering curve chart, and the transform table as a Q-Q style plot.
 - `libs/gw_ui/src/vario/model_tab.cpp:512-539`: "Export to GSLIB file" remains from VarioWin; the
   forms bind the model directly, so the export is only needed for use outside the Workbench and
   could say so.
+
+**Resolution (fix/c-project-integrity):** First item fixed: `replace_object` takes an undo label and replaces with the same label merge; the Model tab no longer wraps steps in macros (test `nuggetStepsMergeIntoOneUndo`). The other items are left open (wording and display; no data loss).

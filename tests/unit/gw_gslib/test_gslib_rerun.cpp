@@ -149,3 +149,36 @@ TEST_CASE("gslib rerun: removed inputs and binding options", "[gslib][rerun]") {
     REQUIRE_FALSE(prep.has_value());
     CHECK(detail_code(prep.error()) == kRerunInputRemoved);
 }
+
+// Review UI M10 / H1: a GSLIB run that adds dataset columns is one undo entry,
+// and its results depend on the columns it read, not the ones it wrote.
+TEST_CASE("gslib import: dataset update and results are one undo step", "[gslib][rerun][m10]") {
+    Fixture f;
+    Dataset d;
+    d.name = "pts";
+    d.columns = {Column{"X", {1.0, 2.0, 3.0}}, Column{"Y", {10.0, 20.0, 30.0}}, Column{"v", {1.0, 2.0, 3.0}}};
+    d.roles[ColumnRole::X] = {0};
+    d.roles[ColumnRole::Y] = {1};
+    d.roles[ColumnRole::Variable] = {2};
+    const ObjectId ds = gwtest::add(f.p, d, "pts");
+    auto op = fake("fake_argv");
+    BindingContext ctx;
+    ctx.grid = Ref<GridDef>{f.grid};
+    ctx.data = Ref<Dataset>{ds};
+    ctx.variables = {"v"};
+    const auto objects_before = f.p.list_all().size();
+    auto first = f.run(op, ctx, {{"mode", 7}});
+    REQUIRE(first.state == RunRecord::State::Succeeded);
+    REQUIRE(f.p.get(Ref<Dataset>{ds})->columns.size() > 3);
+    for (ObjectId id : first.outputs) {
+        INFO(f.p.name_of(id));
+        CHECK_FALSE(f.p.is_stale(id));
+        for (const auto& dep : f.p.dependencies_of(id))
+            if (dep.id == ds) CHECK_FALSE(dep.part.empty());
+    }
+    REQUIRE(f.p.undo());
+    CHECK(f.p.get(Ref<Dataset>{ds})->columns.size() == 3);
+    std::size_t live = 0;
+    for (ObjectId id : f.p.list_all()) live += f.p.get(Ref<RunRecord>{id}) ? 0 : 1;
+    CHECK(live == objects_before);   // the results went with the same undo step
+}

@@ -49,6 +49,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -109,6 +110,9 @@ struct ObjectInfo {
     Revision rev = 0;
     std::vector<Dependency> dependencies;   // inputs it was built from (authoritative)
     bool stale = false;                     // some dependency's revision moved on / was removed
+    // contracts-v5: revision at which each part last changed (Dataset only; see
+    // Dependency). Persisted with the object.
+    std::map<std::string, Revision> part_revisions;
 };
 
 // What the user has "active"; the default sources for role binding
@@ -180,6 +184,11 @@ public:
     [[nodiscard]] std::vector<Dependency> dependencies_of(ObjectId) const;
     [[nodiscard]] std::vector<ObjectId> dependents_of(ObjectId) const;  // direct dependents
     [[nodiscard]] bool is_stale(ObjectId) const noexcept;
+    // contracts-v5: revision at which `part` of the object last changed;
+    // nullopt when the object or the part does not exist.
+    [[nodiscard]] std::optional<Revision> part_revision(ObjectId, std::string_view part) const;
+    // True when this one dependency makes its dependent stale (the rule of is_stale).
+    [[nodiscard]] bool is_dependency_stale(const Dependency&) const noexcept;
 
     // Typed access: nullptr / empty when the id is unknown or of another kind.
     template <class T>
@@ -269,6 +278,15 @@ private:
 // executing. Defined with the implementation; not for use outside gw_model.
 struct ProjectAccess;
 
+// contracts-v5 (review UI H1): dependencies on the parts of a dataset that an
+// operation reads: the listed columns, the X/Y/Z coordinate columns (when
+// `coordinates`) and the weight set, each at the dataset's current revision.
+// Unknown names are kept (a later column of that name counts as a change).
+[[nodiscard]] std::vector<Dependency> dataset_dependencies(const Project&, ObjectId dataset,
+                                                           const std::vector<std::string>& columns,
+                                                           const std::optional<std::string>& weight_set = std::nullopt,
+                                                           bool coordinates = true);
+
 // ---- generic commands ------------------------------------------------------------------
 // Factories return the command; pass it to Project::execute(). The Project&
 // must outlive the command. Kinds are checked at execute() time (InvalidArgument,
@@ -282,12 +300,16 @@ struct ProjectAccess;
 // Replaces the value (same kind) and bumps the revision. Consecutive replaces of
 // the same object merge into one undo entry (slider drags).
 // new_dependencies: std::nullopt keeps the current list.
+// label: undo text ("" = "Edit <name>"); replaces merge only with the same label
+// (review UI L6: spin-box steps of one field are one undo entry).
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> replace_object(
     Project&, ObjectId, ObjectValue new_value,
-    std::optional<std::vector<Dependency>> new_dependencies = std::nullopt);
+    std::optional<std::vector<Dependency>> new_dependencies = std::nullopt, std::string label = {});
 // Emits Modified; the revision is unchanged, so dependents do not become stale.
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> rename_object(Project&, ObjectId, std::string new_name);
 // Removes the object; dependents become stale (their dependency lists are kept).
+// Review UI L3: entries of the active selection naming it are cleared (and
+// restored by undo).
 // RunRecords cannot be removed (the run log is append-only): detail
 // "gw.project.run_log_append_only".
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> remove_object(Project&, ObjectId);

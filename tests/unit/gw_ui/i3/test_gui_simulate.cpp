@@ -14,6 +14,7 @@
 #include "sim/simulate_dialog.hpp"
 #include "view3d/volume_view.hpp"
 
+#include <set>
 #include <QAction>
 #include <QMenu>
 #include <QTabWidget>
@@ -147,9 +148,11 @@ private slots:
         QVERIFY(st);
         QCOMPARE(st->realizations(), std::int64_t{5});
         QCOMPARE(st->def(), grid2d(20));
-        std::size_t deps = 0;
-        for (const auto& d : p.dependencies_of(*out)) deps += (d.id == *did || d.id == *mid || d.id == *gid) ? 1 : 0;
-        QCOMPARE(deps, std::size_t{3});
+        // Review UI H1: the dataset appears once per part read (coordinates, variable).
+        std::set<ObjectId> dep_ids;
+        for (const auto& d : p.dependencies_of(*out))
+            if (d.id == *did || d.id == *mid || d.id == *gid) dep_ids.insert(d.id);
+        QCOMPARE(dep_ids.size(), std::size_t{3});
         // Same seed → same realizations (seed given explicitly).
         dlg.setSeed(rec->seeds.front());
         QVERIFY(dlg.run());

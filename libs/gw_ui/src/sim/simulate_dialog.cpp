@@ -7,6 +7,7 @@
 #include "gw/engines/search.hpp"
 #include "gw/ui/shell/project_events.hpp"
 #include "gw/ui/shell/qt_types.hpp"
+#include "gw/ui/shell/project_events.hpp"
 #include "gw/ui/shell/session.hpp"
 
 #include <QCheckBox>
@@ -233,6 +234,10 @@ SimulateDialog::SimulateDialog(Session* session, ToolboxPage* toolbox, QWidget* 
         reloadChoices();
     });
     syncSettings();
+    // Review UI M1: objects added or removed while the dialog is open are listed
+    // (current choices are kept while they exist).
+    connect(session_->events(), &ProjectEvents::objectAdded, this, [this] { reloadChoices(); });
+    connect(session_->events(), &ProjectEvents::objectRemoved, this, [this] { reloadChoices(); });
     reloadChoices();
 }
 

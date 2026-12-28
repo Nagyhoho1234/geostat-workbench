@@ -6,9 +6,11 @@
 // goes through the registry fitters. Every edit is one undoable command.
 #include "gw/ui/vario/model_tab.hpp"
 
+#include "gw/app/vario_ops.hpp"
 #include "gw/engines/services.hpp"
 #include "gw/model/convention/convert.hpp"
 #include "gw/model/convention/par_variogram.hpp"
+#include "gw/ui/shell/project_events.hpp"
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/shell/settings.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
@@ -220,6 +222,13 @@ ModelTab::ModelTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), 
         if (!updating_) refreshChart();
     });
     connect(studio_, &VariogramStudio::contextChanged, this, &ModelTab::refreshDimensionality);
+    // Review UI M1: the tab edits the project's active model when another window
+    // (tree "Set active", Krige / Simulate dialogs) makes a model active.
+    connect(studio_->session()->events(), &ProjectEvents::activeChanged, this, [this] {
+        const Project& p = studio_->session()->project();
+        const auto& a = p.active().model;
+        if (a && p.get(a.value()) && currentModel() != a->id) setCurrentModel(a->id);
+    });
     connect(studio_, &VariogramStudio::angleConventionChanged, this, &ModelTab::refreshFromProject);
     connect(session->events(), &ProjectEvents::changed, this, &ModelTab::refreshFromProject);
 
@@ -280,9 +289,9 @@ VariogramModel ModelTab::currentValue() const {
 bool ModelTab::commit(const VariogramModel& model, const QString& label) {
     Session* s = studio_->session();
     if (const auto id = currentModel(); id && s->project().get(Ref<VariogramModel>{*id})) {
-        std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
-        cmds.push_back(replace_object(s->project(), *id, ObjectValue{model}));
-        return s->executeMacro(label, std::move(cmds));
+        // Review UI L6: a labelled replace (not a macro), so consecutive steps of
+        // the same field merge into one undo entry.
+        return s->execute(replace_object(s->project(), *id, ObjectValue{model}, std::nullopt, stdstr(label)));
     }
     // No model object yet: the first edit creates it (and makes it active).
     QString name = studio_->variable().isEmpty() ? QStringLiteral("Variogram model")
@@ -459,51 +468,48 @@ bool ModelTab::runAutoFit() {
     spec.fix_nugget = fixNuggetCheck_->isChecked();
     spec.fix_angles = fixAnglesCheck_->isChecked();
 
-    auto fitter = session->services().create<engines::IVariogramFitter>(stdstr(fitterId()));
-    if (!fitter) {
-        statusLabel_->setText(QStringLiteral("Auto-fit failed: fitter '%1' is not available.").arg(fitterId()));
-        return false;
-    }
+    // Review services H4 / UI M2: the fit is a recorded native run (fitter,
+    // FitSpec and the fitter's notes in the RunRecord). A fitter that cannot
+    // honour an option refuses (gw.not_implemented); the refusal is shown.
+    Project& pw = session->project();
+    const std::string service = stdstr(fitterId());
+    const auto id = currentModel();
+    app::ReplaceSpec replace;
+    if (id && p.get(Ref<VariogramModel>{*id})) replace.outputs = {*id};
+    std::vector<std::string> taken;
+    for (ObjectId m : p.list(ObjectKind::VariogramModel)) taken.push_back(p.name_of(m));
+    const std::string name = app::unique_name(
+        taken, "Model " + (studio_->variable().isEmpty() ? p.name_of(*target) : stdstr(studio_->variable())));
     statusLabel_->setText(QStringLiteral("Auto-fitting, please wait..."));
     QApplication::setOverrideCursor(Qt::WaitCursor);
     JobContext ctx;
-    auto result = fitter->fit(*evSnap, start, spec, ctx);
+    auto prepared = app::prepare_fit(pw, session->services(), service, *target, start, spec, ctx, name, replace,
+                                     replace.outputs.empty() ? std::nullopt : std::optional(*id));
     QApplication::restoreOverrideCursor();
-    if (!result) {
-        statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(formatError(result.error())));
-        session->reportError(QStringLiteral("Auto-fit"), result.error());
+    if (!prepared) {
+        statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(formatError(prepared.error())));
+        session->reportError(QStringLiteral("Auto-fit"), prepared.error());
         return false;
     }
-
-    // Commit: the fitted model replaces the model object (or creates one) and
-    // records the variogram it was fitted to as its dependency.
-    std::vector<Dependency> deps{session->dependencyOn(*target)};
-    const auto id = currentModel();
-    if (id && p.get(Ref<VariogramModel>{*id})) {
-        std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
-        cmds.push_back(replace_object(session->project(), *id, ObjectValue{result->model}, std::move(deps)));
-        if (!session->executeMacro(QStringLiteral("Auto-fit variogram model"), std::move(cmds))) {
-            statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(session->lastError()));
-            return false;
-        }
-    } else {
-        const QString name = QStringLiteral("Model %1").arg(
-            studio_->variable().isEmpty() ? qstr(p.name_of(*target)) : studio_->variable());
-        auto nid = session->addObject(ObjectValue{result->model}, name, std::move(deps));
-        if (!nid) {
-            statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(session->lastError()));
-            return false;
-        }
-        setCurrentModel(*nid);
-        ActiveSelection a = session->project().active();
-        a.model = Ref<VariogramModel>{*nid};
+    const std::vector<std::string> notes = prepared->notes;
+    const auto exec = [session](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
+        if (session->execute(std::move(c))) return {};
+        return make_error(ErrorCode::InvalidArgument, stdstr(session->lastError()));
+    };
+    const auto run = app::commit_native(pw, service, std::move(prepared), exec, app::fit_spec_json(spec));
+    if (!run.ok || run.outputs.empty()) {
+        statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(qstr(run.message)));
+        return false;
+    }
+    if (replace.outputs.empty()) {
+        const ObjectId nid = run.outputs.front();
+        setCurrentModel(nid);
+        ActiveSelection a = pw.active();
+        a.model = Ref<VariogramModel>{nid};
         session->setActive(std::move(a));
     }
-    QString text = QStringLiteral("Auto-fit (%1) %2 (objective %3, %4 iterations).")
-                       .arg(fitterId(), result->converged ? QStringLiteral("converged") : QStringLiteral("stopped"))
-                       .arg(result->objective)
-                       .arg(result->iterations);
-    for (const auto& n : result->notes) text += QStringLiteral(" ") + qstr(n);
+    QString text = QStringLiteral("Auto-fit (%1): %2").arg(fitterId(), qstr(run.message));
+    for (const auto& n : notes) text += QStringLiteral(" ") + qstr(n);
     statusLabel_->setText(text);
     session->reportMessage(text);
     return true;

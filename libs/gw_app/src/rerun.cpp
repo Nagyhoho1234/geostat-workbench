@@ -1,5 +1,7 @@
 #include "gw/app/rerun.hpp"
 
+#include "gw/app/vario_ops.hpp"
+
 #if defined(GW_APP_HAVE_ESTIM)
 #include "gw/estim/sim.hpp"
 #endif
@@ -107,6 +109,9 @@ RerunKind kind_of_run(const RunRecord& rec) {
     if (request && is_sim(op)) return RerunKind::NativeSimulation;
     if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     if (is_declus(op) || is_nscore(op) || is_backtr(op)) return RerunKind::NativeOperation;
+    // Review services H4: Variogram Studio runs.
+    if (is_experimental_operation(op) || is_variogram_map_operation(op) || is_fit_operation(op))
+        return RerunKind::NativeOperation;
     if (is_krige(op)) return is_cross_validation(rec) ? RerunKind::NativeOperation : RerunKind::NativeKrige;
     if (is_sim(op)) return RerunKind::NativeSimulation;
     if (op == kPostsimOperation) return RerunKind::NativePostsim;
@@ -211,14 +216,47 @@ RerunPlan plan_rerun_for(const Project& p, const engines::ServiceRegistry& reg, 
     return plan;
 }
 
+namespace {
+// Review UI H1: objects that produce a dataset part (a weight set, a derived
+// column), so a result reading that part is ordered after them.
+std::vector<ObjectId> part_producers(const Project& p, const Dependency& dep) {
+    std::vector<ObjectId> out;
+    const auto* ds = p.get(Ref<Dataset>{dep.id});
+    if (!ds || dep.part.empty()) return out;
+    auto add_run_outputs = [&](ObjectId run) {
+        if (const auto* rec = p.get(Ref<RunRecord>{run}))
+            for (ObjectId o : rec->outputs)
+                if (o != dep.id && p.contains(o)) out.push_back(o);
+    };
+    if (dep.part.rfind("weights:", 0) == 0) {
+        if (const auto* w = ds->weight_set(dep.part.substr(8)); w && w->producer) {
+            if (p.get(Ref<RunRecord>{*w->producer})) add_run_outputs(*w->producer);
+            else if (p.contains(*w->producer)) out.push_back(*w->producer);
+        }
+    } else if (dep.part.rfind("column:", 0) == 0) {
+        const std::string col = dep.part.substr(7);
+        for (ObjectId run : p.runs())
+            if (const auto* rec = p.get(Ref<RunRecord>{run});
+                rec && rec->state == RunRecord::State::Succeeded &&
+                std::find(rec->outputs.begin(), rec->outputs.end(), dep.id) != rec->outputs.end() &&
+                text(rec->parameters, "column") == col)
+                add_run_outputs(run);
+    }
+    return out;
+}
+}  // namespace
+
 std::vector<ObjectId> stale_runs(const Project& p) {
     std::map<ObjectId, int> memo;
     std::function<int(ObjectId)> depth = [&](ObjectId id) -> int {
         if (auto it = memo.find(id); it != memo.end()) return it->second;
         memo[id] = 0;   // cycle guard
         int d = 0;
-        for (const auto& dep : p.dependencies_of(id))
+        for (const auto& dep : p.dependencies_of(id)) {
             if (p.contains(dep.id)) d = std::max(d, depth(dep.id) + 1);
+            for (ObjectId prod : part_producers(p, dep))
+                if (prod != id) d = std::max(d, depth(prod) + 1);
+        }
         memo[id] = d;
         return d;
     };
@@ -420,6 +458,33 @@ NativeRun rerun_native_operation(Project& p, const engines::ServiceRegistry& reg
         if (is_cross_validation(rec))
             return commit_native(p, op, prepare_cross_validation(p, reg, *job, ctx, replace), exec, j);
         return commit_native(p, op, prepare_krige(p, reg, *job, ctx, replace), exec, j);
+    }
+    if (is_experimental_operation(op) || is_variogram_map_operation(op)) {
+        const auto ds = source_of(rec, "data");
+        if (!ds) return failed("the run record has no dataset binding");
+        auto params = exp_var_params_from_json(j);
+        if (!params) return failed(params.error().message);
+        const std::string name = plan.outputs.empty() ? std::string("Variogram") : p.name_of(plan.outputs.front());
+        if (is_experimental_operation(op))
+            return commit_native(p, op, prepare_experimental(p, reg, op, *ds, *params, ctx, name, replace), exec, j);
+        return commit_native(p, op, prepare_variogram_map(p, reg, op, *ds, *params, ctx, name, replace), exec, j);
+    }
+    if (is_fit_operation(op)) {
+        const auto ev = source_of(rec, "experimental");
+        if (!ev) return failed("the run record has no experimental variogram binding");
+        // The fit starts from the model as it is now (the earlier fit, possibly edited).
+        const VariogramModel* start = nullptr;
+        for (ObjectId o : plan.outputs)
+            if (const auto* m = p.get(Ref<VariogramModel>{o})) start = m;
+        if (!start)
+            if (const auto sm = source_of(rec, "start_model")) start = p.get(Ref<VariogramModel>{*sm});
+        if (!start) return failed("the fitted model is no longer in the project");
+        const VariogramModel start_copy = *start;
+        const std::string name = plan.outputs.empty() ? std::string("Model") : p.name_of(plan.outputs.front());
+        return commit_native(p, op,
+                             prepare_fit(p, reg, op, *ev, start_copy, fit_spec_from_json(j), ctx, name, replace,
+                                         plan.outputs.empty() ? std::nullopt : std::optional(plan.outputs.front())),
+                             exec, j);
     }
     return failed("there is no re-run for " + op + " runs");
 }

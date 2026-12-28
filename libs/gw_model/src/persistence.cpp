@@ -142,15 +142,25 @@ json migrate_step(ObjectKind kind, int v, json payload) {
 
 json encode_object(const ObjectInfo& info, const ObjectValue& value) {
     json deps = json::array();
-    for (const auto& d : info.dependencies) deps.push_back(json{{"id", d.id.to_string()}, {"rev", d.rev}});
+    for (const auto& d : info.dependencies) {
+        json dj{{"id", d.id.to_string()}, {"rev", d.rev}};
+        if (!d.part.empty()) dj["part"] = d.part;   // contracts-v5
+        deps.push_back(std::move(dj));
+    }
     const ObjectKind kind = kind_of(value);
-    return json{{"id", info.id.to_string()},
-                {"kind", object_kind_name(kind)},
-                {"name", info.name},
-                {"schema_version", current_schema_version(kind)},
-                {"revision", info.rev},
-                {"dependencies", std::move(deps)},
-                {"payload", codec::encode_payload(info.id, value)}};
+    json out{{"id", info.id.to_string()},
+             {"kind", object_kind_name(kind)},
+             {"name", info.name},
+             {"schema_version", current_schema_version(kind)},
+             {"revision", info.rev},
+             {"dependencies", std::move(deps)},
+             {"payload", codec::encode_payload(info.id, value)}};
+    if (!info.part_revisions.empty()) {   // contracts-v5
+        json parts = json::object();
+        for (const auto& [part, rev] : info.part_revisions) parts[part] = rev;
+        out["part_revisions"] = std::move(parts);
+    }
+    return out;
 }
 
 Result<json> migrate_payload(ObjectKind kind, json payload, int from_version) {
@@ -194,8 +204,12 @@ Result<std::pair<ObjectInfo, ObjectValue>> decode_object(const json& j, const La
                 const auto& r = codec::at(d, "rev");
                 if (!r.is_number_integer()) throw codec::DecodeError("dependency 'rev' is not an integer");
                 dep.rev = r.get<Revision>();
+                if (auto pt = d.find("part"); pt != d.end() && pt->is_string()) dep.part = pt->get<std::string>();
                 info.dependencies.push_back(dep);
             }
+        if (auto it = j.find("part_revisions"); it != j.end() && it->is_object())
+            for (const auto& [part, rev] : it->items())
+                if (rev.is_number_integer()) info.part_revisions[part] = rev.get<Revision>();
         auto payload = migrate_payload(info.kind, codec::at(j, "payload"), sv);
         if (!payload) return payload.error();
         const json& p = *payload;

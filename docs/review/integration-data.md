@@ -180,6 +180,8 @@ One rule set. Either move the model part of the `.vwproj` import to a layer that
 numbers and have both the importer and the `vw::VariogramModel` overload call it. Carry the conversion notes
 into `VariogramModel::notes`.
 
+**Resolution (fix/c-project-integrity):** Fixed. One rule set in `gw_model` (`convention::from_variowin` / `to_variowin` on plain VarioWin structures); the `gw_engines` overloads and the `.vwproj` importer are thin translators onto it. Tests: converter agreement and round trip in `test_vw_lm_fitter.cpp`, `.vwproj` cases in `test_model_vwproj.cpp`.
+
 ### D-04 (Medium) gamv import stores lag centres one lag too far; the type cannot describe the bin layout
 
 **Where**
@@ -450,6 +452,8 @@ After the LM fit, copy back onto the start model only what LM fitted (total nugg
 proportions, sills, ranges, angles) and keep `nugget_error`, `vertical_defined` and the structure types. Treat
 `az_tol >= 90` curves as isotropic in `to_vw_dir`, or refuse the mix with a clear message.
 
+**Resolution (fix/c-project-integrity):** Fixed with services M3 (see there).
+
 ### D-12 (Medium) VarioWin settings are stored in `.gwproj` in VarioWin's own vocabulary
 
 **Where**
@@ -482,6 +486,8 @@ Convert at import into the service parameter types and store those: `ExpVarParam
 JSON image that `gw_app` already writes for run records, so a stored set and a run record have the same shape.
 
 ---
+
+**Resolution (fix/c-project-integrity):** Not changed: storage vocabulary of VarioWin settings would need a schema migration; no data is lost today. Left open.
 
 ## Low
 
@@ -587,6 +593,8 @@ change it.
 
 **Fix**: either derive it (anis2 edited by the user or fitted on dipping curves) or show it as a checkbox in
 the model tab.
+
+**Resolution (fix/c-project-integrity):** Partly: `vw.lm` now keeps `vertical_defined` from the start model. The Model tab still hides 3D columns by dataset dimensionality (open, UI L6 item 3).
 
 ### D-20 (Low) Native run parameters are written and parsed by two separate hand-written codecs
 

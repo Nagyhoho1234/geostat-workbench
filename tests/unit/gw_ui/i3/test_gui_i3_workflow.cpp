@@ -215,7 +215,7 @@ private slots:
 
             // 10. save
             runs = p.list(ObjectKind::RunRecord).size();
-            QCOMPARE(runs, std::size_t{3});   // refused native.sgsim (sill policy), native.sgsim, native.postsim
+            QCOMPARE(runs, std::size_t{5});   // Studio variogram + auto-fit (review services H4), refused native.sgsim (sill policy), native.sgsim, native.postsim
             QVERIFY2(w.saveProjectAs(dir), qPrintable(s->lastError()));
             QVERIFY(!s->isDirty());
         }

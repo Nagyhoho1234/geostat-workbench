@@ -125,7 +125,8 @@ private slots:
         QCOMPARE(rec->outputs.front(), grid);
         QVERIFY(rec->parameter_set.has_value());
         QVERIFY(p.get(Ref<ParameterSet>{*rec->parameter_set}));
-        QCOMPARE(p.list(ObjectKind::RunRecord).size(), std::size_t{3});
+        // Review services H4: the Studio's variogram and auto-fit are recorded runs too.
+        QCOMPARE(p.list(ObjectKind::RunRecord).size(), std::size_t{5});
         QVERIFY(w.projectTree()->model()->indexOf(grid).isValid());
         QVERIFY(p.active().model && p.active().model->id == model);
 

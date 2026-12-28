@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
+#include <map>
 #include <utility>
 
 namespace gw {
@@ -20,6 +22,99 @@ Error reentrant_error() {
 }
 
 }  // namespace
+
+// ---- part revisions (contracts-v5) ------------------------------------------------------
+namespace {
+bool same_values(const std::vector<double>& a, const std::vector<double>& b) noexcept {
+    return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(double)) == 0);
+}
+// Roles by column name, so appending a column does not change the others' roles.
+std::map<ColumnRole, std::vector<std::string>> role_names(const Dataset& d) {
+    std::map<ColumnRole, std::vector<std::string>> out;
+    for (const auto& [role, idx] : d.roles)
+        for (std::size_t i : idx) out[role].push_back(i < d.columns.size() ? d.columns[i].name : std::string());
+    return out;
+}
+}  // namespace
+
+std::map<std::string, Revision> part_revisions(const ObjectValue& value, Revision rev, const ObjectValue* previous,
+                                               const std::map<std::string, Revision>* previous_revs) {
+    std::map<std::string, Revision> out;
+    const auto* d = std::get_if<Dataset>(&value);
+    if (!d) return out;
+    const Dataset* old = previous ? std::get_if<Dataset>(previous) : nullptr;
+    auto keep = [&](const std::string& part, bool unchanged) {
+        if (unchanged && previous_revs)
+            if (auto it = previous_revs->find(part); it != previous_revs->end()) {
+                out[part] = it->second;
+                return;
+            }
+        out[part] = rev;
+    };
+    for (const auto& c : d->columns) {
+        const Column* oc = old ? old->column(c.name) : nullptr;
+        keep(column_part(c.name), oc && same_values(oc->values, c.values));
+    }
+    for (const auto& w : d->weights) {
+        const WeightSet* ow = old ? old->weight_set(w.name) : nullptr;
+        keep(weight_part(w.name), ow && same_values(ow->w, w.w));
+    }
+    keep("roles", old && role_names(*old) == role_names(*d));
+    keep("transforms", old && old->transforms == d->transforms);
+    keep("origin_shift", old && old->origin_shift == d->origin_shift);
+    return out;
+}
+
+std::vector<Dependency> dataset_dependencies(const Project& p, ObjectId dataset, const std::vector<std::string>& columns,
+                                             const std::optional<std::string>& weight_set, bool coordinates) {
+    std::vector<Dependency> out;
+    const Revision rev = p.revision_of(dataset);
+    auto add = [&](std::string part) {
+        for (const auto& d : out)
+            if (d.part == part) return;
+        out.push_back(Dependency{dataset, rev, std::move(part)});
+    };
+    if (coordinates)
+        if (const auto* ds = p.get(Ref<Dataset>{dataset}))
+            for (ColumnRole r : {ColumnRole::X, ColumnRole::Y, ColumnRole::Z})
+                if (auto it = ds->roles.find(r); it != ds->roles.end())
+                    for (std::size_t i : it->second)
+                        if (i < ds->columns.size()) add(column_part(ds->columns[i].name));
+    for (const auto& c : columns) add(column_part(c));
+    if (weight_set && !weight_set->empty()) add(weight_part(*weight_set));
+    if (out.empty()) out.push_back(Dependency{dataset, rev, {}});
+    return out;
+}
+
+// ---- GridStack storage relocation (review UI H2) ----------------------------------------
+std::string stack_key(const std::filesystem::path& p) { return p.lexically_normal().generic_string(); }
+
+void Project::Impl::relocate_stack(Entry& e) const {
+    const auto* gs = e.value ? std::get_if<GridStack>(e.value.get()) : nullptr;
+    if (!gs || gs->storage().empty()) return;
+    std::error_code ec;
+    if (std::filesystem::exists(gs->storage(), ec)) return;
+    // First the moved run directories: runs/<id>/ keeps each run's own file, while
+    // grids/<id>.gwgrid holds whichever value of the object was saved last.
+    std::filesystem::path cand = gs->storage();
+    const auto norm = gs->storage().lexically_normal();
+    for (const auto& [from, to] : moved_roots) {
+        const auto rel = norm.lexically_relative(from.lexically_normal());
+        if (rel.empty() || *rel.begin() == "..") continue;
+        if (std::filesystem::exists(to / rel, ec)) {
+            cand = to / rel;
+            break;
+        }
+    }
+    for (int hop = 0; hop < 8 && !std::filesystem::exists(cand, ec); ++hop) {   // may have moved more than once
+        auto it = moved_stack_files.find(stack_key(cand));
+        if (it == moved_stack_files.end()) break;
+        cand = it->second;
+    }
+    if (!std::filesystem::exists(cand, ec)) return;
+    auto opened = GridStack::open(cand);
+    if (opened) e.value = std::make_shared<const ObjectValue>(std::move(*opened));
+}
 
 // ---- Impl / ProjectAccess ------------------------------------------------------------
 void Project::Impl::record(ChangeEvent ev) { batch.push_back(ev); }
@@ -39,6 +134,7 @@ Result<void> ProjectAccess::insert(Project& p, Entry e, std::size_t pos) {
     if (!e.value)
         return make_gw_error(ErrorCode::InvalidArgument, "gw.project.no_value", "object has no value");
     e.kind = kind_of(*e.value);
+    m.relocate_stack(e);
     auto& hi = m.rev_high[e.id];
     hi = std::max(hi, e.rev);
     const ChangeEvent ev{e.id, e.kind, ChangeKind::Added, e.rev};
@@ -76,6 +172,7 @@ Result<Entry> ProjectAccess::update(Project& p, Entry e, ChangeKind change) {
         return make_gw_error(ErrorCode::InvalidArgument, "gw.project.kind_mismatch",
                              "replacement value has another kind");
     e.kind = it->second.kind;
+    m.relocate_stack(e);
     auto& hi = m.rev_high[e.id];
     hi = std::max(hi, e.rev);
     const ChangeEvent ev{e.id, e.kind, change, e.rev};
@@ -124,7 +221,7 @@ bool Project::contains(ObjectId id) const noexcept { return impl_->objects.conta
 std::optional<ObjectInfo> Project::info(ObjectId id) const {
     const Entry* e = impl_->entry(id);
     if (!e) return std::nullopt;
-    return ObjectInfo{e->id, e->kind, e->name, e->rev, e->deps, impl_->stale(*e)};
+    return ObjectInfo{e->id, e->kind, e->name, e->rev, e->deps, impl_->stale(*e), e->part_revs};
 }
 
 const ObjectValue* Project::find(ObjectId id) const noexcept {
@@ -173,6 +270,16 @@ std::vector<ObjectId> Project::dependents_of(ObjectId id) const {
     }
     return out;
 }
+
+std::optional<Revision> Project::part_revision(ObjectId id, std::string_view part) const {
+    const Entry* e = impl_->entry(id);
+    if (!e) return std::nullopt;
+    auto it = e->part_revs.find(std::string(part));
+    if (it == e->part_revs.end()) return std::nullopt;
+    return it->second;
+}
+
+bool Project::is_dependency_stale(const Dependency& d) const noexcept { return impl_->stale_dependency(d); }
 
 bool Project::is_stale(ObjectId id) const noexcept {
     const Entry* e = impl_->entry(id);

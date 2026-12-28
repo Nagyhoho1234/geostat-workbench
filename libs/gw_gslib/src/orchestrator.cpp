@@ -783,6 +783,44 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
     std::map<ObjectId, Revision> dep_revs;
     for (const auto& fb : bound.bindings)
         if (!fb.source.is_null() && project.contains(fb.source)) dep_revs.emplace(fb.source, fb.rev);
+    // Review UI H1: the exported dataset is a dependency on the columns and weight
+    // sets written to the data file only, at the revision that was bound, so the
+    // columns / weights this run adds to the dataset do not stale its own results
+    // or unrelated ones.
+    std::vector<Dependency> deps;
+    for (const auto& [id, rev] : dep_revs) {
+        if (bound.data_export && id == bound.data_export->dataset && ds) {
+            const auto& ex = *bound.data_export;
+            auto part_of_file_column = [&](std::size_t k) -> std::string {   // 0-based column of the data file
+                if (k < ex.columns.size())
+                    return ex.columns[k] < ds->columns.size() ? column_part(ds->columns[ex.columns[k]].name) : std::string();
+                k -= ex.columns.size();
+                return k < ex.weight_sets.size() ? weight_part(ex.weight_sets[k]) : std::string();
+            };
+            // The columns the program reads: the column-number fields of the data role.
+            std::vector<std::string> parts;
+            if (b.data) {
+                std::vector<std::string> fields{b.data->x, b.data->y, b.data->z, b.data->weight, b.data->secondary};
+                fields.insert(fields.end(), b.data->variables.begin(), b.data->variables.end());
+                for (const auto& f : fields) {
+                    if (f.empty()) continue;
+                    const auto c = number_value(values, f);
+                    if (!c || *c < 1) continue;
+                    auto part = part_of_file_column(static_cast<std::size_t>(*c) - 1);
+                    if (!part.empty() && std::find(parts.begin(), parts.end(), part) == parts.end())
+                        parts.push_back(std::move(part));
+                }
+            }
+            if (parts.empty())   // no column fields known: everything written to the file
+                for (std::size_t k = 0; k < ex.columns.size() + ex.weight_sets.size(); ++k)
+                    if (auto part = part_of_file_column(k); !part.empty()) parts.push_back(std::move(part));
+            for (auto& part : parts) deps.push_back(Dependency{id, rev, std::move(part)});
+            if (!parts.empty()) continue;
+        }
+        deps.push_back(Dependency{id, rev});
+    }
+    std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
+    std::optional<ObjectId> updated_dataset;
 
     const bool touches_dataset = !new_columns.empty() || !new_weights.empty() || !new_tables.empty();
     if (touches_dataset && ds && bound.data_export) {
@@ -829,16 +867,13 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
                                             [&](const Ref<TransformTable>& r) { return r.id == tid; });
             if (!listed) updated.transforms.push_back(Ref<TransformTable>{tid});
         }
-        if (auto r = project.execute(replace_object(project, ds_id, ObjectValue{std::move(updated)})); !r)
-            return finish(RunRecord::State::Failed, "cannot update the dataset: " + r.error().message, {});
-        created.push_back(ds_id);
-        dep_revs[ds_id] = project.revision_of(ds_id);
+        // Review UI M10: the dataset update is part of the one undo entry of the import.
+        cmds.push_back(replace_object(project, ds_id, ObjectValue{std::move(updated)}));
+        updated_dataset = ds_id;
     }
-    std::vector<Dependency> deps;
-    for (const auto& [id, rev] : dep_revs) deps.push_back(Dependency{id, rev});
 
-    std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
     std::vector<ObjectId> added;
+    if (updated_dataset) added.push_back(*updated_dataset);
     for (std::size_t i = 0; i < new_tables.size(); ++i) {
         auto& [tid, t] = new_tables[i];
         if (old_tables[i]) cmds.push_back(replace_object(project, tid, ObjectValue{std::move(t)}, deps));

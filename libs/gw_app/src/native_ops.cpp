@@ -112,6 +112,21 @@ std::unique_ptr<gs::core::ICommand> make_sequence_command(
     return std::make_unique<SequenceCommand>(std::move(label), std::move(first), std::move(then));
 }
 
+std::vector<Dependency> krige_dataset_dependencies(const Project& p, ObjectId dataset, const std::string& variable,
+                                                   const engines::KrigeParams& kp) {
+    std::vector<std::string> cols{variable};
+    if (kp.external_drift_variable && !kp.external_drift_variable->empty()) cols.push_back(*kp.external_drift_variable);
+    return dataset_dependencies(p, dataset, cols);
+}
+
+std::vector<Dependency> simulation_dataset_dependencies(const Project& p, ObjectId dataset, const std::string& variable,
+                                                        const engines::SimParams& sp) {
+    std::vector<std::string> cols{variable};
+    if (sp.kriging.external_drift_variable && !sp.kriging.external_drift_variable->empty())
+        cols.push_back(*sp.kriging.external_drift_variable);
+    return dataset_dependencies(p, dataset, cols, sp.weight_set);
+}
+
 // ---- grid definition ------------------------------------------------------------------------
 Result<NativeResult> prepare_grid_def(Project& p, const GridDef& g, std::string name, std::vector<Dependency> deps,
                                       const ReplaceSpec& replace) {
@@ -196,10 +211,11 @@ Result<NativeResult> prepare_declustering(Project& p, const engines::ServiceRegi
     r.command = make_sequence_command(
         (old ? "Re-run decluster " : "Decluster ") + params.variable,
         replace_object(p, dataset, ObjectValue{std::move(updated)}),
-        [pp, dataset, result_id, old, name, summary = std::move(summary)]() mutable {
+        [pp, dataset, result_id, old, name, variable = params.variable, summary = std::move(summary)]() mutable {
             std::vector<std::unique_ptr<gs::core::ICommand>> v;
+            // Parts it read (review UI H1): coordinates and the variable, not the weight set it wrote.
             v.push_back(add_or_replace(*pp, old, result_id, ObjectValue{summary}, name,
-                                       {Dependency{dataset, pp->revision_of(dataset)}}));
+                                       dataset_dependencies(*pp, dataset, {variable})));
             return v;
         });
     r.outputs = {dataset, result_id};
@@ -270,10 +286,12 @@ Result<NativeResult> prepare_normal_score(Project& p, const engines::ServiceRegi
     r.command = make_sequence_command(
         (old ? "Re-run normal score " : "Normal score ") + params.variable,
         replace_object(p, dataset, ObjectValue{std::move(updated)}),
-        [pp, dataset, tid, old, name, table = std::move(table)]() mutable {
+        [pp, dataset, tid, old, name, variable = params.variable, weights = params.weight_set,
+         table = std::move(table)]() mutable {
             std::vector<std::unique_ptr<gs::core::ICommand>> v;
+            // The variable and the cdf weights only (review UI H1), not the score column it wrote.
             v.push_back(add_or_replace(*pp, old, tid, ObjectValue{table}, name,
-                                       {Dependency{dataset, pp->revision_of(dataset)}}));
+                                       dataset_dependencies(*pp, dataset, {variable}, weights, false)));
             return v;
         });
     r.outputs = {dataset, tid};
@@ -477,10 +495,10 @@ Result<NativeResult> prepare_krige(Project& p, const engines::ServiceRegistry& r
     const std::string name = job.output_name.empty() ? job.variable + " kriged (" + job.service + ")" : job.output_name;
     const auto old = replace.find(p, ObjectKind::Grid);
     const ObjectId id = old ? *old : ObjectId::generate();
-    r.command = add_or_replace(p, old, id, ObjectValue{std::move(*grid)}, name,
-                               {Dependency{job.dataset, p.revision_of(job.dataset)},
-                                Dependency{job.model, p.revision_of(job.model)},
-                                Dependency{job.grid, p.revision_of(job.grid)}});
+    std::vector<Dependency> deps = krige_dataset_dependencies(p, job.dataset, kp.variable, kp);
+    deps.push_back(Dependency{job.model, p.revision_of(job.model)});
+    deps.push_back(Dependency{job.grid, p.revision_of(job.grid)});
+    r.command = add_or_replace(p, old, id, ObjectValue{std::move(*grid)}, name, std::move(deps));
     r.outputs = {id};
     return r;
 }
@@ -508,8 +526,8 @@ Result<NativeResult> prepare_cross_validation(Project& p, const engines::Service
     r.parameters["mode"] = "cross-validation";
     r.bindings["data"] = binding(p, "dataset", job.dataset);
     r.bindings["variogram"] = binding(p, "variogram_model", job.model);
-    std::vector<Dependency> deps = {Dependency{job.dataset, p.revision_of(job.dataset)},
-                                    Dependency{job.model, p.revision_of(job.model)}};
+    std::vector<Dependency> deps = krige_dataset_dependencies(p, job.dataset, kp.variable, kp);
+    deps.push_back(Dependency{job.model, p.revision_of(job.model)});
     if (g) {
         r.bindings["grid"] = binding(p, "grid", job.grid);
         deps.push_back(Dependency{job.grid, p.revision_of(job.grid)});
@@ -632,7 +650,9 @@ json sim_bindings_json(const Project& p, const SimJob& job) {
 
 std::vector<Dependency> sim_dependencies(const Project& p, const SimJob& job) {
     const bool sgs = job.params.method == engines::SimParams::Method::SequentialGaussian;
-    std::vector<Dependency> deps = {{job.dataset, p.revision_of(job.dataset)}, {job.grid, p.revision_of(job.grid)}};
+    // Review UI H1: per-part dataset dependencies (coordinates, variable, weight set).
+    std::vector<Dependency> deps = simulation_dataset_dependencies(p, job.dataset, job.variable, job.params);
+    deps.push_back({job.grid, p.revision_of(job.grid)});
     if (sgs && job.model) deps.push_back({*job.model, p.revision_of(*job.model)});
     if (!sgs && job.indicator_models) deps.push_back({*job.indicator_models, p.revision_of(*job.indicator_models)});
     if (sgs && job.transform) deps.push_back({*job.transform, p.revision_of(*job.transform)});

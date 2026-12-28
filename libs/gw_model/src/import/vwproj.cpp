@@ -14,8 +14,9 @@
 //               noted in the session parameter set.
 //   model     {nugget, structures[{type, sill, rangeMajor, rangeMinor,
 //             angleDeg, rangeVert, ang2, ang3}]} → VariogramModel through
-//               convention::from_gslib (VarioWin ranges = GSLIB practical
-//               ranges; az = 90° − angleDeg). Files without 3D keys import as 2D.
+//               convention::from_variowin(VarioWinModel), the rule set vw.lm
+//               uses too (review D-03; az = 90° − angleDeg). Files without
+//               3D keys import as 2D; conversion notes go into the notes.
 //   decluster, transform, variogram (recipes VarioWin replays on load)
 //             → ParameterSets ("native.declus.cell" / "native.declus.polygon",
 //               "native.transform.log" / "native.transform.normal_score",
@@ -70,38 +71,29 @@ std::filesystem::path resolve_data_path(const std::string& source, const std::fi
     return {};
 }
 
-// VarioWin structure → GSLIB structure. VarioWin ranges are GSLIB practical
-// ranges and its 3D angles are GSLIB's except the azimuth (CCW from east), so
-// the unified model comes from WS5's convention::from_gslib (one rule set).
-Result<std::optional<convention::GslibStructure>> to_gslib_structure(const json& s, double& c0, bool& vertical) {
+// VarioWin structure (the .vwproj JSON of vw_gui/src/Project.cpp, with its
+// defaults: rangeMinor 0, rangeVert = rangeMajor) → the plain VarioWin model of
+// convention::from_variowin, so the importer and vw.lm share one rule set
+// (review D-03).
+Result<convention::VarioWinStructure> to_variowin_structure(const json& s, bool& vertical) {
+    using T = convention::VarioWinStructure::Type;
     const std::string type = s.value("type", std::string("spherical"));
-    const double sill = num_or(s, "sill", 0.0);
-    const double major = num_or(s, "rangeMajor", 0.0);
     if (s.contains("rangeVert") || s.contains("ang2") || s.contains("ang3")) vertical = true;
-    if (type == "nugget") {   // not expected in the list, but VarioWin accepts it
-        c0 += sill;
-        return std::optional<convention::GslibStructure>{};
-    }
-    convention::GslibStructure g;
-    g.cc = sill;
-    g.aa_hmax = major;
-    if (type == "power") {   // γ = C·h^p, p in rangeMajor; VarioWin ignores anisotropy
-        g.it = 4;
-        g.aa_hmin = g.aa_vert = major;
-        return std::optional<convention::GslibStructure>{g};
-    }
-    if (type == "spherical") g.it = 1;
-    else if (type == "exponential") g.it = 2;
-    else if (type == "gaussian") g.it = 3;
+    convention::VarioWinStructure g;
+    if (type == "spherical") g.type = T::Spherical;
+    else if (type == "exponential") g.type = T::Exponential;
+    else if (type == "gaussian") g.type = T::Gaussian;
+    else if (type == "power") g.type = T::Power;
+    else if (type == "nugget") g.type = T::Nugget;
     else return vw_error("gw.import.vwproj_model", "unknown structure type '" + type + "'");
-    const double minor = num_or(s, "rangeMinor", 0.0);
-    const double vert = num_or(s, "rangeVert", major);
-    g.aa_hmin = minor > 0.0 ? minor : major;   // VarioWin: rangeMinor <= 0 means isotropic
-    g.aa_vert = vert > 0.0 ? vert : major;
-    g.ang1 = azimuth_from_math_angle(num_or(s, "angleDeg", 0.0));
+    g.sill = num_or(s, "sill", 0.0);
+    g.range_major = num_or(s, "rangeMajor", 0.0);
+    g.range_minor = num_or(s, "rangeMinor", 0.0);
+    g.range_vert = num_or(s, "rangeVert", g.range_major);
+    g.angle_deg = num_or(s, "angleDeg", 0.0);
     g.ang2 = num_or(s, "ang2", 0.0);
     g.ang3 = num_or(s, "ang3", 0.0);
-    return std::optional<convention::GslibStructure>{g};
+    return g;
 }
 
 ObjectValue make_parameter_set(std::string operation, json values) {
@@ -225,19 +217,21 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
 
         // -- model --
         if (auto it = r.find("model"); it != r.end() && it->is_object()) {
-            convention::GslibModel gm;
-            gm.c0 = num_or(*it, "nugget", 0.0);
+            convention::VarioWinModel vm;
+            vm.nugget = num_or(*it, "nugget", 0.0);
             bool vertical = false;
             if (auto st = it->find("structures"); st != it->end() && st->is_array())
                 for (const auto& sj : *st) {
-                    auto g = to_gslib_structure(sj, gm.c0, vertical);
+                    auto g = to_variowin_structure(sj, vertical);
                     if (!g) return g.error();
-                    if (*g) gm.structures.push_back(**g);
+                    vm.structures.push_back(*g);
                 }
-            auto conv = convention::from_gslib(gm, /*is_2d=*/!vertical);
+            vm.vertical_defined = vertical;
+            auto conv = convention::from_variowin(vm);
             if (!conv) return conv.error();
             VariogramModel m = std::move(conv->value);
             m.notes = "imported from VarioWin " + vwproj.filename().string();
+            for (const auto& n : conv->notes) m.notes += "; " + n.text;   // D-03: conversion notes are kept
             const ObjectId id = ObjectId::generate();
             cmds.push_back(add_object(project, id, std::move(m), stem + " model"));
             ids.push_back(id);

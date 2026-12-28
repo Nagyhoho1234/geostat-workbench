@@ -197,6 +197,30 @@ TEST_CASE("pre-3D and pre-phase-2 files", "[vwproj]") {
     }
 }
 
+// Review data D-03: the importer uses the rule set of vw.lm (convention::from_variowin):
+// a nugget-type structure is evaluated as 0 by VarioWin, so it is not added to
+// the nugget; a non-positive minor range makes a 3D structure isotropic; the
+// conversion notes are kept in the model notes.
+TEST_CASE("D-03: .vwproj models follow VarioWin's own evaluation rules", "[vwproj][d03]") {
+    gwtest::TempDir tmp("vwproj_d03");
+    const json root{{"formatVersion", 1},
+                    {"model",
+                     {{"nugget", 0.5},
+                      {"structures", json::array({json{{"type", "nugget"}, {"sill", 2.0}, {"rangeMajor", 1.0}},
+                                                  json{{"type", "spherical"}, {"sill", 3.0}, {"rangeMajor", 100.0},
+                                                       {"rangeMinor", 0.0}, {"angleDeg", 20.0}, {"rangeVert", 40.0},
+                                                       {"ang2", 0.0}, {"ang3", 0.0}}})}}}};
+    Project p;
+    REQUIRE(persistence::import_vwproj(p, write_vwproj(tmp / "d03.vwproj", root)));
+    const auto* m = only_model(p);
+    CHECK(m->vertical_defined);
+    CHECK(m->nugget_micro == 0.5);   // not 2.5
+    REQUIRE(m->structures.size() == 1);
+    CHECK(m->structures[0].aniso.anis1 == 1.0);
+    CHECK(m->structures[0].aniso.anis2 == 1.0);   // VarioWin's 3D evaluation is isotropic here
+    CHECK(m->notes.find("nugget-type structure ignored") != std::string::npos);
+}
+
 TEST_CASE("data file resolution and failures", "[vwproj]") {
     gwtest::TempDir tmp("vwproj_err");
     SECTION("data file next to the .vwproj") {

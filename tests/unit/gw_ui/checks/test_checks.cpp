@@ -7,6 +7,7 @@
 #include "checks/reproduction_panel.hpp"
 #include "krige/krige_dialog.hpp"
 #include "gw/app/native_ops.hpp"
+#include "sim/simulate_dialog.hpp"
 #include "krige/krige_runner.hpp"
 #include "view3d/volume_view.hpp"
 
@@ -18,6 +19,7 @@
 
 #include "toolbox/toolbox_page.hpp"
 
+#include <set>
 #include <QAction>
 #include <QSpinBox>
 #include <QComboBox>
@@ -218,6 +220,35 @@ private slots:
         QVERIFY(!panel.run());
     }
 
+    // Review UI M1: a model added while the dialog is open can be chosen; the
+    // current choices are kept.
+    void krigeDialogListsNewObjects() {
+        Session s;
+        Dataset ds;
+        ds.name = "pts";
+        ds.columns = {Column{"X", {0, 1, 2}}, Column{"Y", {0, 1, 0}}, Column{"v", {1, 2, 3}}};
+        ds.roles[ColumnRole::X] = {0};
+        ds.roles[ColumnRole::Y] = {1};
+        ds.roles[ColumnRole::Variable] = {2};
+        auto did = s.addObject(ObjectValue{ds}, QStringLiteral("pts"));
+        auto ma = s.addObject(ObjectValue{sph(1.0, 10.0, 0.0)}, QStringLiteral("A"));
+        auto gid = s.addObject(ObjectValue{grid2d(5)}, QStringLiteral("grid"));
+        QVERIFY(did && ma && gid);
+        krige::KrigeDialog dlg(&s, nullptr);
+        QVERIFY(dlg.setModel(*ma));
+        auto mb = s.addObject(ObjectValue{sph(2.0, 20.0, 0.0)}, QStringLiteral("B"));
+        QVERIFY(mb);
+        QVERIFY(dlg.setModel(*mb));
+        QVERIFY(dlg.setModel(*ma));
+        auto mc = s.addObject(ObjectValue{sph(3.0, 30.0, 0.0)}, QStringLiteral("C"));
+        QVERIFY(mc);
+        QVERIFY(dlg.setModel(*mc));   // listed ...
+        sim::SimulateDialog sdlg(&s, nullptr);
+        auto md = s.addObject(ObjectValue{sph(4.0, 40.0, 0.0)}, QStringLiteral("D"));
+        QVERIFY(md);
+        QVERIFY(sdlg.setModel(*md));
+    }
+
     void krigeDialogNative() {
         Session s;
         Dataset ds;
@@ -292,9 +323,11 @@ private slots:
         QVERIFY(g);
         QCOMPARE(g->def, grid2d(20));
         QVERIFY(g->band("estimate"));
-        std::size_t deps = 0;
-        for (const auto& d : p.dependencies_of(*out)) deps += (d.id == *did || d.id == *mid || d.id == *gid) ? 1 : 0;
-        QCOMPARE(deps, std::size_t{3});
+        // Review UI H1: the dataset appears once per part read (coordinates, variable).
+        std::set<ObjectId> dep_ids;
+        for (const auto& d : p.dependencies_of(*out))
+            if (d.id == *did || d.id == *mid || d.id == *gid) dep_ids.insert(d.id);
+        QCOMPARE(dep_ids.size(), std::size_t{3});
 
         // gs.kriging2d on the same 2D grid.
         QVERIFY(dlg.engineAvailable(krige::KrigeEngine::Gs2D));

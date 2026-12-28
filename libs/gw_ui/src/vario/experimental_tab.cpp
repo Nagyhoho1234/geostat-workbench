@@ -4,6 +4,7 @@
 // experimental engines and the result is an ExperimentalVariogram object.
 #include "gw/ui/vario/experimental_tab.hpp"
 
+#include "gw/app/vario_ops.hpp"
 #include "gw/engines/services.hpp"
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/shell/settings.hpp"
@@ -326,41 +327,45 @@ bool ExperimentalTab::compute() {
                                             is3D ? QVariant(dipSpin_->value()) : QVariant()));
     }
 
-    auto engine = s->services().create<engines::IExperimentalEngine>(stdstr(engineId()));
-    if (!engine) {
-        statusLabel_->setText(QStringLiteral("Compute failed: engine '%1' is not available.").arg(engineId()));
-        return false;
-    }
+    // Review services H4 / UI H4: the computation is a recorded native run
+    // (gw::app::prepare_experimental + commit_native). The selected object is
+    // replaced only when it was computed from the same dataset, variables and
+    // weight set; otherwise a new object is created.
+    Project& p = s->project();
+    app::ReplaceSpec replace;
+    std::optional<ObjectId> target = currentObject();
+    if (target && p.get(Ref<ExperimentalVariogram>{*target}) && app::same_experimental_inputs(p, *target, *dsId, params))
+        replace.outputs = {*target};
+    std::vector<std::string> taken;
+    for (ObjectId id : p.list(ObjectKind::ExperimentalVariogram)) taken.push_back(p.name_of(id));
+    std::string name = "Variogram " + stdstr(var);
+    if (params.weight_set) name += " (" + *params.weight_set + ")";
+    name = app::unique_name(taken, name);
     statusLabel_->setText(QStringLiteral("Computing, please wait..."));
     QApplication::setOverrideCursor(Qt::WaitCursor);
     JobContext ctx;
-    auto result = engine->compute(*dataset, params, ctx);
+    const std::string service = stdstr(engineId());
+    auto prepared = app::prepare_experimental(p, s->services(), service, *dsId, params, ctx, name, replace);
     QApplication::restoreOverrideCursor();
-    if (!result) {
-        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(result.error())));
-        s->reportError(QStringLiteral("Variogram"), result.error());
+    if (!prepared) {
+        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(prepared.error())));
+        s->reportError(QStringLiteral("Variogram"), prepared.error());
         return false;
     }
-    const std::size_t ncurves = result->curves.size();
-    const std::size_t nlags = ncurves ? result->curves.front().lags.size() : 0;
-    std::vector<Dependency> deps{s->dependencyOn(*dsId)};
-
-    std::optional<ObjectId> target = currentObject();
-    if (target && s->project().get(Ref<ExperimentalVariogram>{*target})) {
-        std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
-        cmds.push_back(replace_object(s->project(), *target, ObjectValue{std::move(*result)}, std::move(deps)));
-        if (!s->executeMacro(QStringLiteral("Compute variogram"), std::move(cmds))) {
-            statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(s->lastError()));
-            return false;
-        }
-    } else {
-        QString name = QStringLiteral("Variogram %1").arg(var);
-        if (params.weight_set) name += QStringLiteral(" (%1)").arg(qstr(*params.weight_set));
-        target = s->addObject(ObjectValue{std::move(*result)}, name, std::move(deps));
-        if (!target) {
-            statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(s->lastError()));
-            return false;
-        }
+    const auto exec = [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
+        if (s->execute(std::move(c))) return {};
+        return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
+    };
+    const auto run = app::commit_native(p, service, std::move(prepared), exec, app::exp_var_parameters_json(params));
+    if (!run.ok || run.outputs.empty()) {
+        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(run.message)));
+        return false;
+    }
+    target = run.outputs.front();
+    const auto* ev = p.get(Ref<ExperimentalVariogram>{*target});
+    const std::size_t ncurves = ev ? ev->curves.size() : 0;
+    const std::size_t nlags = ncurves ? ev->curves.front().lags.size() : 0;
+    if (replace.outputs.empty()) {
         loadedId_.reset();
         setCurrentObject(*target);
     }
@@ -375,6 +380,14 @@ void ExperimentalTab::loadObject(ObjectId id) {
     if (!ev) return;
     loadedId_ = id;
     loadedRev_ = p.revision_of(id);
+    // UI H4: restore the inputs of the recorded run (variable, weight set, lag
+    // tolerance), so Compute recomputes the object it shows.
+    if (const RunRecord* rec = app::producing_record(p, id); rec && app::is_experimental_operation(rec->operation))
+        if (auto params = app::exp_var_params_from_json(rec->parameters); params && !params->variables.empty()) {
+            studio_->setVariable(qstr(params->variables.front().head));
+            studio_->setWeightSet(params->weight_set ? qstr(*params->weight_set) : QString());
+            lagTolSpin_->setValue(params->lag_tol);
+        }
     if (ev->lag_spacing > 0.0) lagSpacingSpin_->setValue(ev->lag_spacing);
     if (ev->nlags > 0) numLagsSpin_->setValue(ev->nlags);
     directionList_->clear();

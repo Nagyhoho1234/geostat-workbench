@@ -82,8 +82,10 @@ std::optional<ObjectId> NativeKrigeRunner::start(const KrigeRequest& request) {
         last_error_ = tr("Estimator %1 is not available in this build").arg(qstr(request.service));
         return std::nullopt;
     }
-    job->deps = {session_->dependencyOn(request.dataset), session_->dependencyOn(request.model),
-                 session_->dependencyOn(request.grid)};
+    job->deps = app::krige_dataset_dependencies(session_->project(), request.dataset, request.variable,
+                                                request.params);   // review UI H1
+    job->deps.push_back(session_->dependencyOn(request.model));
+    job->deps.push_back(session_->dependencyOn(request.grid));
 
     RunRecord rec;
     rec.operation = request.service;

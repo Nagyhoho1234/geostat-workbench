@@ -71,6 +71,40 @@ struct GslibModel {
 [[nodiscard]] Result<Converted<VariogramModel>> from_gslib(const GslibModel&, bool is_2d = false);
 [[nodiscard]] Result<Converted<GslibModel>> to_gslib(const VariogramModel&, const ToGslibOptions& = {});
 
+// ---- VarioWin as plain numbers: the one VarioWin rule set (review D-03) ----------------
+// A VarioWin model without vw_core's types, so gw_model (the .vwproj importer)
+// and gw_engines (vw.lm, through the vw::VariogramModel overloads below) apply
+// the same rules:
+//   * nugget → nugget_micro; a Nugget-type structure is ignored with a warning
+//     (VarioWin evaluates it as 0, decision E22);
+//   * azimuth = 90° − angleDeg; dip = ang2, plunge = ang3;
+//   * practical ranges: exponential length = range/3, gaussian range/√3;
+//     power: exponent in range_major, isotropic;
+//   * a non-positive range_minor makes the structure isotropic; with
+//     vertical_defined, a non-positive range_vert does as well (VarioWin's 3D
+//     evaluation); without it anis2 = 1 (2D model);
+//   * vertical_defined is carried both ways.
+struct VarioWinStructure {
+    enum class Type : std::uint8_t { Spherical, Exponential, Gaussian, Power, Nugget };
+    Type type = Type::Spherical;
+    double sill = 0.0;
+    double range_major = 0.0;   // power: the exponent
+    double range_minor = 0.0;
+    double range_vert = 0.0;
+    double angle_deg = 0.0;     // counter-clockwise from east
+    double ang2 = 0.0, ang3 = 0.0;
+};
+struct VarioWinModel {
+    double nugget = 0.0;
+    std::vector<VarioWinStructure> structures;
+    bool vertical_defined = true;   // false: a 2D VarioWin model
+};
+[[nodiscard]] Result<Converted<VariogramModel>> from_variowin(const VarioWinModel&);
+// Refused for types outside {Sph, Exp, Gau, Pow, Linear→Pow (exponent 1)}, for
+// anisotropic power/linear structures, and for nugget_error > 0 unless
+// fold_error_nugget (recorded as an approximation).
+[[nodiscard]] Result<Converted<VarioWinModel>> to_variowin(const VariogramModel&, bool fold_error_nugget = false);
+
 // ---- VarioWin and Gridding Studio ---------------------------------------------------
 // These converters touch the copied libraries' types, which gw_model must not
 // link (gw_model depends only on gs_core + nlohmann_json). They are DECLARED
@@ -80,10 +114,10 @@ struct GslibModel {
 // so this header compiles with forward declarations only; on error 'out' is
 // left unchanged.
 
-// VarioWin → unified (§3.4.2): nugget → nugget_micro, az = 90° − angleDeg.
+// VarioWin → unified (§3.4.2): the VarioWinModel rules above (vw_core's model
+// has no 2D/3D flag: vertical_defined = true).
 [[nodiscard]] Result<Converted<VariogramModel>> from_variowin(const vw::VariogramModel&);
-// unified → VarioWin. Refused for types outside {Sph, Exp, Gau, Pow, Linear→Pow}
-// and for nugget_error > 0 unless fold_error_nugget (recorded as an approximation).
+// unified → VarioWin: the VarioWinModel rules above.
 [[nodiscard]] Result<std::vector<ConversionNote>> to_variowin(const VariogramModel&, vw::VariogramModel& out,
                                                               bool fold_error_nugget = false);
 

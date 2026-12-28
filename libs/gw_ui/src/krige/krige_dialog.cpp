@@ -209,6 +209,10 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
         reloadChoices();
     });
     syncSettings();
+    // Review UI M1: objects added or removed while the dialog is open are listed
+    // (current choices are kept while they exist).
+    connect(session_->events(), &ProjectEvents::objectAdded, this, [this] { reloadChoices(); });
+    connect(session_->events(), &ProjectEvents::objectRemoved, this, [this] { reloadChoices(); });
     reloadChoices();
 }
 
