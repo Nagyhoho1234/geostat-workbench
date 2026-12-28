@@ -1,0 +1,31 @@
+# tools/validation
+
+Wave-4 validation (docs/validation/report.md): Workbench vs Gridding Studio vs Surfer vs GSLIB kt3d.
+Windows Python with numpy and pywin32: `C:\Program Files\Python312\python.exe` (below: `py312`).
+
+| File | What |
+|---|---|
+| `surfer_cases/*.json` | new harness case specs (anisotropy, search, drift / model types, minimum curvature) |
+| `run_surfer_locked.py` | runs `C:\gridding\surfer-compare\surfer_compare.py` under the single-Surfer lock (`surfer.lock`; aborts if a lock exists while Surfer.exe runs; closes leftovers) |
+| `three_way.py` | compares stored Surfer / Gridding Studio grids with the Workbench (`gw_surfer_driver`) and kt3d; writes `docs/validation/three_way.{json,md}` and the parity fixtures |
+| `hypotheses.py` | numpy checks for findings V-F3 (sector ties), V-F4 (RBF constant) and the block-kriging hypotheses |
+
+```text
+# 1. Surfer (only when new cases are added; one instance, lock handled by the script)
+py312 tools/validation/run_surfer_locked.py --out C:\gw\build\wsv\surfer-runs tools/validation/surfer_cases/w4_aniso.json tools/validation/surfer_cases/w4_search.json
+py312 tools/validation/run_surfer_locked.py --out C:\gw\build\wsv\surfer-runs tools/validation/surfer_cases/w4_other.json
+
+# 2. Workbench driver (built with the tree): <build>/bin/gw_surfer_driver.exe
+# 3. comparison + fixtures
+py312 tools/validation/three_way.py --driver C:\gw\build\wsv\msvc-local\bin\gw_surfer_driver.exe ^
+  --kt3d C:\gw\build\i1-gslib\bin\kt3d.exe ^
+  --results C:\gridding\surfer-compare\results --results C:\gw\build\wsv\surfer-runs ^
+  --cases C:\gridding\surfer-compare\cases\*.json tools\validation\surfer_cases\*.json ^
+  --json docs/validation/three_way.json --md docs/validation/three_way.md ^
+  --export-fixtures tests/parity/surfer/data
+# 4. hypotheses
+py312 tools/validation/hypotheses.py
+```
+
+The Surfer results of step 1 are not committed (they live in the harness folder / build tree);
+the parity fixtures carry everything the test needs.

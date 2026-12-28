@@ -1,0 +1,33 @@
+{
+ "_comment": "Wave-4 validation: search neighbourhoods on Diablo 11x11 (radius, ellipse, 8 sectors) and quadratic drift / other model types on lattice12.",
+ "defaults": {
+  "method": "kriging",
+  "dataset": {"file": "C:/gridding/surfer-compare/data/Diablo Example.dat", "xcol": 1, "ycol": 2, "zcol": 3},
+  "grid": {"cols": 11, "rows": 11, "xmin": 594349.168, "xmax": 596849.168, "ymin": 4191779.835, "ymax": 4194279.835},
+  "params": {"krig_type": "point", "drift": "none", "stddev": true,
+             "variogram": [{"type": "spherical", "scale": 30000.0, "length": 6000.0}]}
+ },
+ "cases": [
+  {"name": "w4_search_diablo11_r1500_E", "params": {"nugget_error": 2000.0, "nugget_micro": 0.0,
+     "search": {"enable": true, "sectors": 1, "radius1": 1500.0, "radius2": 1500.0, "angle": 0.0,
+                "min_data": 2, "max_per_sector": 20, "max_data": 20, "max_empty": 1}}},
+  {"name": "w4_search_diablo11_ell_N0", "params": {"nugget_error": 0.0, "nugget_micro": 0.0,
+     "search": {"enable": true, "sectors": 1, "radius1": 2000.0, "radius2": 1000.0, "angle": 30.0,
+                "min_data": 3, "max_per_sector": 6, "max_data": 6, "max_empty": 1}}},
+  {"name": "w4_search_diablo11_oct_M", "params": {"nugget_error": 0.0, "nugget_micro": 2000.0,
+     "search": {"enable": true, "sectors": 8, "radius1": 100000.0, "radius2": 100000.0, "angle": 0.0,
+                "min_data": 1, "max_per_sector": 1, "max_data": 8, "max_empty": 8}}},
+  {"name": "w4_driftquad_lat12_E", "dataset": {"file": "C:/gridding/surfer-compare/data/lattice12.dat"},
+   "grid": {"cols": 5, "rows": 5, "xmin": 0.0, "xmax": 4.0, "ymin": 0.0, "ymax": 4.0},
+   "params": {"drift": "quadratic", "nugget_error": 1.0, "nugget_micro": 0.0, "search": {"enable": false},
+              "variogram": [{"type": "spherical", "scale": 3.0, "length": 3.5}]}},
+  {"name": "w4_gau_lat12_E", "dataset": {"file": "C:/gridding/surfer-compare/data/lattice12.dat"},
+   "grid": {"cols": 5, "rows": 5, "xmin": 0.0, "xmax": 4.0, "ymin": 0.0, "ymax": 4.0},
+   "params": {"nugget_error": 1.0, "nugget_micro": 0.0, "search": {"enable": false},
+              "variogram": [{"type": "gaussian", "scale": 3.0, "length": 2.0}]}},
+  {"name": "w4_pow_lat12_M", "dataset": {"file": "C:/gridding/surfer-compare/data/lattice12.dat"},
+   "grid": {"cols": 5, "rows": 5, "xmin": 0.0, "xmax": 4.0, "ymin": 0.0, "ymax": 4.0},
+   "params": {"nugget_error": 0.0, "nugget_micro": 0.5, "search": {"enable": false},
+              "variogram": [{"type": "power", "scale": 1.0, "length": 1.0, "power": 1.5}]}}
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "_comment": "Wave-4 validation: anisotropic variograms (Surfer component AnisotropyRatio / AnisotropyAngle, CCW from +X). Data from C:/gridding/surfer-compare/data.",
+ "defaults": {
+  "method": "kriging",
+  "dataset": {"file": "C:/gridding/surfer-compare/data/lattice12.dat", "xcol": 1, "ycol": 2, "zcol": 3},
+  "grid": {"cols": 5, "rows": 5, "xmin": 0.0, "xmax": 4.0, "ymin": 0.0, "ymax": 4.0},
+  "params": {"krig_type": "point", "drift": "none", "search": {"enable": false}, "stddev": true,
+             "variogram": [{"type": "spherical", "scale": 3.0, "length": 3.5, "aniso_ratio": 2.0, "aniso_angle": 30.0}]}
+ },
+ "cases": [
+  {"name": "w4_aniso_lat12_sph_r2a30_E", "params": {"nugget_error": 1.0, "nugget_micro": 0.0}},
+  {"name": "w4_aniso_lat12_sph_r2a30_M", "params": {"nugget_error": 0.0, "nugget_micro": 1.0}},
+  {"name": "w4_aniso_lat12_sph_r2a30_N0", "params": {"nugget_error": 0.0, "nugget_micro": 0.0}},
+  {"name": "w4_aniso_lat12_exp_r3a75_EM", "params": {"nugget_error": 0.5, "nugget_micro": 0.5,
+     "variogram": [{"type": "exponential", "scale": 3.0, "length": 1.5, "aniso_ratio": 3.0, "aniso_angle": 75.0}]}},
+  {"name": "w4_aniso_lat12_gau_r15a150_M", "params": {"nugget_error": 0.0, "nugget_micro": 0.5,
+     "variogram": [{"type": "gaussian", "scale": 3.0, "length": 2.0, "aniso_ratio": 1.5, "aniso_angle": 150.0}]}},
+  {"name": "w4_aniso_lat12_nested_E", "params": {"nugget_error": 0.5, "nugget_micro": 0.0,
+     "variogram": [{"type": "spherical", "scale": 2.0, "length": 3.5, "aniso_ratio": 2.0, "aniso_angle": 30.0},
+                   {"type": "exponential", "scale": 1.0, "length": 1.0, "aniso_ratio": 1.5, "aniso_angle": 120.0}]}},
+  {"name": "w4_aniso_diablo11_sph_r25a120_E",
+   "dataset": {"file": "C:/gridding/surfer-compare/data/Diablo Example.dat"},
+   "grid": {"cols": 11, "rows": 11, "xmin": 594349.168, "xmax": 596849.168, "ymin": 4191779.835, "ymax": 4194279.835},
+   "params": {"nugget_error": 2000.0, "nugget_micro": 0.0,
+     "variogram": [{"type": "spherical", "scale": 30000.0, "length": 6000.0, "aniso_ratio": 2.5, "aniso_angle": 120.0}]}},
+  {"name": "w4_aniso_diablo11_sph_r25a120_N0",
+   "dataset": {"file": "C:/gridding/surfer-compare/data/Diablo Example.dat"},
+   "grid": {"cols": 11, "rows": 11, "xmin": 594349.168, "xmax": 596849.168, "ymin": 4191779.835, "ymax": 4194279.835},
+   "params": {"nugget_error": 0.0, "nugget_micro": 0.0,
+     "variogram": [{"type": "spherical", "scale": 30000.0, "length": 6000.0, "aniso_ratio": 2.5, "aniso_angle": 120.0}]}}
+ ]
+}
