@@ -84,9 +84,12 @@ std::unique_ptr<IService> ServiceRegistry::create(ServiceKind kind, std::string_
     return e->factory();
 }
 
+void register_gridded_services(ServiceRegistry&);   // WS12 (src/gridded/, gw/engines/gridded.hpp)
+
 void register_engine_services(ServiceRegistry& registry) {
     register_gs_services(registry);
     register_vw_services(registry);
+    register_gridded_services(registry);
 }
 
 }  // namespace gw::engines

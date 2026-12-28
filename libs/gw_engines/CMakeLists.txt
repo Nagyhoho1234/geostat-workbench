@@ -11,6 +11,10 @@ gw_add_library(gw_engines
     HEADERS ${GW_ENGINES_HEADERS}
     DEPS gw_model)
 
+# WS12: public headers of the gridded engine and reproduction checks
+# (gw/engines/gridded.hpp, gw/engines/reproduction.hpp) live with their sources.
+target_include_directories(gw_engines PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/gridded/include>)
+
 # WS7a: Gridding Studio adapters (src/gs/). Compiled to no-ops when gs_gridding
 # is not built (GW_CONTRACTS_ONLY).
 if(TARGET gs_gridding)
