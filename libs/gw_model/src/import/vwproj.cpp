@@ -29,6 +29,7 @@
 #include "../file_io.hpp"
 #include "gw/model/geoeas.hpp"
 #include "gw/model/convention/convert.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include <cmath>
 #include <utility>
@@ -111,9 +112,9 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
     if (!root) return root.error();
     const json& r = *root;
     if (!r.is_object() || int_or(r, "formatVersion", -1) != kVwprojFormatVersion)
-        return vw_error("gw.import.vwproj_version", "unsupported .vwproj format version in " + vwproj.generic_string());
+        return vw_error("gw.import.vwproj_version", "unsupported .vwproj format version in " + generic_utf8_of(vwproj));
 
-    const std::string stem = vwproj.stem().string();
+    const std::string stem = utf8_of(vwproj.stem());
     std::vector<std::unique_ptr<gs::core::ICommand>> cmds;
     std::vector<ObjectId> ids;
     json notes = json::array();
@@ -137,13 +138,13 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
                 const int z = int_or(cols, "z", -1);   // absent in pre-3D files: 2D
                 if (z >= 0) spec.z = static_cast<std::size_t>(z);
                 spec.variables = {static_cast<std::size_t>(int_or(cols, "value", 0))};
-                spec.name = path.stem().string();
+                spec.name = utf8_of(path.stem());
                 if (int_or(cols, "x", 0) < 0 || int_or(cols, "y", 0) < 0 || int_or(cols, "value", 0) < 0)
                     return vw_error("gw.import.vwproj_columns", "negative GeoEAS column index");
                 auto ds = geoeas::read_points(path, spec);
                 if (!ds) return ds.error();
                 dataset_id = ObjectId::generate();
-                cmds.push_back(add_object(project, *dataset_id, std::move(*ds), path.stem().string()));
+                cmds.push_back(add_object(project, *dataset_id, std::move(*ds), utf8_of(path.stem())));
                 ids.push_back(*dataset_id);
             } else if (loader == "vector") {
                 notes.push_back("dataset '" + source + "' (vector loader, field '" +
@@ -230,14 +231,14 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
             auto conv = convention::from_variowin(vm);
             if (!conv) return conv.error();
             VariogramModel m = std::move(conv->value);
-            m.notes = "imported from VarioWin " + vwproj.filename().string();
+            m.notes = "imported from VarioWin " + utf8_of(vwproj.filename());
             for (const auto& n : conv->notes) m.notes += "; " + n.text;   // D-03: conversion notes are kept
             const ObjectId id = ObjectId::generate();
             cmds.push_back(add_object(project, id, std::move(m), stem + " model"));
             ids.push_back(id);
         }
     } catch (const std::exception& e) {
-        return vw_error("gw.import.vwproj_malformed", vwproj.generic_string() + ": " + e.what());
+        return vw_error("gw.import.vwproj_malformed", generic_utf8_of(vwproj) + ": " + e.what());
     }
 
     if (!notes.empty()) {
@@ -248,7 +249,7 @@ Result<std::vector<ObjectId>> import_vwproj(Project& project, const std::filesys
         ids.push_back(id);
     }
     if (cmds.empty()) return ids;
-    auto res = project.execute(make_macro_command("Import " + vwproj.filename().string(), std::move(cmds)));
+    auto res = project.execute(make_macro_command("Import " + utf8_of(vwproj.filename()), std::move(cmds)));
     if (!res) return res.error();
     return ids;
 }

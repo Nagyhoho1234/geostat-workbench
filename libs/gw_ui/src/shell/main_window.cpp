@@ -7,6 +7,7 @@
 #include "gw/ui/vario/variogram_studio.hpp"
 #include "charts/cross_validation_view.hpp"
 #include "charts/session_chart_view.hpp"
+#include "rerun/rerun_tools.hpp"
 #include "toolbox/toolbox_page.hpp"
 
 #include <QAction>
@@ -52,7 +53,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         if (!charts_.contains(w)) return;   // only chart views close
         charts_.removeAll(w);
         pages_->removeTab(index);
-        w->deleteLater();
+        delete w;   // N-25: not deleteLater: the view holds Project& and must not outlive a replace
     });
 
     createActions();
@@ -100,6 +101,10 @@ MainWindow::~MainWindow() {
     // hence deleted first by ~QObject) destroys the project.
     for (QWidget* w : charts_) delete w;
     charts_.clear();
+    // N-26: a GSLIB re-run in progress is aborted while the Session and the
+    // Toolbox (whose binder it uses) still exist; ~QObject would delete the
+    // Session first and the re-run tools after it.
+    delete rerun::RerunTools::of(this);
     delete toolbox_;
     toolbox_ = nullptr;
 }

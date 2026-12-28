@@ -1,6 +1,7 @@
 #include "gw/app/grid_export.hpp"
 
 #include "gw/model/geoeas.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #if defined(GW_APP_HAVE_GS_IO)
 #include "gdal_grids.hpp"
@@ -15,7 +16,7 @@
 namespace gw::app {
 
 Result<GridExportFormat> export_format_for(const std::filesystem::path& p) {
-    std::string ext = p.extension().string();
+    std::string ext = utf8_of(p.extension());
     std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (ext == ".dat" || ext == ".gslib" || ext == ".out" || ext == ".geoeas") return GridExportFormat::GeoEas;
     if (ext == ".grd") return GridExportFormat::SurferGrd;
@@ -68,12 +69,7 @@ Result<void> export_grid(const Grid& grid, const std::filesystem::path& path, co
     g.recompute_extents();
     JobContext job;
     if (format == GridExportFormat::SurferGrd)
-    {
-        // N-53: save_surfer_grd decodes its path as UTF-8; path.string() is the ANSI code page on Windows.
-        const auto u8 = path.u8string();
-        return gs::io::save_surfer_grd(g, std::string(u8.begin(), u8.end()), gs::io::SurferGrdFormat::Surfer7Binary,
-                                       job);
-    }
+        return gs::io::save_surfer_grd(g, utf8_of(path), gs::io::SurferGrdFormat::Surfer7Binary, job);   // N-53: UTF-8, as save_surfer_grd decodes it
     gs::io::GridFormat f = gs::io::GridFormat::GeoTiff;
     if (format == GridExportFormat::EsriAscii) f = gs::io::GridFormat::EsriAscii;
     if (format == GridExportFormat::Vtk) f = gs::io::GridFormat::Vtk;

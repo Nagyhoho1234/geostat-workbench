@@ -2,6 +2,7 @@
 // sills and practical ranges (docs/plan.md §3.1, docs/conventions.md §3).
 #include "variogram_detail.hpp"
 #include "variogram_test_support.hpp"
+#include "gw/model/model_curve.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -254,4 +255,34 @@ TEST_CASE("reduce_azimuth", "[variogram][model]") {
     const double r = detail::reduce_azimuth(-1e-18);
     REQUIRE(r >= 0.0);
     REQUIRE(r < 360.0);
+}
+
+// N-74: a NaN lag gives NaN, not the nugget alone.
+TEST_CASE("gamma of a NaN lag is NaN (N-74)", "[variogram][model]") {
+    VariogramModel m;
+    m.nugget_micro = 0.2;
+    m.structures.push_back({StructureType::Spherical, 1.0, 10.0, 1.5, {}});
+    CHECK(std::isnan(m.gamma(std::nan(""), 0.0, 0.0)));
+    CHECK(m.gamma(20.0, 0.0, 0.0) == 1.2);
+}
+
+// N-46: model curves of a GridSteps variogram use each curve's own step.
+TEST_CASE("model_curves_like follows each GridSteps curve's step (N-46)", "[variogram][model]") {
+    VariogramModel m;
+    m.structures.push_back({StructureType::Spherical, 1.0, 100.0, 1.5, {}});
+    ExperimentalVariogram ev;
+    ev.engine = ExperimentalVariogram::Engine::Gridded;
+    ev.bin_layout = BinLayout::GridSteps;
+    ev.lag_spacing = 2.0;   // the first curve's step
+    ev.nlags = 3;
+    for (double step : {2.0, 5.0}) {
+        DirectionalCurve c;
+        c.head = c.tail = "v";
+        for (int k = 1; k <= 3; ++k) c.lags.push_back(LagBin{k * step, k * step, 10, 10.0, 0.1});
+        ev.curves.push_back(c);
+    }
+    const auto curves = model_curves_like(m, ev);
+    REQUIRE(curves.size() == 2);
+    CHECK(curves[0].lags.back().lag_center == 6.0);
+    CHECK(curves[1].lags.back().lag_center == 15.0);
 }

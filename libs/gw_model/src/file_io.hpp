@@ -32,6 +32,9 @@ namespace gw::persistence::detail {
 // disarmed (-1), like a process that died. Not thread-safe; tests only.
 void set_write_fault(int n);
 [[nodiscard]] int atomic_write_count() noexcept;   // writes since the last set_write_fault
+// Counts one non-atomic file write (a .gwpz entry being extracted) and says
+// whether the armed fault hits it, so tests can simulate a full disk (N-48).
+[[nodiscard]] bool plain_write_fault() noexcept;
 
 // ---- sidecar headers (.gwcol / .gwgrid) ---------------------------------------------
 // magic (8) | u64 LE header length | JSON | zero padding to 'align'

@@ -2,6 +2,7 @@
 // project header, object files with per-object schema versions, binary
 // sidecars (.gwcol, .gwgrid), atomic writes.
 #include "gw/model/persistence.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include "file_io.hpp"
 #include "json_codec.hpp"
@@ -215,15 +216,35 @@ Result<std::pair<ObjectInfo, ObjectValue>> decode_object(const json& j, const La
         const json& p = *payload;
 
         auto sidecar = [&](const char* key, const std::filesystem::path& fallback) {
-            if (auto it = p.find(key); it != p.end() && it->is_string())
-                return layout.root / std::filesystem::path(it->get<std::string>());
+            if (auto it = p.find(key); it != p.end() && it->is_string()) {
+                // N-47: a sidecar name must stay inside the project directory
+                // (same rule as the .gwpz zip-slip guard).
+                const auto rel = path_from_utf8(it->get<std::string>());
+                if (rel.empty() || rel.is_absolute() || rel.has_root_name() || rel.has_root_directory())
+                    throw codec::DecodeError(std::string("unsafe '") + key + "' path");
+                for (const auto& part : rel)
+                    if (part == "..") throw codec::DecodeError(std::string("unsafe '") + key + "' path");
+                return layout.root / rel;
+            }
             return fallback;
         };
-        // A sidecar newer than its object file (crash between the two renames)
-        // carries its own revision and wins.
+        // A sidecar written after its object file's last save (crash between the
+        // two renames) carries its own revision and wins. Sidecars are always
+        // written first, so any revision different from the object file's means
+        // the sidecar is the newer one: after an undo the revision can be lower
+        // (N-17). Revision 0 means a sidecar without one (older files).
         auto sidecar_revision = [](const json& header) -> Revision {
             auto it = header.find("revision");
             return (it != header.end() && it->is_number_integer()) ? it->get<Revision>() : 0;
+        };
+        auto sidecar_wins = [&info](Revision srev) { return srev != 0 && srev != info.rev; };
+        // N-16: the winning sidecar's part revisions replace the stale ones.
+        auto adopt_sidecar = [&info](const json& header, Revision srev) {
+            info.rev = srev;
+            info.part_revisions.clear();
+            if (auto it = header.find("part_revisions"); it != header.end() && it->is_object())
+                for (const auto& [part, rev] : it->items())
+                    if (rev.is_number_integer()) info.part_revisions[part] = rev.get<Revision>();
         };
 
         switch (info.kind) {
@@ -233,9 +254,9 @@ Result<std::pair<ObjectInfo, ObjectValue>> decode_object(const json& j, const La
                 Dataset ds;
                 ds.columns = std::move(content->columns);
                 const Revision srev = sidecar_revision(content->header);
-                if (srev > info.rev && content->header.contains("meta")) {
+                if (sidecar_wins(srev) && content->header.contains("meta")) {
                     codec::decode_dataset_meta(content->header["meta"], ds);
-                    info.rev = srev;
+                    adopt_sidecar(content->header, srev);
                 } else {
                     codec::decode_dataset_meta(p, ds);
                 }
@@ -245,7 +266,7 @@ Result<std::pair<ObjectInfo, ObjectValue>> decode_object(const json& j, const La
                 auto content = detail::read_gwgrid_ex(sidecar("file", layout.grid_file(info.id)));
                 if (!content) return content.error();
                 const Revision srev = sidecar_revision(content->header);
-                if (srev > info.rev) info.rev = srev;
+                if (sidecar_wins(srev)) adopt_sidecar(content->header, srev);
                 return std::pair<ObjectInfo, ObjectValue>{std::move(info), ObjectValue{std::move(content->grid)}};
             }
             case ObjectKind::GridStack: {

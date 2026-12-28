@@ -652,9 +652,11 @@ void VolumeView::setCursor(std::int64_t ix, std::int64_t iy, std::int64_t iz) {
 }
 
 void VolumeView::setCamera(const Camera& cam) {
+    const bool exaggeration_changed = cam.exaggeration != cam_.exaggeration;
     cam_ = cam;
     rebuildControls();
-    canvas3d_->update();
+    if (exaggeration_changed) updateViews();   // N-78: the XZ/YZ slices scale z too
+    else canvas3d_->update();
 }
 
 void VolumeView::setColorRange(std::optional<std::pair<double, double>> range) {

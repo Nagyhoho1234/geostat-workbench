@@ -7,6 +7,8 @@
 #include "gw/ui/shell/settings.hpp"
 
 #include <QAction>
+#include <QPointer>
+#include <QTabWidget>
 #include <QDir>
 #include <QSettings>
 #include <QSignalSpy>
@@ -192,6 +194,28 @@ private slots:
         QCOMPARE(w.projectTree()->model()->rowCount(), 0);
         QVERIFY(!w.openProject(workDir(QStringLiteral("missing")) + QStringLiteral("/nothing.gwproj")));
         QVERIFY(!w.session()->lastError().isEmpty());
+    }
+
+    // N-25: closing a chart tab destroys the view at once (it holds Project&),
+    // so a project replaced before the next event loop pass cannot reach it.
+    void closingChartTabDeletesViewNow() {
+        MainWindow w;
+        w.setInteractive(false);
+        Grid g;
+        g.def.nx = 4;
+        g.def.ny = 3;
+        g.band_names = {"estimate"};
+        g.bands = {std::vector<double>(12, 1.0)};
+        auto gid = w.session()->addObject(ObjectValue{g}, QStringLiteral("grid"));
+        QVERIFY(gid);
+        QPointer<QWidget> view = w.openChartView(*gid);
+        if (!view) QSKIP("no chart view for grids in this build");
+        const int index = w.pages()->indexOf(view);
+        QVERIFY(index >= 0);
+        emit w.pages()->tabCloseRequested(index);
+        QVERIFY(view.isNull());
+        QVERIFY(w.chartViews().isEmpty());
+        w.session()->newProject();
     }
 
     void settingsRoundTrip() {

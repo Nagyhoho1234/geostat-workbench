@@ -130,3 +130,62 @@ TEST_CASE("a crash at any write during save leaves a loadable project", "[persis
         CHECK(gwtest::project_image(*r2) == image_v2);
     }
 }
+
+// N-16: a sidecar that wins on load (crash after the .gwcol rename, before the
+// object file's) brings its own part revisions, so stale_dependency sees the
+// changed column.
+TEST_CASE("a winning sidecar restores its part revisions (N-16)", "[persist][crash]") {
+    FaultGuard guard;
+    gwtest::TempDir tmp("gwproj_n16");
+    const auto dir = tmp / "p.gwproj";
+    Project p;
+    Dataset v1 = gwtest::sample_dataset(1);
+    const auto d = add(p, v1, "data");
+    REQUIRE(p.save_as(dir));
+
+    Dataset v2 = v1;
+    auto& last = v2.columns.back();
+    for (auto& x : last.values) x += 1.0;
+    run(p, replace_object(p, d, v2));
+    const auto expected = p.info(d)->part_revisions;
+    REQUIRE(expected.at("column:" + last.name) == p.revision_of(d));
+
+    pd::set_write_fault(1);   // .gwcol written, objects/<id>.json not
+    REQUIRE_FALSE(p.save());
+    pd::set_write_fault(-1);
+
+    auto r = Project::open(dir);
+    REQUIRE(r);
+    CHECK(r->revision_of(d) == p.revision_of(d));
+    CHECK(r->info(d)->part_revisions == expected);
+}
+
+// N-17: after an undo the revision goes down; a sidecar written with the lower
+// revision must still win over the newer-numbered object file.
+TEST_CASE("a winning sidecar with a lower revision after undo (N-17)", "[persist][crash]") {
+    FaultGuard guard;
+    gwtest::TempDir tmp("gwproj_n17");
+    const auto dir = tmp / "p.gwproj";
+    Project p;
+    const auto d = add(p, gwtest::sample_dataset(1), "data");
+    const auto image_v1 = gwtest::project_image(p);
+    run(p, replace_object(p, d, gwtest::sample_dataset(2, 40)));
+    REQUIRE(p.save_as(dir));
+    const Revision r2 = p.revision_of(d);
+
+    REQUIRE(p.undo());
+    REQUIRE(p.revision_of(d) < r2);
+    pd::set_write_fault(1);
+    REQUIRE_FALSE(p.save());
+    pd::set_write_fault(-1);
+
+    auto r = Project::open(dir);
+    REQUIRE(r);
+    CHECK(r->revision_of(d) == p.revision_of(d));
+    const auto* ds = r->get(Ref<Dataset>{d});
+    REQUIRE(ds);
+    for (const auto& [role, idx] : ds->roles)
+        for (auto i : idx) CHECK(i < ds->columns.size());
+    for (const auto& w : ds->weights) CHECK(w.w.size() == ds->row_count());
+    CHECK(gwtest::project_image(*r)[0]["payload"] == image_v1[0]["payload"]);
+}

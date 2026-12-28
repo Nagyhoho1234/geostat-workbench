@@ -82,6 +82,10 @@ public:
     [[nodiscard]] QString lastError() const { return last_error_; }
     // One line per finished re-run ("Re-run of <op>: …"), most recent last.
     [[nodiscard]] QStringList log() const { return log_; }
+    // N-26: drops the queue and aborts a running GSLIB re-run without
+    // reporting it. ~MainWindow calls it (by deleting this object) while the
+    // Session and the Toolbox still exist; afterwards nothing runs.
+    void shutdown();
 
 signals:
     // A queued re-run finished: the run re-run, the new run (if one was

@@ -205,14 +205,17 @@ public:
         if (!removed_) return unknown_object(id_);
         if (auto r = ProjectAccess::insert(p_, *removed_, pos_); !r) return r;
         if (active_before_) {   // give the restored object its active role back, where still free
+            // N-70: only the roles the removal cleared, i.e. those naming id_;
+            // a role cleared later by set_active (not undoable) stays cleared.
             auto& a = ProjectAccess::impl(p_).active;
+            const ActiveSelection before = a;
             const ActiveSelection& b = *active_before_;
-            auto restore = [](auto& field, const auto& old) {
-                if (!field && old) field = old;
+            auto restore = [this](auto& field, const auto& old) {
+                if (!field && old && old->id == id_) field = old;
             };
             const bool had_dataset = a.dataset.has_value();
             restore(a.dataset, b.dataset);
-            if (!had_dataset && a.dataset == b.dataset) {
+            if (!had_dataset && a.dataset && b.dataset && b.dataset->id == id_) {
                 a.variables = b.variables;
                 a.weight_set = b.weight_set;
             }
@@ -221,7 +224,8 @@ public:
             restore(a.coregionalization, b.coregionalization);
             restore(a.grid, b.grid);
             restore(a.transform, b.transform);
-            ProjectAccess::emit(p_, ChangeEvent{ObjectId{}, ObjectKind::Dataset, ChangeKind::ActiveChanged, 0});
+            if (!(a == before))
+                ProjectAccess::emit(p_, ChangeEvent{ObjectId{}, ObjectKind::Dataset, ChangeKind::ActiveChanged, 0});
         }
         return {};
     }

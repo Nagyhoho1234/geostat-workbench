@@ -282,15 +282,16 @@ Result<Converted<VariogramModel>> from_variowin(const VarioWinModel& v) {
         }
         if (!std::isfinite(s.range_major) || !(s.range_major > 0.0))
             return refuse(kInvalidModel, vw_where(i) + "rangeMajor must be finite and > 0");
+        // N-72: NaN/inf minor or vertical ranges are refused, not read as
+        // "non-positive" (NaN > 0 is false) and silently made isotropic.
+        if (s.type != T::Power && (!std::isfinite(s.range_minor) || (v.vertical_defined && !std::isfinite(s.range_vert))))
+            return refuse(kInvalidModel, vw_where(i) + "rangeMinor/rangeVert must be finite");
         Structure u;
         u.sill = s.sill;
         u.aniso.azimuth = reduce_deg(90.0 - s.angle_deg);
         u.aniso.dip = s.ang2;
         u.aniso.plunge = s.ang3;
         const bool power = s.type == T::Power;
-        // N-72: NaN fails every comparison, so it used to take the "non-positive" branch.
-        if (!power && (!std::isfinite(s.range_minor) || (v.vertical_defined && !std::isfinite(s.range_vert))))
-            return refuse(kInvalidModel, vw_where(i) + "rangeMinor/rangeVert must be finite");
         const bool minor_ok = s.range_minor > 0.0;
         const bool vert_ok = !v.vertical_defined || s.range_vert > 0.0;
         if (power || !minor_ok || !vert_ok) {

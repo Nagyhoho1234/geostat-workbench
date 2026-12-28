@@ -16,6 +16,8 @@ namespace gw {
 Result<void> GridDef::validate() const {
     if (nx <= 0 || ny <= 0 || nz <= 0)
         return make_gw_error(ErrorCode::InvalidArgument, "gw.grid.invalid", "grid sizes must be > 0");
+    if (nx > kMaxCells / ny || nx * ny > kMaxCells / nz)   // N-21
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.grid.invalid", "grid has too many cells");
     for (double v : {xmn, ymn, zmn, xsiz, ysiz, zsiz})
         if (!std::isfinite(v))
             return make_gw_error(ErrorCode::InvalidArgument, "gw.grid.invalid", "grid origin/size not finite");
@@ -126,6 +128,9 @@ Result<StackLayout> read_stack_layout(const std::filesystem::path& storage) {
     } catch (const std::exception& e) {
         return pd::corrupt(storage, e.what());
     }
+    // N-21: cells * nreal * 4 must not wrap (decode_griddef bounds the cells).
+    if (s.nreal > 0 && static_cast<std::uint64_t>(s.def.cell_count()) > UINT64_MAX / 4u / static_cast<std::uint64_t>(s.nreal))
+        return pd::corrupt(storage, "realization stack too large");
     const auto need = static_cast<std::uint64_t>(s.def.cell_count()) * static_cast<std::uint64_t>(s.nreal) * 4u;
     if (h->file_size < h->data_offset || h->file_size - h->data_offset != need)
         return pd::corrupt(storage, "data size does not match the header");
@@ -144,6 +149,8 @@ Result<GridStack> GridStack::create(const GridDef& def, std::int64_t nreal, cons
     if (auto v = def.validate(); !v) return v.error();
     if (nreal < 1)
         return make_gw_error(ErrorCode::InvalidArgument, "gw.grid.invalid", "a realization stack needs nreal >= 1");
+    if (static_cast<std::uint64_t>(def.cell_count()) > UINT64_MAX / 4u / static_cast<std::uint64_t>(nreal))   // N-21
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.grid.invalid", "realization stack too large");
     std::error_code ec;
     if (storage.has_parent_path()) std::filesystem::create_directories(storage.parent_path(), ec);
     const std::string prefix = pd::make_sidecar_prefix(persistence::kGwgridMagic, pd::stack_header(def, nreal),

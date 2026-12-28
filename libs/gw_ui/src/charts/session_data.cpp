@@ -161,15 +161,21 @@ QVector<VariogramChartView::Series> experimental_series(const ExperimentalVariog
 
 VariogramChartView::Series model_series(const VariogramModel& model, double azimuth_deg, double dip_deg,
                                         double max_lag, int samples, const QString& name) {
+    constexpr double deg = std::numbers::pi / 180.0;
+    // GSLIB gamv direction: (sin az cos dip, cos az cos dip, sin dip), z up.
+    return model_series_along(model,
+                              {std::sin(azimuth_deg * deg) * std::cos(dip_deg * deg),
+                               std::cos(azimuth_deg * deg) * std::cos(dip_deg * deg), std::sin(dip_deg * deg)},
+                              max_lag, samples, name);
+}
+
+VariogramChartView::Series model_series_along(const VariogramModel& model, const std::array<double, 3>& unit,
+                                              double max_lag, int samples, const QString& name) {
     VariogramChartView::Series s;
     s.name = name;
     s.model = true;
     if (samples < 2 || !(max_lag > 0)) return s;
-    constexpr double deg = std::numbers::pi / 180.0;
-    // GSLIB gamv direction: (sin az cos dip, cos az cos dip, sin dip), z up.
-    const double ux = std::sin(azimuth_deg * deg) * std::cos(dip_deg * deg);
-    const double uy = std::cos(azimuth_deg * deg) * std::cos(dip_deg * deg);
-    const double uz = std::sin(dip_deg * deg);
+    const double ux = unit[0], uy = unit[1], uz = unit[2];
     for (int i = 0; i < samples; ++i) {
         const double h = max_lag * static_cast<double>(i) / static_cast<double>(samples - 1);
         // gamma(0) = 0 but the nugget shows as a jump: start just after 0.

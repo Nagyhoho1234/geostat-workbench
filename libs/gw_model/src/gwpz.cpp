@@ -4,6 +4,7 @@
 // the binary sidecars barely compress anyway), names UTF-8, no ZIP64 (files
 // and archives up to 4 GiB). unpack_gwpz reads stored entries only.
 #include "gw/model/persistence.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include "file_io.hpp"
 
@@ -79,7 +80,7 @@ std::string u8name(const std::filesystem::path& p) {
 Result<void> pack_gwpz(const std::filesystem::path& dir, const std::filesystem::path& gwpz, bool include_runs) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(Layout{dir}.project_json(), ec))
-        return make_gw_error(ErrorCode::FileNotFound, kNotAProject, dir.generic_string() + " has no project.json");
+        return make_gw_error(ErrorCode::FileNotFound, kNotAProject, generic_utf8_of(dir) + " has no project.json");
     const auto top = dir.filename().empty() ? dir.parent_path().filename() : dir.filename();
     std::vector<std::filesystem::path> files;
     for (auto it = std::filesystem::recursive_directory_iterator(dir, ec); it != std::filesystem::recursive_directory_iterator();
@@ -104,7 +105,7 @@ Result<void> pack_gwpz(const std::filesystem::path& dir, const std::filesystem::
     for (const auto& rel : files) {
         const auto src = dir / rel;
         const auto size = std::filesystem::file_size(src, ec);
-        if (ec || size >= kMax32) return zip_error(src.generic_string() + ": too large for a .gwpz (4 GiB limit)");
+        if (ec || size >= kMax32) return zip_error(generic_utf8_of(src) + ": too large for a .gwpz (4 GiB limit)");
         std::ifstream in(src, std::ios::binary);
         if (!in) return pd::io_error(src, "cannot open");
         std::uint32_t crc = 0;
@@ -180,7 +181,7 @@ Result<void> pack_gwpz(const std::filesystem::path& dir, const std::filesystem::
 Result<std::filesystem::path> unpack_gwpz(const std::filesystem::path& gwpz, const std::filesystem::path& target) {
     std::error_code ec;
     const auto fsize = std::filesystem::file_size(gwpz, ec);
-    if (ec) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, gwpz.generic_string() + ": not found");
+    if (ec) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, generic_utf8_of(gwpz) + ": not found");
     std::ifstream in(gwpz, std::ios::binary);
     if (!in) return pd::io_error(gwpz, "cannot open");
     const std::uint64_t tail = std::min<std::uint64_t>(fsize, 22 + 0xFFFF);
@@ -247,8 +248,12 @@ Result<std::filesystem::path> unpack_gwpz(const std::filesystem::path& gwpz, con
             if (!in) return zip_error("truncated entry '" + name + "'");
             c = crc_update(c, buf.data(), n);
             out.write(buf.data(), n);
+            if (!out) return pd::io_error(dest, "write failed");   // N-48
             left -= n;
         }
+        if (pd::plain_write_fault()) out.setstate(std::ios::badbit);   // tests: full disk
+        out.close();
+        if (!out) return pd::io_error(dest, "write failed");
         if (c != crc) return zip_error("CRC mismatch in '" + name + "'");
         if (rel.filename() == "project.json" && (!project_dir || std::distance(rel.begin(), rel.end()) <= 2))
             project_dir = (target / rel).parent_path();

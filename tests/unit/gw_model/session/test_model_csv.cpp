@@ -151,3 +151,41 @@ TEST_CASE("csv: a Z-named column that is the only non-coordinate column stays a 
     d = csv::detect_coordinates({"x", "y", "z", "Au"});
     CHECK(d.z == 2u);
 }
+
+// N-19: headerless decimal-comma lines have more commas than semicolons; the
+// semicolon is still the delimiter.
+TEST_CASE("csv: headerless semicolon file with decimal commas (N-19)", "[csv]") {
+    auto p = csv::parse("1,5;2,5;3,5\n4,5;5,5;6,5\n");
+    REQUIRE(p);
+    CHECK(p->delimiter == csv::Delimiter::Semicolon);
+    CHECK(p->decimal == csv::DecimalPoint::Comma);
+    REQUIRE(p->table.columns.size() == 3);
+    CHECK(p->table.columns[0][0] == 1.5);
+    CHECK(p->table.columns[2][1] == 6.5);
+}
+
+// N-20: an absurd column number is "not found", not an uncaught exception.
+TEST_CASE("csv: find_column with an out-of-range number (N-20)", "[csv]") {
+    const std::vector<std::string> names{"X", "Y", "Cu"};
+    CHECK(csv::find_column(names, "3") == std::size_t{2});
+    CHECK_FALSE(csv::find_column(names, "99999999999999999999999"));
+    CHECK_FALSE(csv::find_column(names, "0"));
+}
+
+// N-50: gaps in a text column that is dropped are not counted as missing cells.
+TEST_CASE("csv: missing cells of dropped text columns are not counted (N-50)", "[csv]") {
+    auto p = csv::parse("X,Y,Name,Cu\n1,2,a,0.5\n3,4,,NA\n5,6,c,0.7\n");
+    REQUIRE(p);
+    CHECK(p->text_columns == std::vector<std::string>{"Name"});
+    CHECK(p->missing_cells == 1);
+}
+
+// N-49 (csv side): a file name outside the ANSI code page names the dataset.
+TEST_CASE("csv: dataset name from a non-ANSI file name", "[csv][unicode]") {
+    gwtest::TempDir tmp("csv_unicode");
+    const auto path = tmp.path() / fs::path(u8"Δείγμα_ő.csv");
+    std::ofstream(path) << "X,Y,Cu\n1,2,3\n4,5,6\n";
+    auto ds = csv::read_points(path, {});
+    REQUIRE(ds);
+    CHECK(ds->name == std::string(reinterpret_cast<const char*>(u8"Δείγμα_ő")));
+}

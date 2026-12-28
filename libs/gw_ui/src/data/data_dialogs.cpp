@@ -91,12 +91,7 @@ app::Executor session_exec(Session* s) {
 
 QString number_text(double v) { return QString::number(v, 'g', 17); }
 
-std::optional<double> parse_number(const QLineEdit* e) {
-    bool ok = false;
-    const double v = e->text().trimmed().toDouble(&ok);
-    if (!ok || !std::isfinite(v)) return std::nullopt;
-    return v;
-}
+std::optional<double> parse_number(const QLineEdit* e) { return parseUserNumber(e->text()); }
 
 QDoubleSpinBox* make_double(QWidget* parent, const char* name, double lo, double hi, double value, int decimals = 6) {
     auto* s = new QDoubleSpinBox(parent);
@@ -679,6 +674,12 @@ bool NscoreDialog::run() {
         status_->setText(tr("Choose a dataset and a variable"));
         return false;
     }
+    // N-77: a limit that does not parse is an error, not "use the data limit".
+    for (auto [edit, what] : {std::pair{zmin_edit_, tr("zmin")}, std::pair{zmax_edit_, tr("zmax")}})
+        if (!edit->text().trimmed().isEmpty() && !parse_number(edit)) {
+            status_->setText(tr("%1 is not a number: %2").arg(what, edit->text().trimmed()));
+            return false;
+        }
     Project& p = session_->project();
     const auto n = params();
     const std::string service(engines::ids::kNormalScore);
@@ -857,7 +858,7 @@ IndicatorModelsDialog::IndicatorModelsDialog(Session* session, QWidget* parent) 
     connect(add, &QPushButton::clicked, this, [this] {
         double last = 0.0;
         if (table_->rowCount() > 0)
-            if (auto* it = table_->item(table_->rowCount() - 1, 0)) last = it->text().toDouble() + 1.0;
+            if (auto* it = table_->item(table_->rowCount() - 1, 0)) last = parseUserNumber(it->text()).value_or(-1.0) + 1.0;
         addRow(last, current_id(model_box_));
     });
     connect(remove, &QPushButton::clicked, this, [this] {
@@ -989,9 +990,9 @@ Result<IndicatorModelSet> IndicatorModelsDialog::buildSet() const {
     set.median_ik = median_check_->isChecked();
     if (table_->rowCount() == 0) return bad(tr("Add at least one cutoff"));
     for (int r = 0; r < table_->rowCount(); ++r) {
-        bool ok = false;
-        const double c = table_->item(r, 0) ? table_->item(r, 0)->text().trimmed().toDouble(&ok) : 0.0;
-        if (!ok || !std::isfinite(c)) return bad(tr("Cutoff %1 is not a number").arg(r + 1));
+        const auto parsed = table_->item(r, 0) ? parseUserNumber(table_->item(r, 0)->text()) : std::nullopt;   // N-77
+        if (!parsed) return bad(tr("Cutoff %1 is not a number").arg(r + 1));
+        const double c = *parsed;
         if (!set.cutoffs.empty() && c <= set.cutoffs.back()) return bad(tr("Cutoffs must increase"));
         set.cutoffs.push_back(c);
         if (set.median_ik && r > 0) continue;

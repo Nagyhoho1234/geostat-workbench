@@ -69,8 +69,17 @@ RerunTools::RerunTools(MainWindow* window) : QObject(window), window_(window) {
     updateAllAction();
 }
 
-RerunTools::~RerunTools() {
-    if (gslib_) gslib_->abortAndWait();
+RerunTools::~RerunTools() { shutdown(); }
+
+void RerunTools::shutdown() {
+    queue_.clear();
+    current_.reset();
+    busy_ = false;
+    if (gslib_) {
+        gslib_->disconnect(this);   // no done() -> window_/session use
+        gslib_->abortAndWait();     // completes the record on the live project
+        gslib_.reset();             // holds the Toolbox's binder by reference
+    }
 }
 
 app::RerunPlan RerunTools::planFor(ObjectId object) const {

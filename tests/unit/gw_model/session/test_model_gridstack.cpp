@@ -1,9 +1,13 @@
 // GridStack: memory-mapped float32 realization stack in a .gwgrid file.
 #include "test_support.hpp"
 
+#include "file_io.hpp"
+#include "persistence_internal.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <fstream>
 
 using namespace gw;
 namespace fs = std::filesystem;
@@ -111,4 +115,28 @@ TEST_CASE("to_gs2d nodes equal the GridDef's node coordinates", "[model][grid][v
         total_bad += check(n, lo, (hi - lo) / static_cast<double>(n - 1), 2, 0.0, 1.0);
     }
     CHECK(total_bad == 0);
+}
+
+// N-21: cell counts and stack sizes that would overflow are rejected.
+TEST_CASE("oversized grids and stacks are rejected (N-21)", "[gridstack]") {
+    GridDef huge;
+    huge.nx = huge.ny = huge.nz = std::int64_t{1} << 22;   // 2^66 cells
+    CHECK_FALSE(huge.validate());
+    GridDef ok;
+    ok.nx = ok.ny = 1000;
+    CHECK(ok.validate());
+
+    // A crafted stack with nreal = 2^62 on one cell: cells*nreal*4 wraps to 0,
+    // so a file holding only the header used to pass the size check.
+    gwtest::TempDir tmp("gridstack_n21");
+    namespace pd = gw::persistence::detail;
+    GridDef one;
+    const auto path = tmp / "crafted.gwgrid";
+    const std::string prefix =
+        pd::make_sidecar_prefix(persistence::kGwgridMagic, pd::stack_header(one, std::int64_t{1} << 62), pd::kGwgridAlign);
+    std::ofstream(path, std::ios::binary).write(prefix.data(), static_cast<std::streamsize>(prefix.size()));
+    auto s = GridStack::open(path);
+    REQUIRE_FALSE(s);
+    CHECK(s.error().detail == "gw.persist.corrupt");
+    CHECK_FALSE(GridStack::create(huge, 1, tmp / "huge.gwgrid"));
 }

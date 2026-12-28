@@ -1962,7 +1962,7 @@
       "sha256_at_import": "9957cfa4bfc51032b1600df41b4035d7356ea006ad0fe71d4c9d710080e83d9b",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: loadProgramSchema keeps 'backend' and 'bindings'; rejects an unknown backend or a non-object bindings value; native schemas (backend \"native\") need no executable."
+      "note": "GW-ADAPT: loadProgramSchema keeps 'backend' and 'bindings'; rejects an unknown backend or a non-object bindings value; native schemas (backend \"native\") need no executable. Optional numeric \"min\"/\"max\" per field (review N-41)."
     },
     {
       "path": "libs/imported/wg_core/src/ProgramSchema.h",
@@ -1971,7 +1971,7 @@
       "sha256_at_import": "9186f0c3d8e7ff37e86e90a6f2cda56a0cc1d45adb0b6aebf05ccff34709b276",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: ProgramSchema gains 'backend' (QString, default \"gslib\") and 'bindings' (raw QJsonObject), the Workbench schema extensions (docs/schema-grammar.md section 1)."
+      "note": "GW-ADAPT: ProgramSchema gains 'backend' (QString, default \"gslib\") and 'bindings' (raw QJsonObject), the Workbench schema extensions (docs/schema-grammar.md section 1). ParameterField gains optional minimum/maximum (review N-41)."
     },
     {
       "path": "libs/imported/wg_gui/reference/CMakeLists.txt",
@@ -2044,7 +2044,7 @@
       "sha256_at_import": "7fdce32a5f7c62e500fb56e842907a92d5bb7598222a63acbe409fcf707ceca3",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: field widgets, browse button and Add/Remove report user edits through valuesEdited(); setValues() and syncCountFieldWidget() suppress it."
+      "note": "GW-ADAPT: field widgets, browse button and Add/Remove report user edits through valuesEdited(); setValues() and syncCountFieldWidget() suppress it. Int spin boxes use the schema range or the full int range; Float fields use a scientific-notation spin box with no decimal rounding and the schema range or +-DBL_MAX (review N-41)."
     },
     {
       "path": "libs/imported/wg_gui/src/ParameterFormWidget.h",

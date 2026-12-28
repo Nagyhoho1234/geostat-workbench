@@ -21,6 +21,7 @@
 
 #include <set>
 #include <QAction>
+#include <QPushButton>
 #include <QSpinBox>
 #include <QComboBox>
 #include <QMenu>
@@ -218,6 +219,36 @@ private slots:
         // Incomplete input.
         panel.setRealizationList(QStringLiteral("99"));
         QVERIFY(!panel.run());
+    }
+
+    // N-62: replacing the project while a check runs leaves the run button usable.
+    void reproductionRunButtonAfterProjectReplace() {
+        Session s;
+        GridStack st;
+        QVERIFY(!make_stack(grid2d(40), 6, "panel_stack_n62.gwgrid", &st).empty());
+        auto sid = s.addObject(ObjectValue{st}, QStringLiteral("sim"));
+        auto did = s.addObject(ObjectValue{samples(st)}, QStringLiteral("samples"));
+        auto mid = s.addObject(ObjectValue{sph(2.0, 5.0)}, QStringLiteral("model"));
+        QVERIFY(sid && did && mid);
+        checks::ReproductionPanel panel(&s);
+        QVERIFY(panel.setStack(*sid));
+        QVERIFY(panel.setDataset(*did));
+        QVERIFY(panel.setVariable(QStringLiteral("value")));
+        QVERIFY(panel.setDataVariogram(std::nullopt));
+        QVERIFY(panel.setModel(*mid));
+        panel.setLags(4);
+        panel.setRealizationCount(4);
+        QSignalSpy done(&panel, &checks::ReproductionPanel::checkFinished);
+        QVERIFY2(panel.run(), qPrintable(panel.statusText()));
+        QVERIFY(panel.isRunning());
+        QVERIFY(!panel.runButton()->isEnabled());
+        s.newProject();   // kills the job before its queued commit
+        QVERIFY(!panel.isRunning());
+        QVERIFY(panel.runButton()->isEnabled());
+        QCOMPARE(done.count(), 1);
+        QCOMPARE(done.at(0).at(1).toBool(), false);
+        QCoreApplication::processEvents();   // the stale queued commit is a no-op
+        QVERIFY(panel.runButton()->isEnabled());
     }
 
     // Review UI M1: a model added while the dialog is open can be chosen; the

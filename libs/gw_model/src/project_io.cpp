@@ -6,6 +6,7 @@
 // deleted after project.json has been written.
 #include "gw/model/persistence.hpp"
 #include "gw/model/project.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include "file_io.hpp"
 #include "json_codec.hpp"
@@ -44,7 +45,7 @@ void sweep(const std::filesystem::path& dir, std::string_view ext, const std::un
     if (!std::filesystem::is_directory(dir, ec)) return;
     for (const auto& de : std::filesystem::directory_iterator(dir, ec)) {
         if (!de.is_regular_file(ec)) continue;
-        const std::string fn = de.path().filename().string();
+        const std::string fn = utf8_of(de.path().filename());
         if (fn.size() > 4 && fn.compare(fn.size() - 4, 4, ".tmp") == 0) {
             std::filesystem::remove(de.path(), ec);
             continue;
@@ -80,12 +81,21 @@ struct ProjectSaver {
             const bool rev_changed = full || m.force_write.contains(id) || sr == m.saved_revs.end() || sr->second != e.rev;
             const bool name_changed = sn == m.saved_names.end() || sn->second != e.name;
 
+            // N-16: the sidecar also carries the part revisions, so a sidecar that
+            // wins on load (crash between the two renames) brings its own.
+            auto part_revs_json = [&e] {
+                nlohmann::json parts = nlohmann::json::object();
+                for (const auto& [part, rev] : e.part_revs) parts[part] = rev;
+                return parts;
+            };
             if (const auto* ds = std::get_if<Dataset>(e.value.get()); ds && rev_changed) {
-                const nlohmann::json extra{{"revision", e.rev}, {"meta", codec::encode_dataset_meta(*ds)}};
+                const nlohmann::json extra{{"revision", e.rev},
+                                           {"part_revisions", part_revs_json()},
+                                           {"meta", codec::encode_dataset_meta(*ds)}};
                 if (auto r = pd::write_gwcol_ex(layout.column_file(id), ds->columns, extra); !r) return r;
             } else if (const auto* g = std::get_if<Grid>(e.value.get()); g && rev_changed) {
-                if (auto r = pd::write_gwgrid_ex(layout.grid_file(id), *g, nlohmann::json{{"revision", e.rev}}); !r)
-                    return r;
+                const nlohmann::json extra{{"revision", e.rev}, {"part_revisions", part_revs_json()}};
+                if (auto r = pd::write_gwgrid_ex(layout.grid_file(id), *g, extra); !r) return r;
             } else if (const auto* gs = std::get_if<GridStack>(e.value.get())) {
                 const auto target = layout.grid_file(id);
                 if (!same_file(gs->storage(), target)) {
@@ -131,7 +141,9 @@ struct ProjectSaver {
         for (const auto& id : m.removed_stacks) keep.insert(id);
         sweep(layout.grids_dir(), ".gwgrid", keep);
         std::error_code ec;
-        std::filesystem::remove(layout.project_json().string() + ".tmp", ec);
+        auto tmp_json = layout.project_json();   // N-49: no string() round trip
+        tmp_json += ".tmp";
+        std::filesystem::remove(tmp_json, ec);
 
         for (auto& [id, v] : repoint) m.objects.at(id).value = std::move(v);
         m.saved_revs.clear();
@@ -153,7 +165,7 @@ Result<Project> Project::open(const std::filesystem::path& dir) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(layout.project_json(), ec))
         return make_gw_error(ErrorCode::FileNotFound, persistence::kNotAProject,
-                             dir.generic_string() + " has no project.json");
+                             generic_utf8_of(dir) + " has no project.json");
     auto hj = pd::read_json(layout.project_json());
     if (!hj) return hj.error();
     auto header = persistence::decode_header(*hj);
@@ -231,11 +243,11 @@ Result<void> Project::save_as(const std::filesystem::path& dir) {
     if (std::filesystem::exists(dir, ec)) {
         if (!std::filesystem::is_directory(dir, ec))
             return make_gw_error(ErrorCode::InvalidArgument, "gw.persist.target_not_directory",
-                                 dir.generic_string() + " exists and is not a directory");
+                                 generic_utf8_of(dir) + " exists and is not a directory");
         const bool empty = std::filesystem::is_empty(dir, ec);
         if (!empty && !std::filesystem::is_regular_file(Layout{dir}.project_json(), ec))
             return make_gw_error(ErrorCode::InvalidArgument, "gw.persist.target_not_empty",
-                                 dir.generic_string() + " is neither empty nor a project");
+                                 generic_utf8_of(dir) + " is neither empty nor a project");
     }
     // Run directories travel with the project. An unsaved project's runs live
     // in its scratch root (Project::runs_root) and are moved on the first save.

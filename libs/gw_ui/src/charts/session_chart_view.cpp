@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace gw::ui::charts {
 
@@ -314,11 +315,23 @@ void SessionChartView::draw() {
             if (std::isfinite(m->practical_range(i))) range = std::max(range, m->practical_range(i));
         if (!(range > 0)) range = 1;
         const Anisotropy3 a = m->structures.empty() ? Anisotropy3{} : m->structures.front().aniso;
+        // N-60: the curves follow the first structure's principal axes (setrot),
+        // labelled with each axis's own azimuth and dip.
+        const auto axes = principal_axes(a);
+        auto label = [this](const QString& what, const std::array<double, 3>& u) {
+            constexpr double deg = 180.0 / std::numbers::pi;
+            double az = std::atan2(u[0], u[1]) * deg;
+            if (az < 0) az += 360.0;
+            const double dip = std::asin(std::clamp(u[2], -1.0, 1.0)) * deg;
+            auto r = [](double v) { return std::round(v * 100.0) / 100.0 + 0.0; };
+            const double raz = r(az) >= 360.0 ? 0.0 : r(az);
+            return tr("%1 (az %2, dip %3)").arg(what).arg(raz).arg(r(dip));
+        };
         QVector<VariogramChartView::Series> series;
-        series << model_series(*m, a.azimuth, a.dip, range * 1.5, 100, tr("major (az %1)").arg(a.azimuth));
-        series << model_series(*m, std::fmod(a.azimuth + 90.0, 360.0), 0.0, range * 1.5, 100,
-                               tr("minor (az %1)").arg(std::fmod(a.azimuth + 90.0, 360.0)));
-        if (m->vertical_defined) series << model_series(*m, 0.0, 90.0, range * 1.5, 100, tr("vertical"));
+        series << model_series_along(*m, axes[0], range * 1.5, 100, label(tr("major"), axes[0]));
+        series << model_series_along(*m, axes[1], range * 1.5, 100, label(tr("minor"), axes[1]));
+        if (m->vertical_defined)
+            series << model_series_along(*m, axes[2], range * 1.5, 100, label(tr("third axis"), axes[2]));
         auto* v = new VariogramChartView(this);
         replaceChart(v);
         v->setVariogramSeries(tr("Model: %1").arg(objName), series);

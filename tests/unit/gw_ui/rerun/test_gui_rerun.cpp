@@ -21,6 +21,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <memory>
 
 using namespace gw;
 using namespace gw::ui;
@@ -257,6 +258,43 @@ private slots:
         QCOMPARE(x.p().get(Ref<Dataset>{x.ds})->columns.size(), cols);
         QCOMPARE(x.p().list(ObjectKind::TransformTable).size(), std::size_t{1});
         QCOMPARE(x.p().get(Ref<RunRecord>{x.p().runs().back()})->operation, std::string("gslib.nscore"));
+    }
+
+    // N-26: closing the window during a GSLIB re-run aborts it while the
+    // project still exists (its record ends on the live project), not from
+    // ~RerunTools after the Session is gone.
+    void closeDuringGslibRerun() {
+        if (!i2::gslibAvailable("nscore")) QSKIP("GSLIB executables not available");
+        auto x = std::make_unique<Win>();
+        QVERIFY(x->w.projectTree()->setActiveObject(x->ds));
+        ActiveSelection a = x->p().active();
+        a.variables = {"v"};
+        x->w.session()->setActive(a);
+        QString why;
+        auto run = i2::runProgram(x->w, QStringLiteral("nscore"), &why);
+        QVERIFY2(run, qPrintable(why));
+        auto table = i2::outputOf<TransformTable>(x->w, *run);
+        QVERIFY(table);
+        Dataset d = *x->p().get(Ref<Dataset>{x->ds});
+        d.columns[2].values[0] += 5.0;
+        QVERIFY(x->w.session()->execute(replace_object(x->p(), x->ds, ObjectValue{d})));
+        bool session_alive = true;
+        int terminal_after_death = 0, terminal_events = 0, reports_after_death = 0;
+        connect(x->w.session(), &QObject::destroyed, this, [&] { session_alive = false; });
+        connect(x->w.session()->events(), &ProjectEvents::changed, this, [&](const QList<ChangeEvent>& ev) {
+            for (const auto& e : ev)
+                if (e.change == ChangeKind::RunStateChanged) (session_alive ? terminal_events : terminal_after_death)++;
+        });
+        connect(x->tools, &rerun::RerunTools::rerunFinished, this, [&] {
+            if (!session_alive) ++reports_after_death;
+        });
+        QVERIFY(x->tools->rerunObject(*table));
+        QVERIFY(x->tools->isBusy());
+        const int before = terminal_events;
+        x.reset();   // ~MainWindow with the re-run still in progress
+        QCOMPARE(terminal_after_death, 0);
+        QCOMPARE(reports_after_death, 0);
+        QVERIFY(terminal_events > before);   // the aborted record was finished on the live project
     }
 
     // E41 / WS8-4: Binding options on the Toolbox forms.

@@ -3,6 +3,7 @@
 
 #include "file_io.hpp"
 #include "gw/model/persistence.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include "gs/core/number_parse.hpp"
 
@@ -162,8 +163,8 @@ void append_number(std::string& out, double v, const WriteOptions& o) {
         out.append(buf, r.ptr);
         return;
     }
-    // N-18: locale-independent (snprintf follows LC_NUMERIC).
-    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, o.precision);
+    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general,
+                                 std::min(o.precision, 40));   // N-18: locale-free
     out.append(buf, r.ptr);
 }
 
@@ -177,11 +178,11 @@ Result<Table> parse(std::string_view text, const ReadOptions& o) {
 
 Result<Table> read(const std::filesystem::path& p, const ReadOptions& o) {
     std::ifstream in(p, std::ios::binary);
-    if (!in) return make_gw_error(ErrorCode::FileNotFound, "gw.geoeas.not_found", p.generic_string() + ": cannot open");
+    if (!in) return make_gw_error(ErrorCode::FileNotFound, "gw.geoeas.not_found", generic_utf8_of(p) + ": cannot open");
     Lines lines(in);
     auto t = parse_lines(lines, o);
     if (!t) return make_gw_error(t.error().code, detail_code(t.error()),
-                                 p.generic_string() + ": " + t.error().message);
+                                 generic_utf8_of(p) + ": " + t.error().message);
     return t;
 }
 
@@ -342,7 +343,7 @@ Result<GridStack> read_realizations(const std::filesystem::path& p, const GridDe
     const auto cells = static_cast<std::size_t>(def.cell_count());
     auto open_stream = [&](std::ifstream& in) -> Result<void> {
         in.open(p, std::ios::binary);
-        if (!in) return make_gw_error(ErrorCode::FileNotFound, "gw.geoeas.not_found", p.generic_string() + ": cannot open");
+        if (!in) return make_gw_error(ErrorCode::FileNotFound, "gw.geoeas.not_found", generic_utf8_of(p) + ": cannot open");
         return {};
     };
     std::size_t nvar = 0;

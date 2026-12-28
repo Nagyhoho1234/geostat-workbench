@@ -184,6 +184,9 @@ ReproductionPanel::ReproductionPanel(Session* session, QWidget* parent) : QWidge
             delete thread_;
             thread_ = nullptr;
             job_.reset();
+            // N-62: onCommit() will not run for the killed job, so re-enable here.
+            run_button_->setEnabled(true);
+            emit checkFinished(ObjectId{}, false);
         }
         check_id_.reset();
         shown_.reset();

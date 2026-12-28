@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 using namespace gw;
@@ -389,4 +390,31 @@ TEST_CASE("indicator sets convert per member", "[variogram][gslib][indicator]") 
     CHECK(mr->value.size() == 1);
     median.models.push_back(set.models[1]);
     expect_refused(to_gslib(median), kInvalidModel);
+}
+
+// N-44: a pure-nugget model still gives GSLIB one structure (nst >= 1).
+TEST_CASE("to_gslib of a pure nugget model emits one zero structure (N-44)", "[variogram][gslib]") {
+    VariogramModel m;
+    m.nugget_micro = 0.7;
+    auto g = to_gslib(m);
+    REQUIRE(g.has_value());
+    CHECK(g->value.c0 == 0.7);
+    REQUIRE(g->value.structures.size() == 1);
+    CHECK(g->value.structures[0].cc == 0.0);
+    CHECK(g->value.structures[0].aa_hmax > 0.0);
+    auto back = from_gslib(g->value);
+    REQUIRE(back.has_value());
+    CHECK(back->value.gamma(5.0, 0.0, 0.0) == 0.7);
+}
+
+// N-72: NaN minor/vertical VarioWin ranges are refused.
+TEST_CASE("from_variowin refuses non-finite minor or vertical ranges (N-72)", "[variogram][gslib][refusal]") {
+    VarioWinModel v;
+    v.structures.push_back({VarioWinStructure::Type::Spherical, 1.0, 10.0, std::nan(""), 5.0, 0.0, 0.0, 0.0});
+    expect_refused(from_variowin(v), kInvalidModel);
+    v.structures[0].range_minor = 5.0;
+    v.structures[0].range_vert = std::numeric_limits<double>::infinity();
+    expect_refused(from_variowin(v), kInvalidModel);
+    v.structures[0].range_vert = 2.0;
+    CHECK(from_variowin(v).has_value());
 }

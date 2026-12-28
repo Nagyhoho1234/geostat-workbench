@@ -2,6 +2,7 @@
 #include "file_io.hpp"
 
 #include "gw/model/persistence.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -38,7 +39,7 @@ bool fault_now() {
 
 Error simulated_crash(const std::filesystem::path& p) {
     return make_gw_error(ErrorCode::InvalidArgument, "gw.persist.simulated_crash",
-                         "simulated crash while writing " + p.generic_string());
+                         "simulated crash while writing " + generic_utf8_of(p));
 }
 
 std::filesystem::path tmp_path(const std::filesystem::path& p) {
@@ -89,10 +90,10 @@ Result<void> rename_over(const std::filesystem::path& from, const std::filesyste
 }  // namespace
 
 Error corrupt(const std::filesystem::path& p, const std::string& what) {
-    return make_gw_error(ErrorCode::ParseError, kCorruptFile, p.generic_string() + ": " + what);
+    return make_gw_error(ErrorCode::ParseError, kCorruptFile, generic_utf8_of(p) + ": " + what);
 }
 Error io_error(const std::filesystem::path& p, const std::string& what) {
-    return make_gw_error(ErrorCode::FileNotFound, "gw.persist.io", p.generic_string() + ": " + what);
+    return make_gw_error(ErrorCode::FileNotFound, "gw.persist.io", generic_utf8_of(p) + ": " + what);
 }
 
 void set_write_fault(int n) {
@@ -100,6 +101,7 @@ void set_write_fault(int n) {
     g_write_count = 0;
 }
 int atomic_write_count() noexcept { return g_write_count; }
+bool plain_write_fault() noexcept { return fault_now(); }
 
 Result<void> write_bytes_atomic(const std::filesystem::path& p, std::span<const std::byte> bytes) {
     const auto tmp = tmp_path(p);
@@ -148,7 +150,7 @@ Result<void> copy_file_atomic(const std::filesystem::path& from, const std::file
 
 Result<std::string> read_file(const std::filesystem::path& p) {
     FILE* f = open_file(p, false);
-    if (!f) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, p.generic_string() + ": cannot open");
+    if (!f) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, generic_utf8_of(p) + ": cannot open");
     std::string s;
     char buf[65536];
     for (;;) {
@@ -186,9 +188,9 @@ std::string make_sidecar_prefix(std::string_view magic, const nlohmann::json& he
 Result<SidecarHeader> read_sidecar_header(const std::filesystem::path& p, std::string_view magic, std::size_t align) {
     std::error_code ec;
     const auto size = std::filesystem::file_size(p, ec);
-    if (ec) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, p.generic_string() + ": not found");
+    if (ec) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, generic_utf8_of(p) + ": not found");
     FILE* f = open_file(p, false);
-    if (!f) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, p.generic_string() + ": cannot open");
+    if (!f) return make_gw_error(ErrorCode::FileNotFound, kMissingFile, generic_utf8_of(p) + ": cannot open");
     char head[16];
     if (size < 16 || std::fread(head, 1, 16, f) != 16) {
         std::fclose(f);

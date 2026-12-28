@@ -141,6 +141,10 @@ std::optional<StructureType> structure_type_from_name(std::string_view n) noexce
     return std::nullopt;
 }
 
+std::array<std::array<double, 3>, 3> principal_axes(const Anisotropy3& a) noexcept {
+    return detail::setrot_rotation(a.azimuth, a.dip, a.plunge);
+}
+
 bool is_bounded(StructureType t) noexcept {
     switch (t) {
         case StructureType::Linear:

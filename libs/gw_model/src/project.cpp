@@ -2,6 +2,7 @@
 // events, staleness, seeds, run log (contract C2). Persistence (open/save)
 // is in project_io.cpp.
 #include "gw/model/project.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include "project_impl.hpp"
 #include "run_log_io.hpp"
@@ -87,7 +88,7 @@ std::vector<Dependency> dataset_dependencies(const Project& p, ObjectId dataset,
 }
 
 // ---- GridStack storage relocation (review UI H2) ----------------------------------------
-std::string stack_key(const std::filesystem::path& p) { return p.lexically_normal().generic_string(); }
+std::string stack_key(const std::filesystem::path& p) { return generic_utf8_of(p.lexically_normal()); }
 
 void Project::Impl::relocate_stack(Entry& e) const {
     const auto* gs = e.value ? std::get_if<GridStack>(e.value.get()) : nullptr;
@@ -191,11 +192,14 @@ void ProjectAccess::emit(Project& p, ChangeEvent ev) {
     m.dirty = true;
     const std::vector<ChangeEvent> one{ev};
     auto listeners = m.listeners;   // listeners may (un)subscribe while called
-    const bool was = m.delivering;
+    struct Restore {   // N-71: also when a listener throws
+        Project::Impl& m;
+        bool was;
+        ~Restore() { m.delivering = was; }
+    } restore{m, m.delivering};
     m.delivering = true;
     for (auto& [tok, fn] : listeners)
         if (fn && m.listeners.contains(tok)) fn(std::span<const ChangeEvent>(one));
-    m.delivering = was;
 }
 
 // ---- Project: lifetime and identity -----------------------------------------------------
@@ -346,6 +350,15 @@ template <class Fn, class After>
 Result<void> run_batch(Project& p, Fn&& apply, After&& on_applied) {
     auto& m = ProjectAccess::impl(p);
     if (m.executing || m.delivering) return reentrant_error();
+    // N-71: an exception (bad_alloc, a throwing listener) must not leave the
+    // project locked in "executing"/"delivering" for good.
+    struct Reset {
+        Project::Impl& m;
+        ~Reset() {
+            m.executing = false;
+            m.delivering = false;
+        }
+    } reset{m};
     m.executing = true;
     m.batch.clear();
     m.stale_before = m.stale_set();

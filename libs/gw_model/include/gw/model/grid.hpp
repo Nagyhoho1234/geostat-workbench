@@ -26,6 +26,9 @@
 namespace gw {
 
 struct GridDef {
+    // N-21: validate() and the decoders keep cell_count() at or below this, so
+    // cell_count() * 8 (bytes of a float64 band) cannot overflow.
+    static constexpr std::int64_t kMaxCells = INT64_MAX / 8;
     std::int64_t nx = 1, ny = 1, nz = 1;
     double xmn = 0.0, ymn = 0.0, zmn = 0.0;   // centre of the first cell
     double xsiz = 1.0, ysiz = 1.0, zsiz = 1.0;

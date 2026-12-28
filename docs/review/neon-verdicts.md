@@ -253,3 +253,34 @@ Regression tests: `tests/unit/neon_n2/` (target `test_neon_n2`, one test case pe
 - **N-74** Resolution: `component()` returns NaN for a NaN distance, in gw_model and the bit-identical copy in gw_estim. Test.
 
 Not handled by n2: N-11, N-13, N-14, N-15, N-16…N-26, N-38…N-43, N-45, N-47…N-50, N-52…N-54, N-56…N-58, N-60, N-62, N-67, N-68, N-70, N-71, N-75…N-78, N-80 (n1/n3 areas); N-42 (gw_gslib GslibGamv/GslibVarmap engines, n1); N-55 (DUPLICATE, gw_app rerun, n1); N-51, N-59, N-61, N-79, N-81 (FALSE).
+
+# Resolutions — n3 (gw_model, gw_ui), branch fix/n3-model-ui
+
+- **N-16** Resolution: fixed. Sidecars (.gwcol/.gwgrid) store `part_revisions`; a winning sidecar replaces the stale object's part revisions (`persistence.cpp`, `project_io.cpp`). Test: test_model_crash_safety "a winning sidecar restores its part revisions (N-16)".
+- **N-17** Resolution: fixed. Any sidecar revision different from the object file's wins (`srev != 0 && srev != info.rev`), so a lower revision after undo is recovered. Test: "a winning sidecar with a lower revision after undo (N-17)".
+- **N-18** Resolution: fixed on the gw_model side: `par_variogram.cpp` and `geoeas.cpp` format with `std::to_chars` (locale-free). Test: test_variogram_par "(N-18)" under a de-DE C locale. Open for n1: the .par emitter `gw_gslib/src/operation.cpp` (`%.9g`) still uses snprintf.
+- **N-19** Resolution: fixed. The first consistent delimiter in Tab > Semicolon > Comma order wins. Test: test_model_csv "(N-19)".
+- **N-20** Resolution: fixed on the gw_model side: `csv::find_column` uses `from_chars`. Test: test_model_csv "(N-20)". The gwb top-level catch / N-24 stay with n1.
+- **N-21** Resolution: fixed. `GridDef::kMaxCells` checked in `validate()` and `decode_griddef`; `read_stack_layout` and `GridStack::create` reject cells·nreal·4 overflow. Test: test_model_gridstack "(N-21)".
+- **N-25** Resolution: fixed. Closing a chart tab deletes the view synchronously (`main_window.cpp`). Test: test_shell `closingChartTabDeletesViewNow`.
+- **N-26** Resolution: fixed in gw_ui lifetime ownership. `~MainWindow` deletes `RerunTools` (new `shutdown()`: clears the queue, disconnects and aborts the GSLIB runner) before the Toolbox and the Session. Test: test_gui_rerun `closeDuringGslibRerun`. No gw_gslib change needed.
+- **N-41** Resolution: fixed. `ParameterFormWidget` (GW-ADAPT): Int spin boxes use the schema range or INT_MIN..INT_MAX; Float fields use a scientific-notation spin box with no decimal rounding and the schema range or ±DBL_MAX; `ProgramSchema` reads optional `"min"`/`"max"` (no shipped schema sets them yet). Test: test_bound_form_widget `numbersKeepFullRangeAndPrecision`.
+- **N-44** Resolution: fixed. `to_gslib` adds one spherical structure with cc = 0 (Info note) for a pure-nugget model. Test: test_variogram_gslib "(N-44)".
+- **N-45** Resolution: fixed. `\r`, `\v`, `\f` are separators in the .par reader. Test: test_variogram_par "(N-45)".
+- **N-46** Resolution: fixed. Under GridSteps each model curve uses its source curve's first lag as step. Test: test_variogram_model "(N-46)".
+- **N-47** Resolution: fixed. Sidecar names that are absolute or contain ".." are refused as gw.persist.corrupt. Test: test_model_persistence "(N-47)".
+- **N-48** Resolution: fixed. Extraction checks every write and the close (plus a test fault hook `plain_write_fault`). Test: test_model_gwpz "(N-48)".
+- **N-49** Resolution: fixed. New `gw/model/utf8_path.hpp`; every path↔text conversion in gw_model (project_io sweep/tmp, csv/vwproj names, error messages, run workdir, stack keys) is UTF-8. Test: test_model_gwpz "(N-49)" and test_model_csv non-ANSI file name.
+- **N-50** Resolution: fixed (part 2). Missing cells are counted per column and only for kept numeric columns. Test: test_model_csv "(N-50)". Part 1 left as designed.
+- **N-53** Resolution: fixed. `grid_export.cpp` passes `utf8_of(path)` to `save_surfer_grd` (and the extension). Test: test_gw_app "grid export to a non-ANSI path (N-53)". (gw_app; N-52/N-54 in the same area left to n1.)
+- **N-60** Resolution: fixed. A model chart follows the first structure's principal axes (new `gw::principal_axes`), labelled with each axis's azimuth and dip. Test: test_session_charts `modelCurvesFollowPrincipalAxes`.
+- **N-62** Resolution: fixed. The project-replace handler re-enables Run and emits `checkFinished(…, false)`. Test: test_checks `reproductionRunButtonAfterProjectReplace`.
+- **N-70** Resolution: fixed. Undo of remove restores only roles that named the removed object; ActiveChanged only when something changed. Test: test_model_project "(N-70)".
+- **N-71** Resolution: fixed. RAII reset of `executing`/`delivering` in `run_batch` and `emit`. Test: test_model_project "(N-71)".
+- **N-72** Resolution: fixed. `from_variowin` refuses non-finite minor/vertical ranges (non-Power). Test: test_variogram_gslib "(N-72)".
+- **N-73** Resolution: fixed. Basic structures compare the anisotropy metric Rᵀ·diag(1, 1/a1², 1/a2²)·R, not raw angles. Test: test_variogram_lmc "(N-73)".
+- **N-74** Resolution: fixed. `component()` returns NaN for a NaN lag. Test: test_variogram_model "(N-74)".
+- **N-77** Resolution: fixed. New `gw::ui::parseUserNumber` (C locale, decimal comma accepted, group separators rejected) in the data dialogs and GeoEAS import; the nscore dialog refuses an unparsable zmin/zmax. Test: test_gui_w4 `nscoreLimitParsing`.
+- **N-78** Resolution: fixed. `setCamera` calls `updateViews()` when the exaggeration changes. Test: test_view3d `exaggerationRescalesSlices`.
+- **N-80** Resolution: fixed. A loaded 3D curve keeps its dip unless fully omnidirectional, and its own dip tolerance travels in the direction payload. Test: test_vario `loaded3dCurveWithWideDipTolerance`.
+- Not handled by n3: every other CONFIRMED/PLAUSIBLE finding has its fix in gw_gslib, third_party/gslib, gw_app or the CLIs (n1) or in gw_estim/gw_engines (n2). N-35's fix lies in `build_check` (n2); the ReproductionPanel needs no change. N-55 is a DUPLICATE (rerun.cpp, n1). FALSE, skipped: N-51, N-59, N-61, N-79, N-81.

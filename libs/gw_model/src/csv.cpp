@@ -1,18 +1,19 @@
 // csv.cpp — delimited text import of point data (gw/model/csv.hpp).
 #include "gw/model/csv.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include "gs/core/number_parse.hpp"
 
 #include <algorithm>
-#include <charconv>
-#include <system_error>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <sstream>
+#include <system_error>
 
 namespace gw::csv {
 
@@ -72,8 +73,9 @@ std::size_t count_outside_quotes(std::string_view l, char c) {
 Delimiter sniff_delimiter(const std::vector<std::string_view>& lines) {
     if (lines.empty()) return Delimiter::Comma;
     const std::array<Delimiter, 3> order = {Delimiter::Tab, Delimiter::Semicolon, Delimiter::Comma};
-    Delimiter best = Delimiter::Whitespace;
-    std::size_t best_count = 0;
+    // N-19: the first consistent delimiter in priority order wins, not the most
+    // frequent one: "1,5;2,5;3,5" (decimal commas) has more commas than
+    // semicolons, yet the semicolon is the delimiter.
     for (Delimiter d : order) {
         const char c = delimiter_char(d);
         const std::size_t first = count_outside_quotes(lines.front(), c);
@@ -81,15 +83,8 @@ Delimiter sniff_delimiter(const std::vector<std::string_view>& lines) {
         bool consistent = true;
         for (std::string_view l : lines)
             if (count_outside_quotes(l, c) != first) consistent = false;
-        // N-19: the first consistent delimiter in Tab > Semicolon > Comma order
-        // wins. Decimal commas ("1,5;2,5;3,5") give more commas than
-        // semicolons, so "most occurrences" picked the comma.
-        if (consistent && best_count == 0) {
-            best = d;
-            best_count = first;
-        }
+        if (consistent) return d;
     }
-    if (best_count > 0) return best;
     // No consistent count: the character found most often on the first line.
     for (Delimiter d : order)
         if (count_outside_quotes(lines.front(), delimiter_char(d)) > 0) return d;
@@ -382,10 +377,10 @@ Result<Parsed> parse(std::string_view text, const ReadOptions& o) {
 
 Result<Parsed> read(const std::filesystem::path& p, const ReadOptions& o) {
     std::ifstream in(p, std::ios::binary);
-    if (!in) return make_gw_error(ErrorCode::FileNotFound, "gw.csv.not_found", p.generic_string() + ": cannot open");
+    if (!in) return make_gw_error(ErrorCode::FileNotFound, "gw.csv.not_found", generic_utf8_of(p) + ": cannot open");
     std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     auto r = parse(text, o);
-    if (!r) return make_gw_error(r.error().code, detail_code(r.error()), p.generic_string() + ": " + r.error().message);
+    if (!r) return make_gw_error(r.error().code, detail_code(r.error()), generic_utf8_of(p) + ": " + r.error().message);
     return r;
 }
 
@@ -456,7 +451,7 @@ Result<Dataset> to_dataset(const Parsed& p, const geoeas::PointSpec& spec) {
 Result<Dataset> read_points(const std::filesystem::path& path, geoeas::PointSpec spec, const ReadOptions& o) {
     auto p = read(path, o);
     if (!p) return p.error();
-    if (spec.name.empty()) spec.name = path.stem().string();
+    if (spec.name.empty()) spec.name = utf8_of(path.stem());
     return to_dataset(*p, spec);
 }
 

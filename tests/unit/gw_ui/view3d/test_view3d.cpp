@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QSpinBox>
+#include <QDoubleSpinBox>
 #include <QtTest>
 
 #include <cmath>
@@ -124,6 +125,31 @@ private slots:
             for (int dy = -1; dy <= 1; ++dy)
                 near = near || centre == scale_color((6.0 + dx + 10.0 * (5 + dy) + 500.0) / vol.vmax);
         QVERIFY(near);
+    }
+
+    // N-78: the exaggeration box rescales the XZ and YZ slice views, not only the 3D view.
+    void exaggerationRescalesSlices() {
+        Session s;
+        const GridDef g = def3(8, 6, 4);
+        auto gid = s.addObject(ObjectValue{ramp_grid(g)}, QStringLiteral("ramp"));
+        QVERIFY(gid);
+        VolumeView view(&s);
+        view.resize(900, 700);
+        QVERIFY(view.setSource(*gid));
+        view.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&view) || true);
+        auto aspect = [&](Plane pl) {
+            const QRectF r = view.sliceCanvas(pl)->imageRect();
+            return r.height() / r.width();
+        };
+        const double xz1 = aspect(Plane::XZ), yz1 = aspect(Plane::YZ), xy1 = aspect(Plane::XY);
+        auto* box = view.findChild<QDoubleSpinBox*>(QStringLiteral("exaggerationBox"));
+        QVERIFY(box);
+        box->setValue(view.camera().exaggeration * 3.0);
+        QCOMPARE(view.camera().exaggeration, box->value());
+        QVERIFY(std::abs(aspect(Plane::XZ) / xz1 - 3.0) < 1e-6);
+        QVERIFY(std::abs(aspect(Plane::YZ) / yz1 - 3.0) < 1e-6);
+        QVERIFY(std::abs(aspect(Plane::XY) - xy1) < 1e-9);
     }
 
     void viewOnGridAndStack() {
