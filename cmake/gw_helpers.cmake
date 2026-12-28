@@ -21,6 +21,26 @@ include_guard(GLOBAL)
 
 option(GW_WARNINGS_AS_ERRORS "Treat warnings as errors in new Workbench code" ON)
 
+# ---- MSVC debug information and link concurrency (E45 / E-P-9) -----------------
+# /Zi makes every cl.exe of a target write one shared compile PDB through
+# mspdbsrv (one server per user, shared by all concurrent builds), and every
+# consumer's link.exe then reads that PDB next to the static library. /Z7
+# keeps the debug records in each .obj, so a static library is self-contained
+# and the build has no shared file written by several processes at once (the
+# suspected cause of the intermittent LNK1235 on gw_engines.lib at -j16). The
+# linker still writes one PDB per executable. It is also what compiler caches
+# (sccache/ccache) require. Must be set before any target is created (CMP0141).
+if(MSVC AND NOT DEFINED CMAKE_MSVC_DEBUG_INFORMATION_FORMAT)
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+endif()
+# Ninja: cap concurrent link/archive steps; dozens of test executables link
+# against the same 20-90 MB static libraries at once otherwise.
+set(GW_LINK_JOBS 8 CACHE STRING "Maximum concurrent link steps with Ninja (0 = no limit)")
+if(GW_LINK_JOBS GREATER 0 AND CMAKE_GENERATOR MATCHES "Ninja")
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS gw_link=${GW_LINK_JOBS})
+    set(CMAKE_JOB_POOL_LINK gw_link)
+endif()
+
 # ---- flag targets ------------------------------------------------------------
 add_library(gw_common_flags INTERFACE)
 target_compile_features(gw_common_flags INTERFACE cxx_std_23)
