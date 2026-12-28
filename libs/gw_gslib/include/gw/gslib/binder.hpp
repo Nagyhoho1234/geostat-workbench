@@ -58,6 +58,20 @@ enum class SillPolicy : std::uint8_t {
     Rescale,   // rescale c0 and every cc by 1/total sill; recorded as an approximation
     AsIs,      // write the sills unchanged (the user knows better); recorded as a warning
 };
+[[nodiscard]] std::string_view sill_policy_name(SillPolicy) noexcept;            // "require", "rescale", "as-is"
+[[nodiscard]] std::optional<SillPolicy> sill_policy_from_name(std::string_view) noexcept;
+
+// Non-default binding options (E41/WS8-4) are written to BoundParameters::
+// warnings — and so to RunRecord::notes — as "binding option: sill policy
+// rescale" / "binding option: sill policy as-is" (normal-score programs) and
+// "binding option: fold error nugget" (programs with a variogram), so a re-run
+// can repeat them (gw/gslib/rerun.hpp).
+inline constexpr std::string_view kBindingOptionNote = "binding option: ";
+
+// The switch that resolves a refusal: the sill policy for
+// gw.convert.sill_not_normalized, "fold error nugget" for gw.convert.error_nugget;
+// "" for other codes. command_line: name the gwb options instead of the form controls.
+[[nodiscard]] std::string refusal_hint(std::string_view detail_code, bool command_line);
 
 struct SessionSearch {
     std::array<double, 3> radii{1e21, 1e21, 1e21};

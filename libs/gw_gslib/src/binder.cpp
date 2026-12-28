@@ -123,7 +123,10 @@ public:
         if (b.data) bind_data(*b.data, b.grid && b.grid->z);
         if (b.grid) bind_grid(*b.grid);
         if (b.cutoffs) bind_cutoffs(*b.cutoffs);
-        if (b.variogram) bind_variogram(*b.variogram);
+        if (b.variogram) {
+            bind_variogram(*b.variogram);
+            note_options(*b.variogram);
+        }
         if (b.search) bind_search(*b.search);
         if (b.transform) bind_transform(*b.transform);
         if (!b.seed.empty()) bind_seed(b.seed);
@@ -389,6 +392,14 @@ private:
     }
 
     // ---- variogram ------------------------------------------------------------------------
+    // Non-default binding options, recorded so a re-run repeats them (E41).
+    void note_options(const VariogramBinding& vb) {
+        if (vb.normalize_sill && ctx_.sill_policy != SillPolicy::Require)
+            out_.warnings.push_back(std::string(kBindingOptionNote) + "sill policy " +
+                                    std::string(sill_policy_name(ctx_.sill_policy)));
+        if (ctx_.fold_error_nugget) out_.warnings.push_back(std::string(kBindingOptionNote) + "fold error nugget");
+    }
+
     conv::ToGslibOptions to_gslib_options(const VariogramBinding& vb, bool two_d) const {
         conv::ToGslibOptions o;
         o.fold_error_nugget_into_c0 = ctx_.fold_error_nugget;
@@ -739,6 +750,32 @@ private:
 };
 
 }  // namespace
+
+std::string_view sill_policy_name(SillPolicy s) noexcept {
+    switch (s) {
+        case SillPolicy::Require: return "require";
+        case SillPolicy::Rescale: return "rescale";
+        case SillPolicy::AsIs: return "as-is";
+    }
+    return "require";
+}
+
+std::optional<SillPolicy> sill_policy_from_name(std::string_view n) noexcept {
+    if (n == "require") return SillPolicy::Require;
+    if (n == "rescale") return SillPolicy::Rescale;
+    if (n == "as-is" || n == "asis" || n == "as_is") return SillPolicy::AsIs;
+    return std::nullopt;
+}
+
+std::string refusal_hint(std::string_view code, bool command_line) {
+    if (code == conv::kSillNotNormalized)
+        return command_line ? "use --sill-policy rescale (or as-is) to run with this model"
+                            : "set Sill policy to Rescale (or As is) under Binding options to run with this model";
+    if (code == conv::kErrorNugget)
+        return command_line ? "use --fold-error-nugget to fold the error nugget into c0"
+                            : "tick Fold error nugget under Binding options to fold it into c0";
+    return {};
+}
 
 BindingContext BindingContext::from_active(const Project& p) {
     const ActiveSelection& a = p.active();

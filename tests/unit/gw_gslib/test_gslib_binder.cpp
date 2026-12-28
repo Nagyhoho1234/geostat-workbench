@@ -411,3 +411,37 @@ TEST_CASE("binder: overridden grid fields give the effective grid (E-D-4)", "[gs
     CHECK(typed.grid->ymn == Approx(2.0));
     CHECK(typed.grid->ysiz == 4.0);
 }
+
+TEST_CASE("binder: non-default binding options are noted; refusals name the switch (E41)", "[gslib][binder][e41]") {
+    Fixture f;
+    auto has = [](const BoundParameters& b, const std::string& text) {
+        for (const auto& w : b.warnings)
+            if (w == text) return true;
+        return false;
+    };
+    auto plain = f.bind("sgsim");
+    for (const auto& w : plain.warnings) CHECK(w.find(kBindingOptionNote) == std::string::npos);
+    f.ctx.sill_policy = SillPolicy::Rescale;
+    f.ctx.fold_error_nugget = true;
+    auto r = f.bind("sgsim");
+    CHECK(has(r, "binding option: sill policy rescale"));
+    CHECK(has(r, "binding option: fold error nugget"));
+    // The notes reach the run record (all_notes) for a later re-run.
+    bool in_notes = false;
+    for (const auto& n : r.all_notes()) in_notes = in_notes || n == "binding option: sill policy rescale";
+    CHECK(in_notes);
+    // kt3d has no normalize_sill: the sill policy is not an option there.
+    auto k = f.bind("kt3d");
+    CHECK_FALSE(has(k, "binding option: sill policy rescale"));
+    CHECK(has(k, "binding option: fold error nugget"));
+
+    CHECK(sill_policy_name(SillPolicy::AsIs) == "as-is");
+    for (SillPolicy s : {SillPolicy::Require, SillPolicy::Rescale, SillPolicy::AsIs})
+        CHECK(sill_policy_from_name(sill_policy_name(s)) == s);
+    CHECK_FALSE(sill_policy_from_name("maybe").has_value());
+    CHECK(refusal_hint("gw.convert.sill_not_normalized", false).find("Sill policy") != std::string::npos);
+    CHECK(refusal_hint("gw.convert.sill_not_normalized", true).find("--sill-policy") != std::string::npos);
+    CHECK(refusal_hint("gw.convert.error_nugget", false).find("Fold error nugget") != std::string::npos);
+    CHECK(refusal_hint("gw.convert.error_nugget", true).find("--fold-error-nugget") != std::string::npos);
+    CHECK(refusal_hint("gw.convert.not_2d", false).empty());
+}
