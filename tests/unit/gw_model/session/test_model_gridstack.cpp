@@ -76,3 +76,39 @@ TEST_CASE("errors and summary", "[gridstack]") {
     job.request_cancel();
     CHECK(s->summary(job).error().code == ErrorCode::Cancelled);
 }
+
+// V-F1 (wave 4): GridDef::to_gs2d nodes are bit-identical to xmn + c * xsiz.
+TEST_CASE("to_gs2d nodes equal the GridDef's node coordinates", "[model][grid][v-f1]") {
+    auto check = [](std::int64_t nx, double xmn, double xsiz, std::int64_t ny, double ymn, double ysiz) {
+        GridDef d;
+        d.nx = nx;
+        d.ny = ny;
+        d.xmn = xmn;
+        d.ymn = ymn;
+        d.xsiz = xsiz;
+        d.ysiz = ysiz;
+        auto g = d.to_gs2d();
+        REQUIRE(g.has_value());
+        std::int64_t bad = 0;
+        for (std::int64_t c = 0; c < nx; ++c)
+            if (g->x_at(static_cast<std::uint64_t>(c)) != xmn + static_cast<double>(c) * xsiz) ++bad;
+        for (std::int64_t r = 0; r < ny; ++r)
+            if (g->y_at(static_cast<std::uint64_t>(r)) != ymn + static_cast<double>(r) * ysiz) ++bad;
+        return bad;
+    };
+    // The validation case (docs/validation/findings.md V-F1): 78 of 87 nodes moved before the fix.
+    CHECK(check(87, 158.756, (8262.244 - 158.756) / 86.0, 2, 0.0, 1.0) == 0);
+    // Pseudo-random grids with 3-decimal limits.
+    std::uint64_t s = 12345;
+    auto next = [&] {
+        s = s * 6364136223846793005ull + 1442695040888963407ull;
+        return static_cast<double>(s >> 11) / 9007199254740992.0;
+    };
+    std::int64_t total_bad = 0;
+    for (int k = 0; k < 2000; ++k) {
+        const auto n = static_cast<std::int64_t>(2 + next() * 198);
+        const double lo = std::round(next() * 1e6) / 1e3, hi = lo + std::round(1 + next() * 1e7) / 1e3;
+        total_bad += check(n, lo, (hi - lo) / static_cast<double>(n - 1), 2, 0.0, 1.0);
+    }
+    CHECK(total_bad == 0);
+}

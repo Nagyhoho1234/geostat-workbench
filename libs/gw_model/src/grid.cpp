@@ -26,6 +26,29 @@ Result<void> GridDef::validate() const {
     return {};
 }
 
+namespace {
+// V-F1 (wave 4): GridGeometry derives its step as (max - min) / (n - 1) and
+// its nodes as min + c * step. Choose max so that this step is bit-identical
+// to siz, so node c is exactly mn + c * siz (the coordinate native.krige3d,
+// Surfer and Gridding Studio use); a datum on a node is then at zero lag.
+// mn + (n - 1) * siz is not always such a value: search a few ulps around it.
+double exact_max(double mn, double siz, std::int64_t n) {
+    const double start = mn + static_cast<double>(n - 1) * siz;
+    if (n <= 1) return start;
+    const double cells = static_cast<double>(n - 1);
+    auto ok = [&](double m) { return (m - mn) / cells == siz; };
+    if (ok(start)) return start;
+    double up = start, down = start;
+    for (int k = 0; k < 64; ++k) {
+        up = std::nextafter(up, std::numeric_limits<double>::infinity());
+        if (ok(up)) return up;
+        down = std::nextafter(down, -std::numeric_limits<double>::infinity());
+        if (ok(down)) return down;
+    }
+    return start;
+}
+}  // namespace
+
 Result<gs::core::GridGeometry> GridDef::to_gs2d() const {
     if (!is2d())
         return make_gw_error(ErrorCode::InvalidArgument, "gw.grid.not_2d", "grid has nz > 1");
@@ -33,9 +56,9 @@ Result<gs::core::GridGeometry> GridDef::to_gs2d() const {
     g.cols = static_cast<std::uint64_t>(nx);
     g.rows = static_cast<std::uint64_t>(ny);
     g.xmin = xmn;
-    g.xmax = xmn + static_cast<double>(nx - 1) * xsiz;
+    g.xmax = exact_max(xmn, xsiz, nx);
     g.ymin = ymn;
-    g.ymax = ymn + static_cast<double>(ny - 1) * ysiz;
+    g.ymax = exact_max(ymn, ysiz, ny);
     return g;
 }
 
