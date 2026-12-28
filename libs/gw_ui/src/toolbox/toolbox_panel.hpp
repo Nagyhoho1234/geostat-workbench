@@ -1,0 +1,82 @@
+#pragma once
+// =============================================================================
+//  toolbox/toolbox_panel.hpp — one GSLIB Toolbox program on the session:
+//  bound form, Run / Cancel, run console, results of the last run
+// =============================================================================
+//  Run:
+//    1. blocked while the form has an unresolved refusal (BoundFormWidget::canRun);
+//    2. the form content and overrides are written to the program's
+//       ParameterSet (created on the first run: "<title> parameters"), one
+//       undoable edit;
+//    3. IRunner::start(project, schema, bound parameters, parameter set);
+//       output streams into the console;
+//    4. on finished(), the RunRecord's outputs — project objects created by
+//       the orchestrator's importers — are listed under "Results"; double-click
+//       (or openResult) opens a chart view of the object. resultsReady()
+//       carries their ids, so the shell can select them in the project tree.
+// =============================================================================
+
+#include "toolbox/bound_form_widget.hpp"
+#include "toolbox/run_console_widget.hpp"
+
+#include <QVector>
+#include <QWidget>
+
+#include <optional>
+
+class QLabel;
+class QListWidget;
+class QPushButton;
+
+namespace gw::ui {
+
+class ToolboxPanel : public QWidget {
+    Q_OBJECT
+public:
+    // project, binder and runner must outlive the panel.
+    ToolboxPanel(const ProgramSchema& schema, Project& project, IBinder& binder, IRunner& runner,
+                 QWidget* parent = nullptr);
+
+    [[nodiscard]] BoundFormWidget* boundForm() const noexcept { return form_; }
+    [[nodiscard]] RunConsoleWidget* console() const noexcept { return console_; }
+    [[nodiscard]] QPushButton* runButton() const noexcept { return run_; }
+    [[nodiscard]] QListWidget* resultsList() const noexcept { return results_; }
+
+    void setParameterSet(std::optional<ObjectId> id) { form_->setParameterSet(id); }
+    [[nodiscard]] std::optional<ObjectId> parameterSet() const { return form_->parameterSet(); }
+    [[nodiscard]] std::optional<ObjectId> currentRun() const noexcept { return run_id_; }
+    [[nodiscard]] QVector<ObjectId> lastResults() const { return last_results_; }
+    [[nodiscard]] QString lastError() const { return last_error_; }
+
+public slots:
+    // Starts a run; false (lastError()) when blocked or the runner refuses.
+    bool run();
+    void cancel();
+    // Opens a chart view of a result (emits openRequested; without a
+    // receiver, shows the view as a separate window).
+    void openResult(gw::ObjectId id);
+
+signals:
+    void runStarted(gw::ObjectId run);
+    void resultsReady(const QVector<gw::ObjectId>& outputs);
+    void openRequested(gw::ObjectId id);
+
+private:
+    void onFinished(ObjectId run, RunRecord::State state);
+    void updateRunButton();
+    Result<ObjectId> syncParameterSet();
+
+    ProgramSchema schema_;
+    Project& project_;
+    IRunner& runner_;
+    BoundFormWidget* form_ = nullptr;
+    RunConsoleWidget* console_ = nullptr;
+    QPushButton* run_ = nullptr;
+    QListWidget* results_ = nullptr;
+    QLabel* results_label_ = nullptr;
+    std::optional<ObjectId> run_id_;
+    QVector<ObjectId> last_results_;
+    QString last_error_;
+};
+
+}  // namespace gw::ui

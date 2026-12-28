@@ -1,0 +1,10 @@
+# gw_ui chart tests (WS10): WinGslib chart views on session objects. QtTest, offscreen.
+if(NOT TARGET gw_ui)
+    return()
+endif()
+gw_add_qt_test(test_session_charts SOURCES test_session_charts.cpp DEPS gw_ui LABELS "unit;ui")
+if(WIN32)
+    get_target_property(_qtcore_loc Qt6::Core IMPORTED_LOCATION_RELEASE)
+    get_filename_component(_qtbin "${_qtcore_loc}" DIRECTORY)
+    set_property(TEST test_session_charts APPEND PROPERTY ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_qtbin}")
+endif()
