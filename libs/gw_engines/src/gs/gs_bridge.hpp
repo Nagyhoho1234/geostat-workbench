@@ -56,12 +56,11 @@ struct Samples {
 [[nodiscard]] double azimuth_from_gs_angle(double theta_deg) noexcept;
 [[nodiscard]] double gs_angle_from_azimuth(double azimuth_deg) noexcept;
 
-// unified -> GS 2D model. Uses gw::convention::to_gs2d (WS5); while that is a
-// stub (gw.not_implemented) a local conversion of the horizontal case is used:
-// dip = plunge = 0 for every anisotropic structure, no HoleEffectCos.
+// unified -> GS 2D model: gw::convention::to_gs2d (contract C3, horizontal
+// section; refuses HoleEffectCos). Conversion notes are appended to 'notes'.
 [[nodiscard]] Result<gs::gridding::VariogramModel> to_gs_model(const VariogramModel&,
                                                                std::vector<std::string>* notes = nullptr);
-// GS 2D -> unified (convention::from_gs2d with the same local fallback).
+// GS 2D -> unified (convention::from_gs2d).
 [[nodiscard]] Result<VariogramModel> from_gs_model(const gs::gridding::VariogramModel&);
 
 // gs::core NoData sentinel (or NaN) -> NaN.

@@ -96,8 +96,16 @@ TEST_CASE("bridge: unified horizontal anisotropy maps exactly onto GS components
     }
     m.structures = {Structure{StructureType::HoleEffectCos, 1.0, 10.0}};
     CHECK_FALSE(gsadapt::to_gs_model(m).has_value());
-    m.structures = {Structure{StructureType::Spherical, 1.0, 10.0, 1.5, Anisotropy3{0.0, 30.0, 0.0, 0.5, 0.5}}};
-    CHECK_FALSE(gsadapt::to_gs_model(m).has_value());   // dipping anisotropy: WS5's horizontal section
+    // Dipping/plunging anisotropy: contract C3 (convert.hpp, to_gs2d) maps the
+    // horizontal section of the ellipsoid, exact for every separation with dz = 0.
+    m.structures = {Structure{StructureType::Spherical, 1.0, 10.0, 1.5, Anisotropy3{20.0, 30.0, 15.0, 0.5, 0.3}}};
+    auto dipping = gsadapt::to_gs_model(m);
+    REQUIRE(dipping.has_value());
+    for (double dx : {-20.0, 0.0, 3.0, 7.0, 12.0})
+        for (double dy : {-11.0, 0.0, 4.0, 9.0}) {
+            INFO("dipping d=(" << dx << "," << dy << ")");
+            CHECK(dipping->evaluate(dx, dy) == Approx(m.gamma(dx, dy, 0.0)).epsilon(1e-10).margin(1e-12));
+        }
 }
 
 TEST_CASE("gs.polar_grid: cone slices equal the copied polar grid", "[gw_engines][gs]") {
