@@ -141,14 +141,21 @@ struct KrigeParams {
     std::shared_ptr<const Grid> drift_grid;  // snapshot; band "drift" (or the first) at the target nodes
     SearchParams search;
     std::array<int, 3> block_discretization{1, 1, 1};     // 1,1,1 = point kriging
+    // Block weights of gs.kriging2d (3x3 Gauss-Legendre nodes over one cell):
+    // GaussLegendre = normalised product weights (Gridding Studio); Surfer = Surfer's
+    // table (corners 25/384 instead of 25/324), which reproduces Surfer's block grids
+    // (docs/validation/findings.md V-F8). native.krige3d (kt3d discretisation) ignores it.
+    enum class BlockRule : std::uint8_t { GaussLegendre, Surfer };
+    BlockRule block_rule = BlockRule::GaussLegendre;
     double tmin = -1e21, tmax = 1e21;
     bool output_variance = true;
     // Surfer convention (decision "Std-dev", DEFAULT): the reported kriging
     // variance / standard deviation includes VariogramModel::nugget_error.
     // false = noise-free surface convention (error nugget excluded).
     // Point kriging: sigma2_reported = sigma2_noise_free + nugget_error (§10.3).
-    // Block kriging: open investigation (docs/decisions.md); until settled,
-    // estimators add nothing for blocks and say so in a run note.
+    // Block kriging: nothing is added, which is also Surfer's convention (its
+    // block standard deviations exclude the error nugget, findings V-F8);
+    // estimators say so in a run note.
     bool variance_includes_error_nugget = true;
     bool report_stddev = false;              // band "stddev" instead of "variance"
 };

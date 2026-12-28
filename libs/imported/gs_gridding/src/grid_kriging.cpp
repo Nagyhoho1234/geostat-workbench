@@ -176,9 +176,15 @@ struct BlockQuad {
     std::array<double, 9> px{};   // x offsets from node centre
     std::array<double, 9> py{};   // y offsets from node centre
     std::array<double, 9> w{};    // normalised product weights (sum == 1)
+    // GW-ADAPT: weights of the block-averaged drift row. Equal to w for GaussLegendre;
+    // for the Surfer table (sum 0.952) w normalised to sum 1, so that the unbiasedness
+    // constraint stays sum(lambda) = 1 as in Surfer.
+    std::array<double, 9> wd{};
 };
 
-BlockQuad make_block_quad(double bx, double by) noexcept {
+// GW-ADAPT: rule selects the weight table (KrigingBlockRule); GaussLegendre is unchanged.
+BlockQuad make_block_quad(double bx, double by,
+                          KrigingBlockRule rule = KrigingBlockRule::GaussLegendre) noexcept {
     const Gauss3Rule r = gauss3_rule();
     // Raw 1D weights sum to 2; normalise to 1D average weights.
     std::array<double, 3> w1{};
@@ -191,9 +197,18 @@ BlockQuad make_block_quad(double bx, double by) noexcept {
             bq.px[idx] = r.nodes[static_cast<std::size_t>(i)] * bx * 0.5;
             bq.py[idx] = r.nodes[static_cast<std::size_t>(j)] * by * 0.5;
             bq.w[idx] = w1[static_cast<std::size_t>(i)] * w1[static_cast<std::size_t>(j)];
+            // GW-ADAPT: Surfer's corner weight is 25/384, not (5/18)^2 = 25/324 (found by
+            // fitting Surfer 30.01.218 block grids, docs/validation/findings.md V-F8). The
+            // RHS / self-covariance formulas below (C(0) - sum w gamma) are kept: with this
+            // table they reproduce Surfer's estimates and standard deviations.
+            if (rule == KrigingBlockRule::Surfer && i != 1 && j != 1) bq.w[idx] = 25.0 / 384.0;
             ++idx;
         }
     }
+    // GW-ADAPT: drift-row weights (see BlockQuad::wd)
+    double wsum = 0.0;
+    for (double wq : bq.w) wsum += wq;
+    for (std::size_t q = 0; q < 9; ++q) bq.wd[q] = rule == KrigingBlockRule::Surfer ? bq.w[q] / wsum : bq.w[q];
     return bq;
 }
 
@@ -836,7 +851,7 @@ struct KrigingSolver::Impl {
                         est.value = gs::core::kNoDataValue;
                         return est;
                     }
-                    for (std::size_t t = 0; t < p; ++t) f0[t] += quad.w[q] * tmp[t];
+                    for (std::size_t t = 0; t < p; ++t) f0[t] += quad.wd[q] * tmp[t];  // GW-ADAPT: wd
                 }
             }
         }
@@ -1272,7 +1287,7 @@ Result<KrigingSolver> KrigingSolver::create(std::span<const PipelinePoint> sampl
     }
 
     if (cfg.kind == KrigingKind::Block) {
-        impl->quad = make_block_quad(cfg.block_dx, cfg.block_dy);
+        impl->quad = make_block_quad(cfg.block_dx, cfg.block_dy, cfg.block_rule);  // GW-ADAPT: block rule
     }
 
     impl->use_local = (cfg.max_neighbors > 0 && cfg.max_neighbors < impl->n) ||
