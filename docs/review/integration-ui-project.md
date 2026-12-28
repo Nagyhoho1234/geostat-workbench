@@ -408,6 +408,8 @@ the input object.
 
 **Resolution (fix/leftovers):** Partly fixed further: gtsim, pixelplt and addcoord bind the input GridStack (Toolbox "Input GridStack" picker, newest by default) and gtsim's categorical realizations are imported as a GridStack on the stack's geometry. Still open, because they need a new C5 role for a Grid input: postik `distin`, kt3d `extfl`, sgsim `lvmfl`, cokb3d `secfl`; anneal (second input file, no geometry); outputs of postik, dual3d, trans, anneal, fluvsim, pfsim and addcoord (no geometry, or the output kind depends on the input). Tests `test_gw_gslib` [M5], `test_gw_gslib_live` [M5].
 
+**Resolution (fix/leftovers, round 2):** Fixed (grid_inputs role, D38): kt3d extfl, sgsim/sgsim_fc lvmfl, cokb3d/newcokb3d secfl and lvmfl, postik distin, sisim_lm prmfl, sasim secfl (one layer when vertAvgFlag = 1), the anneal training image and the pfsim ccdf file take a project Grid band, GridStack realization or Dataset column (Toolbox picker, `gwb --grid-input`); the anneal/pfsim realizations and, when chosen, the trans input come from a GridStack; all are staged in grid order with a geometry check and recorded as run inputs (staleness, re-run). postik, pfsim and trans (GridStack input) results are imported on that geometry. Not imported (E18): dual3d (no header), fluvsim (stratigraphic Z), anneal (snapshot count varies). Tests: `test_gw_gslib` (test_gslib_grid_input.cpp), `test_gw_gslib_live` (cokb3d MM1, sgsim LVM, pfsim, trans), `test_toolbox_leftovers`, `test_links_leftovers_toolbox`.
+
 ## M6. Nothing in the GUI creates a CoregionalizationModel, although cokb3d / newcokb3d bind one
 
 **Verified:** Code search (`CoregionalizationModel` is only read: tree labels, binder, `gwb --coreg`).
@@ -428,6 +430,8 @@ unbound and all six nested structure tables must be typed by hand.
 **Suggested fix**
 Add a small "Coregionalization model" dialog (pick models for primary, secondary and cross terms,
 check positive definiteness), like the indicator model set dialog; or hide the binding until it exists.
+
+**Resolution (fix/leftovers, round 2):** Fixed (D42, D43): the coregionalization model is a validated LMC object (schema 2 matrices, PSD and shared-structure checks with detail codes, schema-1 migration). The Variogram Studio's Coregionalization tab computes cross variograms (`vw.directional`, `gslib.gamv`; native vs gamv rel 1.1e-6), fits the LMC (Goulard-Voltz, PSD-projected; a known 3-variable LMC recovered to 1e-4) and edits and saves sills with a PSD verdict (one undo step). Analysis > Cokriging... and `gwb cokrige` run `native.cokrige3d` / `gslib.cokb3d` (full or collocated, LMC or MM1) with re-run of stale results; `gwb lmc fit` fits from the command line. Native vs the cokb3d oracle: estimate 5.3e-5, relative variance 2.9e-6. Tests `test_model_lmc_migration`, `test_variogram_lmc`, `test_variogram_lmc_fit`, `test_parity_cokriging`, `test_gw_gslib_cokriging_live`, `test_cokrige_app`, `test_links_cokrige`, `test_gui_cokrige`.
 
 ## M7. Editing an IndicatorModelSet replaces every per-cutoff model
 
