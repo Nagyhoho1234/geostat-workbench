@@ -20,6 +20,8 @@ Bugs and upstream differences: [`findings.md`](findings.md). Reproduce with the 
   point kriging with nugget splits E / M / EM / N0 (error only, micro only, half each, none) on
   tri3, tri3ulp, line3eps, lattice12 (spherical, exponential, linear) and Diablo 3×3 and 11×11; linear
   drift; nested model; 8-nearest search; 4 block cases. Plus 8 smoke cases for the other methods.
+- 4 block cases run in Surfer in the decision round (`tools/validation/surfer_cases/dec_block.json`,
+  results in `C:\gw\build\dec-bk\surfer-runs`, one Surfer run under the lock) to confirm V-F8.
 - 17 new cases run in Surfer by this stream (`tools/validation/surfer_cases/`, results in
   `C:\gw\build\wsv\surfer-runs`):
   - anisotropy: 8 cases, ratio 1.5–3, angles 30°/75°/120°/150°, spherical / exponential / gaussian / nested, lattice12 and Diablo;
@@ -53,7 +55,7 @@ absolute values in `three_way.md`). "sd" = standard deviation; Workbench sd with
 | Model types: gaussian, power (new) | 2 | 3.3e-9 | 3.3e-9 | 0 | 1.2e-8 | 0.09 (E) | 0.056 (power + nugget, V-F7) | PASS |
 | Search: 8 nearest, radius 1500, ellipse | 6 | 1.6e-10 | 1.6e-10 | 0 (ellipse: GS CLI cannot express it) | 1.4e-13 abs | – | 6.7e-7 | PASS: ellipse radii / angle verified |
 | Search: 8 sectors × 1 | 1 | 0.042 (8 of 121 nodes) | 0.12 | – | 1.4e-3 | – | n/a | open tie (V-F3), convention (V-F6) |
-| Block kriging | 4 | 0.022 (0.107–0.132 abs) | 0.023 | 0 | 7.7e-3 | 7.7e-3 | 0.023 | open (§3.1) |
+| Block kriging | 4 + 4 (decision round) | 2.7e-10 with `block_rule = Surfer` (default Gauss–Legendre: 0.027, 0.08–0.16 abs) | 0.031 (kt3d discretisation) | 0 (default rule) | 6e-8 abs, Surfer rule | 7.7e-3 | 0.031 | PASS with the Surfer rule; explained (§3.1, V-F8) |
 | Minimum curvature (converged) | 3 + smoke | 0.46 (window), 0.044 (grid covering the data) | – | 2e-6 rel (tolerance) | – | – | – | open (V-F5) |
 | RBF multiquadric, R² matched | 1 | 0.044 | – | 0.032 (GS ran with automatic R²) | – | – | – | explained: Surfer adds a constant (V-F4) |
 | Natural neighbour | 1 | 4.7e-10 where both defined; 2 nodes blank in Surfer only | – | 0 | – | – | – | open, low impact (§3.4) |
@@ -87,25 +89,27 @@ octants instead of sectors (V-F6).
 | kt3d power/linear model with a nugget drops the nugget | 0.07 rel | **upstream GSLIB defect**, known (E14) | findings V-F7 |
 | 8 sectors: Surfer sectors vs GSLIB octants (native) | 0.12 rel | **convention** (E-V-5) | findings V-F6 |
 | Datum exactly on a sector boundary | 0.042 rel at 8/121 nodes | **numerical tie**, neither program defines it | findings V-F3 |
-| Block kriging values | 0.107–0.132 abs (2.2 %) | **open** | §3.1 |
+| Block kriging values | 0.107–0.132 abs (2.2 %) | **explained, fixed (opt-in)**: Surfer's corner weight 25/384 | §3.1, V-F8 |
 | Minimum curvature | 46 % (data outside the grid), 4.4 % (all data inside) | **open**, upstream | findings V-F5 |
 | RBF multiquadric | 4.4 % | **explained**: Surfer = MQ + constant; upstream | findings V-F4 |
 | Natural neighbour: 2 nodes blank in Surfer only | mask | **open**, low impact | §3.4 |
 
-### 3.1 Block kriging (re-checked)
+### 3.1 Block kriging (explained in the decision round, findings V-F8)
 
-- Gridding Studio, gs.kriging2d (bit-identical to GS) and the harness's numpy 3×3 Gauss-Legendre
-  reference agree. native.krige3d and kt3d (3×3 regular discretisation) agree with each other to
-  8e-5 (kt3d print precision). Both families are 0.10–0.14 from Surfer, and the two differ from each
-  other by up to 0.023 × z-range.
-- No simple block definition reproduces Surfer (`tools/validation/hypotheses.py`, "block"). Tried:
-  block widths 0.05–4 cells with Gauss-Legendre and regular quadrature of 1–7 points per axis (best
-  0.064 at 1.3 cells, GL 3), and block centres shifted by up to ±1 cell (best 0.132 at no shift).
-  Point kriging at the node is 0.59 from Surfer's block grid.
-- In ordinary kriging the block-to-block covariance does not change the weights. Surfer's block
-  estimates therefore use a different data-to-block covariance than any averaged point
-  covariance, or a different system. Open. Plan §9.2 keeps block kriging out of the Surfer class.
-  The parity test pins the measured gap (±10 %), so a change on either side is noticed.
+- Surfer uses Gridding Studio's block construction (3×3 Gauss–Legendre nodes over one grid cell
+  centred on the node, micro nugget on coincident quadrature points, no error nugget in the block
+  variance, data matrix unchanged, Σλ = 1) with one different weight: the four corners weigh
+  **25/384** instead of 25/324, so the weights sum to 0.952. RHS and block variance in the
+  variogram form C(0) − Σ w γ, as in Gridding Studio.
+- `gs.kriging2d` with `KrigeParams::block_rule = Surfer` reproduces all 8 Surfer block cases
+  (the 4 lattice12 nugget splits and 4 discriminating cases run in this round: rectangular
+  non-unit cells, anisotropy, gaussian + linear drift, Diablo with both nuggets) to 1.6e-9 abs
+  (values, z-range 5.9) / 4.8e-7 (Diablo, z-range 1005) and 8e-10 / 6e-8 (std-dev).
+- The default stays Gridding Studio's normalised rule (bit-identical to GS; 0.08–0.16 from
+  Surfer). native.krige3d keeps kt3d's discretisation (0.08–0.18 from Surfer, 8e-5 from kt3d).
+- Ruled out on the way (numbers in V-F8): block widths 0.05–4 cells and independent x/y widths
+  with GL / regular / end-point rules of 1–7 points; centre shifts; regularised data matrix;
+  non-linear RHS forms; averaging the point surface; error nugget in the block variance.
 
 ### 3.2 Minimum curvature, 3.3 RBF: see findings V-F5, V-F4.
 
@@ -155,7 +159,7 @@ Build `C:\gw\build\wsv\msvc-local`: **43 of 43 passed**, including the new `test
 
 `tests/parity/surfer/test_parity_surfer` (label `parity`). Surfer is not needed at test time.
 
-- Fixtures: `tests/parity/surfer/data/*.json`, 61 cases (368 KB), exported by
+- Fixtures: `tests/parity/surfer/data/*.json`, 65 cases (~380 KB; 61 in wave 4, 4 block cases added in the decision round), exported by
   `tools/validation/three_way.py --export-fixtures`. Each holds the data points, grid, model, search,
   Surfer's value and std-dev grids, and Gridding Studio's grids.
 - 57 "tight" cases (nugget 32, anisotropy 8, search 6, drift 5, nested 4, model types 2): every engine
@@ -165,7 +169,9 @@ Build `C:\gw\build\wsv\msvc-local`: **43 of 43 passed**, including the new `test
   case is not a fixture.
 - gs.kriging2d must reproduce Gridding Studio's grids (tolerance 0 = bit-identical when that was
   measured) wherever GS was parameter-matched.
-- 4 block cases: gs.kriging2d vs Surfer must stay inside ±10 % of the measured gap.
+- 8 block cases (class `block`): gs.kriging2d with `block_rule = surfer` must match Surfer's value
+  and std-dev grids in the tight class (both std-dev conventions: Surfer adds no error nugget to
+  blocks); with the default Gauss–Legendre rule the gap stays inside ±10 % of the measured one.
 - The test for V-F1 (formerly hidden `[known-bug]`) runs with the suite since the wave-4 fix.
 - Mutation check: a 1e-4 change to one Surfer value in one fixture makes the tight test fail.
 

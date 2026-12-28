@@ -15,6 +15,7 @@ deliberate but undocumented or inconsistent between engines), **upstream** (copi
 | V-F5 | upstream, open | `gs_gridding` minimum curvature | data outside the grid are handled differently from Surfer; with all data inside, 4.4 % of the z-range remains |
 | V-F6 | gap | `native.krige3d` octants | `max_per_octant` uses GSLIB octants; for 2D data these are 4 quadrants, not Surfer's 8 sectors |
 | V-F7 | upstream (GSLIB) | kt3d `cova3` | power/linear model with a nugget: the nugget disappears (E14); zero lag = h < 1e-5 absolute |
+| V-F8 | explained, fixed (decision round, opt-in) | `gs_gridding` block kriging | Surfer's 3×3 block weights have corners 25/384 instead of 25/324 (sum 0.952); `block_rule = Surfer` reproduces Surfer to 1e-9 |
 
 ## V-F1 (bug): gs.kriging2d node coordinates differ from the GridDef by 1 ulp
 
@@ -123,3 +124,58 @@ native.krige3d − Surfer up to 117 (gs.kriging2d 41.7, see V-F3). Documented as
   power/linear model has a nugget. Suggested: the binder warns when it binds such a model to kt3d.
 - `cova3` treats h² < 1e-10 (h < 1e-5 in data units, single precision) as zero lag:
   `nug_line3eps_sph_*` (datum 1e-6 from a node) differs from Surfer by 0.615 with a nugget.
+
+## V-F8 (explained): Surfer's block kriging weight table
+
+Cause of the block-kriging difference (formerly report §3.1 "open", 0.107–0.132 = 2.2 % of the
+z-range). Surfer evaluates block kriging exactly as Gridding Studio does (3×3 Gauss–Legendre
+nodes at ±√0.6·d/2 around the node, block = one grid cell in each direction, micro nugget on the
+coincident quadrature points, error nugget never added, the data-to-data matrix unchanged),
+except for the weights of the four corner nodes: **25/384 = 0.0651** instead of
+(5/18)² = 25/324 = 0.0772. Centre 64/324 and edges 40/324 are the Gauss–Legendre values. The
+weights therefore sum to 0.95177, not 1. Surfer keeps Σλ = 1 (the drift row is averaged with the
+weights normalised to 1), and computes the RHS and the block self-covariance in the variogram
+form C(0) − Σ w γ, which is what `gs_gridding` already does.
+
+How it was found (scratch numpy over the fixtures; no Surfer needed for steps 1–3):
+
+1. Surfer's E and M block grids differ (by up to 0.138) although the data matrix is the same in
+   both. Their difference depends only on K and on the micro-nugget share of the RHS at a datum
+   that coincides with the node: fitting that share gives 0.19753 = 64/324 exactly, the centre
+   weight of the 3×3 Gauss–Legendre rule (max error 0 at 4 decimals; 1/9, 1/25 and the other
+   regular rules miss by 0.06–0.11). So the rule is GL 3×3, centred on the node, and
+   K = C + (e + m)·I is unchanged.
+2. Scaling the whole RHS by k: k = 0.955 brings the N0 gap from 0.132 to 0.005, i.e. the
+   averaged covariance is ~5 % too small, not differently shaped.
+3. A least-squares fit of a symmetric 9-point rule (edge offset a, corner offset b, edge and
+   corner weights; centre 64/324) to the 4 lattice12 value grids converges to a = b = √0.6/2,
+   edge 40/324, corner 0.065104167 (= 25/384 to 3e-10), residual 1e-12. With that table the
+   std-dev grids are reproduced (1e-9) when the self-covariance is computed as
+   C(0) − Σ_ab w_a w_b γ(q_a − q_b) − e·Σ w_a² (Gridding Studio's formula), which in covariance
+   form is Σ w w C + m·Σ w² − C(0)·(1 − Σw)² (C(0) = total sill): Surfer's variance follows the variogram form.
+4. Confirmed on 4 new Surfer cases (`tools/validation/surfer_cases/dec_block.json`): rectangular
+   non-unit cells (dx 0.5, dy 1.5) with e and m; anisotropy 2 at 30° with m; gaussian with linear
+   drift; Diablo 11×9 (dx 250, dy 250) with exponential anisotropic model, e = 2000, m = 1000.
+
+| Case | GS Gauss–Legendre − Surfer (value) | `block_rule = Surfer` − Surfer: value / sd |
+|---|---|---|
+| nugx_lat12_block_N0 / E / M / EM | 0.132 / 0.107 / 0.107 / 0.107 | 1.2e-9 / 9.5e-10 / 9.3e-10 / 9.3e-10; sd ≤ 7.4e-10 |
+| dec_block_lat12_rect_EM | 0.109 | 1.1e-9 / 6.9e-10 |
+| dec_block_lat12_aniso_M | 0.082 | 6.9e-10 / 7.1e-10 |
+| dec_block_lat12_gau_driftlin_N0 | 0.158 | 1.6e-9 / 8.2e-10 |
+| dec_block_diablo11_E (z-range 1005) | 27.4 | 4.8e-7 / 6.0e-8 |
+
+Not the cause (ruled out in wave 4 and here): block width 0.05–4 cells, GL / regular / end-point
+rules of 1–7 points per axis and independent x/y widths (best 0.064); centre shifts (the centre
+point must coincide with the node, step 1); node-to-node cells; a regularised data matrix
+(0.59–0.94); C(mean distance), C(rms distance), C(min / max distance) RHS (0.086–1.0); averaging
+the point-kriged surface over neighbouring nodes (≥ 0.074); Surfer adding the error nugget to
+block variances (it does not: the sd grids match only without it).
+
+Change: `gs::gridding::KrigingConfig::block_rule` (`KrigingBlockRule::GaussLegendre` default,
+`Surfer`), mapped from `KrigeParams::block_rule` by `gs.kriging2d` (GW-ADAPT in
+`grid_kriging.{hpp,cpp}`). The default stays Gridding Studio's normalised rule, so gs.kriging2d
+remains bit-identical with Gridding Studio. `native.krige3d` keeps the kt3d discretisation (its
+GSLIB parity is the reference there) and ignores `block_rule`. Quadratic drift with blocks was not
+in the Surfer cases: the drift row uses the normalised weights, which is exact for the linear
+terms; for the quadratic terms it is the natural reading but unconfirmed.

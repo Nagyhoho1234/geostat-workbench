@@ -1,0 +1,28 @@
+{
+ "_comment": "Decision round (block kriging): discriminating Surfer block cases for the 25/384 corner-weight finding (docs/validation/findings.md V-F8): rectangular non-unit cells, anisotropy, large coordinates, drift, other model types.",
+ "defaults": {
+  "method": "kriging",
+  "dataset": {"file": "C:/gridding/surfer-compare/data/lattice12.dat", "xcol": 1, "ycol": 2, "zcol": 3},
+  "grid": {"cols": 5, "rows": 5, "xmin": 0.0, "xmax": 4.0, "ymin": 0.0, "ymax": 4.0},
+  "params": {
+   "krig_type": "block", "drift": "none", "search": {"enable": false}, "stddev": true,
+   "variogram": [{"type": "spherical", "scale": 3.0, "length": 3.5}]
+  }
+ },
+ "cases": [
+  {"name": "dec_block_lat12_rect_EM",
+   "grid": {"cols": 9, "rows": 4, "xmin": 0.0, "xmax": 4.0, "ymin": 0.0, "ymax": 4.5},
+   "params": {"nugget_error": 0.3, "nugget_micro": 0.5}},
+  {"name": "dec_block_lat12_aniso_M",
+   "params": {"nugget_error": 0.0, "nugget_micro": 1.0,
+              "variogram": [{"type": "spherical", "scale": 3.0, "length": 3.5, "aniso_ratio": 2.0, "aniso_angle": 30.0}]}},
+  {"name": "dec_block_lat12_gau_driftlin_N0",
+   "params": {"nugget_error": 0.0, "nugget_micro": 0.0, "drift": "linear",
+              "variogram": [{"type": "gaussian", "scale": 3.0, "length": 2.0}]}},
+  {"name": "dec_block_diablo11_E",
+   "dataset": {"file": "C:/gridding/surfer-compare/data/Diablo Example.dat"},
+   "grid": {"cols": 11, "rows": 9, "xmin": 594349.168, "xmax": 596849.168, "ymin": 4191779.835, "ymax": 4193779.835},
+   "params": {"nugget_error": 2000.0, "nugget_micro": 1000.0,
+              "variogram": [{"type": "exponential", "scale": 30000.0, "length": 2000.0, "aniso_ratio": 1.5, "aniso_angle": 120.0}]}}
+ ]
+}

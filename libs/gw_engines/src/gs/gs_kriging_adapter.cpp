@@ -8,14 +8,15 @@
 //   UniversalDrift with x,y -> Linear, with x,y,xx,yy,xy -> Quadratic,
 //   ExternalDrift (drift_grid) -> External; z terms and NonStationarySimple
 //   are refused. block_discretization != 1,1,1 -> GS block kriging (3x3
-//   Gauss-Legendre over one grid cell; the count itself is not used).
+//   Gauss-Legendre nodes over one grid cell; the count itself is not used);
+//   block_rule picks the weights (GaussLegendre = GS, Surfer = Surfer's table).
 //   Search: radii[0]/radii[1] -> search ellipse (1e21 = unlimited),
 //   angles[0] (azimuth) -> ellipse angle, max_data/min_data -> neighbour
 //   limits (max_data >= sample count = global solve), max_per_octant > 0 ->
 //   8 sectors.
 //   Variance: GS reports the noise-free variance; with
 //   variance_includes_error_nugget (default) nugget_error is added for point
-//   kriging (§10.3). Blocks: nothing is added (open decision).
+//   kriging (§10.3). Blocks: nothing is added (Surfer does the same, findings V-F8).
 #if defined(GW_HAVE_GS_GRIDDING)
 
 #include "gs_adapters.hpp"
@@ -83,6 +84,8 @@ Result<gs::gridding::KrigingConfig> make_config(const Dataset&, const VariogramM
         cfg.kind = gs::gridding::KrigingKind::Block;
         cfg.block_dx = def.xsiz;
         cfg.block_dy = def.ysiz;
+        cfg.block_rule = p.block_rule == KrigeParams::BlockRule::Surfer ? gs::gridding::KrigingBlockRule::Surfer
+                                                                        : gs::gridding::KrigingBlockRule::GaussLegendre;
     }
 
     const auto& s = p.search;
@@ -133,7 +136,7 @@ public:
         if (!cfg) return cfg.error();
         if (cfg->kind == gs::gridding::KrigingKind::Block && model.nugget_error > 0.0 && p.output_variance)
             notes_.emplace_back("block kriging: the error nugget is not added to the block variance "
-                                "(open decision, docs/decisions.md)");
+                                "(as in Surfer, docs/validation/findings.md V-F8)");
         auto solver = gs::gridding::KrigingSolver::create(smp->points, *cfg, &ctx);
         if (!solver) return solver.error();
 

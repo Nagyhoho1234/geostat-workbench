@@ -469,7 +469,7 @@ Result<Grid> krige3d(const Dataset& data, const VariogramModel& model, const Kri
     const bool point = eng.point();
     if (!point && model.nugget_error > 0.0 && p.variance_includes_error_nugget && p.output_variance)
         notes.emplace_back("block kriging: the error nugget is not added to the block variance "
-                           "(convention under investigation, docs/decisions.md)");
+                           "(as in Surfer, docs/validation/findings.md V-F8)");
 
     const auto ncell = static_cast<std::size_t>(def.cell_count());
     Grid out;

@@ -755,16 +755,18 @@
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_kriging.cpp",
       "sha256_at_import": "cb7a042fb7f1e50c4ffb894ff686eeb29554bf5532b3432ff89120a04e513e90",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: KrigingBlockRule / KrigingConfig::block_rule, Surfer-compatible 3x3 block weight table (corner 25/384), docs/validation/findings.md V-F8"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_kriging.hpp",
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_kriging.hpp",
       "sha256_at_import": "c2eafbb659e7406bf57e1567fd15d3ee5c1922e1463fbcb97e224d2051dedb24",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: KrigingBlockRule / KrigingConfig::block_rule, Surfer-compatible 3x3 block weight table (corner 25/384), docs/validation/findings.md V-F8"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_metrics.cpp",

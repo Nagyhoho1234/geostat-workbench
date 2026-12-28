@@ -152,6 +152,16 @@ enum class KrigingKind : std::uint8_t {
     Block = 1,      // 3x3 Gauss-Legendre block-averaged RHS
 };
 
+// GW-ADAPT: block quadrature weight table (decision round, docs/validation/findings.md V-F8).
+// GaussLegendre is Gridding Studio's normalised 3x3 product rule (weights sum to 1).
+// Surfer is the table Surfer 30 uses: same nodes, centre 64/324, edges 40/324,
+// but corners 25/384 instead of 25/324 (weights sum to 0.95177). Reproduces
+// Surfer's block estimates and standard deviations to ~1e-9.
+enum class KrigingBlockRule : std::uint8_t {
+    GaussLegendre = 0,
+    Surfer = 1,
+};
+
 enum class KrigingSolverMode : std::uint8_t {
     Fast = 0,       // values only
     StdDev = 1,     // values + kriging variance / standard deviation
@@ -209,6 +219,7 @@ struct KrigingConfig {
     std::optional<double> simple_mean{};             // known stationary mean for Simple kriging (defaults to sample mean)
     double block_dx{0.0};                            // block size in X (> 0 for Block)
     double block_dy{0.0};                            // block size in Y (> 0 for Block)
+    KrigingBlockRule block_rule{KrigingBlockRule::GaussLegendre};  // GW-ADAPT: Surfer-compatible block weights
     std::size_t max_neighbors{0};                    // 0 == use all samples; > 0 must be >= min_neighbors
     double duplicate_tolerance{1e-12};               // >= 0; samples closer are merged (first wins)
     // Local search ellipse, anisotropy, angular sectors and fault/breakline constraints:

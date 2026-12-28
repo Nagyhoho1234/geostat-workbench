@@ -267,3 +267,74 @@ TEST_CASE("gs.kriging2d equals the copied grid_kriging and adds the error nugget
     kp.type = KrigeParams::Type::NonStationarySimple;
     CHECK_FALSE(est->run(d, m, kp, def, ctx).has_value());
 }
+
+// Block weights (docs/validation/findings.md V-F8): block_rule maps onto
+// KrigingConfig::block_rule; Surfer's table (corners 25/384) reproduces a Surfer
+// 30 block value, the default stays Gridding Studio's Gauss-Legendre rule.
+TEST_CASE("gs.kriging2d block_rule: Gauss-Legendre default, Surfer table on request", "[gw_engines][gs]") {
+    // lattice12 case of the Surfer harness (nugx_lat12_block_N0): spherical C=3, A=3.5, 5x5 nodes
+    const double pts[12][3] = {{0, 0, 10.0},   {2, 1, 12.5},     {4, 0, 9.0},      {1, 3, 14.2},
+                               {3, 3, 11.1},   {4, 4, 8.3},      {2, 2, 13.0},     {0.5, 1.6, 11.7},
+                               {2.7, 0.4, 10.9}, {3.4, 1.8, 12.2}, {1.3, 3.7, 13.4}, {0.2, 3.9, 12.8}};
+    Dataset d;
+    Column x{"x", {}}, y{"y", {}}, v{"v", {}};
+    for (const auto& p : pts) {
+        x.values.push_back(p[0]);
+        y.values.push_back(p[1]);
+        v.values.push_back(p[2]);
+    }
+    d.columns = {x, y, v};
+    d.roles[ColumnRole::X] = {0};
+    d.roles[ColumnRole::Y] = {1};
+    d.roles[ColumnRole::Variable] = {2};
+    VariogramModel m;
+    m.structures = {Structure{StructureType::Spherical, 3.0, 3.5, 1.5, Anisotropy3{0.0, 0.0, 0.0, 1.0, 1.0}}};
+    GridDef def;
+    def.nx = 5;
+    def.ny = 5;
+    def.xsiz = 1.0;
+    def.ysiz = 1.0;
+    KrigeParams kp;
+    kp.variable = "v";
+    kp.search.max_data = 100;
+    kp.block_discretization = {3, 3, 1};
+    kp.report_stddev = true;
+    JobContext ctx;
+    auto est = registry().create<IEstimator>(ids::kGsKriging);
+
+    auto gl = est->run(d, m, kp, def, ctx);
+    REQUIRE(gl.has_value());
+    auto smp = gsadapt::extract_samples(d, "v", -1e21, 1e21);
+    REQUIRE(smp.has_value());
+    gs::gridding::KrigingConfig cfg;
+    cfg.model = *gsadapt::to_gs_model(m);
+    cfg.kind = gs::gridding::KrigingKind::Block;
+    cfg.block_dx = cfg.block_dy = 1.0;
+    auto geom = def.to_gs2d();
+    REQUIRE(geom.has_value());
+    auto ref = gs::gridding::grid_kriging(smp->points, *geom, cfg);
+    REQUIRE(ref.has_value());
+    for (std::size_t i = 0; i < ref->z.size(); ++i) CHECK(gl->bands[0][i] == ref->z[i]);
+
+    kp.block_rule = KrigeParams::BlockRule::Surfer;
+    auto sf = est->run(d, m, kp, def, ctx);
+    REQUIRE(sf.has_value());
+    cfg.block_rule = gs::gridding::KrigingBlockRule::Surfer;
+    auto refs = gs::gridding::grid_kriging(smp->points, *geom, cfg);
+    REQUIRE(refs.has_value());
+    for (std::size_t i = 0; i < refs->z.size(); ++i) CHECK(sf->bands[0][i] == refs->z[i]);
+    // Surfer 30.01.218 block grid, node (0, 0) and (4, 4): value and standard deviation
+    CHECK(sf->bands[0][0] == Approx(10.180623984438583).margin(1e-8));
+    CHECK(sf->bands[1][0] == Approx(0.42271503706803804).margin(1e-8));
+    CHECK(sf->bands[0][24] == Approx(8.83181908351232).margin(1e-8));
+    CHECK(std::abs(gl->bands[0][0] - sf->bands[0][0]) > 0.02);   // the weight table matters
+
+    // point kriging ignores the rule
+    kp.block_discretization = {1, 1, 1};
+    auto p1 = est->run(d, m, kp, def, ctx);
+    kp.block_rule = KrigeParams::BlockRule::GaussLegendre;
+    auto p2 = est->run(d, m, kp, def, ctx);
+    REQUIRE(p1.has_value());
+    REQUIRE(p2.has_value());
+    CHECK(p1->bands[0] == p2->bands[0]);
+}

@@ -31,7 +31,7 @@ The dialog offers only Ordinary and Simple kriging. Universal kriging, external 
 | Method | kt3d's method, written in C++ | Gridding Studio's Surfer-validated kriging, called unchanged | The Fortran program |
 | Model | The unified model exactly (rotated 3D anisotropy per structure) | Horizontal section of the model (exact for data and grid on one plane) | Converted to GSLIB; refused if the model has an error nugget, more than 4 structures, or a type GSLIB lacks |
 | Error nugget | Yes | Yes | No (fold into `c0` to run) |
-| Blocks | kt3d convention: `nxdis·nydis·nzdis` points, nuggets excluded from the block covariance | 3×3 Gauss–Legendre over one cell (the counts are not used) | `nxdis nydis nzdis` |
+| Blocks | kt3d convention: `nxdis·nydis·nzdis` points, nuggets excluded from the block covariance | 3×3 Gauss–Legendre nodes over one cell (the counts are not used); `block_rule`: Gauss–Legendre weights (default, = Gridding Studio) or Surfer's table (corners 25/384, reproduces Surfer's block grids) | `nxdis nydis nzdis` |
 | Neighbour order at equal distance | (distance, data index); GSLIB's own order only through the API (parity tests) | Gridding Studio's | Super-block order, single precision |
 
 Native results match kt3d to its print precision except at ties on the max-data boundary (on the `kt3d_2d_ok` oracle case, 66 of 625 nodes differ, all at such ties).
@@ -53,7 +53,7 @@ The Workbench follows **Surfer's convention by default**: the reported kriging v
 The alternative, the noise-free-surface convention (Gridding Studio's own output), excludes it.
 
 - The difference exists only when the model has an error nugget (the Model tab's "Error nugget"). With `nugget_error = 0` both conventions give the same numbers.
-- **Block kriging:** nothing is added under either convention until the block case is settled (an open decision); the run record carries a note "block kriging: the error nugget is not added…" when the model has an error nugget.
+- **Block kriging:** nothing is added under either convention; this is also what Surfer does (its block standard deviations exclude the error nugget, [validation finding V-F8](../validation/findings.md)). The run record carries a note "block kriging: the error nugget is not added…" when the model has an error nugget.
 - GSLIB kt3d has no error nugget at all.
 
 ### How to switch
