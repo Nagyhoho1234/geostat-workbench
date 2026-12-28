@@ -3,6 +3,7 @@
 // Written from the method (GSLIB kt3d documentation, Deutsch & Journel 1998,
 // §IV); no Fortran is translated.
 #include "gw/estim/krige3d.hpp"
+#include "gw/estim/cokrige3d.hpp"
 
 #include "gw/estim/covariance.hpp"
 #include "gw/estim/search.hpp"
@@ -587,6 +588,10 @@ void register_estim_services(engines::ServiceRegistry& registry) {
     (void)registry.add({std::string(engines::ids::kKrige3D), engines::ServiceKind::Estimator,
                         "Kriging 3D (native)", true},
                        make_krige3d);
+    // Leftovers round, item 3: cokriging (engines::ICokriger).
+    (void)registry.add({std::string(engines::ids::kCokrige3D), engines::ServiceKind::Cokriger,
+                        "Cokriging 3D (native)", true},
+                       make_cokrige3d);
 }
 
 }  // namespace gw::estim

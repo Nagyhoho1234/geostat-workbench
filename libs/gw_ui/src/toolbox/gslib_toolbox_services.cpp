@@ -52,9 +52,29 @@ gslib::BindingContext GslibBinder::context(const Project& project) const {
 gslib::BindingContext GslibBinder::context(const Project& project, const ProgramSchema& schema) const {
     gslib::BindingContext ctx = context(project);
     if (auto it = stacks_.find(program_key(schema)); it != stacks_.end())
-        if (const auto info = project.info(it->second); info && info->kind == ObjectKind::GridStack)
+        if (const auto info = project.info(it->second); info && info->kind == ObjectKind::GridStack) {
             ctx.realizations_input = Ref<GridStack>{it->second};
+            ctx.realizations_input_is_default = false;
+        }
+    if (auto it = grid_inputs_.find(program_key(schema)); it != grid_inputs_.end())
+        for (const auto& [slot, src] : it->second)
+            if (project.contains(src.object)) ctx.grid_inputs[slot] = src;
     return ctx;
+}
+
+void GslibBinder::setGridInput(const ProgramSchema& schema, const std::string& slot,
+                               std::optional<gslib::GridInputSource> src) {
+    auto& m = grid_inputs_[program_key(schema)];
+    if (src) m[slot] = std::move(*src);
+    else m.erase(slot);
+}
+
+std::optional<gslib::GridInputSource> GslibBinder::gridInput(const ProgramSchema& schema, const std::string& slot) const {
+    auto it = grid_inputs_.find(program_key(schema));
+    if (it == grid_inputs_.end()) return std::nullopt;
+    auto s = it->second.find(slot);
+    if (s == it->second.end()) return std::nullopt;
+    return s->second;
 }
 
 void GslibBinder::setRealizationsInput(const ProgramSchema& schema, std::optional<ObjectId> stack) {

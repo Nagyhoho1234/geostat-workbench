@@ -56,9 +56,32 @@
       "additionalProperties": false,
       "properties": {
         "file": { "$ref": "#/$defs/field" },
-        "n": { "$ref": "#/$defs/field3" }
+        "n": { "$ref": "#/$defs/field3" },
+        "column": { "$ref": "#/$defs/field" },
+        "cells": { "$ref": "#/$defs/field" },
+        "explicit": { "type": "boolean" }
       },
       "required": ["file"]
+    },
+    "grid_inputs": {
+      "description": "M5 (additive): gridded input files (kt3d extfl, sgsim lvmfl, cokb3d secfl/lvmfl, postik distin) staged from a project Grid band, GridStack realization or Dataset column; docs/schema-grammar.md section 5.3.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "file": { "$ref": "#/$defs/field" },
+          "column": { "$ref": "#/$defs/field" },
+          "when": { "type": "string" },
+          "all_bands": { "type": "boolean" },
+          "missing": { "type": "number" },
+          "label": { "type": "string" },
+          "surface": { "type": "string" }
+        },
+        "patternProperties": { "^_": {} },
+        "required": ["slot", "file"]
+      }
     },
     "cutoffs": {
       "type": "object",

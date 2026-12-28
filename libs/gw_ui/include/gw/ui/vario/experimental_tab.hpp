@@ -9,6 +9,7 @@
 
 #include <optional>
 
+class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
@@ -73,6 +74,11 @@ private:
     QLabel* dipLabel_;
     QListWidget* directionList_;
     QComboBox* measureCombo_;
+    // Services M10: indicator cutoff, GSLIB isill, bandwidths (0 = none) of every direction.
+    QDoubleSpinBox* cutoffSpin_;
+    QCheckBox* standardizeCheck_;
+    QDoubleSpinBox* bandhSpin_;
+    QDoubleSpinBox* bandvSpin_;
     QPushButton* computeButton_;
     QLabel* statusLabel_;
     QLabel* staleLabel_;

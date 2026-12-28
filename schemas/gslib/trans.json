@@ -55,7 +55,12 @@
          "itemLines": [["localfl"], ["icoll"], ["wtfac"], ["seed"]]}
     ],
     "bindings": {
-        "_note": "trans transforms point data or realizations (nsim); the output kind depends on the input, so it is not imported automatically.",
-        "data": {"file": "datafl", "variables": ["ivrd"], "weight": "iwtd", "trim": ["tmin", "tmax"]}
+        "_note": "trans transforms point data or realizations (nsim). M5: with a GridStack chosen as the input (realizations binding; explicit: the newest stack is not taken by default) the stack is written as datafl (one column, ivrd = 1, NaN = -1e30, below tmin) instead of the dataset, nx/ny/nz, nxyz and nsim come from the stack, and the transformed realizations are imported as a GridStack on its geometry (-999 = trimmed -> NaN). With point data the output stays in the run directory.",
+        "data": {"file": "datafl", "variables": ["ivrd"], "weight": "iwtd", "trim": ["tmin", "tmax"]},
+        "count": "nsim",
+        "realizations": {"file": "datafl", "n": ["nx", "ny", "nz"], "column": "ivrd", "cells": "nxyz", "explicit": true},
+        "outputs": [
+            {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nsim", "unest": -999.0, "back_transformed": true}
+        ]
     }
 }

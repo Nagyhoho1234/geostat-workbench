@@ -130,9 +130,10 @@
              {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
          ],
          "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]},
-        {"kind": "line", "fields": ["ires", "jres"]},
-        {"kind": "line", "fields": ["nstres", "c0res"]},
-        {"kind": "repeatGroup", "name": "residual_structures", "countField": "nstres",
+        {"kind": "line", "fields": ["ires", "jres"], "when": "imodel==2",
+         "_when": "The residual block is read only for imodel=2 (MM2); with imodel=1 (MM1) the first block is the primary variogram and the file ends there."},
+        {"kind": "line", "fields": ["nstres", "c0res"], "when": "imodel==2"},
+        {"kind": "repeatGroup", "name": "residual_structures", "countField": "nstres", "when": "imodel==2",
          "_note": "newcokb3d.f lines 314-318 (imodel=2): 'do i=MAXNST+1,MAXNST+nst(2) / read(lin,*) it(i),cc(i),ang1(i),ang2(i),ang3(i) / read(lin,*) aa(i),aa1,aa2'.",
          "itemFields": [
              {"name": "it", "type": "Int", "label": "structure type (1=sph,2=exp,3=gau,4=pow)", "default": 1},
@@ -174,6 +175,11 @@
             "angles": ["sang1", "sang2", "sang3"],
             "from": "variogram-major-structure"
         },
+        "grid_inputs": [
+            {"slot": "secondary", "file": "secfl", "column": "icoll", "when": "icoloc==1", "label": "Collocated secondary grid"},
+            {"slot": "lvm", "file": "lvmfl", "column": "icollvm", "when": "ilvm==1", "label": "Local mean grid",
+             "_note": "M5: newcokb3d.f reads secfl (icoloc=1) and lvmfl (ilvm=1) node by node on the estimation grid (x fastest)."}
+        ],
         "outputs": [
             {"field": "outfl", "kind": "grid", "grid": "grid", "unest": -999.0, "bands": ["estimate", "variance"]}
         ]

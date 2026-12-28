@@ -25,6 +25,9 @@ public:
                                                         JobContext&) override;
 
 private:
+    // Leftovers item 3: more than one variable (cross semivariograms); .par written directly.
+    [[nodiscard]] Result<ExperimentalVariogram> compute_multivariate(const Dataset&, const engines::ExpVarParams&,
+                                                                     JobContext&);
     GslibEnvironment env_;
     std::filesystem::path schemas_dir_;
 };
@@ -59,7 +62,10 @@ private:
 //   search      radii/angles → radius*/sang*; min_data → ndmin (kt3d, sgsim;
 //               sisim has none: noted); max_data → ndmax; max_per_octant → noct
 //   kt3d        Simple/Ordinary → ktype 0/1 (+ skmean); UniversalDrift → ktype 1
-//               + idrif1..9; NonStationarySimple / ExternalDrift → not_implemented;
+//               + idrif1..9; NonStationarySimple → ktype 2, ExternalDrift → ktype 3
+//               (+ idrif): drift_grid staged as extfl (grid_inputs slot "drift",
+//               same geometry as the grid), the data column external_drift_variable
+//               (else the drift grid sampled at the data) as iextv (services M10);
 //               block_discretization → nxdis..nzdis; bands renamed to
 //               "estimate" / "variance", sqrt → "stddev" when report_stddev,
 //               variance dropped when !output_variance. kt3d's variance is
@@ -113,6 +119,28 @@ public:
     [[nodiscard]] std::string_view id() const override { return engines::ids::kGslibSisim; }
     [[nodiscard]] Result<GridStack> run(const engines::SimInputs&, const engines::SimParams&, const GridDef&,
                                         const std::filesystem::path& storage, JobContext&) override;
+    [[nodiscard]] std::vector<std::string> run_notes() const override { return notes_; }
+    [[nodiscard]] std::optional<engines::BackendRun> backend_run() const override { return backend_; }
+
+private:
+    GslibEnvironment env_;
+    std::filesystem::path schemas_dir_;
+    std::vector<std::string> notes_;
+    std::optional<engines::BackendRun> backend_;
+};
+
+// "gslib.cokb3d" (leftovers round, item 3): cokb3d behind engines::ICokriger.
+// Full cokriging with an LMC (1 or 2 secondaries) or collocated cokriging with an
+// LMC / Markov model 1 (secondary grid written as the secfl file). The .par is
+// written directly (the Toolbox schema models only cokb3d's MM2 branch). Search:
+// the primary radii (cokb3d searches with them only); unlimited radii are
+// written as 10 x the grid extent. Variance: cokb3d's own (noted).
+class GslibCokb3dCokriger final : public engines::ICokriger {
+public:
+    GslibCokb3dCokriger(GslibEnvironment env, std::filesystem::path schemas_dir);
+    [[nodiscard]] std::string_view id() const override { return engines::ids::kGslibCokb3d; }
+    [[nodiscard]] Result<Grid> run(const engines::CokrigeInputs&, const engines::CokrigeParams&, const GridDef&,
+                                   JobContext&) override;
     [[nodiscard]] std::vector<std::string> run_notes() const override { return notes_; }
     [[nodiscard]] std::optional<engines::BackendRun> backend_run() const override { return backend_; }
 

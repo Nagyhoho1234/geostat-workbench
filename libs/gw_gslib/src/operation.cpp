@@ -168,10 +168,19 @@ std::string format_value(FieldType t, const json& v) {
     return {};
 }
 
+// A sequence entry's "when" (docs/schema-grammar.md §3): false only when it
+// evaluates to false; an unknown field or a malformed condition keeps the entry.
+bool entry_active(const SequenceEntry& e, const json& scope) {
+    if (e.when.trimmed().isEmpty()) return true;
+    auto r = evaluate_condition(e.when.toStdString(), scope);
+    return !r || *r;
+}
+
 Result<void> write_seq(const QVector<SequenceEntry>& seq, const QVector<ParameterField>& fields, const json& scope,
                        bool comments, std::string& out) {
     const auto idx = index_fields(fields);
     for (const auto& e : seq) {
+        if (!entry_active(e, scope)) continue;   // "when" (docs/schema-grammar.md §3; cokb3d MM1)
         switch (e.kind) {
             case SequenceKind::Line: {
                 std::string line, labels;
@@ -273,6 +282,14 @@ void collect_names(const OperationBindings& b, std::vector<std::pair<std::string
         add(b.cutoffs->thresholds, NameKind::List);
         add(b.cutoffs->cdf, NameKind::List);
         add(b.cutoffs->categorical, NameKind::Scalar);
+    }
+    if (b.realizations) {   // M5
+        add(b.realizations->column, NameKind::Scalar);
+        add(b.realizations->cells, NameKind::Scalar);
+    }
+    for (const auto& g : b.grid_inputs) {   // M5
+        add(g.file, NameKind::Scalar);
+        add(g.column, NameKind::Scalar);
     }
     for (const auto& o : b.outputs) {
         add(o.field, NameKind::Scalar);

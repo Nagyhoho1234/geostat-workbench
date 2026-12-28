@@ -22,6 +22,7 @@
 #include "gs_adapters.hpp"
 #include "gs_bridge.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -62,6 +63,10 @@ Result<gs::gridding::KrigingConfig> make_config(const Dataset&, const VariogramM
         }
         case T::ExternalDrift: {
             if (!p.drift_grid) return not_implemented("external drift from a data column (GS needs a drift grid)");
+            // Services M10: Gridding Studio's external drift is the constant plus the drift only.
+            if (std::any_of(p.drift_terms.begin(), p.drift_terms.end(), [](bool b) { return b; }))
+                return not_implemented("external drift together with trend terms (Gridding Studio: constant + "
+                                       "external drift only; use native.krige3d or gslib.kt3d)");
             const Grid& g = *p.drift_grid;
             const std::vector<double>* band = g.band("drift");
             if (!band && !g.bands.empty()) band = &g.bands.front();

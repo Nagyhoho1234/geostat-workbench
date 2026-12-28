@@ -103,6 +103,9 @@ def check_names(name: str, b: dict, idx: SchemaIndex, errors: list[str]) -> None
             errors.append(f"{name}: realizations.file {real['file']!r} is not a FilePath field")
     for v in real.get("n", []):
         scalar(v, "realizations.n")
+    for k in ("column", "cells"):   # M5
+        if k in real and idx.fields.get(real[k], {}).get("type") != "Int":
+            errors.append(f"{name}: realizations.{k} {real[k]!r} is not an Int field")
     cut = b.get("cutoffs")
     if cut:
         if "count" in cut:
@@ -153,6 +156,16 @@ def check_names(name: str, b: dict, idx: SchemaIndex, errors: list[str]) -> None
             check_group("secondary_structures", "secondary_nst", "secondary_nugget", CANONICAL_3D, False)
             check_group("residual_structures", "residual_nst", "residual_nugget", CANONICAL_3D, False)
 
+    # M5: grid_inputs[] (section 5.3): file is a FilePath field, column an Int field.
+    for i, gi in enumerate(b.get("grid_inputs", [])):
+        where = f"{name}: grid_inputs[{i}]"
+        if idx.fields.get(gi.get("file"), {}).get("type") != "FilePath":
+            errors.append(f"{where}: file {gi.get('file')!r} is not a FilePath field")
+        if "column" in gi and idx.fields.get(gi["column"], {}).get("type") != "Int":
+            errors.append(f"{where}: column {gi['column']!r} is not an Int field")
+        check_condition(gi.get("when", ""), idx, where, errors)
+        check_condition(gi.get("surface", ""), idx, where, errors)
+
     for i, out in enumerate(b.get("outputs", [])):
         where = f"{name}: outputs[{i}]"
         f = idx.fields.get(out.get("field"))
@@ -163,7 +176,7 @@ def check_names(name: str, b: dict, idx: SchemaIndex, errors: list[str]) -> None
         if "count" in out and idx.fields.get(out["count"], {}).get("type") != "Int":
             errors.append(f"{where}: count {out['count']!r} is not an Int field")
         # M5: without a grid binding the realizations input's GridStack gives the geometry (gtsim).
-        if out.get("grid") == "grid" and "grid" not in b and "realizations" not in b:
+        if out.get("grid") == "grid" and "grid" not in b and "realizations" not in b and "grid_inputs" not in b:
             errors.append(f"{where}: uses the grid binding but the schema binds no grid")
         check_condition(out.get("when", ""), idx, where, errors)
 

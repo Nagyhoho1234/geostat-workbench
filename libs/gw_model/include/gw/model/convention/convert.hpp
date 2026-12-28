@@ -42,6 +42,9 @@ inline constexpr std::string_view kNot2D                = "gw.convert.not_2d";
 inline constexpr std::string_view kSillNotNormalized    = "gw.convert.sill_not_normalized";
 inline constexpr std::string_view kInvalidModel         = "gw.convert.invalid_model";
 inline constexpr std::string_view kLmcNotPsd            = "gw.convert.lmc_not_psd";  // CoregionalizationModel
+// CoregionalizationModel::validate() (leftovers round, item 3):
+inline constexpr std::string_view kLmcLayout            = "gw.convert.lmc_layout";      // sizes, names, n×n / packed
+inline constexpr std::string_view kLmcStructures        = "gw.convert.lmc_structures";  // cross structure not in a direct member
 
 struct ToGslibOptions {
     bool fold_error_nugget_into_c0 = false;   // approximation: estimate at data changes

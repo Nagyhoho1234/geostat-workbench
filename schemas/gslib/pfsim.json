@@ -56,9 +56,16 @@
         {"kind": "line", "fields": ["nx", "ny", "nz"]}
     ],
     "bindings": {
-        "_note": "Grid has only nx/ny/nz, so realizations are not imported through a grid binding.",
+        "_note": "Grid has only nx/ny/nz. M5: the p-field realizations (pFieldFile) are a GridStack (realizations binding: ipcol = 1, nx/ny/nz and nsim from the stack) and the conditional distributions (condDistFile, e.g. a kt3d estimate/variance grid) a grid input written with all its bands (icol1/icol2 pick them); the output realizations are imported as a GridStack on that geometry.",
         "data": {"file": "globalDistFile", "variables": ["ivr"], "weight": "iwt", "trim": ["tmin", "tmax"]},
         "cutoffs": {"count": "ncat", "thresholds": "thresholds"},
-        "count": "nsim"
+        "count": "nsim",
+        "realizations": {"file": "pFieldFile", "n": ["nx", "ny", "nz"], "column": "ipcol"},
+        "grid_inputs": [
+            {"slot": "ccdf", "file": "condDistFile", "all_bands": true, "label": "conditional distributions"}
+        ],
+        "outputs": [
+            {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nsim", "back_transformed": true}
+        ]
     }
 }

@@ -77,6 +77,11 @@ public:
     // choice that is no longer in the project falls back to the newest.
     void setRealizationsInput(const ProgramSchema& schema, std::optional<ObjectId> stack);
     [[nodiscard]] std::optional<ObjectId> realizationsInput(const ProgramSchema& schema) const;
+    // M5: the object of a grid_inputs slot (kt3d drift, sgsim lvmfl, ...). No
+    // default; a source whose object left the project is dropped by context().
+    void setGridInput(const ProgramSchema& schema, const std::string& slot, std::optional<gslib::GridInputSource> src);
+    [[nodiscard]] std::optional<gslib::GridInputSource> gridInput(const ProgramSchema& schema,
+                                                                  const std::string& slot) const;
     [[nodiscard]] const std::filesystem::path& schemasDir() const noexcept { return schemas_dir_; }
 
     // Copies a WS8 bind result into the toolbox value type.
@@ -88,6 +93,7 @@ private:
     gslib::Binder binder_;
     ContextHook hook_;
     std::map<std::string, ObjectId> stacks_;   // program key -> chosen GridStack
+    std::map<std::string, std::map<std::string, gslib::GridInputSource>> grid_inputs_;   // program key -> slot -> source
 };
 
 class GslibRunner final : public IRunner {

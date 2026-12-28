@@ -102,6 +102,8 @@ struct Walker {
             return nullptr;
         };
         for (const SequenceEntry& e : seq) {
+            if (!e.when.trimmed().isEmpty())   // "when" (docs/schema-grammar.md §3; cokb3d MM1)
+                if (auto c = evaluate_condition(e.when.toStdString(), scope); c && !*c) continue;
             switch (e.kind) {
                 case SequenceKind::Line: {
                     QStringList names;
@@ -267,6 +269,12 @@ std::set<std::string> par_project_inputs(const Operation& op) {
         add(b.realizations->file);
         if (b.realizations->n)
             for (const auto& f : *b.realizations->n) add(f);
+        add(b.realizations->column);
+        add(b.realizations->cells);
+    }
+    for (const auto& g : b.grid_inputs) {   // M5: staged from the slot's object when one is chosen
+        add(g.file);
+        add(g.column);
     }
     if (b.transform && !b.transform->table_file.empty() && !par_output_fields(op).contains(b.transform->table_file))
         add(b.transform->table_file);

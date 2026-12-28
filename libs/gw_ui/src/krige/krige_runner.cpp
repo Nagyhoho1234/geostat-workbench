@@ -25,6 +25,8 @@ app::KrigeJob job_of(const KrigeRequest& r) {
     job.service = r.service;
     job.params = r.params;
     job.output_name = stdstr(r.output_name);
+    job.drift = r.drift;
+    job.drift_band = r.drift_band;
     return job;
 }
 

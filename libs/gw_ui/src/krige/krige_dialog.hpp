@@ -29,6 +29,14 @@
 //  enabled only for gs.kriging2d with an x/y discretisation above 1; the runner
 //  records it in the parameters ("block_rule") and as a run note.
 //
+//  "Drift / local mean" (services M10): for External drift (KED) and Locally
+//  varying mean (SK with a non-stationary mean) the values at the grid nodes
+//  come from a Grid band or a column of a node Dataset (rows = grid nodes, x
+//  fastest), and the values at the data from a column of the dataset or the
+//  drift grid sampled at the data. KED can add the linear trend (x, y). The
+//  source is recorded as binding "drift": a change makes the result stale and
+//  re-run re-reads it. All three estimators take it (gs.kriging2d: KED only).
+//
 //  Every path produces a gw::Grid project object; runFinished() reports the
 //  RunRecord and the grid. The dialog stays open (non-modal use) so several
 //  runs can be compared. All controls have object names for tests.
@@ -96,6 +104,14 @@ public:
     [[nodiscard]] bool varianceIncludesErrorNugget() const;
     void setBlockRule(engines::KrigeParams::BlockRule rule);
     [[nodiscard]] engines::KrigeParams::BlockRule blockRule() const;
+    // Services M10: KED / LVM sources. setDriftSource takes a Grid or a Dataset;
+    // setDriftBand a band of that Grid / a column of that Dataset ("" = default band);
+    // setDriftDataColumn a column of the conditioning dataset ("" = sample the drift grid).
+    bool setDriftSource(ObjectId id);
+    [[nodiscard]] std::optional<ObjectId> driftSource() const;
+    bool setDriftBand(const QString& band);
+    bool setDriftDataColumn(const QString& column);
+    void setDriftLinearTrend(bool on);
 
     [[nodiscard]] KrigeEngine engine() const;
     [[nodiscard]] bool engineAvailable(KrigeEngine engine) const;
@@ -122,10 +138,12 @@ public:
 signals:
     void runFinished(gw::ObjectId run, bool succeeded);
     void openRequested(gw::ObjectId id);   // "Open result" (the shell opens a view)
+    void cokrigingRequested();             // "Cokriging…" (leftovers item 3)
 
 private:
     void onDatasetChanged();
     void onGridChanged();
+    void onDriftSourceChanged();
     void updateState();
     void setStatus(const QString& text);
     void syncSettings();   // controls ← Project settings
@@ -153,6 +171,10 @@ private:
     QLineEdit* trim_edit_[2] = {nullptr, nullptr};
     QComboBox* convention_box_ = nullptr;
     QComboBox* block_rule_box_ = nullptr;
+    QComboBox* drift_source_box_ = nullptr;
+    QComboBox* drift_band_box_ = nullptr;
+    QComboBox* drift_column_box_ = nullptr;
+    QCheckBox* drift_trend_check_ = nullptr;
     QLabel* status_ = nullptr;
     QPushButton* run_button_ = nullptr;
     QPushButton* open_button_ = nullptr;

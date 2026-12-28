@@ -72,13 +72,8 @@ TEST_CASE("par import: every repository .par file of a program reads with its sc
         auto op = gwtest::op(program);
         auto r = read_par_file(op, f);
         INFO((r ? std::string() : r.error().message));
-        if (f.parent_path().filename() == "cokb3d_coloc_mm1") {
-            // MM1 makes cokb3d skip the residual variogram block the schema always has:
-            // shorter than the schema, refused with the reason.
-            REQUIRE_FALSE(r.has_value());
-            CHECK(r.error().message.find("the file ends at line 35 but cokb3d expects more parameter lines") == 0);
-            continue;
-        }
+        // cokb3d MM1 (imodel 1) has no residual variogram block: the schema's
+        // residual entries carry "when": "imodel==2" (test_gslib_grid_input.cpp).
         REQUIRE(r.has_value());
         CHECK_FALSE(r->values.contains("_title"));
         CHECK(r->title.find("Parameters for") != std::string::npos);
@@ -105,7 +100,8 @@ TEST_CASE("par import: kt3d values, project inputs and outputs", "[gslib][par]")
     CHECK(r->fields.front() == "datafl");
     CHECK(r->notes.empty());
 
-    CHECK(par_project_inputs(op) == std::set<std::string>{"datafl", "ixl", "iyl", "izl", "ivrl", "iextv"});
+    CHECK(par_project_inputs(op) ==
+          std::set<std::string>{"datafl", "ixl", "iyl", "izl", "ivrl", "iextv", "extfl", "iextve"});   // M5: drift slot
     CHECK(par_output_fields(op) == std::set<std::string>{"outfile"});
     CHECK(par_project_inputs(gwtest::op("postsim")) == std::set<std::string>{"datafl", "nx", "ny", "nz"});
 }

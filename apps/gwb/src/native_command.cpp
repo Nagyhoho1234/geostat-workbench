@@ -4,6 +4,7 @@
 #include "cli_parse.hpp"
 
 #include "gw/app/grid_builder.hpp"
+#include "gw/app/cokrige_ops.hpp"
 #include "gw/app/grid_export.hpp"
 #include "gw/app/native_ops.hpp"
 #include "gw/app/rerun.hpp"
@@ -490,10 +491,18 @@ static void krige_help() {
         "  --service ID                 native.krige3d (default), gs.kriging2d or gslib.kt3d: one request,\n"
         "                               only the engine differs (options an engine cannot honour are\n"
         "                               refused or listed as run notes)\n"
-        "  --type ok|sk|kt  --mean M    ordinary (default), simple kriging with mean M, or kriging with a\n"
-        "                               trend (universal kriging; needs --drift)\n"
-        "  --drift TERMS                kt drift terms, comma-separated from x,y,z,xx,yy,zz,xy,xz,yz\n"
+        "  --type ok|sk|kt|ked|lvm  --mean M\n"
+        "                               ordinary (default), simple kriging with mean M, kriging with a\n"
+        "                               trend (universal kriging; needs --drift), external drift (ked) or\n"
+        "                               simple kriging with a locally varying mean (lvm)\n"
+        "  --drift TERMS                kt / ked drift terms, comma-separated from x,y,z,xx,yy,zz,xy,xz,yz\n"
         "                               (gs.kriging2d: x,y or x,y,xx,yy,xy)\n"
+        "  --drift-grid NAME|ID         ked / lvm: Grid with the drift / local mean at the grid nodes\n"
+        "  --drift-dataset NAME|ID      ... or a Dataset whose rows are the grid nodes (x fastest)\n"
+        "  --drift-band NAME            band of --drift-grid (default \"drift\", else the first) or column\n"
+        "                               of --drift-dataset (required)\n"
+        "  --drift-column COLUMN        column of --dataset with the drift at the data (default: the drift\n"
+        "                               grid sampled at the data); recorded, a change makes the grid stale\n"
         "  --tmin T  --tmax T           trimming limits: data outside are ignored\n"
         "  --radii A[,B[,C]]            search radii; radii not given come from the model's longest\n"
         "                               bounded structure (as in the Krige dialog)\n"
@@ -524,7 +533,8 @@ int krige_main(const std::vector<std::string>& args) {
     std::string err;
     auto a = parse_args(args, 0,
                         {"--project", "--dataset", "--variable", "--model", "--grid", "--service", "--type", "--mean",
-                         "--drift", "--tmin", "--tmax", "--radii", "--search-angles", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule",
+                         "--drift", "--drift-grid", "--drift-dataset", "--drift-band", "--drift-column",
+                         "--tmin", "--tmax", "--radii", "--search-angles", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule",
                          "--stddev-convention", "--name", "--gslib-bin", "--schemas"},
                         {"--stddev", "--xvalid", "--no-save", "--fold-error-nugget"}, err);
     if (!a) {
@@ -563,22 +573,37 @@ int krige_main(const std::vector<std::string>& args) {
     auto& kp = job.params;
     app::apply_project_settings(*p, kp);   // the Project is the single source (fix round B)
     if (auto it = a->values.find("--type"); it != a->values.end()) {
-        if (it->second == "sk") kp.type = engines::KrigeParams::Type::Simple;
-        else if (it->second == "ok") kp.type = engines::KrigeParams::Type::Ordinary;
-        else if (it->second == "kt") kp.type = engines::KrigeParams::Type::UniversalDrift;
-        else if (it->second == "ked" || it->second == "lvm") {
-            // Review M10: these need a drift grid at the nodes, which the request and the
-            // RunRecord cannot carry yet (re-run would lose it).
-            std::fprintf(stderr, "gwb krige: --type %s needs a drift grid, which gwb cannot pass yet; use the kt3d "
-                                 "Toolbox form\n", it->second.c_str());
-            return kUsage;
-        } else {
-            std::fprintf(stderr, "gwb krige: --type is ok, sk or kt\n");
+        const auto t = app::parse_krige_type(it->second);
+        if (!t) {
+            std::fprintf(stderr, "gwb krige: --type is ok, sk, kt, ked or lvm\n");
             return kUsage;
         }
+        kp.type = *t;
     }
+    // services M10: external drift / locally varying mean source.
+    const bool drift_type = app::needs_drift_input(kp.type);
+    for (const char* o : {"--drift-grid", "--drift-dataset", "--drift-band", "--drift-column"})
+        if (a->values.contains(o) && !drift_type) return bad_option("gwb krige", std::string(o) + " needs --type ked or lvm");
+    if (a->values.contains("--drift-grid") && a->values.contains("--drift-dataset"))
+        return bad_option("gwb krige", "give --drift-grid or --drift-dataset, not both");
+    if (a->values.contains("--drift-grid") || a->values.contains("--drift-dataset")) {
+        const bool grid_src = a->values.contains("--drift-grid");
+        auto d = pick(*p, *a, grid_src ? "--drift-grid" : "--drift-dataset",
+                      grid_src ? ObjectKind::Grid : ObjectKind::Dataset, std::nullopt, err);
+        if (!d) {
+            std::fprintf(stderr, "gwb krige: %s\n", err.c_str());
+            return kBindError;
+        }
+        job.drift = *d;
+    } else if (drift_type && !(xvalid && a->values.contains("--drift-column"))) {
+        return bad_option("gwb krige", std::string("--type ") + app::krige_type_cli_name(kp.type) +
+                                           " needs --drift-grid or --drift-dataset (the values at the grid nodes)");
+    }
+    if (auto it = a->values.find("--drift-band"); it != a->values.end()) job.drift_band = it->second;
+    if (auto it = a->values.find("--drift-column"); it != a->values.end()) kp.external_drift_variable = it->second;
     if (auto it = a->values.find("--drift"); it != a->values.end()) {
-        if (kp.type != engines::KrigeParams::Type::UniversalDrift) return bad_option("gwb krige", "--drift needs --type kt");
+        if (kp.type != engines::KrigeParams::Type::UniversalDrift && kp.type != engines::KrigeParams::Type::ExternalDrift)
+            return bad_option("gwb krige", "--drift needs --type kt or ked");
         static constexpr const char* kTerms[] = {"x", "y", "z", "xx", "yy", "zz", "xy", "xz", "yz"};
         std::size_t pos = 0;
         const std::string& v = it->second;
@@ -1459,6 +1484,252 @@ int project_main(const std::vector<std::string>& args) {
             return kRunFailed;
         }
     return all_ok ? kOk : kRunFailed;
+}
+
+// ---- cokrige (leftovers round, item 3) -------------------------------------------------------------
+int cokrige_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        std::puts(
+            "usage: gwb cokrige --project DIR [--dataset NAME|ID] --primary COLUMN [--grid NAME|ID]\n"
+            "                   full:       --secondary COLUMN[,COLUMN] [--lmc NAME|ID]\n"
+            "                   collocated: --collocated --secondary-grid NAME|ID [--secondary-band BAND]\n"
+            "                               [--lmc NAME|ID | --mm1 --model NAME|ID --rho R [--secondary-variance V]]\n"
+            "                   [--service native.cokrige3d|gslib.cokb3d] [--type sk|ok|ok-trad] [--means M1,M2[,M3]]\n"
+            "                   [--radii R[,R2,R3]] [--search-angles A1,A2,A3] [--ndmin N] [--ndmax N] [--ndmax-sec N]\n"
+            "                   [--disc NX,NY,NZ] [--tmin T] [--tmax T] [--stddev] [--name NAME] [--no-save]\n"
+            "                   [--gslib-bin DIR] [--schemas DIR]\n"
+            "  Cokriging (GSLIB cokb3d's method): --type ok = one constraint over all weights with the secondary\n"
+            "  data shifted to the primary mean, ok-trad = primary weights sum to 1 and each secondary's to 0,\n"
+            "  sk = known means (--means, else the data means). The LMC defaults to the active coregionalization\n"
+            "  model; its variables are matched to [primary, secondaries] by name, else by position. Markov model 1\n"
+            "  (collocated only) uses the primary model, --rho and the secondary variance (default: the grid's).\n"
+            "  Radii default to the practical range of the primary model's longest structure.");
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--dataset", "--primary", "--secondary", "--lmc", "--secondary-grid",
+                         "--secondary-band", "--model", "--rho", "--secondary-variance", "--grid", "--service", "--type",
+                         "--means", "--radii", "--search-angles", "--ndmin", "--ndmax", "--ndmax-sec", "--disc",
+                         "--tmin", "--tmax", "--name", "--gslib-bin", "--schemas"},
+                        {"--collocated", "--mm1", "--stddev", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb cokrige: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    app::CokrigeJob job;
+    auto& kp = job.params;
+    const bool coloc = a->flags.contains("--collocated");
+    const bool mm1 = a->flags.contains("--mm1");
+    if (mm1 && !coloc) return bad_option("gwb cokrige", "--mm1 needs --collocated");
+    kp.mode = coloc ? engines::CokrigeParams::Mode::Collocated : engines::CokrigeParams::Mode::Full;
+    kp.model = mm1 ? engines::CokrigeParams::Model::MarkovModel1 : engines::CokrigeParams::Model::Lmc;
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    auto g = ds ? pick(*p, *a, "--grid", ObjectKind::GridDef, act.grid ? std::optional(act.grid->id) : std::nullopt, err)
+                : std::nullopt;
+    if (!ds || !g) {
+        std::fprintf(stderr, "gwb cokrige: %s\n", err.c_str());
+        return kBindError;
+    }
+    job.dataset = *ds;
+    job.grid = *g;
+    const VariogramModel* primary_model = nullptr;
+    if (mm1) {
+        auto m = pick(*p, *a, "--model", ObjectKind::VariogramModel, act.model ? std::optional(act.model->id) : std::nullopt, err);
+        if (!m) {
+            std::fprintf(stderr, "gwb cokrige: %s\n", err.c_str());
+            return kBindError;
+        }
+        job.primary_model = *m;
+        primary_model = p->get(Ref<VariogramModel>{*m});
+        if (!opt_num(*a, "--rho", kp.correlation, err)) return bad_option("gwb cokrige", err);
+        if (!a->values.contains("--rho")) return bad_option("gwb cokrige", "--mm1 needs --rho");
+        if (!opt_num(*a, "--secondary-variance", kp.secondary_variance, err)) return bad_option("gwb cokrige", err);
+    } else {
+        auto l = pick(*p, *a, "--lmc", ObjectKind::CoregionalizationModel,
+                      act.coregionalization ? std::optional(act.coregionalization->id) : std::nullopt, err);
+        if (!l) {
+            std::fprintf(stderr, "gwb cokrige: %s\n", err.c_str());
+            return kBindError;
+        }
+        job.lmc = *l;
+        if (const auto* c = p->get(Ref<CoregionalizationModel>{*l}); c && c->size() > 0) primary_model = c->member(0, 0);
+    }
+    if (coloc) {
+        auto sg = pick(*p, *a, "--secondary-grid", ObjectKind::Grid, std::nullopt, err);
+        if (!sg) {
+            std::fprintf(stderr, "gwb cokrige: %s\n", err.c_str());
+            return kBindError;
+        }
+        job.secondary_grid = *sg;
+        if (auto it = a->values.find("--secondary-band"); it != a->values.end()) job.secondary_band = it->second;
+        if (a->values.contains("--secondary")) return bad_option("gwb cokrige", "--secondary is for full cokriging");
+    } else {
+        for (const char* o : {"--secondary-grid", "--secondary-band"})
+            if (a->values.contains(o)) return bad_option("gwb cokrige", std::string(o) + " needs --collocated");
+        auto it = a->values.find("--secondary");
+        if (it == a->values.end()) return bad_option("gwb cokrige", "give --secondary (full cokriging)");
+        std::size_t pos = 0;
+        while (pos <= it->second.size()) {
+            auto c = it->second.find(',', pos);
+            if (c == std::string::npos) c = it->second.size();
+            kp.secondaries.push_back(it->second.substr(pos, c - pos));
+            pos = c + 1;
+        }
+    }
+    if (auto it = a->values.find("--primary"); it != a->values.end()) kp.primary = it->second;
+    else if (!act.variables.empty()) kp.primary = act.variables.front();
+    if (kp.primary.empty()) return bad_option("gwb cokrige", "give --primary");
+    if (auto it = a->values.find("--service"); it != a->values.end()) job.service = it->second;
+    if (auto it = a->values.find("--type"); it != a->values.end()) {
+        const std::string t = it->second == "sk" ? "simple" : it->second == "ok" ? "ordinary"
+                              : it->second == "ok-trad" ? "ordinary-traditional" : it->second;
+        auto ty = engines::cokrige_type_from_name(t);
+        if (!ty) return bad_option("gwb cokrige", "--type is sk, ok or ok-trad");
+        kp.type = *ty;
+    }
+    if (auto it = a->values.find("--means"); it != a->values.end()) {
+        auto v = numbers(it->second, 1, 4);
+        if (!v) return bad_option("gwb cokrige", "--means expects 1 to 4 numbers");
+        kp.means = *v;
+    }
+    if (!opt_num(*a, "--tmin", kp.tmin, err)) return bad_option("gwb cokrige", err);
+    if (!opt_num(*a, "--tmax", kp.tmax, err)) return bad_option("gwb cokrige", err);
+    kp.search.radii = {0.0, 0.0, 0.0};
+    if (auto it = a->values.find("--radii"); it != a->values.end()) {
+        auto v = numbers(it->second, 1, 3);
+        if (!v) return bad_option("gwb cokrige", "--radii expects 1 to 3 numbers");
+        for (std::size_t i = 0; i < 3; ++i) kp.search.radii[i] = i < v->size() ? (*v)[i] : 0.0;
+    }
+    bool keep_angles = false;
+    if (auto it = a->values.find("--search-angles"); it != a->values.end()) {
+        auto v = numbers(it->second, 3, 3);
+        if (!v) return bad_option("gwb cokrige", "--search-angles expects 3 numbers");
+        for (std::size_t i = 0; i < 3; ++i) kp.search.angles[i] = (*v)[i];
+        keep_angles = true;
+    }
+    kp.search.min_data = 1;
+    kp.search.max_data = 12;
+    kp.max_secondary = 12;
+    if (!opt_int(*a, "--ndmin", kp.search.min_data, err)) return bad_option("gwb cokrige", err);
+    if (!opt_int(*a, "--ndmax", kp.search.max_data, err)) return bad_option("gwb cokrige", err);
+    if (!opt_int(*a, "--ndmax-sec", kp.max_secondary, err)) return bad_option("gwb cokrige", err);
+    if (auto it = a->values.find("--disc"); it != a->values.end()) {
+        auto v = parse_integers(it->second, 3, 3);
+        if (!v || (*v)[0] < 1 || (*v)[1] < 1 || (*v)[2] < 1 || (*v)[0] > 64 || (*v)[1] > 64 || (*v)[2] > 64)
+            return bad_option("gwb cokrige", "--disc expects 3 integers from 1 to 64");
+        for (std::size_t i = 0; i < 3; ++i) kp.block_discretization[i] = static_cast<int>((*v)[i]);
+    }
+    kp.report_stddev = a->flags.contains("--stddev");
+    if (primary_model) app::fill_search_from_model(kp.search, *primary_model, keep_angles);
+    if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
+
+    JobContext ctx;
+    auto& reg = registry(service_options(*a));
+    auto snap = app::snapshot_cokrige(*p, reg, job);
+    if (!snap) {
+        auto run = app::commit_native(*p, job.service, snap.error(), project_executor(*p), app::cokrige_parameters_json(job));
+        return finish(*p, *a, run);
+    }
+    auto run = app::commit_native(*p, job.service, app::finish_cokrige(*p, *snap, app::compute_cokrige(*snap, ctx)),
+                                  project_executor(*p), snap->parameters);
+    return finish(*p, *a, run);
+}
+
+// ---- lmc fit (leftovers round, item 3) -------------------------------------------------------------
+int lmc_main(const std::vector<std::string>& args) {
+    const bool help = !args.empty() && (args.back() == "--help" || args.back() == "-h");
+    if (help || args.empty() || args[0] != "fit") {
+        std::puts(
+            "usage: gwb lmc fit --project DIR --experimental NAME|ID[,NAME|ID...] --variables V1,V2[,V3]\n"
+            "                   --structures TYPE:RANGE[:AZIMUTH:ANIS1][,...] [--no-nugget]\n"
+            "                   [--weight pairs|pairs-h2|equal] [--name NAME] [--no-save]\n"
+            "  Fits a linear model of coregionalization (Goulard-Voltz, every coefficient matrix positive\n"
+            "  semi-definite) to the direct and cross semivariograms of the given experimental variograms\n"
+            "  (gwb vario --variable P,S gives a cross semivariogram). TYPE: spherical, exponential, gaussian, ...\n"
+            "  The model is added as a coregionalization model and becomes the active one.");
+        return help ? kOk : kUsage;
+    }
+    std::string err;
+    auto a = parse_args(args, 1, {"--project", "--experimental", "--variables", "--structures", "--weight", "--name"},
+                        {"--no-nugget", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb lmc fit: %s\n", err.c_str());
+        return kUsage;
+    }
+    auto split = [](const std::string& v) {
+        std::vector<std::string> out;
+        std::size_t pos = 0;
+        while (pos <= v.size()) {
+            auto c = v.find(',', pos);
+            if (c == std::string::npos) c = v.size();
+            out.push_back(v.substr(pos, c - pos));
+            pos = c + 1;
+        }
+        return out;
+    };
+    app::LmcFitJob job;
+    for (const char* o : {"--experimental", "--variables", "--structures"})
+        if (!a->values.contains(o)) return bad_option("gwb lmc fit", std::string("give ") + o);
+    job.variables = split(a->values["--variables"]);
+    for (const auto& s : split(a->values["--structures"])) {
+        auto f = [&] {
+            std::vector<std::string> v;
+            std::size_t pos = 0;
+            while (pos <= s.size()) {
+                auto c = s.find(':', pos);
+                if (c == std::string::npos) c = s.size();
+                v.push_back(s.substr(pos, c - pos));
+                pos = c + 1;
+            }
+            return v;
+        }();
+        Structure st;
+        auto t = structure_type_from_name(f[0]);
+        const auto range = f.size() > 1 ? parse_double(f[1]) : std::nullopt;
+        if (!t || !range || *range <= 0.0 || (f.size() != 2 && f.size() != 4))
+            return bad_option("gwb lmc fit", "--structures: '" + s + "' is not TYPE:RANGE[:AZIMUTH:ANIS1]");
+        st.type = *t;
+        st.length = *range;
+        if (f.size() == 4) {
+            auto az = parse_double(f[2]), an = parse_double(f[3]);
+            if (!az || !an || *an <= 0.0) return bad_option("gwb lmc fit", "--structures: bad AZIMUTH:ANIS1 in '" + s + "'");
+            st.aniso.azimuth = *az;
+            st.aniso.anis1 = *an;
+        }
+        job.basic.push_back(st);
+    }
+    job.fit_nugget = !a->flags.contains("--no-nugget");
+    if (auto it = a->values.find("--weight"); it != a->values.end()) {
+        if (it->second == "pairs") job.weight = LmcFitInput::Weight::Pairs;
+        else if (it->second == "pairs-h2") job.weight = LmcFitInput::Weight::PairsOverDistanceSquared;
+        else if (it->second == "equal") job.weight = LmcFitInput::Weight::Equal;
+        else return bad_option("gwb lmc fit", "--weight is pairs, pairs-h2 or equal");
+    }
+    if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    for (const auto& e : split(a->values["--experimental"])) {
+        auto id = resolve(*p, ObjectKind::ExperimentalVariogram, e);
+        if (!id) {
+            std::fprintf(stderr, "gwb lmc fit: no experimental_variogram '%s'\n", e.c_str());
+            return kBindError;
+        }
+        job.experimentals.push_back(*id);
+    }
+    auto run = app::commit_native(*p, app::kLmcFitOperation, app::prepare_lmc_fit(*p, job), project_executor(*p),
+                                  app::lmc_fit_parameters_json(job));
+    if (run.ok && !run.outputs.empty()) {
+        ActiveSelection act = p->active();
+        act.coregionalization = Ref<CoregionalizationModel>{run.outputs.front()};
+        p->set_active(act);
+    }
+    return finish(*p, *a, run);
 }
 
 }  // namespace gwb

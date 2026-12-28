@@ -16,6 +16,7 @@
 
 #include <QAbstractTableModel>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -138,6 +139,27 @@ ExperimentalTab::ExperimentalTab(VariogramStudio* studio, QWidget* parent) : QWi
     measureCombo_->setObjectName(QStringLiteral("measureCombo"));
     for (const auto& item : vario::kEstimators) measureCombo_->addItem(QString::fromLatin1(item.label));
 
+    // Services M10: the ExpVarParams options the Studio did not expose. An engine
+    // that cannot honour one refuses the run or notes it (services L1 / D33).
+    cutoffSpin_ = new QDoubleSpinBox(this);
+    cutoffSpin_->setObjectName(QStringLiteral("cutoffSpin"));
+    cutoffSpin_->setRange(-1e12, 1e12);
+    cutoffSpin_->setDecimals(4);
+    cutoffSpin_->setToolTip(QStringLiteral("Indicator measure: values <= cutoff are coded 1, others 0"));
+    standardizeCheck_ = new QCheckBox(QStringLiteral("Standardize sill (divide by the variance, GSLIB isill)"), this);
+    standardizeCheck_->setObjectName(QStringLiteral("standardizeSillCheck"));
+    auto makeBand = [this](const char* name, const QString& tip) {
+        auto* spin = new QDoubleSpinBox(this);
+        spin->setObjectName(QLatin1String(name));
+        spin->setRange(0.0, 1e9);
+        spin->setDecimals(4);
+        spin->setSpecialValueText(QStringLiteral("none"));
+        spin->setToolTip(tip);
+        return spin;
+    };
+    bandhSpin_ = makeBand("bandhSpin", QStringLiteral("Horizontal bandwidth of every direction (GSLIB bandwh)"));
+    bandvSpin_ = makeBand("bandvSpin", QStringLiteral("Vertical bandwidth of every direction (GSLIB bandwd)"));
+
     computeButton_ = new QPushButton(QStringLiteral("Compute"), this);
     computeButton_->setObjectName(QStringLiteral("computeButton"));
     statusLabel_ = new QLabel(this);
@@ -174,6 +196,10 @@ ExperimentalTab::ExperimentalTab(VariogramStudio* studio, QWidget* parent) : QWi
     form->addRow(dirButtons);
     form->addRow(QStringLiteral("Directions:"), directionList_);
     form->addRow(QStringLiteral("Measure:"), measureCombo_);
+    form->addRow(QStringLiteral("Indicator cutoff:"), cutoffSpin_);
+    form->addRow(standardizeCheck_);
+    form->addRow(QStringLiteral("Horizontal bandwidth:"), bandhSpin_);
+    form->addRow(QStringLiteral("Vertical bandwidth:"), bandvSpin_);
 
     auto* left = new QVBoxLayout;
     left->addLayout(form);
@@ -195,7 +221,12 @@ ExperimentalTab::ExperimentalTab(VariogramStudio* studio, QWidget* parent) : QWi
     connect(studio_, &VariogramStudio::busyChanged, this, [this](bool busy) { computeButton_->setEnabled(!busy); });
     connect(addDirButton, &QPushButton::clicked, this, &ExperimentalTab::addDirection);
     connect(removeDirButton, &QPushButton::clicked, this, &ExperimentalTab::removeSelectedDirection);
-    connect(measureCombo_, &QComboBox::currentIndexChanged, this, [this] { updateChartAndTable(); });
+    connect(measureCombo_, &QComboBox::currentIndexChanged, this, [this] {
+        cutoffSpin_->setEnabled(vario::kEstimators[std::max(0, measureCombo_->currentIndex())].est ==
+                                Estimator::Indicator);
+        updateChartAndTable();
+    });
+    cutoffSpin_->setEnabled(false);
     connect(directionList_, &QListWidget::currentRowChanged, this, [this] { updateChartAndTable(); });
     connect(objectCombo_, &QComboBox::currentIndexChanged, this, [this] {
         if (updating_) return;
@@ -245,6 +276,7 @@ void ExperimentalTab::updateDipVisibility() {
     const bool is3D = studio_->datasetIs3D();
     dipSpin_->setVisible(is3D);
     dipLabel_->setVisible(is3D);
+    bandvSpin_->setEnabled(is3D);   // a 2D dataset has no vertical bandwidth
 }
 
 void ExperimentalTab::rebuildDirectionLabels() {
@@ -304,6 +336,8 @@ bool ExperimentalTab::startCompute() {
     engines::ExpVarParams params;
     params.variables = {engines::VariablePair{stdstr(var), stdstr(var),
                                               vario::kEstimators[std::max(0, measureCombo_->currentIndex())].est, 0.0}};
+    if (params.variables.front().est == Estimator::Indicator) params.variables.front().cutoff = cutoffSpin_->value();
+    params.standardize_sill = standardizeCheck_->isChecked();
     params.lag_spacing = lagSpacingSpin_->value();
     params.nlags = numLagsSpin_->value();
     params.lag_tol = lagTolSpin_->value();   // 0 = half the lag spacing
@@ -313,6 +347,8 @@ bool ExperimentalTab::startCompute() {
         Direction3 d;
         d.azimuth = azimuth;
         d.az_tol = tol;
+        if (bandhSpin_->value() > 0.0) d.bandh = bandhSpin_->value();   // 0 = none (GSLIB 1e21)
+        if (is3D && bandvSpin_->value() > 0.0) d.bandv = bandvSpin_->value();
         if (is3D && dip.isValid()) {
             d.dip = dip.toDouble();
             d.dip_tol = dip_tol.isValid() ? dip_tol.toDouble() : tol;   // N-80
@@ -419,6 +455,12 @@ void ExperimentalTab::loadObject(ObjectId id) {
             studio_->setVariable(qstr(params->variables.front().head));
             studio_->setWeightSet(params->weight_set ? qstr(*params->weight_set) : QString());
             lagTolSpin_->setValue(params->lag_tol);
+            // Services M10: the cutoff, isill and bandwidths of the run.
+            cutoffSpin_->setValue(params->variables.front().cutoff);
+            standardizeCheck_->setChecked(params->standardize_sill);
+            const Direction3 d = params->directions.empty() ? Direction3{} : params->directions.front();
+            bandhSpin_->setValue(d.bandh < 1e20 ? d.bandh : 0.0);
+            bandvSpin_->setValue(d.bandv < 1e20 ? d.bandv : 0.0);
         }
     if (ev->lag_spacing > 0.0) lagSpacingSpin_->setValue(ev->lag_spacing);
     if (ev->nlags > 0) numLagsSpin_->setValue(ev->nlags);
@@ -440,6 +482,7 @@ void ExperimentalTab::loadObject(ObjectId id) {
                 measureCombo_->setCurrentIndex(static_cast<int>(m));
             }
     }
+    cutoffSpin_->setEnabled(vario::kEstimators[std::max(0, measureCombo_->currentIndex())].est == Estimator::Indicator);
     // Review services L4: the engine that made the object (its run, else its recorded
     // Engine), so Compute recomputes it with the same service; none hard-coded here.
     if (const std::string service = app::producing_service(p, id); !service.empty()) setEngineId(qstr(service));

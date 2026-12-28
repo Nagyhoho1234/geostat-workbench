@@ -16,3 +16,14 @@ if(TARGET test_parity_kriging)
         GW_ORACLE_V1_DIR="${_gw_root}/tests/oracle/v1"
         GW_REPO_ROOT="${_gw_root}")
 endif()
+
+# Leftovers round, item 3: native.cokrige3d against the cokb3d oracle fixtures + analytic cases.
+gw_add_catch2_test(test_parity_cokriging
+    SOURCES test_parity_cokriging.cpp
+    DEPS gw_estim gw_engines gw_model
+    LABELS parity)
+if(TARGET test_parity_cokriging)
+    target_compile_definitions(test_parity_cokriging PRIVATE
+        GW_ORACLE_V1_DIR="${_gw_root}/tests/oracle/v1"
+        GW_REPO_ROOT="${_gw_root}")
+endif()

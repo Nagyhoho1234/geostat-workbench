@@ -226,6 +226,7 @@ enum class ServiceKind : std::uint8_t {
     Operation, ExperimentalEngine, VariogramFitter, Declusterer, Transform, Estimator, Simulator,
     VariogramMapEngine,   // contracts-v3
     Interpolator,         // leftovers round (E-G-10): deterministic 2D gridding, no variogram model
+    Cokriger,             // leftovers round (item 3): cokriging with an LMC or Markov model 1
 };
 [[nodiscard]] std::string_view service_kind_name(ServiceKind) noexcept;
 
@@ -360,6 +361,63 @@ public:
     [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
 };
 
+// ---- cokriging (leftovers round, item 3; additive contract) ------------------------------
+// One request for every cokriging engine (native.cokrige3d, gslib.cokb3d). The
+// methods are GSLIB cokb3d's (docs/user/cokriging.md):
+//   Type::Simple               ktype 0: known means; secondary data are shifted
+//                              to the primary mean (z_k - m_k + m_1)
+//   Type::OrdinaryStandardized ktype 1: one constraint Σw = 1 over all data,
+//                              secondary data shifted to the primary mean
+//   Type::OrdinaryTraditional  ktype 2: Σ primary weights = 1, Σ weights of
+//                              each secondary = 0 (full cokriging only)
+//   Mode::Full        primary + secondary columns of the dataset, LMC of
+//                     [primary, secondaries...] (1 or 2 secondaries)
+//   Mode::Collocated  primary column + one secondary value per target node from
+//                     `secondary_grid` (the target GridDef); model LMC of
+//                     [primary, secondary] or Markov model 1 (primary direct
+//                     model, correlation, secondary variance)
+// Search: one ellipsoid around the target (search.radii/angles) over the data
+// locations, nearest first; at most search.max_data primary and
+// max_secondary secondary data (cokb3d ndmaxp / ndmaxs); fewer than
+// search.min_data data in all = unestimated. Bands "estimate" and "variance"
+// (or "stddev"); unestimated nodes are NaN.
+struct CokrigeParams {
+    enum class Type : std::uint8_t { Simple, OrdinaryStandardized, OrdinaryTraditional };
+    enum class Mode : std::uint8_t { Full, Collocated };
+    enum class Model : std::uint8_t { Lmc, MarkovModel1 };
+    Type type = Type::OrdinaryStandardized;
+    Mode mode = Mode::Full;
+    Model model = Model::Lmc;
+    std::string primary;                       // data column
+    std::vector<std::string> secondaries;      // data columns (Full); unused for Collocated
+    // Means (primary, then each secondary; Collocated: primary, grid). Empty =
+    // the naive means of the data (and of the secondary grid); noted.
+    std::vector<double> means;
+    double correlation = 0.0;                  // Markov model 1: ρ(primary, secondary) at h = 0
+    double secondary_variance = 0.0;           // Markov model 1: variance of the secondary; <= 0 = the grid's
+    SearchParams search;                       // max_data = max primary data
+    int max_secondary = 8;                     // max secondary data (Full)
+    std::array<int, 3> block_discretization{1, 1, 1};
+    double tmin = -1e21, tmax = 1e21;
+    bool output_variance = true;
+    bool report_stddev = false;
+};
+struct CokrigeInputs {
+    const Dataset* data = nullptr;
+    const CoregionalizationModel* lmc = nullptr;    // Model::Lmc
+    const VariogramModel* primary_model = nullptr;  // Model::MarkovModel1
+    std::shared_ptr<const Grid> secondary_grid;     // Mode::Collocated: on the target GridDef; band "secondary" or the first
+};
+class ICokriger : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::Cokriger;
+    [[nodiscard]] virtual Result<Grid> run(const CokrigeInputs&, const CokrigeParams&, const GridDef&, JobContext&) = 0;
+    [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
+    [[nodiscard]] virtual std::optional<BackendRun> backend_run() const { return std::nullopt; }
+};
+[[nodiscard]] std::string_view cokrige_type_name(CokrigeParams::Type) noexcept;   // "simple", "ordinary", "ordinary-traditional"
+[[nodiscard]] std::optional<CokrigeParams::Type> cokrige_type_from_name(std::string_view) noexcept;
+
 // contracts-v3: variogram map (lag grid) of one variable. Uses from ExpVarParams:
 // variables[0], lag_spacing and nlags (lag cells per half axis; the map is
 // centred on lag 0), weight_set, tmin/tmax, standardize_sill and, for sector
@@ -434,6 +492,8 @@ inline constexpr std::string_view kSisim           = "native.sisim";       // IS
 inline constexpr std::string_view kGslibKt3d       = "gslib.kt3d";         // IEstimator
 inline constexpr std::string_view kGslibSgsim      = "gslib.sgsim";        // ISimulator
 inline constexpr std::string_view kGslibSisim      = "gslib.sisim";        // ISimulator
+inline constexpr std::string_view kCokrige3D       = "native.cokrige3d";   // ICokriger (leftovers item 3)
+inline constexpr std::string_view kGslibCokb3d     = "gslib.cokb3d";       // ICokriger (leftovers item 3)
 // Leftovers round (E-G-10): Gridding Studio's deterministic 2D methods (IInterpolator).
 inline constexpr std::string_view kGsIdw              = "gs.idw";
 inline constexpr std::string_view kGsShepard          = "gs.shepard";

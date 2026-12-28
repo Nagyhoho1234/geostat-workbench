@@ -50,6 +50,9 @@ struct KrigeRequest {
     std::string service = std::string(engines::ids::kKrige3D);   // IEstimator id
     engines::KrigeParams params; // variable is overwritten with `variable`
     QString output_name;         // "" = "<variable> kriged (<service>)"
+    // External drift / locally varying mean (services M10): app::KrigeJob::drift / drift_band.
+    std::optional<ObjectId> drift;
+    std::string drift_band;
     // Re-run (rerun/rerun_tools.hpp): the Grid of an earlier run to update in
     // place (same id and name, new value and dependencies; one undo entry)
     // instead of adding a new one. Ignored when it is no longer a Grid.

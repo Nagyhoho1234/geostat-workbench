@@ -10,6 +10,8 @@
 #include "gw/app/services.hpp"
 #include "gw/app/vario_ops.hpp"
 
+#include <cmath>
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -155,6 +157,77 @@ TEST_CASE("leftovers: gwb vario and gwb fit write Studio-like runs", "[links][gw
 #endif
 }
 
+// Services M10: gwb krige --type ked|lvm with a drift grid / node dataset; the source is
+// recorded, a changed drift grid makes the result stale and rerun-stale re-reads it.
+TEST_CASE("leftovers: gwb krige external drift and local mean", "[links][gwb][leftovers][m10]") {
+#ifndef GW_GWB_EXE
+    SKIP("gwb not built");
+#else
+    ensure_qt_application();
+    const fs::path dir = make_project("leftovers_krige_ked");
+    ObjectId drift;
+    {
+        auto p = Project::open(dir);
+        REQUIRE(p.has_value());
+        Grid g;
+        g.def = gwtest::cluster_grid();
+        g.band_names = {"elev"};
+        g.bands = {std::vector<double>(static_cast<std::size_t>(g.def.cell_count()))};
+        for (std::size_t k = 0; k < g.bands[0].size(); ++k) g.bands[0][k] =
+            0.5 + std::sin(0.13 * static_cast<double>(k % 50)) + 0.001 * std::pow(static_cast<double>(k / 50), 2.0);
+        drift = gwtest::add(*p, g, "drift");
+        REQUIRE(p->save().has_value());
+    }
+    const QString P = qpath(dir);
+    auto c = gwb({"krige", "--project", P, "--type", "ked", "--drift-grid", "drift", "--drift-band", "elev",
+                  "--drift-column", "Secondary", "--drift", "x,y", "--radii", "25", "--ndmax", "16", "--name", "ked"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    c = gwb({"krige", "--project", P, "--type", "lvm", "--drift-grid", "drift", "--name", "lvm"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    // Options and refusals.
+    CHECK(gwb({"krige", "--project", P, "--drift-grid", "drift", "--no-save"}).code == 2);   // not ked/lvm
+    CHECK(gwb({"krige", "--project", P, "--type", "lvm", "--drift-grid", "nope", "--no-save"}).code != 0);
+    CHECK(gwb({"krige", "--project", P, "--type", "lvm", "--drift", "x", "--drift-grid", "drift", "--no-save"}).code == 2);
+    CHECK(gwb({"krige", "--project", P, "--type", "ked", "--drift-grid", "drift", "--drift-dataset", "cluster",
+               "--no-save"}).code == 2);
+    CHECK(gwb({"krige", "--project", P, "--type", "ked", "--drift-grid", "drift", "--drift-band", "nope",
+               "--no-save"}).code == 1);   // recorded as a failed run
+    {
+        auto q = Project::open(dir);
+        REQUIRE(q.has_value());
+        const RunRecord* ked = nullptr;
+        const RunRecord* lvm = nullptr;
+        for (auto r : q->runs()) {
+            const RunRecord* rec = q->get(Ref<RunRecord>{r});
+            if (rec->state != RunRecord::State::Succeeded) continue;
+            if (rec->parameters.value("type", "") == "external drift") ked = rec;
+            if (rec->parameters.value("type", "") == "non-stationary simple") lvm = rec;
+        }
+        REQUIRE(ked);
+        REQUIRE(lvm);
+        CHECK(ked->bindings.at("drift").at("source") == drift.to_string());
+        CHECK(ked->parameters.at("drift_band") == "elev");
+        CHECK(ked->parameters.at("external_drift_variable") == "Secondary");
+        CHECK(ked->parameters.at("drift_terms")[0] == true);
+        CHECK(lvm->parameters.at("external_drift_variable").is_null());   // sampled from the grid
+        // Change the drift grid: both results are stale.
+        Grid g = *q->get(Ref<Grid>{drift});
+        for (double& v : g.bands[0]) v *= 2.0;
+        REQUIRE(q->execute(replace_object(*q, drift, ObjectValue{g})).has_value());
+        for (ObjectId o : ked->outputs) CHECK(q->is_stale(o));
+        REQUIRE(q->save().has_value());
+    }
+    c = gwb({"project", "rerun-stale", "--project", P});
+    INFO(c.out);
+    CHECK(c.code == 0);
+    auto q = Project::open(dir);
+    REQUIRE(q.has_value());
+    for (ObjectId o : q->list(ObjectKind::Grid)) CHECK_FALSE(q->is_stale(o));
+#endif
+}
+
 TEST_CASE("leftovers: gwb krige drift types and trimming limits", "[links][gwb][leftovers]") {
 #ifndef GW_GWB_EXE
     SKIP("gwb not built");
@@ -169,7 +242,7 @@ TEST_CASE("leftovers: gwb krige drift types and trimming limits", "[links][gwb][
     CHECK(gwb({"krige", "--project", P, "--type", "kt", "--drift", "w", "--no-save"}).code == 2);
     CHECK(gwb({"krige", "--project", P, "--type", "kt", "--no-save"}).code == 2);       // no terms
     CHECK(gwb({"krige", "--project", P, "--drift", "x", "--no-save"}).code == 2);       // drift without kt
-    // External drift / local mean need a drift grid, which a run record cannot keep yet.
+    // External drift / local mean need the values at the nodes (--drift-grid / --drift-dataset).
     CHECK(gwb({"krige", "--project", P, "--type", "ked", "--no-save"}).code == 2);
     // M7: a refused compute is one finished Failed record, never a Running one.
     c = gwb({"krige", "--project", P, "--service", "gs.kriging2d", "--type", "kt", "--drift", "x", "--name", "bad"});

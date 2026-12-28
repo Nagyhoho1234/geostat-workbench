@@ -46,7 +46,9 @@ RerunTools::RerunTools(MainWindow* window) : QObject(window), window_(window) {
                            ok ? QString() : krige_->lastError());
     });
     connect(sim_, &sim::NativeSimRunner::finished, this, [this](ObjectId run, bool ok) {
-        if (current_) done(*current_, run, ok, ok ? QString() : sim_->lastError());
+        // fix/leftovers item 4: run is null when a failed or cancelled simulation recorded nothing.
+        if (current_) done(*current_, run.is_null() ? std::nullopt : std::optional(run), ok,
+                           ok ? QString() : sim_->lastError());
     });
 
     all_act_ = new QAction(tr("Re-run all &stale"), this);
@@ -204,6 +206,8 @@ bool RerunTools::startOne(ObjectId run) {
             req.grid = job->grid;
             req.service = job->service;
             req.params = job->params;
+            req.drift = job->drift;   // services M10: re-read the drift source
+            req.drift_band = job->drift_band;
             req.replace = old;
             if (krige_->start(req)) return true;
             done(run, std::nullopt, false, krige_->lastError());

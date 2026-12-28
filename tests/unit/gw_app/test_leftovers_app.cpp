@@ -162,9 +162,11 @@ TEST_CASE("M7: kriging snapshot / compute / commit", "[gw_app][krige][leftovers]
 
     SECTION("a failed compute is recorded as Failed with the service's notes") {
         auto job = f.job();
-        job.params.type = engines::KrigeParams::Type::ExternalDrift;   // no drift column or grid
         auto snap = app::snapshot_krige(f.p, f.reg, job);
         REQUIRE(snap.has_value());
+        // Services M10: snapshot_krige refuses KED without a drift source, so the
+        // compute failure is forced on the snapshot (no drift column or grid).
+        snap->job.params.type = engines::KrigeParams::Type::ExternalDrift;
         JobContext ctx;
         const auto r = app::commit_krige(f.p, *snap, app::compute_krige(*snap, ctx), f.exec);
         CHECK_FALSE(r.ok);

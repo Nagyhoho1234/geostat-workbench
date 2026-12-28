@@ -1,5 +1,7 @@
 #include "gw/app/rerun.hpp"
 
+#include "gw/app/cokrige_ops.hpp"
+
 #include "gw/app/vario_ops.hpp"
 
 #if defined(GW_APP_HAVE_ESTIM)
@@ -88,6 +90,28 @@ bool is_backtr(const std::string& op) { return op == std::string(engines::ids::k
 bool is_krige(std::string_view op) {
     return op == engines::ids::kKrige3D || op == engines::ids::kGsKriging || op == engines::ids::kGslibKt3d;
 }
+// Leftovers round, item 3: cokriging requests (gw/app/cokrige_ops.hpp).
+bool is_cokrige(std::string_view op) { return op == engines::ids::kCokrige3D || op == engines::ids::kGslibCokb3d; }
+bool is_cokrige_record(const RunRecord& rec) {
+    return is_cokrige(rec.operation) && rec.parameters.is_object() && rec.parameters.contains("primary");
+}
+Result<CokrigeJob> cokrige_job_from_run(const RunRecord& rec) {
+    CokrigeJob job;
+    job.service = rec.operation;
+    auto params = cokrige_params_from_json(rec.parameters);
+    if (!params) return params.error();
+    job.params = std::move(*params);
+    const auto ds = source_of(rec, "data");
+    const auto g = source_of(rec, "grid");
+    if (!ds || !g) return bad_record("has no dataset or grid binding");
+    job.dataset = *ds;
+    job.grid = *g;
+    job.lmc = source_of(rec, "coregionalization");
+    job.primary_model = source_of(rec, "variogram");
+    job.secondary_grid = source_of(rec, "secondary");
+    job.secondary_band = rec.parameters.value("secondary_band", std::string());
+    return job;
+}
 bool is_sim(std::string_view op) {
     return op == engines::ids::kSgsim || op == engines::ids::kSisim || op == engines::ids::kGslibSgsim ||
            op == engines::ids::kGslibSisim;
@@ -111,6 +135,7 @@ RerunKind kind_of_run(const RunRecord& rec) {
     // but hold ExpVarParams; they re-run through the Studio path, not the gamv binder.
     if (is_studio_vario_record(rec)) return RerunKind::NativeOperation;
     if (is_interpolation_service(op)) return RerunKind::NativeOperation;   // E-G-10
+    if (is_cokrige_record(rec)) return RerunKind::NativeOperation;
     if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     if (is_declus(op) || is_nscore(op) || is_backtr(op)) return RerunKind::NativeOperation;
     // Review services H4: Variogram Studio runs.
@@ -180,6 +205,10 @@ RerunPlan plan_rerun(const Project& p, const engines::ServiceRegistry& reg, Obje
         case RerunKind::NativeKrige:
             if (is_krige(rec->operation)) {
                 auto job = krige_job_from_run(*rec);
+                if (!job) return refuse(job.error().message);
+                if (!reg.info(rec->operation)) return refuse(rec->operation + " is not available in this build");
+            } else if (is_cokrige_record(*rec)) {
+                auto job = cokrige_job_from_run(*rec);
                 if (!job) return refuse(job.error().message);
                 if (!reg.info(rec->operation)) return refuse(rec->operation + " is not available in this build");
             } else if (is_interpolation_service(rec->operation)) {
@@ -324,14 +353,24 @@ Result<KrigeJob> krige_job_from_run(const RunRecord& rec) {
     using T = engines::KrigeParams::Type;
     if (type == "simple") kp.type = T::Simple;
     else if (type == "ordinary") kp.type = T::Ordinary;
-    // N-55 (integration-services M7): the record keeps no local-mean grid, so a
-    // non-stationary simple kriging run cannot be repeated; refuse it like the
-    // other drift types below instead of failing later in krige3d.
     else if ((type == "universal" || type == "universal drift") && j.contains("drift_terms") &&
              j["drift_terms"].is_array()) {
         kp.type = T::UniversalDrift;
         for (std::size_t i = 0; i < 9 && i < j["drift_terms"].size(); ++i)
             kp.drift_terms[i] = j["drift_terms"][i].is_boolean() && j["drift_terms"][i].get<bool>();
+    } else if ((type == "external drift" || type == "non-stationary simple") && j.contains("drift_band")) {
+        // services M10: the drift / local mean source is binding "drift" (re-read now);
+        // records written before it (no drift_band) are refused below (N-55).
+        kp.type = type == "external drift" ? T::ExternalDrift : T::NonStationarySimple;
+        if (j.contains("drift_terms") && j["drift_terms"].is_array())
+            for (std::size_t i = 0; i < 9 && i < j["drift_terms"].size(); ++i)
+                kp.drift_terms[i] = j["drift_terms"][i].is_boolean() && j["drift_terms"][i].get<bool>();
+        job.drift = source_of(rec, "drift");
+        job.drift_band = text(j, "drift_band");
+        if (j.contains("external_drift_variable") && j["external_drift_variable"].is_string())
+            kp.external_drift_variable = j["external_drift_variable"].get<std::string>();
+        if (!job.drift && !(is_cross_validation(rec) && kp.external_drift_variable))
+            return bad_record("has no drift binding");
     } else return bad_record("does not keep the drift settings of " + type + " kriging; run it again from the dialog");
     kp.simple_mean = num(j, "simple_mean", kp.simple_mean);
     search_from(j, kp.search);
@@ -479,6 +518,12 @@ NativeRun rerun_native_operation(Project& p, const engines::ServiceRegistry& reg
                 if (b.is_string()) bands.push_back(b.get<std::string>());
         const std::string svc(engines::ids::kNormalScore);
         return commit_native(p, op, prepare_back_transform(p, reg, svc, *t, *g, bands, ctx, {}, replace), exec, j);
+    }
+    if (is_cokrige_record(rec)) {
+        auto job = cokrige_job_from_run(rec);
+        if (!job) return failed(job.error().message);
+        job->output_name = plan.outputs.empty() ? std::string() : p.name_of(plan.outputs.front());
+        return commit_native(p, op, prepare_cokrige(p, reg, *job, ctx, replace), exec, j);
     }
     if (is_interpolation_service(op)) {
         auto job = interpolate_job_from_run(rec);

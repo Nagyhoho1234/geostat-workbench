@@ -1,0 +1,26 @@
+{
+  "id": "5d0c1a2e-8f3b-4c6d-9e7a-1b2c3d4e5f60",
+  "kind": "coregionalization_model",
+  "name": "Cu/Au LMC",
+  "schema_version": 1,
+  "revision": 1,
+  "dependencies": [],
+  "payload": {
+    "variables": ["Cu", "Au"],
+    "models": [
+      [
+        {"nugget_error": 0.0, "nugget_micro": 15.0, "vertical_defined": true, "notes": "Cu direct",
+         "structures": [{"type": "spherical", "sill": 30.0, "length": 15.0, "power": 1.5,
+                         "aniso": {"azimuth": 0.0, "dip": 0.0, "plunge": 0.0, "anis1": 1.0, "anis2": 1.0}}]},
+        {"nugget_error": 0.0, "nugget_micro": 5.0, "vertical_defined": true, "notes": "",
+         "structures": [{"type": "spherical", "sill": 12.0, "length": 15.0, "power": 1.5,
+                         "aniso": {"azimuth": 0.0, "dip": 0.0, "plunge": 0.0, "anis1": 1.0, "anis2": 1.0}}]}
+      ],
+      [
+        {"nugget_error": 0.0, "nugget_micro": 6.0, "vertical_defined": true, "notes": "",
+         "structures": [{"type": "spherical", "sill": 14.0, "length": 15.0, "power": 1.5,
+                         "aniso": {"azimuth": 0.0, "dip": 0.0, "plunge": 0.0, "anis1": 1.0, "anis2": 1.0}}]}
+      ]
+    ]
+  }
+}

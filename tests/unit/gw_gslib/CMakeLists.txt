@@ -33,7 +33,7 @@ set(_defs
 
 gw_add_catch2_test(test_gw_gslib
     SOURCES test_gslib_roles.cpp test_gslib_values.cpp test_gslib_importers.cpp
-            test_gslib_binder.cpp test_gslib_orchestrator.cpp test_gslib_rerun.cpp test_gslib_postsim.cpp test_gslib_exchange.cpp test_gslib_neon.cpp test_gslib_par_import.cpp gslib_test_support.cpp
+            test_gslib_binder.cpp test_gslib_orchestrator.cpp test_gslib_rerun.cpp test_gslib_postsim.cpp test_gslib_exchange.cpp test_gslib_neon.cpp test_gslib_par_import.cpp test_gslib_grid_input.cpp gslib_test_support.cpp
     DEPS gw_gslib gw_engines gw_model
     LABELS unit)
 if(TARGET test_gw_gslib)
@@ -42,7 +42,7 @@ if(TARGET test_gw_gslib)
 endif()
 
 gw_add_catch2_test(test_gw_gslib_live
-    SOURCES test_gslib_live.cpp test_gslib_exchange_live.cpp test_gslib_neon_live.cpp test_gslib_m5_live.cpp gslib_test_support.cpp
+    SOURCES test_gslib_live.cpp test_gslib_exchange_live.cpp test_gslib_neon_live.cpp test_gslib_m5_live.cpp test_gslib_grid_input_live.cpp gslib_test_support.cpp
     DEPS gw_gslib gw_engines gw_model
     LABELS "unit;gslib_live")
 if(TARGET test_gw_gslib_live)
@@ -58,6 +58,18 @@ if(TARGET gw_estim)
         LABELS "unit;gslib_live")
     if(TARGET test_gw_gslib_postsim_live)
         target_compile_definitions(test_gw_gslib_postsim_live PRIVATE ${_defs})
+    endif()
+endif()
+
+# Leftovers round, item 3: cross semivariogram (vw.directional vs gamv) and
+# gslib.cokb3d behind the cokriging request (vs the oracle and native.cokrige3d).
+if(TARGET gw_estim)
+    gw_add_catch2_test(test_gw_gslib_cokriging_live
+        SOURCES test_gslib_cokriging_live.cpp gslib_test_support.cpp
+        DEPS gw_gslib gw_estim gw_engines gw_model
+        LABELS "unit;gslib_live")
+    if(TARGET test_gw_gslib_cokriging_live)
+        target_compile_definitions(test_gw_gslib_cokriging_live PRIVATE ${_defs})
     endif()
 endif()
 

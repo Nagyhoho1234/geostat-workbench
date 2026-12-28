@@ -39,6 +39,8 @@ Keys starting with `_` (`_note`, `_comment`) are comments. Unknown keys are igno
 | `countedList` | `name`, `countField`, `itemType`, `itemLabel` | N values on one line, N = value of `countField`; stored as an array under `name` |
 | `repeatGroup` | `name`, `countField`, and either `itemFields` + `itemLines` (flat), `itemFields` + `itemSequence` (nested, any depth), or `itemFieldsRef` | N repetitions; stored as an array of objects under `name`. `itemFieldsRef` names a fragment in `_fragments/` holding `itemFields` + `itemLines`; it must not be combined with inline `itemFields`/`itemLines` |
 
+Any entry may carry `"when": "<condition>"` (the grammar of §4, evaluated on the values read so far): the entry is read and written only when the condition holds; an unknown field or a malformed condition keeps the entry. cokb3d / newcokb3d use it for the residual variogram block, which `newcokb3d.f` reads only for `imodel = 2` (MM2). Implemented in `ParFile` (`sequenceEntryActive`, GW-ADAPT), `write_par_text` and the `.par` import.
+
 Values of a filled form are the JSON image of WinGslib's `QVariantMap`: scalars by field name, counted lists as arrays, repeat groups as arrays of objects (`ParameterSet::values`).
 
 ## 4. Conditions (`when`)
@@ -77,6 +79,10 @@ Every value in `bindings` names fields of the same schema. The role set is close
 | `count` | field | Count | number of realizations (with a bound `realizations` input: the GridStack's count) |
 | `realizations.file` | field | RealizationsFile | m7 (additive): a `GridStack` written as a GSLIB realizations file (one column, realization-major, NaN = -1e30, below every tmin: postsim trims only below tmin). The GridStack is `BindingContext::realizations_input`: the newest GridStack of the project, or `gwb gslib … --stack`. Its `GridDef` becomes the geometry of `grid` / `realizations` outputs without a grid binding (postsim, gtsim); with a grid binding it fills the grid fields (gam, pixelplt, addcoord) |
 | `realizations.n` | [nx, ny, nz] | RealizationsDims | the GridStack's nx, ny, nz |
+| `realizations.column` | field | RealizationsColumn | M5: set to 1, the column of the values in the staged file (pfsim `ipcol`, trans `ivrd`) |
+| `realizations.cells` | field | RealizationsCells | M5: set to the stack's nodes per realization (trans `nxyz`). When `realizations.file` is also `data.file` (trans), a bound GridStack replaces the dataset there and the data binding is skipped with a warning |
+| `realizations.explicit` | boolean | — | M5: `true` = only a GridStack chosen for the run (Toolbox picker, `--stack`, re-run record) is used, not `from_active`'s newest one (`BindingContext::realizations_input_is_default`); trans, whose usual input is point data |
+| `grid_inputs[]` | array (§5.3) | GridInputFile, GridInputColumn | M5 (additive): a project `Grid` band, `GridStack` realization or `Dataset` column written as the gridded file a program reads (kt3d `extfl`, sgsim `lvmfl`, cokb3d `secfl` / `lvmfl`, postik `distin`); `BindingContext::grid_inputs[slot]` |
 | `cutoffs.count` | field | — | number of cutoffs |
 | `cutoffs.thresholds` | counted list name | CutoffThresholds | quantiles of the declustered distribution, or the indicator set's cutoffs |
 | `cutoffs.cdf` | counted list name | CutoffCdf | declustered cdf at the thresholds |
@@ -119,6 +125,36 @@ Values are written in GSLIB units: practical ranges (`aa`, `aa1 = anis1·aa`, `a
 | `bands` | `grid` only: band names given to the file's columns when the counts match (kriging programs: `["estimate", "variance"]`, the native names) |
 
 A run succeeds when every expected output exists and parses; the exit code is informative only.
+
+### 5.3 `grid_inputs[]` (M5)
+
+A program that reads a value at every node of a grid (external drift, local mean, collocated secondary, ik3d ccdfs) gets one entry per such file:
+
+```json
+"grid_inputs": [
+  { "slot": "drift", "file": "extfl", "column": "iextve", "when": "ktype>=2 && koption==0",
+    "label": "External drift / local mean grid" }
+]
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `slot` | yes | Identifier of the input (`[a-z][a-z0-9_]*`, unique in the schema). It is the key of `BindingContext::grid_inputs`, of the Toolbox picker and of `gwb gslib … --grid-input <slot>=<object>[:<band>]` |
+| `file` | yes | FilePath field that receives the staged file name (`<slot>.dat` in the run directory) |
+| `column` | no | Int field that receives the 1-based column of the selected values in the staged file |
+| `when` | no | Condition (§4). When false the slot is not bound and nothing is staged or checked |
+| `all_bands` | no | `true`: every band of a `Grid` is written, in band order (postik reads ncut ccdf columns); `column` is not used |
+| `missing` | no | Number written for NaN. Absent: a selected value that is NaN refuses the run (`gw.gslib.grid_input_missing`), because these programs use the value at every node |
+| `label` | no | Picker label |
+| `surface` | no | Condition (§4). When true the program reads one layer: the source must be nx × ny × 1 with the grid's x/y geometry, a `Dataset` nx·ny rows (sasim `secfl` with `vertAvgFlag = 1`) |
+
+**Source** (`gw::gslib::GridInputSource{object, band, realization}`): a `Grid` (`band` = band name, empty = the first band), a `GridStack` (`realization`, 0-based; one column is written), or a `Dataset` whose rows are the grid nodes (`band` = column name; one column). There is no default: an unset slot keeps the form value with a warning, as the other roles do.
+
+**Staging.** The orchestrator writes a GeoEAS file (title = object name, one column per written band, column names = band / realization / column names) with the rows in GSLIB grid order (x fastest, then y, then z), shortest exact numbers, NaN as `missing`. The binder sets `file` = `<slot>.dat` and `column`.
+
+**Geometry check** (binder, before the run). With a `grid` binding, the source geometry must equal the program's effective grid (after pins; origin shift removed; nx/ny/nz exactly, origins and sizes within 1e-6 of the cell size): GSLIB reads the file node by node and never checks it. A mismatch refuses the run (`gw.gslib.grid_input_geometry`), naming both grids. A `Dataset` source must have nx·ny·nz rows; when it has X/Y(/Z) roles, row k must lie at node k (same tolerance). Without a `grid` binding the source geometry must equal the bound realizations GridStack (anneal, pfsim) or an earlier grid input, and the `realizations.n` fields when they exist; otherwise it becomes the geometry of the `grid` / `realizations` outputs (`outputs[].grid = "grid"`, postik), as for the realizations input. Without any such geometry those outputs stay in the run directory with a note.
+
+**Record and staleness.** The `file` field's binding is `{"role": "grid_inputs.file", "source": <object id>, "rev": <revision>, "notes": ["slot 'drift'", "band 'estimate'" | "realization 3" | "column 'NAME'", …]}`, `column` is `grid_inputs.column` with the same source. The source object is therefore a dependency of every output (a changed drift grid makes the kriged grid stale), and `prepare_rerun` rebuilds the slot from that binding (slot from the field, band / realization / column from the notes) and stages the file again. A pinned `file` field keeps the user's file: nothing is staged and no geometry is checked.
 
 ## 6. Native operations
 

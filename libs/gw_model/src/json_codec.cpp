@@ -427,6 +427,108 @@ VariogramModel decode_variogram_model(const json& j) {
     return m;
 }
 
+// ---- coregionalization (schema 2, leftovers round item 3) ----------------------------------
+namespace {
+json encode_matrix(const std::vector<std::vector<double>>& b) {
+    json rows = json::array();
+    for (const auto& row : b) rows.push_back(nums(row));
+    return rows;
+}
+std::vector<std::vector<double>> decode_matrix(const json& j, std::size_t n, const char* what) {
+    if (!j.is_array() || j.size() != n) fail(std::string(what) + " is not an n×n matrix");
+    std::vector<std::vector<double>> b;
+    for (const auto& row : j) {
+        if (!row.is_array() || row.size() != n) fail(std::string(what) + " is not an n×n matrix");
+        std::vector<double> r;
+        for (const auto& v : row) r.push_back(get_num(v));
+        b.push_back(std::move(r));
+    }
+    return b;
+}
+// Version-1 payload: {"variables", "models": rows of variogram models}.
+CoregionalizationModel decode_coregionalization_v1(const json& j) {
+    CoregionalizationModel c;
+    c.variables = get_strs(j, "variables");
+    if (auto it = j.find("models"); it != j.end() && it->is_array())
+        for (const auto& row : *it) {
+            std::vector<VariogramModel> r;
+            for (const auto& m : row) r.push_back(decode_variogram_model(m));
+            c.models.push_back(std::move(r));
+        }
+    return c;
+}
+}  // namespace
+
+json encode_coregionalization(const CoregionalizationModel& c) {
+    auto mats = c.matrices();
+    if (!mats) {
+        // Not an LMC layout (cannot be grouped): kept member by member as in version 1.
+        json rows = json::array();
+        for (const auto& row : c.models) {
+            json r = json::array();
+            for (const auto& m : row) r.push_back(encode_variogram_model(m));
+            rows.push_back(std::move(r));
+        }
+        return json{{"variables", strs(c.variables)}, {"models", std::move(rows)}, {"notes", c.notes}};
+    }
+    // Member notes of a version-1 object are kept in the model's notes.
+    std::string notes = c.notes;
+    if (notes.empty())
+        for (const auto& row : c.models)
+            for (const auto& m : row)
+                if (!m.notes.empty() && notes.find(m.notes) == std::string::npos)
+                    notes += (notes.empty() ? "" : "; ") + m.notes;
+    json basic = json::array();
+    json sills = json::array();
+    for (std::size_t k = 0; k < mats->basic.size(); ++k) {
+        json s = encode_structure(mats->basic[k]);
+        s.erase("sill");
+        basic.push_back(std::move(s));
+        sills.push_back(encode_matrix(mats->sills[k]));
+    }
+    return json{{"variables", strs(c.variables)},
+                {"structures", std::move(basic)},
+                {"sills", std::move(sills)},
+                {"nugget_micro", encode_matrix(mats->nugget_micro)},
+                {"nugget_error", encode_matrix(mats->nugget_error)},
+                {"vertical_defined", mats->vertical_defined},
+                {"notes", notes}};
+}
+
+CoregionalizationModel decode_coregionalization(const json& j) {
+    if (!j.contains("sills")) {   // version-1 layout (also written for a non-LMC layout)
+        CoregionalizationModel c = decode_coregionalization_v1(j);
+        c.notes = get_str(j, "notes");
+        return c;
+    }
+    const auto vars = get_strs(j, "variables");
+    const std::size_t n = vars.size();
+    LmcMatrices m;
+    m.nugget_micro = decode_matrix(at(j, "nugget_micro"), n, "nugget_micro");
+    m.nugget_error = decode_matrix(at(j, "nugget_error"), n, "nugget_error");
+    const auto& st = at(j, "structures");
+    const auto& sl = at(j, "sills");
+    if (!st.is_array() || !sl.is_array() || st.size() != sl.size())
+        fail("'structures' and 'sills' differ in size");
+    for (std::size_t k = 0; k < st.size(); ++k) {
+        m.basic.push_back(decode_structure(st[k]));
+        m.sills.push_back(decode_matrix(sl[k], n, "sills"));
+    }
+    m.vertical_defined = get_bool(j, "vertical_defined", true);
+    CoregionalizationModel c = CoregionalizationModel::from_matrices(vars, m);
+    c.notes = get_str(j, "notes");
+    return c;
+}
+
+json migrate_coregionalization_v1(const json& v1) {
+    if (!v1.is_object()) return v1;
+    try {
+        return encode_coregionalization(decode_coregionalization_v1(v1));
+    } catch (const DecodeError&) {
+        return v1;   // decoded (and refused) by the version-2 reader with its message
+    }
+}
+
 json encode_run_record(const RunRecord& r) {
     return json{{"operation", r.operation},
                 {"backend", enum_name(kBackendNames, r.backend)},
@@ -562,13 +664,7 @@ json encode_payload(const ObjectId& id, const ObjectValue& v) {
                 for (const auto& m : x.models) models.push_back(encode_variogram_model(m));
                 return json{{"cutoffs", nums(x.cutoffs)}, {"models", std::move(models)}, {"median_ik", x.median_ik}};
             } else if constexpr (std::is_same_v<T, CoregionalizationModel>) {
-                json rows = json::array();
-                for (const auto& row : x.models) {
-                    json r = json::array();
-                    for (const auto& m : row) r.push_back(encode_variogram_model(m));
-                    rows.push_back(std::move(r));
-                }
-                return json{{"variables", strs(x.variables)}, {"models", std::move(rows)}};
+                return encode_coregionalization(x);
             } else if constexpr (std::is_same_v<T, ExperimentalVariogram>) {
                 return encode_experimental(x);
             } else if constexpr (std::is_same_v<T, VariogramMap>) {
@@ -652,17 +748,7 @@ ObjectValue decode_inline_payload(ObjectKind kind, const json& j) {
             s.median_ik = get_bool(j, "median_ik", false);
             return s;
         }
-        case ObjectKind::CoregionalizationModel: {
-            CoregionalizationModel c;
-            c.variables = get_strs(j, "variables");
-            if (auto it = j.find("models"); it != j.end() && it->is_array())
-                for (const auto& row : *it) {
-                    std::vector<VariogramModel> r;
-                    for (const auto& m : row) r.push_back(decode_variogram_model(m));
-                    c.models.push_back(std::move(r));
-                }
-            return c;
-        }
+        case ObjectKind::CoregionalizationModel: return decode_coregionalization(j);
         case ObjectKind::ExperimentalVariogram: return decode_experimental(j);
         case ObjectKind::VariogramMap: {
             VariogramMap m;

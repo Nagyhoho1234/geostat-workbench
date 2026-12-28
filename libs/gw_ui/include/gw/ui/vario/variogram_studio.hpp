@@ -45,6 +45,7 @@ class Session;
 class ExperimentalTab;
 class ModelTab;
 class VariogramMapTab;
+class LmcTab;
 
 class VariogramStudio : public QWidget {
     Q_OBJECT
@@ -58,6 +59,8 @@ public:
     [[nodiscard]] ExperimentalTab* experimentalTab() const noexcept { return experimental_; }
     [[nodiscard]] ModelTab* modelTab() const noexcept { return model_; }
     [[nodiscard]] VariogramMapTab* mapTab() const noexcept { return map_; }
+    // Leftovers item 3: cross variograms, LMC fit and sills (src/vario/lmc_tab.hpp).
+    [[nodiscard]] LmcTab* lmcTab() const noexcept { return lmc_; }
 
     // ---- context (top bar) ----
     [[nodiscard]] std::optional<ObjectId> datasetId() const;
@@ -114,6 +117,7 @@ private:
     ExperimentalTab* experimental_;
     ModelTab* model_;
     VariogramMapTab* map_;
+    LmcTab* lmc_ = nullptr;
     vario::StudioRunner* runner_ = nullptr;
     QProgressBar* busyBar_ = nullptr;
     QPushButton* cancelButton_ = nullptr;

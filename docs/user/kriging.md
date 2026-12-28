@@ -22,11 +22,30 @@
 
 The run happens in the background; the status line shows progress. The result is a grid named "<variable> kriged (<service>)" with bands `estimate` and `variance` (or `stddev`), built from the dataset, the model and the grid definition. A run record keeps the parameters and the estimator's notes.
 
-The dialog offers Ordinary, Simple and Universal kriging (linear or quadratic drift; every estimator, recorded as `drift_terms` and re-run; `gwb krige --type kt --drift …` takes any term set). External drift and non-stationary SK are implemented in `native.krige3d` but need a drift grid that neither the dialog nor a run record can carry; use GSLIB kt3d (`ktype`) in the Toolbox. The run record is written when the computation ends: a cancelled or failed run appears once in the run log, finished.
+The dialog offers Ordinary, Simple and Universal kriging (linear or quadratic drift; every estimator, recorded as `drift_terms` and re-run; `gwb krige --type kt --drift …` takes any term set). It also offers **External drift (KED)** and **Simple, locally varying mean (LVM)**; see [External drift and local mean](#external-drift-and-local-mean). The run record is written when the computation ends: a cancelled or failed run appears once in the run log, finished.
 
 The status line ends with the estimator's notes ("notes: …"): what an engine did differently from the request (for example kt3d's noise-free variance, a clamped negative variance), so a switch of Method never changes the result silently.
 
 **Cross-validate** (native methods) runs leave-one-out cross-validation with the dialog's settings and adds a `CrossValidation` object; the run record's log line gives the point count, ME, MSE, MSSE and the correlation. Double-click the object in the project tree for the [cross-validation view](view3d.md#cross-validation-view) (table, statistics, scatter plot, error map). For GSLIB kt3d use `koption` = 1 in the Toolbox: the result is a `CrossValidation` object like the native one (kt3d writes estimates with three decimals; the true values are taken from the dataset), and the dataset is not changed.
+
+## External drift and local mean
+
+For **External drift (KED)** the estimate is ordinary kriging with one more unbiasedness condition: the estimate follows a secondary variable (the *drift*, e.g. elevation or a seismic attribute) linearly. For **Simple, locally varying mean (LVM)** simple kriging is applied to the residuals from a mean that varies in space (GSLIB kt3d `ktype` 3 and 2). Both need the drift / mean twice:
+
+| Where | From (group "Drift / local mean") |
+|---|---|
+| At the grid nodes | A **grid** (any band; default band `drift`, else the first) or a **dataset whose rows are the grid nodes** (x fastest, then y, then z; with X/Y columns the rows must lie at the nodes), column chosen in "Band / column" |
+| At the data | A column of the dataset, or "(sample the drift grid at the data)": the value of the drift cell containing each datum. Data without a drift value are not used |
+
+"KED: add the linear trend (x, y)" adds the x and y drift terms (KED with a trend). The source is recorded in the run record as binding `drift` (role `drift_grid` or `drift_column`, its revision and band / column) with `parameters.drift_band` and `parameters.external_drift_variable`: the kriged grid depends on it, so changing the drift grid or the drift column makes the result stale, and **Re-run** reads the current drift again. `gwb krige --type ked|lvm --drift-grid NAME [--drift-band BAND] [--drift-column COLUMN]` (or `--drift-dataset NAME --drift-band COLUMN`) builds the same request.
+
+| Estimator | KED | LVM |
+|---|---|---|
+| `native.krige3d` | Yes, with any trend terms; a drift grid of another geometry is sampled at the cell containing each node (run note) | Yes |
+| `gs.kriging2d` | Gridding Studio's external drift: constant + drift only (trend terms refused); the drift at the data is always interpolated from the drift grid (the column is noted as unused) | Refused |
+| `gslib.kt3d` | `ktype 3` + `idrif`; the drift grid is written as `extfl` (it must have the grid's geometry and no missing values), the drift at the data as column `iextv` | `ktype 2` |
+
+The bundled kt3d needed a fix for this (GW-ADAPT in `third_party/gslib/kt3d/kt3d.f`: its optimised grid loop never read `extfl` and every KED system was singular). The oracle cases `kt3d_2d_ked`, `kt3d_2d_ked_lin`, `kt3d_2d_lvm` and `kt3d_2d_ked_xval` compare `native.krige3d` with it to kt3d's print precision.
 
 ## Native or Gridding Studio or GSLIB
 
@@ -45,7 +64,7 @@ Native results match kt3d to its print precision except at ties on the max-data 
 
 | Request field | kt3d |
 |---|---|
-| Kriging type | Simple → `ktype 0` + `skmean`; Ordinary → `ktype 1`; universal drift → `ktype 1` + `idrif`. External drift and non-stationary SK: refused (`gw.not_implemented`) |
+| Kriging type | Simple → `ktype 0` + `skmean`; Ordinary → `ktype 1`; universal drift → `ktype 1` + `idrif`; external drift → `ktype 3` (+ `idrif`), locally varying mean → `ktype 2`, with `extfl` / `iextv` ([above](#external-drift-and-local-mean)) |
 | Search radii and angles | `radius radius1 radius2`, `sang1 sang2 sang3` (as typed; 0 = from the model, the same rule as the native estimators) |
 | Data (min, max, per octant) | `ndmin`, `ndmax`, `noct` |
 | Block discretisation | `nxdis nydis nzdis` |
@@ -117,4 +136,14 @@ Gridding Studio's deterministic 2D methods are services of the kind `interpolato
 - **CLI:** `gwb grid data --method gs.rbf --set kernel=thin_plate_spline`; `gwb grid methods` lists every method with its options and defaults ([CLI](cli.md#gwb-grid)).
 - **Record:** the run record keeps every option (defaults filled in), so a stale result re-runs with the same options. Minimum curvature notes whether it converged; `gs.rbf` and `gs.min_curvature` note the known differences from Surfer (findings V-F4, V-F5), which are left to Gridding Studio (E-V-7).
 
-Not offered: cokriging (it needs a primary, a secondary and a cross-variogram model, which the Workbench has no object for) and Gridding Studio's indicator kriging (cutoff models and probability / E-type / quantile outputs; the native SISIM and postsim cover the indicator workflow). Faults and breaklines are not exposed (no polyline objects).
+## Cokriging
+
+Cokriging estimates a primary variable from its own data and one or two secondary variables (GSLIB cokb3d's method). It needs a **coregionalization model** (linear model of coregionalization, LMC): one set of basic structures (type, range, anisotropy) shared by every direct and cross variogram, with one sill matrix per structure plus nugget matrices; every matrix must be positive semi-definite. The project checks this when the model is used (`gw.convert.lmc_not_psd`, `gw.convert.lmc_structures`). Experimental cross-variograms are the `cross semivariogram` estimator of `vw.directional` (the same values as gamv `ivtype 2`).
+
+- **Services:** kind `cokriger`: `native.cokrige3d` (default) and `gslib.cokb3d` (the same request through cokb3d). The native engine reproduces cokb3d's search (one ellipsoid, the primary radii; `--ndmax` primary and `--ndmax-sec` secondary data) and its three systems: `simple` (known means), `ordinary` (one unbiasedness constraint, secondaries shifted to the primary mean; cokb3d `ktype 1`) and `ordinary-traditional` (primary weights sum to 1, each secondary's to 0; `ktype 2`). Against cokb3d's outputs it agrees to 5e-5 (estimate) and 3e-6 relative (variance). Its variance is the full cokriging variance; cokb3d's subtracts the Lagrange multipliers unscaled, which the GSLIB engine keeps.
+- **Collocated cokriging:** the secondary is a grid on the target grid definition (one value per node; band `secondary`, else the first band, or `--secondary-band`). The cross covariance comes from the LMC or from Markov model 1 (the primary model, the correlation coefficient ρ and the secondary variance). Nodes without a secondary value are not estimated.
+- **Fitting an LMC:** `gwb lmc fit` (Goulard–Voltz: given basic structures, every coefficient matrix projected onto the PSD cone at each step) on direct and cross experimental variograms. A fitted matrix is often rank 1 (on the PSD boundary); `native.cokrige3d` accepts it, `gslib.cokb3d` refuses a model that cokb3d's own check rejects (zero direct nugget or sill, or c_ii·c_jj < c_ij² in single precision; `gw.gslib.cokb3d_not_posdef`) because cokb3d would stop at a console prompt.
+- **CLI:** `gwb cokrige` ([CLI](cli.md#gwb-cokrige)). The run record binds the dataset, the coregionalization model (or the primary model), the grid definition and the secondary grid; changing any of them makes the result stale, and `gwb project rerun-stale` re-runs it.
+- **GUI:** Analysis > **Cokriging…** (also the **Cokriging…** button of the Krige dialog and **Cokrige…** on a coregionalization model in the project tree): engine, dataset, primary, grid definition, full (secondary columns) or collocated (secondary grid and band), LMC or Markov model 1 (primary model, ρ, secondary variance), system, means, search radius (empty = from the primary model), maximum primary / secondary data. It runs in the background; **Cancel run** leaves no run record. A stale result has **Re-run** in the project tree. Coregionalization models are built in the Variogram Studio's [Coregionalization tab](variogram-studio.md#coregionalization-tab-cross-variograms-and-the-lmc).
+
+Not offered: Gridding Studio's indicator kriging (cutoff models and probability / E-type / quantile outputs; the native SISIM and postsim cover the indicator workflow). Faults and breaklines are not exposed (no polyline objects).

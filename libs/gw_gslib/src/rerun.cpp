@@ -1,6 +1,7 @@
 #include "gw/gslib/rerun.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace gw::gslib {
 
@@ -51,6 +52,25 @@ RerunBinding rerun_binding(const Project& p, const RunRecord& rec, const Operati
             auto info = p.info(*id);
             if (!info) {
                 if (seen_missing.insert(*id).second) out.missing.push_back(*id);
+                continue;
+            }
+            // M5: a grid input names its slot by its file field; band / realization /
+            // column come from the notes (docs/schema-grammar.md §5.3).
+            const std::string role = b.value("role", std::string());
+            if (role == role_name(Role::GridInputColumn)) continue;
+            if (role == role_name(Role::GridInputFile)) {
+                for (const auto& gi : op.bindings.grid_inputs) {
+                    if (gi.file != field) continue;
+                    GridInputSource gs;
+                    gs.object = *id;
+                    const json notes = b.value("notes", json::array());
+                    if (auto band = quoted_after(notes, "band '")) gs.band = *band;
+                    else if (auto col = quoted_after(notes, "column '")) gs.band = *col;
+                    for (const auto& n : notes)
+                        if (n.is_string() && n.get<std::string>().rfind("realization ", 0) == 0)
+                            gs.realization = std::max<std::int64_t>(0, std::atoll(n.get<std::string>().c_str() + 12) - 1);
+                    c.grid_inputs[gi.slot] = std::move(gs);
+                }
                 continue;
             }
             switch (info->kind) {

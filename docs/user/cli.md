@@ -27,6 +27,8 @@ commands:
   grid list|create ...           grid definitions (gwb grid --help)
   grid data|methods ...          deterministic gridding: IDW, RBF, minimum curvature, ...
   krige ...                      kriging / cross-validation, any estimator (gwb krige --help)
+  cokrige ...                    cokriging (LMC or Markov model 1), native or GSLIB cokb3d
+  lmc fit ...                    fit a coregionalization model (Goulard-Voltz) to direct + cross variograms
   simulate ...                   sequential simulation, any simulator (gwb simulate --help)
   vario ...                      experimental variogram or map via a registered engine (gwb vario --help)
   fit ...                        variogram model fit via a registered fitter (gwb fit --help)
@@ -303,7 +305,7 @@ gwb grid data --project demo.gwproj --method gs.idw --set power=3 --set max_data
 
 ## `gwb krige`
 
-Kriging of the active (or given) dataset, variable, model and grid definition with any registered estimator (`--service native.krige3d`, the default, `gs.kriging2d` or `gslib.kt3d`: the same request, only the engine differs; see [GSLIB kt3d](kriging.md#native-or-gridding-studio-or-gslib)); a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object (native estimators). Options: `--type ok|sk|kt`, `--mean`, `--drift x,y[,…]` (the trend terms of `--type kt`, from `x,y,z,xx,yy,zz,xy,xz,yz`; `gs.kriging2d` takes `x,y` or `x,y,xx,yy,xy`; recorded as `drift_terms` and re-run), `--tmin`, `--tmax` (trimming limits), `--radii R1[,R2[,R3]]` (missing or 0 = from the model's longest bounded structure), `--search-angles A1,A2,A3` (default: the model's angles), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--fold-error-nugget`, `--name`,
+Kriging of the active (or given) dataset, variable, model and grid definition with any registered estimator (`--service native.krige3d`, the default, `gs.kriging2d` or `gslib.kt3d`: the same request, only the engine differs; see [GSLIB kt3d](kriging.md#native-or-gridding-studio-or-gslib)); a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object (native estimators). Options: `--type ok|sk|kt|ked|lvm`, `--mean`, `--drift-grid NAME|ID` or `--drift-dataset NAME|ID` (ked / lvm: the drift or local mean at the grid nodes: a grid, or a dataset whose rows are the nodes), `--drift-band BAND` (band of the grid, default `drift` else the first; column of the node dataset, required), `--drift-column COLUMN` (the drift at the data; default: the drift grid sampled at the data), recorded as binding `drift` (a changed drift makes the result stale; `gwb project rerun-stale` re-reads it; see [external drift](kriging.md#external-drift-and-local-mean)), `--drift x,y[,…]` (the trend terms of `--type kt` or `ked`, from `x,y,z,xx,yy,zz,xy,xz,yz`; `gs.kriging2d` takes `x,y` or `x,y,xx,yy,xy`; recorded as `drift_terms` and re-run), `--tmin`, `--tmax` (trimming limits), `--radii R1[,R2[,R3]]` (missing or 0 = from the model's longest bounded structure), `--search-angles A1,A2,A3` (default: the model's angles), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--fold-error-nugget`, `--name`,
 
 `--block-rule gauss-legendre|surfer` — the [block rule](kriging.md#block-rule) of `gs.kriging2d` block kriging (`--disc` with X or Y above 1): `gauss-legendre` (default, Gridding Studio) or `surfer` (reproduces Surfer's block grids). It is recorded as `parameters.block_rule` and as a run note "block rule: …"; `native.krige3d` ignores it. And
 
@@ -316,11 +318,29 @@ run af47e731-…: succeeded
   output b4e546e5-… grid 'Primary kriged (native.krige3d)'
 ```
 
+## `gwb cokrige`
+
+Cokriging of `--primary` (default: the first active variable) with `--secondary COL[,COL]` (full cokriging, columns of the same dataset) or `--collocated --secondary-grid NAME|ID [--secondary-band BAND]` (collocated). The model is `--lmc NAME|ID` (default: the active coregionalization model; its variables are matched to the primary and secondaries by name, else by position) or, collocated only, `--mm1 --model NAME|ID --rho R [--secondary-variance V]` (Markov model 1; default variance: the secondary grid's). `--service native.cokrige3d|gslib.cokb3d`, `--type sk|ok|ok-trad`, `--means M1,M2[,M3]` (simple cokriging; default the data means), `--radii`, `--search-angles` (default from the primary model), `--ndmin`, `--ndmax` (primary data), `--ndmax-sec` (secondary data), `--disc`, `--tmin`, `--tmax`, `--stddev`, `--name`, `--no-save`. See [cokriging](kriging.md#cokriging).
+
+```text
+gwb cokrige --project p.gwproj --secondary Secondary --type ok --radii 25
+gwb cokrige --project p.gwproj --collocated --mm1 --model "primary model" --rho 0.6 --secondary-grid elev --type sk
+```
+
+`gwb lmc fit --experimental NAME|ID[,…] --variables V1,V2[,V3] --structures TYPE:RANGE[:AZIMUTH:ANIS1][,…] [--no-nugget] [--weight pairs|pairs-h2|equal] [--name NAME]` fits a coregionalization model to the direct and cross semivariograms of the given experimental variograms (`gwb vario --variable P,S` computes a cross semivariogram) with the Goulard–Voltz algorithm: the basic structures are given, every coefficient matrix is kept positive semi-definite. The model becomes the active coregionalization model and depends on the experimental variograms (stale when they change). A pair without a curve is refused.
+
+```text
+gwb vario --project p.gwproj --variable P --lag 2 --nlags 12 --name vp
+gwb vario --project p.gwproj --variable S --lag 2 --nlags 12 --name vs
+gwb vario --project p.gwproj --variable P,S --lag 2 --nlags 12 --name vps
+gwb lmc fit --project p.gwproj --experimental vp,vs,vps --variables P,S --structures spherical:10,spherical:25
+```
+
 ## `gwb simulate`
 
 Sequential simulation with any registered simulator (`--service native.sgsim`, the default, `native.sisim`, `gslib.sgsim` or `gslib.sisim`): the same request as the Simulate dialog, a realization stack and a run record. Options: `--dataset --variable --model --indicator-models --grid --transform` (default: the active selection), `--realizations N` (default 1), `--seed S` (default: the project's seed mode), `--type ok|sk`, `--mean`, `--radii`, `--search-angles`, `--ndmin --ndmax --noct --nodmax --mgrid`, `--sill-policy require|rescale|as-is`, `--fold-error-nugget` (default: the project settings), `--name`, `--no-save`. `gwb simulate --help` lists them all.
 
-`--type ked|lvm` (external drift, locally varying mean) is refused: both need a drift grid at the nodes, which `gwb` cannot pass and a run record cannot keep; use the kt3d Toolbox form. A run that fails or is cancelled is recorded once, finished (Failed / Cancelled), with the engine's notes; the GUI writes the same record when its compute is over, so no run stays "Running".
+A run that fails or is cancelled is recorded once, finished (Failed / Cancelled), with the engine's notes; the GUI writes the same record when its compute is over, so no run stays "Running".
 
 ## `gwb vario`, `gwb fit`
 

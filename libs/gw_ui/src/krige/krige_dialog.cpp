@@ -89,6 +89,10 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     type_box_->setObjectName(QStringLiteral("typeBox"));
     type_box_->addItem(tr("Ordinary"), static_cast<int>(engines::KrigeParams::Type::Ordinary));
     type_box_->addItem(tr("Simple"), static_cast<int>(engines::KrigeParams::Type::Simple));
+    // Services M10: external drift and locally varying mean (source below; recorded and re-run).
+    type_box_->addItem(tr("External drift (KED)"), static_cast<int>(engines::KrigeParams::Type::ExternalDrift));
+    type_box_->addItem(tr("Simple, locally varying mean (LVM)"),
+                       static_cast<int>(engines::KrigeParams::Type::NonStationarySimple));
     // Review M10: kriging with a trend (every estimator; recorded as drift_terms and re-run).
     type_box_->addItem(tr("Universal, linear drift (x, y)"), kLinearDrift);
     type_box_->addItem(tr("Universal, quadratic drift (x, y, x², y², xy)"), kQuadraticDrift);
@@ -175,6 +179,29 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     fm->addRow(tr("Variance / std-dev convention"), convention_box_);
     layout->addWidget(method);
 
+    // Services M10: the external drift / local mean (KED, LVM).
+    auto* drift = new QGroupBox(tr("Drift / local mean (KED, LVM)"), this);
+    drift->setObjectName(QStringLiteral("driftGroup"));
+    auto* fd = new QFormLayout(drift);
+    drift_source_box_ = new QComboBox(drift);
+    drift_source_box_->setObjectName(QStringLiteral("driftSourceBox"));
+    drift_source_box_->setToolTip(tr("The drift (KED) or local mean (LVM) at the grid nodes: a grid, or a dataset "
+                                     "whose rows are the grid nodes (x fastest, then y, then z). GSLIB kt3d needs "
+                                     "the grid's geometry; native.krige3d uses the drift cell containing each node."));
+    drift_band_box_ = new QComboBox(drift);
+    drift_band_box_->setObjectName(QStringLiteral("driftBandBox"));
+    drift_column_box_ = new QComboBox(drift);
+    drift_column_box_->setObjectName(QStringLiteral("driftDataColumnBox"));
+    drift_column_box_->setToolTip(tr("The drift / local mean at the data: a column of the dataset, or the drift "
+                                     "grid's value in the cell containing each datum."));
+    drift_trend_check_ = new QCheckBox(tr("KED: add the linear trend (x, y)"), drift);
+    drift_trend_check_->setObjectName(QStringLiteral("driftTrendCheck"));
+    fd->addRow(tr("At the grid nodes"), drift_source_box_);
+    fd->addRow(tr("Band / column"), drift_band_box_);
+    fd->addRow(tr("At the data"), drift_column_box_);
+    fd->addRow(drift_trend_check_);
+    layout->addWidget(drift);
+
     status_ = new QLabel(this);
     status_->setObjectName(QStringLiteral("statusLabel"));
     status_->setWordWrap(true);
@@ -186,6 +213,10 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     xvalid_button_->setObjectName(QStringLiteral("crossValidateButton"));
     open_button_ = buttons->addButton(tr("Open result"), QDialogButtonBox::ActionRole);
     open_button_->setObjectName(QStringLiteral("openButton"));
+    // Leftovers item 3: cokriging has its own request (AnalysisTools opens the Cokriging dialog).
+    auto* cokrige_button = buttons->addButton(tr("Cokriging…"), QDialogButtonBox::ActionRole);
+    cokrige_button->setObjectName(QStringLiteral("cokrigingButton"));
+    connect(cokrige_button, &QPushButton::clicked, this, [this] { emit cokrigingRequested(); });
     buttons->addButton(QDialogButtonBox::Close);
     layout->addWidget(buttons);
 
@@ -197,6 +228,7 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     });
     connect(dataset_box_, &QComboBox::currentIndexChanged, this, [this] { if (!reloading_) onDatasetChanged(); });
     connect(grid_box_, &QComboBox::currentIndexChanged, this, [this] { if (!reloading_) onGridChanged(); });
+    connect(drift_source_box_, &QComboBox::currentIndexChanged, this, [this] { if (!reloading_) onDriftSourceChanged(); });
     connect(engine_box_, &QComboBox::currentIndexChanged, this, [this] { updateState(); });
     connect(type_box_, &QComboBox::currentIndexChanged, this, [this] { updateState(); });
     for (auto* spin : disc_spin_) connect(spin, &QSpinBox::valueChanged, this, [this] { updateState(); });
@@ -247,7 +279,9 @@ KrigeDialog::~KrigeDialog() = default;
 void KrigeDialog::reloadChoices() {
     const Project& p = session_->project();
     const auto keep_ds = current_id(dataset_box_), keep_m = current_id(model_box_), keep_g = current_id(grid_box_);
+    const auto keep_drift = current_id(drift_source_box_);
     const QString keep_v = variable_box_->currentText();
+    const QString keep_band = drift_band_box_->currentText(), keep_col = drift_column_box_->currentText();
     reloading_ = true;
     auto fill = [&](QComboBox* box, ObjectKind kind) {
         box->clear();
@@ -256,6 +290,13 @@ void KrigeDialog::reloadChoices() {
     fill(dataset_box_, ObjectKind::Dataset);
     fill(model_box_, ObjectKind::VariogramModel);
     fill(grid_box_, ObjectKind::GridDef);
+    drift_source_box_->clear();   // services M10: grids, then datasets
+    for (ObjectId id : p.list(ObjectKind::Grid))
+        drift_source_box_->addItem(tr("grid: %1").arg(qstr(p.name_of(id))), idString(id));
+    for (ObjectId id : p.list(ObjectKind::Dataset))
+        drift_source_box_->addItem(tr("dataset: %1").arg(qstr(p.name_of(id))), idString(id));
+    if (!(keep_drift && select_id(drift_source_box_, *keep_drift)) && drift_source_box_->count() > 0)
+        drift_source_box_->setCurrentIndex(0);
     const ActiveSelection& a = p.active();
     auto pick = [&](QComboBox* box, std::optional<ObjectId> keep, std::optional<ObjectId> active) {
         if (keep && select_id(box, *keep)) return;
@@ -268,7 +309,23 @@ void KrigeDialog::reloadChoices() {
     reloading_ = false;
     onDatasetChanged();
     if (!keep_v.isEmpty()) setVariable(keep_v);
+    onDriftSourceChanged();
+    if (!keep_band.isEmpty()) setDriftBand(keep_band);
+    if (!keep_col.isEmpty()) setDriftDataColumn(keep_col);
     onGridChanged();
+}
+
+void KrigeDialog::onDriftSourceChanged() {
+    const Project& p = session_->project();
+    drift_band_box_->clear();
+    const auto id = current_id(drift_source_box_);
+    if (const Grid* g = id ? p.get(Ref<Grid>{*id}) : nullptr) {
+        drift_band_box_->addItem(tr("(default: \"drift\", else the first)"), QString());
+        for (const auto& b : g->band_names) drift_band_box_->addItem(qstr(b), qstr(b));
+    } else if (const Dataset* ds = id ? p.get(Ref<Dataset>{*id}) : nullptr) {
+        for (const auto& c : ds->columns) drift_band_box_->addItem(qstr(c.name), qstr(c.name));
+    }
+    updateState();
 }
 
 void KrigeDialog::onDatasetChanged() {
@@ -276,6 +333,10 @@ void KrigeDialog::onDatasetChanged() {
     variable_box_->clear();
     const auto id = current_id(dataset_box_);
     const Dataset* ds = id ? p.get(Ref<Dataset>{*id}) : nullptr;
+    drift_column_box_->clear();   // services M10: the drift at the data
+    drift_column_box_->addItem(tr("(sample the drift grid at the data)"), QString());
+    if (ds)
+        for (const auto& c : ds->columns) drift_column_box_->addItem(qstr(c.name), qstr(c.name));
     if (ds) {
         auto vars = ds->roles.find(ColumnRole::Variable);
         std::vector<std::size_t> order;
@@ -363,9 +424,41 @@ void KrigeDialog::updateState() {
         : !blocks ? tr("Block kriging only: set an X or Y block discretisation above 1.")
                   : tr("Gauss-Legendre 3x3: Gridding Studio's weights. Surfer-compatible: corner weights 25/384 "
                        "instead of 25/324, which reproduces Surfer's block grids."));
+    // Services M10: the drift controls apply to KED / LVM only.
+    const auto t = static_cast<engines::KrigeParams::Type>(type_box_->currentData().toInt());
+    const int td = type_box_->currentData().toInt();
+    const bool drift = td != kLinearDrift && td != kQuadraticDrift && app::needs_drift_input(t);
+    for (QWidget* w : {static_cast<QWidget*>(drift_source_box_), static_cast<QWidget*>(drift_band_box_),
+                       static_cast<QWidget*>(drift_column_box_)})
+        w->setEnabled(drift);
+    drift_trend_check_->setEnabled(drift && t == engines::KrigeParams::Type::ExternalDrift);
     run_button_->setEnabled(!isRunning());
     open_button_->setEnabled(last_output_.has_value());
 }
+
+bool KrigeDialog::setDriftSource(ObjectId id) {
+    if (!select_id(drift_source_box_, id)) return false;
+    onDriftSourceChanged();
+    return true;
+}
+
+std::optional<ObjectId> KrigeDialog::driftSource() const { return current_id(drift_source_box_); }
+
+bool KrigeDialog::setDriftBand(const QString& band) {
+    const int i = drift_band_box_->findData(band);
+    if (i < 0) return false;
+    drift_band_box_->setCurrentIndex(i);
+    return true;
+}
+
+bool KrigeDialog::setDriftDataColumn(const QString& column) {
+    const int i = drift_column_box_->findData(column);
+    if (i < 0) return false;
+    drift_column_box_->setCurrentIndex(i);
+    return true;
+}
+
+void KrigeDialog::setDriftLinearTrend(bool on) { drift_trend_check_->setChecked(on); }
 
 bool KrigeDialog::setDataset(ObjectId id) {
     if (!select_id(dataset_box_, id)) return false;
@@ -476,6 +569,15 @@ std::optional<KrigeRequest> KrigeDialog::request() const {
     } else {
         p.type = static_cast<engines::KrigeParams::Type>(type);
     }
+    if (app::needs_drift_input(p.type)) {   // services M10
+        r.drift = driftSource();
+        if (!r.drift) return std::nullopt;
+        r.drift_band = stdstr(drift_band_box_->currentData().toString());
+        const QString col = drift_column_box_->currentData().toString();
+        if (!col.isEmpty()) p.external_drift_variable = stdstr(col);
+        if (p.type == engines::KrigeParams::Type::ExternalDrift && drift_trend_check_->isChecked())
+            p.drift_terms[0] = p.drift_terms[1] = true;
+    }
     p.simple_mean = mean_spin_->value();
     p.variable = r.variable;
     // Radii: 0 = from the model's longest bounded structure; one rule for every
@@ -515,7 +617,12 @@ bool KrigeDialog::run() {
     // Fix round B: every estimator (native or GSLIB) runs the same request through the runner.
     auto req = request();
     if (!req) {
-        setStatus(tr("Choose a dataset, a variable, a variogram model and a grid"));
+        const int td = type_box_->currentData().toInt();
+        const bool drift = td != kLinearDrift && td != kQuadraticDrift &&
+                           app::needs_drift_input(static_cast<engines::KrigeParams::Type>(td));
+        setStatus(drift && !driftSource()
+                      ? tr("Choose the drift / local mean at the grid nodes (a grid or a node dataset)")
+                      : tr("Choose a dataset, a variable, a variogram model and a grid"));
         return false;
     }
     // Review M7: the RunRecord is written when the compute is over (finished()).
@@ -546,7 +653,12 @@ bool KrigeDialog::crossValidate() {
     }
     auto req = request();
     if (!req) {
-        setStatus(tr("Choose a dataset, a variable, a variogram model and a grid"));
+        const int td = type_box_->currentData().toInt();
+        const bool drift = td != kLinearDrift && td != kQuadraticDrift &&
+                           app::needs_drift_input(static_cast<engines::KrigeParams::Type>(td));
+        setStatus(drift && !driftSource()
+                      ? tr("Choose the drift / local mean at the grid nodes (a grid or a node dataset)")
+                      : tr("Choose a dataset, a variable, a variogram model and a grid"));
         return false;
     }
     app::KrigeJob job;
@@ -556,6 +668,8 @@ bool KrigeDialog::crossValidate() {
     job.variable = req->variable;
     job.service = req->service;
     job.params = req->params;
+    job.drift = req->drift;
+    job.drift_band = req->drift_band;
     Project& p = session_->project();
     JobContext ctx;
     auto prepared = app::prepare_cross_validation(p, session_->services(), job, ctx);

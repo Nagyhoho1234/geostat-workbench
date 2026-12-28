@@ -39,6 +39,7 @@ ToolboxPanel::ToolboxPanel(const ProgramSchema& schema, Project& project, IBinde
     auto* layout = new QVBoxLayout(this);
     buildBindingOptions(binder);
     buildStackPicker();
+    buildGridInputPickers();
     if (options_box_) layout->addWidget(options_box_);
     auto* split = new QSplitter(Qt::Vertical, this);
     form_ = new BoundFormWidget(schema_, project_, binder, split);
@@ -77,15 +78,18 @@ ToolboxPanel::ToolboxPanel(const ProgramSchema& schema, Project& project, IBinde
     });
     if (options_box_) {
         settings_token_ = project_.subscribe([this](std::span<const ChangeEvent> evs) {
-            bool settings = false, stacks = false;
+            bool settings = false, stacks = false, grids = false;
             for (const auto& e : evs) {
                 settings = settings || e.change == ChangeKind::SettingsChanged;
-                stacks = stacks || (e.kind == ObjectKind::GridStack &&
-                                    (e.change == ChangeKind::Added || e.change == ChangeKind::Removed ||
-                                     e.change == ChangeKind::Modified));
+                const bool listed = e.change == ChangeKind::Added || e.change == ChangeKind::Removed ||
+                                    e.change == ChangeKind::Modified;
+                stacks = stacks || (e.kind == ObjectKind::GridStack && listed);
+                grids = grids || (listed && (e.kind == ObjectKind::Grid || e.kind == ObjectKind::GridStack ||
+                                             e.kind == ObjectKind::Dataset));
             }
             if (settings) syncBindingOptions();
             if (stacks && stack_box_) refreshStacks();
+            if (grids && !grid_input_rows_.empty()) refreshGridInputs();
         });
     }
     updateRunButton();
@@ -308,6 +312,10 @@ void ToolboxPanel::buildStackPicker() {
                               "Until you pick one, the newest GridStack is used."));
     fl->insertRow(0, tr("Input GridStack"), stack_box_);
     picked_stack_ = gslib_binder_->realizationsInput(schema_);
+    stack_explicit_ = op->bindings.realizations->explicit_only;
+    if (stack_explicit_)
+        stack_box_->setToolTip(tr("GridStack written as the program's input file instead of the dataset "
+                                  "(none until you pick one)."));
     connect(stack_box_, &QComboBox::currentIndexChanged, this, [this](int i) {
         if (refreshing_stacks_ || i < 0) return;
         setInputStack(ObjectId::parse(stack_box_->itemData(i).toString().toStdString()));
@@ -326,21 +334,23 @@ void ToolboxPanel::refreshStacks() {
     refreshing_stacks_ = true;
     const QString before = stack_box_->currentData().toString();
     stack_box_->clear();
+    if (stack_explicit_ && !stacks.empty()) stack_box_->addItem(tr("(none: the dataset or the file named in the form)"));
     for (std::size_t i = 0; i < stacks.size(); ++i) {
         QString text = QString::fromStdString(project_.name_of(stacks[i]));
-        if (i == 0) text += tr(" (newest)");
+        if (i == 0 && !stack_explicit_) text += tr(" (newest)");
         stack_box_->addItem(text, QString::fromStdString(stacks[i].to_string()));
     }
     if (stacks.empty()) stack_box_->addItem(tr("(no GridStack in the project)"));
     stack_box_->setEnabled(!stacks.empty());
     const std::optional<ObjectId> cur = inputStack();
     if (cur) stack_box_->setCurrentIndex(stack_box_->findData(QString::fromStdString(cur->to_string())));
+    else if (stack_explicit_) stack_box_->setCurrentIndex(0);
     refreshing_stacks_ = false;
     if (form_ && stack_box_->currentData().toString() != before) form_->rebind();
 }
 
 std::optional<ObjectId> ToolboxPanel::inputStack() const {
-    if (picked_stack_) return picked_stack_;
+    if (picked_stack_ || stack_explicit_) return picked_stack_;
     const auto stacks = project_.list(ObjectKind::GridStack);
     if (stacks.empty()) return std::nullopt;
     return stacks.back();
@@ -354,9 +364,150 @@ void ToolboxPanel::setInputStack(std::optional<ObjectId> stack) {
         const std::optional<ObjectId> cur = inputStack();
         refreshing_stacks_ = true;
         if (cur) stack_box_->setCurrentIndex(stack_box_->findData(QString::fromStdString(cur->to_string())));
+        else if (stack_explicit_) stack_box_->setCurrentIndex(0);
         refreshing_stacks_ = false;
     }
     form_->rebind();
+    updateRunButton();
+}
+
+// ---- grid inputs (M5) ------------------------------------------------------------------------
+
+void ToolboxPanel::buildGridInputPickers() {
+    if (!gslib_binder_) return;
+    auto op = gslib_binder_->operation(schema_);
+    if (!op || op->bindings.grid_inputs.empty()) return;
+    if (!options_box_) {
+        options_box_ = new QGroupBox(tr("Binding options"), this);
+        new QFormLayout(options_box_);
+    }
+    auto* fl = qobject_cast<QFormLayout*>(options_box_->layout());
+    int row = stack_box_ ? 1 : 0;
+    for (const auto& gi : op->bindings.grid_inputs) {
+        GridInputRow r;
+        r.object = new QComboBox(options_box_);
+        r.object->setObjectName(QStringLiteral("gridInputBox_") + QString::fromStdString(gi.slot));
+        r.object->setToolTip(tr("Project Grid, GridStack or Dataset written as %1 (%2), node by node in the "
+                                "program's grid order. Its geometry must match the program's grid.")
+                                 .arg(QString::fromStdString(gi.file),
+                                      gi.when.empty() ? tr("always read")
+                                                      : tr("read when %1").arg(QString::fromStdString(gi.when))));
+        r.item = new QComboBox(options_box_);
+        r.item->setObjectName(QStringLiteral("gridInputItemBox_") + QString::fromStdString(gi.slot));
+        r.item->setToolTip(gi.all_bands ? tr("Every band of a grid is written") : tr("Band, realization or column"));
+        auto* line = new QHBoxLayout();
+        line->addWidget(r.object, 2);
+        line->addWidget(r.item, 1);
+        const QString label = gi.label.empty() ? tr("Grid input '%1'").arg(QString::fromStdString(gi.slot))
+                                               : QString::fromStdString(gi.label);
+        fl->insertRow(row++, label, line);
+        const std::string slot = gi.slot;
+        connect(r.object, &QComboBox::currentIndexChanged, this, [this, slot](int) {
+            if (refreshing_grid_inputs_) return;
+            refreshGridInputItems(slot);
+            applyGridInput(slot);
+        });
+        connect(r.item, &QComboBox::currentIndexChanged, this, [this, slot](int) {
+            if (!refreshing_grid_inputs_) applyGridInput(slot);
+        });
+        grid_input_rows_[slot] = r;
+    }
+    refreshGridInputs();
+}
+
+QComboBox* ToolboxPanel::gridInputBox(const std::string& slot) const {
+    auto it = grid_input_rows_.find(slot);
+    return it == grid_input_rows_.end() ? nullptr : it->second.object;
+}
+
+QComboBox* ToolboxPanel::gridInputItemBox(const std::string& slot) const {
+    auto it = grid_input_rows_.find(slot);
+    return it == grid_input_rows_.end() ? nullptr : it->second.item;
+}
+
+void ToolboxPanel::refreshGridInputs() {
+    std::vector<ObjectId> objects;
+    for (ObjectKind k : {ObjectKind::Grid, ObjectKind::GridStack, ObjectKind::Dataset})
+        for (const ObjectId& id : project_.list(k)) objects.push_back(id);
+    for (auto& [slot, r] : grid_input_rows_) {
+        std::optional<gslib::GridInputSource> cur =
+            gslib_binder_ ? gslib_binder_->gridInput(schema_, slot) : std::nullopt;
+        if (cur && !project_.contains(cur->object)) {   // removed: back to the form's file
+            cur.reset();
+            gslib_binder_->setGridInput(schema_, slot, std::nullopt);
+        }
+        refreshing_grid_inputs_ = true;
+        r.object->clear();
+        r.object->addItem(tr("(file named in the form)"), QString());
+        for (const ObjectId& id : objects) {
+            const auto info = project_.info(id);
+            if (!info) continue;
+            r.object->addItem(QStringLiteral("%1  [%2]").arg(QString::fromStdString(info->name), kind_label(info->kind)),
+                              QString::fromStdString(id.to_string()));
+        }
+        r.object->setCurrentIndex(
+            cur ? std::max(0, r.object->findData(QString::fromStdString(cur->object.to_string()))) : 0);
+        refreshing_grid_inputs_ = false;
+        refreshGridInputItems(slot);
+    }
+}
+
+void ToolboxPanel::refreshGridInputItems(const std::string& slot) {
+    auto it = grid_input_rows_.find(slot);
+    if (it == grid_input_rows_.end()) return;
+    GridInputRow& r = it->second;
+    const std::optional<gslib::GridInputSource> cur =
+        gslib_binder_ ? gslib_binder_->gridInput(schema_, slot) : std::nullopt;
+    const auto id = ObjectId::parse(r.object->currentData().toString().toStdString());
+    refreshing_grid_inputs_ = true;
+    r.item->clear();
+    if (id) {
+        if (const Grid* g = project_.get(Ref<Grid>{*id})) {
+            for (std::size_t k = 0; k < g->bands.size(); ++k) {
+                const QString n = k < g->band_names.size() ? QString::fromStdString(g->band_names[k])
+                                                           : tr("band %1").arg(k + 1);
+                r.item->addItem(n, n);
+            }
+        } else if (const GridStack* st = project_.get(Ref<GridStack>{*id})) {
+            for (std::int64_t k = 0; k < st->realizations(); ++k)
+                r.item->addItem(tr("realization %1").arg(k + 1), static_cast<qlonglong>(k));
+        } else if (const Dataset* ds = project_.get(Ref<Dataset>{*id})) {
+            for (const auto& c : ds->columns)
+                r.item->addItem(QString::fromStdString(c.name), QString::fromStdString(c.name));
+        }
+    }
+    if (cur && id && cur->object == *id) {
+        const int k = project_.get(Ref<GridStack>{*id}) ? r.item->findData(static_cast<qlonglong>(cur->realization))
+                                                        : r.item->findData(QString::fromStdString(cur->band));
+        if (k >= 0) r.item->setCurrentIndex(k);
+    }
+    r.item->setEnabled(r.item->count() > 0);
+    refreshing_grid_inputs_ = false;
+}
+
+void ToolboxPanel::applyGridInput(const std::string& slot) {
+    auto it = grid_input_rows_.find(slot);
+    if (it == grid_input_rows_.end() || !gslib_binder_) return;
+    const GridInputRow& r = it->second;
+    std::optional<gslib::GridInputSource> src;
+    if (const auto id = ObjectId::parse(r.object->currentData().toString().toStdString())) {
+        gslib::GridInputSource s;
+        s.object = *id;
+        if (project_.get(Ref<GridStack>{*id})) s.realization = r.item->currentData().toLongLong();
+        else s.band = r.item->currentData().toString().toStdString();
+        src = std::move(s);
+    }
+    gslib_binder_->setGridInput(schema_, slot, std::move(src));
+    if (form_) form_->rebind();
+    updateRunButton();
+}
+
+void ToolboxPanel::setGridInput(const std::string& slot, std::optional<gslib::GridInputSource> src) {
+    if (!gslib_binder_ || !grid_input_rows_.contains(slot)) return;
+    if (src && !project_.contains(src->object)) return;
+    gslib_binder_->setGridInput(schema_, slot, std::move(src));
+    refreshGridInputs();
+    if (form_) form_->rebind();
     updateRunButton();
 }
 

@@ -134,11 +134,55 @@ struct IndicatorModelSet {
 // their own sills; check_positive_semidefinite() groups structures by type,
 // length and anisotropy and checks each coefficient matrix (and both nugget
 // matrices).
+//
+// Leftovers round (item 3): the LMC as matrices. Γ(h) = B0_micro·[h≠0] +
+// B0_error·[h≠0] + Σ_k B_k·g_k(h), with g_k the basic structure k at unit sill
+// (type, length, exponent and anisotropy; Structure::sill unused) and B_k the
+// n×n symmetric coefficient ("sill") matrix of structure k. `.gwproj` stores
+// this form (coregionalization_model schema 2, docs/gwproj-v1.md §4).
+struct LmcMatrices {
+    std::vector<Structure> basic;                           // shapes; sill ignored
+    std::vector<std::vector<std::vector<double>>> sills;    // per basic structure, n×n
+    std::vector<std::vector<double>> nugget_micro;          // n×n
+    std::vector<std::vector<double>> nugget_error;          // n×n
+    bool vertical_defined = true;
+};
+
 struct CoregionalizationModel {
     std::vector<std::string> variables;
     std::vector<std::vector<VariogramModel>> models;
+    // Leftovers round (additive): free text (how the model was built: fit, edit, MM1).
+    std::string notes;
+
+    // Number of variables (rows of `models`).
+    [[nodiscard]] std::size_t size() const noexcept { return models.size(); }
+    // Member (i, j) for either layout (symmetric); nullptr for a bad layout or index.
+    [[nodiscard]] const VariogramModel* member(std::size_t i, std::size_t j) const noexcept;
     // Positive semi-definiteness of the LMC is checked and reported, never auto-fixed.
     [[nodiscard]] Result<void> check_positive_semidefinite() const;
+    // Full check, in this order, with one detail code each:
+    //   kLmcLayout      no variables, variables/models sizes differ, empty or
+    //                   duplicate variable names, neither n×n nor packed;
+    //   kInvalidModel   member parameters (direct members as VariogramModel::
+    //                   validate; cross members may have negative sills/nuggets);
+    //   kLmcStructures  a cross member uses a basic structure (non-zero sill)
+    //                   that one of its two direct members does not have;
+    //   kLmcNotPsd      a nugget or structure coefficient matrix is not PSD.
+    [[nodiscard]] Result<void> validate() const;
+    // Groups the members' structures into basic structures (same type, length,
+    // exponent and anisotropy metric) in first-seen order (members (0,0), (0,1),
+    // …, (1,1), …). kLmcLayout for a bad layout. No PSD check.
+    [[nodiscard]] Result<LmcMatrices> matrices() const;
+    // Full n×n layout; every member carries every basic structure (zero sills
+    // included), so all members share the same basic structures.
+    [[nodiscard]] static CoregionalizationModel from_matrices(std::vector<std::string> variables,
+                                                              const LmcMatrices&);
 };
+
+// Smallest eigenvalue of a symmetric matrix (cyclic Jacobi); +inf for an empty one.
+[[nodiscard]] double smallest_eigenvalue(const std::vector<std::vector<double>>& symmetric);
+// Projection of a symmetric matrix onto the PSD cone (negative eigenvalues set
+// to 0): the nearest PSD matrix in the Frobenius norm. Used by the LMC fit.
+[[nodiscard]] std::vector<std::vector<double>> nearest_psd(const std::vector<std::vector<double>>& symmetric);
 
 }  // namespace gw

@@ -27,7 +27,7 @@
 | Sill policy (SGSIM) | Require a total sill of 1 (default), Rescale to 1, or As is. A **project setting**, applied identically by `native.sgsim`, `gslib.sgsim` and the sgsim Toolbox form |
 | Fold the error nugget | Off (default): a model with an error nugget is refused by both engines; on: simulated as part of the nugget effect (note). A project setting |
 
-The run happens in the background. The realizations are written to `<runs>/<run id>/realizations.gwgrid` and moved into `grids/` when the project is saved. The new **Realizations** object depends on the data, grid, model and transform. The run record stores all parameters, the seed and the simulator's notes.
+The run happens in the background. The realizations are written to `<runs>/<run id>/realizations.gwgrid` and moved into `grids/` when the project is saved. The new **Realizations** object depends on the data, grid, model and transform. The run record stores all parameters, the seed and the simulator's notes. While it runs, the realizations are written to a staging folder (`<runs>/.staging/`); only a run that succeeds is recorded and gets its `<runs>/<run id>/` folder. A cancelled or failed simulation leaves no run record and no files: the reason is shown in the dialog's status line (and printed by `gwb simulate`).
 
 The native simulators need a grid definition object (**Data → New grid definition…**). Native SISIM also needs an indicator model set (**Data → Indicator models…**: cutoffs, one model per cutoff or median IK). See [Data menu](data.md).
 

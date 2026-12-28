@@ -360,7 +360,9 @@ TEST_CASE("migrate_payload and schema versions", "[persist]") {
         const auto kind = static_cast<ObjectKind>(k);
         // contracts-v4 (I3): reproduction_check payloads are at version 2; review data
         // D-12: parameter_set payloads too.
-        const bool v2 = kind == ObjectKind::ReproductionCheck || kind == ObjectKind::ParameterSet;
+        // Leftovers item 3: coregionalization_model payloads too (LMC matrices).
+        const bool v2 = kind == ObjectKind::ReproductionCheck || kind == ObjectKind::ParameterSet ||
+                        kind == ObjectKind::CoregionalizationModel;
         CHECK(persistence::current_schema_version(kind) == (v2 ? 2 : 1));
     }
     // reproduction_check v1 -> v2: realizations = 0 … n-1 (one per stored variogram).

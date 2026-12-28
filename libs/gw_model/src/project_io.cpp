@@ -140,6 +140,7 @@ struct ProjectSaver {
         sweep(layout.data_dir(), ".gwcol", keep);
         for (const auto& id : m.removed_stacks) keep.insert(id);
         sweep(layout.grids_dir(), ".gwgrid", keep);
+        sweep_staging(layout.runs_dir(), m.live_staging);   // crash leftovers (fix/leftovers)
         std::error_code ec;
         auto tmp_json = layout.project_json();   // N-49: no string() round trip
         tmp_json += ".tmp";
@@ -227,6 +228,7 @@ Result<Project> Project::open(const std::filesystem::path& dir) {
     m.settings = header->settings;
     m.saved_ids = header->objects;
     m.dirty = !m.force_write.empty();
+    sweep_staging(layout.runs_dir(), {});   // fix/leftovers: staging of jobs that never committed
     return p;
 }
 
@@ -256,9 +258,16 @@ Result<void> Project::save_as(const std::filesystem::path& dir) {
         const auto from = from_scratch ? impl_->scratch_root() / "runs" : Layout{impl_->location}.runs_dir();
         if (std::filesystem::is_directory(from, ec)) {
             if (auto r = ensure_dir(Layout{dir}.runs_dir()); !r) return r;
-            std::filesystem::copy(from, Layout{dir}.runs_dir(),
-                                  std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing,
-                                  ec);
+            // Staging directories of running jobs stay where they are (begin_staged_run
+            // moves them into the project's runs/ when the job commits).
+            for (const auto& d : std::filesystem::directory_iterator(from, ec)) {
+                if (d.path().filename() == kStagingDirName) continue;
+                std::filesystem::copy(d.path(), Layout{dir}.runs_dir() / d.path().filename(),
+                                      std::filesystem::copy_options::recursive |
+                                          std::filesystem::copy_options::skip_existing,
+                                      ec);
+                if (ec) break;
+            }
             if (ec) return pd::io_error(from, "cannot copy run directories: " + ec.message());
         }
     }
@@ -267,7 +276,17 @@ Result<void> Project::save_as(const std::filesystem::path& dir) {
     if (from_scratch) {
         // Review UI H2: values on the undo stack still name scratch paths.
         impl_->moved_roots.emplace_back(impl_->scratch_root(), dir);
-        std::filesystem::remove_all(impl_->scratch_root(), ec);   // best effort
+        if (impl_->live_staging.empty()) {
+            std::filesystem::remove_all(impl_->scratch_root(), ec);   // best effort
+        } else {
+            // fix/leftovers: a running job writes into scratch runs/.staging/; the
+            // rest goes now, the root when the last staging directory is released.
+            std::vector<std::filesystem::path> moved;
+            for (const auto& d : std::filesystem::directory_iterator(impl_->scratch_root() / "runs", ec))
+                if (d.path().filename() != kStagingDirName) moved.push_back(d.path());
+            for (const auto& d : moved) std::filesystem::remove_all(d, ec);
+            impl_->pending_scratch_removal = impl_->scratch_root();
+        }
     }
     impl_->location = dir;
     if (impl_->name.empty()) impl_->name = default_name(dir);

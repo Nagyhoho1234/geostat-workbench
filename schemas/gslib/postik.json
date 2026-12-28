@@ -43,8 +43,15 @@
         {"kind": "line", "fields": ["maxdis"]}
     ],
     "bindings": {
-        "_note": "Output grid geometry is not in the .par (it comes from the IK3D run), so the output is not imported here.",
+        "_note": "Output grid geometry is not in the .par (it comes from the IK3D run). M5: with an ik3d Grid as the 'ccdf' grid input (all bands = the ncut ccdf values per node; the cutoffs must be those of the ik3d run) the output is imported on that grid's geometry; without one it stays in the run directory.",
         "data": {"file": "datafl", "variables": ["ivr"], "weight": "iwt", "trim": ["tmin", "tmax"]},
-        "cutoffs": {"count": "nccut", "thresholds": "ccut"}
+        "cutoffs": {"count": "nccut", "thresholds": "ccut"},
+        "grid_inputs": [
+            {"slot": "ccdf", "file": "distin", "all_bands": true, "missing": -9.9999, "label": "IK3D ccdf grid",
+             "_note": "postik.f treats a node whose last ccdf value is below -0.1 as unestimated (ik3d writes -9.9999)."}
+        ],
+        "outputs": [
+            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -99.0}
+        ]
     }
 }

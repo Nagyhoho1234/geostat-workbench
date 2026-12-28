@@ -173,3 +173,17 @@ if(TARGET test_links_leftovers_toolbox)
         target_compile_definitions(test_links_leftovers_toolbox PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
     endif()
 endif()
+
+# Leftovers round, item 3: gwb cokrige (native.cokrige3d / gslib.cokb3d).
+gw_add_catch2_test(test_links_cokrige
+    SOURCES test_links_cokrige.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model gw_app
+    LABELS links)
+if(TARGET test_links_cokrige)
+    target_compile_definitions(test_links_cokrige PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_cokrige PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_cokrige gwb)
+        target_compile_definitions(test_links_cokrige PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()

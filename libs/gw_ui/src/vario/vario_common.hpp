@@ -37,7 +37,7 @@ inline constexpr double kPi = 3.14159265358979323846;
 
 [[nodiscard]] inline bool isOmni(const Direction3& d) { return d.az_tol >= 90.0 && d.dip_tol >= 90.0; }
 
-// The measures VarioWin's Variogram tab offers, in its order.
+// The measures VarioWin's Variogram tab offers, in its order (Indicator added last).
 struct EstimatorItem {
     Estimator est;
     const char* label;
@@ -48,6 +48,7 @@ inline constexpr EstimatorItem kEstimators[] = {
     {Estimator::Correlogram, "Correlogram"},
     {Estimator::Covariance, "Covariance"},
     {Estimator::Madogram, "Madogram"},
+    {Estimator::Indicator, "Indicator"},   // services M10: with the tab's cutoff (v <= cutoff -> 1)
 };
 
 [[nodiscard]] inline QString estimatorLabel(Estimator e) {

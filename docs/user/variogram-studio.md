@@ -20,10 +20,13 @@ Computations (Compute, Auto-fit) run in the background, one at a time. While one
 | Lag spacing, Number of lags, Lag tolerance | GSLIB `xlag`, `nlag`, `xltol` |
 | Direction / Azimuth, Angular tolerance, Dip | One direction. Angular tolerance 90 = omnidirectional. Dip is positive upward |
 | Add Direction, Remove Selected, Directions | The direction list |
-| Measure | Variogram, Std. Variogram (standardized sill), Correlogram, Covariance, Madogram |
+| Measure | Variogram, Std. Variogram (standardized sill), Correlogram, Covariance, Madogram, Indicator |
+| Indicator cutoff | For the Indicator measure: values at or below the cutoff are coded 1, others 0 (the cdf convention of `ik3d`/`sisim`; `gamv` codes the complement, which gives the same semivariogram except for values equal to the cutoff) |
+| Standardize sill | GSLIB `isill`: the (indicator) semivariogram is divided by the variance of the data |
+| Horizontal / Vertical bandwidth | GSLIB `bandwh` / `bandwd` of every direction; "none" = no limit. The vertical bandwidth applies to 3D data only |
 | Compute | Computes and adds (or replaces) an `ExperimentalVariogram` object. The selected object is replaced only when the same engine computed it in the Studio from the same dataset, variable and weight set; otherwise a new object is added |
 
-Choosing an object selects the engine that computed it. An engine that does not use declustering weights (for example `gs.polar_grid`, `gslib.gamv`) computes without the chosen weight set and says so in the status line and the run notes. The status line also shows the engine's notes (for example the fixed lag bins of `gs.polar_grid`). An engine whose program is not installed is listed but cannot be chosen.
+Choosing an object selects the engine that computed it. An engine that does not use declustering weights (for example `gs.polar_grid`, `gslib.gamv`) computes without the chosen weight set and says so in the status line and the run notes. The status line also shows the engine's notes (for example the fixed lag bins of `gs.polar_grid`). The cutoff, sill standardization and bandwidths are recorded in the run and restored when the object is chosen; a re-run uses them. `gs.polar_grid` refuses a bandwidth, sill standardization and the Indicator measure; `native.gridded` notes that bandwidths are not used (lattice steps lie on the direction). An engine whose program is not installed is listed but cannot be chosen.
 
 Engines (from `gwb services`):
 
@@ -32,7 +35,7 @@ Engines (from `gwb services`):
 | `vw.directional` | VarioWin directional engine, `gamv` semantics | GUI default (Tools → Settings). 2D and 3D, weights |
 | `gs.polar_grid` | Gridding Studio polar grid | 2D only, no weights; fixed lag bins, lag tolerance ignored |
 | `native.gridded` | Gridded variogram along grid axes and diagonals | For data on a regular lattice; no weights or cross variograms |
-| `gslib.gamv` | GSLIB `gamv` run in the background | One variable, no weights, no indicator (schema limitation) |
+| `gslib.gamv` | GSLIB `gamv` run in the background | No weights. Indicator as `ivtype 9` (continuous cutoff) |
 
 Pair counts are the number of distinct pairs for every engine. GSLIB `gamv` counts each omnidirectional pair twice; the importer halves those counts.
 
@@ -78,6 +81,12 @@ Model edits take effect on finished entry (keyboard tracking is off). Each edit 
 | Compute | Computes the map and adds a `VariogramMap` object (or replaces the selected map when the same engine made it from the same inputs) |
 
 `gs.polar_grid.map` builds the map from polar-grid sector variograms rasterized on half-lag cells. It is 2D; a cell's pair count is the count of its sector and lag bin, repeated over the bin's cells. `gslib.varmap` runs GSLIB `varmap` on the points: cells of one lag, and a cell's pair count is the pairs whose separation falls in that cell. Neither uses weights: with a weight set chosen, the map is computed without it (noted).
+
+## Coregionalization tab: cross variograms and the LMC
+
+- **Cross variogram:** head and tail columns of the Studio's dataset, engine `vw.directional` or `gslib.gamv` (cross semivariogram, gamv `ivtype 2`), lag and number of lags (omnidirectional; the Studio's weight set applies). Head = tail gives a direct variogram. The result is an experimental variogram, recorded like `gwb vario`.
+- **LMC fit:** tick the variables and the experimental variograms that hold their direct and cross curves, give the basic structures (**Use its structures** copies them from a fitted direct model; type, range, azimuth, anisotropy ratio can be typed) and whether a nugget matrix is fitted. **Fit LMC (Goulard–Voltz)** adds a coregionalization model (every coefficient matrix positive semi-definite), makes it active and records the run (`native.lmc_fit`); it depends on the experimental variograms.
+- **Coefficients:** the nugget and structure sill matrices of the chosen model, editable. The verdict under the table says whether the edited model is a valid LMC (every matrix PSD); **Save sills** stores it as one undo step and is refused while it is not valid.
 
 ## Limits
 

@@ -19,8 +19,25 @@ std::string_view service_kind_name(ServiceKind k) noexcept {
         case ServiceKind::Simulator: return "simulator";
         case ServiceKind::VariogramMapEngine: return "variogram_map_engine";
         case ServiceKind::Interpolator: return "interpolator";
+        case ServiceKind::Cokriger: return "cokriger";
     }
     return {};
+}
+
+std::string_view cokrige_type_name(CokrigeParams::Type t) noexcept {
+    switch (t) {
+        case CokrigeParams::Type::Simple: return "simple";
+        case CokrigeParams::Type::OrdinaryStandardized: return "ordinary";
+        case CokrigeParams::Type::OrdinaryTraditional: return "ordinary-traditional";
+    }
+    return {};
+}
+
+std::optional<CokrigeParams::Type> cokrige_type_from_name(std::string_view s) noexcept {
+    for (auto t : {CokrigeParams::Type::Simple, CokrigeParams::Type::OrdinaryStandardized,
+                   CokrigeParams::Type::OrdinaryTraditional})
+        if (cokrige_type_name(t) == s) return t;
+    return std::nullopt;
 }
 
 Result<nlohmann::json> resolve_interpolation_options(const std::vector<InterpolationParam>& params,

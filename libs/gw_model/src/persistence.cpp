@@ -120,8 +120,12 @@ Result<ProjectHeader> decode_header(const json& j) {
 // Per-kind payload schema versions (docs/gwproj-v1.md §3).
 //   reproduction_check 2 (contracts-v4): "realizations" (0-based stack indices used)
 //   parameter_set 2 (review data D-12): .vwproj settings in the Workbench vocabulary
+//   coregionalization_model 2 (leftovers round, item 3): LMC matrices
 int current_schema_version(ObjectKind kind) noexcept {
-    return kind == ObjectKind::ReproductionCheck || kind == ObjectKind::ParameterSet ? 2 : 1;
+    return kind == ObjectKind::ReproductionCheck || kind == ObjectKind::ParameterSet ||
+                   kind == ObjectKind::CoregionalizationModel
+               ? 2
+               : 1;
 }
 
 namespace {
@@ -149,6 +153,10 @@ json migrate_step(ObjectKind kind, int v, json payload) {
             std::string operation = op->get<std::string>();
             if (detail::upgrade_vwproj_parameter_set(operation, *values)) payload["operation"] = operation;
         }
+    }
+    if (kind == ObjectKind::CoregionalizationModel && v == 1) {
+        // Item 3: rows of member models -> basic structures + coefficient matrices.
+        payload = codec::migrate_coregionalization_v1(payload);
     }
     return payload;
 }

@@ -71,3 +71,36 @@ gw_add_catch2_test(test_vario_jobs
     SOURCES test_vario_jobs.cpp
     DEPS gw_app gw_engines gw_model
     LABELS "unit;gw_app")
+
+# Leftovers round (item 4): simulations recorded only on success (staging
+# directory, commit with the record), cancel / failure / GSLIB failure through
+# the fake GSLIB program, undo/redo, save/reload, unsaved projects.
+gw_add_catch2_test(test_sim_record
+    SOURCES test_sim_record.cpp
+    DEPS gw_app gw_engines gw_model
+    LABELS "unit;gw_app")
+if(TARGET test_sim_record)
+    target_compile_definitions(test_sim_record PRIVATE GW_GSLIB_BIN_TEST="${GW_GSLIB_RUNTIME_DIR}"
+                                                       GW_SCHEMAS_DIR_TEST="${PROJECT_SOURCE_DIR}/schemas")
+    if(TARGET fake_gslib)
+        target_compile_definitions(test_sim_record PRIVATE GW_FAKE_GSLIB_EXE="$<TARGET_FILE:fake_gslib>")
+        add_dependencies(test_sim_record fake_gslib)
+    endif()
+endif()
+
+# Leftovers round (services M10): external drift / locally varying mean kriging
+# through the kriging request (drift binding, staleness, re-run, analytic cases,
+# gslib.kt3d ktype 2/3 with extfl staged from the drift grid).
+gw_add_catch2_test(test_drift_krige
+    SOURCES test_drift_krige.cpp
+    DEPS gw_app gw_engines gw_model
+    LABELS "unit;gw_app")
+if(TARGET test_drift_krige)
+    target_compile_definitions(test_drift_krige PRIVATE GW_GSLIB_BIN_TEST="${GW_GSLIB_RUNTIME_DIR}")
+endif()
+
+# Leftovers round, item 3: the cokriging request (native.cokrige3d through gw_app).
+gw_add_catch2_test(test_cokrige_app
+    SOURCES test_cokrige_app.cpp
+    DEPS gw_app gw_engines gw_model
+    LABELS "unit;gw_app")

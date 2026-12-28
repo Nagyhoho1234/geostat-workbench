@@ -114,6 +114,8 @@ PTS3D = ("pts3d.dat", "data:pts3d.dat")
 GRID3D = ("grid3d.dat", "data:grid3d.dat")
 DIPCHK = ("dipcheck.dat", "data:dipcheck.dat")
 GAUSS = ("gauss.dat", "data:gauss.dat")
+KED2D = ("ked2d.dat", "data:ked2d.dat")
+DRIFT2D = ("drift2d.dat", "data:drift2d.dat")
 
 
 def cases() -> list[dict]:
@@ -296,7 +298,8 @@ def cases() -> list[dict]:
             [CLUSTER], ["kb2d.out"], ["kriging"]))
 
     # --- kt3d -----------------------------------------------------------------
-    def kt3d(datafl, cols, option, grid, block, nd, noct, radii, sang, ktype, model):
+    def kt3d(datafl, cols, option, grid, block, nd, noct, radii, sang, ktype, model,
+             drift="0 0 0 0 0 0 0 0 0", extfl="nodrift.dat", iextve="4"):
         return par("KT3D", [
             (datafl, "file with data"), (cols, "columns for X, Y, Z, var, sec var"),
             ("-1.0e21  1.0e21", "trimming limits"), (option, "option: 0=grid, 1=cross, 2=jackknife"),
@@ -307,8 +310,8 @@ def cases() -> list[dict]:
             [(block, "x,y and z block discretization"), (nd, "min, max data for kriging"),
              (noct, "max per octant (0-> not used)"), (radii, "maximum search radii"),
              (sang, "angles for search ellipsoid"), (ktype, "0=SK,1=OK,2=non-st SK,3=exdrift"),
-             ("0 0 0 0 0 0 0 0 0", "drift: x,y,z,xx,yy,zz,xy,xz,zy"), ("0", "0, variable; 1, estimate trend"),
-             ("nodrift.dat", "gridded file with drift/mean"), ("4", "column number in gridded file")] + model)
+             (drift, "drift: x,y,z,xx,yy,zz,xy,xz,zy"), ("0", "0, variable; 1, estimate trend"),
+             (extfl, "gridded file with drift/mean"), (iextve, "column number in gridded file")] + model)
 
     g2d = ["25  1.0  2.0", "25  1.0  2.0", "1  0.0  1.0"]
     m2d = vario(20.0, [(1, 25.0, 0.0, 0.0, 0.0, 15.0, 15.0, 15.0)])
@@ -337,6 +340,26 @@ def cases() -> list[dict]:
                     "octant search (2 per octant), search ellipsoid = model",
                     kt3d("pts3d.dat", "1  2  3  4  0", "0", g3d, block, "4  24", "2", "80.0  40.0  16.0",
                          "30.0  20.0  10.0", ktype, m3d), [PTS3D], ["kt3d.out"], ["kriging", "3d"]))
+
+    # Services M10: external drift (ktype 3) and locally varying mean (ktype 2) with
+    # the gridded drift / mean file (extfl) on the 25x25 grid of 2.0; needs the
+    # GW-ADAPT kt3d.f (the optimised grid loop ignored extfl, resce was never set).
+    mked = vario(0.1, [(1, 2.0, 0.0, 0.0, 0.0, 20.0, 20.0, 20.0)])
+    for cid, cols, option, ktype, drift, iextve, desc in [
+        ("kt3d_2d_ked", "1  2  0  3  4", "0", "3  0.0", "0 0 0 0 0 0 0 0 0", "1",
+         "external drift (ktype 3): drift column 4 at the data, drift2d.dat column 1 at the nodes"),
+        ("kt3d_2d_ked_lin", "1  2  0  3  4", "0", "3  0.0", "1 1 0 0 0 0 0 0 0", "1",
+         "external drift plus linear trend x, y (ktype 3, idrif 1 1)"),
+        ("kt3d_2d_lvm", "1  2  0  3  5", "0", "2  0.0", "0 0 0 0 0 0 0 0 0", "2",
+         "SK with a locally varying mean (ktype 2): mean column 5 at the data, drift2d.dat column 2 at the nodes"),
+        ("kt3d_2d_ked_xval", "1  2  0  3  4", "1", "3  0.0", "0 0 0 0 0 0 0 0 0", "1",
+         "external drift cross validation (option 1): drift column 4 at the data"),
+    ]:
+        cs.append(C(cid, "kt3d", f"ked2d.dat 2D, 25x25 grid of 2.0, spherical a 20; {desc}",
+                    kt3d("ked2d.dat", cols, option, g2d, "1  1  1", "4  16", "0", "25.0  25.0  25.0",
+                         "0.0  0.0  0.0", ktype, mked, drift=drift, extfl="drift2d.dat", iextve=iextve),
+                    [KED2D, DRIFT2D], ["kt3d.out"],
+                    ["kriging", "external-drift"] + (["cross-validation"] if option == "1" else [])))
 
     # --- cokb3d ---------------------------------------------------------------
     def cokb(nvar, cols, icoloc, ktype, means, imodel, models, nd="1  12  12"):
@@ -564,7 +587,35 @@ def make_inputs() -> None:
     g = sorted(rng.gauss(0.0, 1.0) for _ in range(300)) + [-3.5, -3.0, 3.0, 3.5]
     _write(DATA_DIR / "gauss.dat", "Standard normal values for back-transformation\n1\nnscore\n"
            + "\n".join(f"{v:.5f}" for v in g) + "\n")
+    make_ked_inputs()
     print(f"inputs written to {DATA_DIR}")
+
+
+def _drift2d(x, y):
+    """Smooth external drift of the kt3d KED / LVM cases (services M10)."""
+    return 10.0 + 0.15 * x + 0.1 * y + 2.0 * math.sin(x / 8.0) * math.cos(y / 10.0)
+
+
+def make_ked_inputs() -> None:
+    """ked2d.dat (80 points: X Y value drift mean) and drift2d.dat (drift and mean on
+    the 25x25 grid of 2.0 from 1.0). value = 3 + 0.8 drift + a smooth residual + noise;
+    mean = 3 + 0.8 drift. Its own random stream, so the other inputs do not change."""
+    rng = random.Random(20261229)
+    rows = []
+    for _ in range(80):
+        x, y = round(rng.uniform(0.0, 50.0), 3), round(rng.uniform(0.0, 50.0), 3)
+        d = round(_drift2d(x, y), 4)
+        v = 3.0 + 0.8 * d + 1.5 * math.sin(x / 5.0) * math.cos(y / 7.0) + rng.gauss(0.0, 0.3)
+        rows.append(f"{x:8.3f} {y:8.3f} {v:9.4f} {d:9.4f} {3.0 + 0.8 * d:9.4f}")
+    _write(DATA_DIR / "ked2d.dat", "External drift test data: value = 3 + 0.8 drift + residual\n5\nX\nY\nvalue\n"
+           "drift\nmean\n" + "\n".join(rows) + "\n")
+    vals = []
+    for iy in range(25):
+        for ix in range(25):
+            d = round(_drift2d(1.0 + 2.0 * ix, 1.0 + 2.0 * iy), 4)
+            vals.append(f"{d:.4f} {3.0 + 0.8 * d:.4f}")
+    _write(DATA_DIR / "drift2d.dat", "Drift and local mean on 25x25 nodes (xmn 1 xsiz 2, ymn 1 ysiz 2)\n2\ndrift\n"
+           "mean\n" + "\n".join(vals) + "\n")
 
 
 # ---------------------------------------------------------------------------

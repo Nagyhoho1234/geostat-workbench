@@ -5,6 +5,9 @@
 //                        another program is refused (exit 3) with the reason
 //   gwb_gslib_par_run    gwb gslib run kt3d --par: the run uses the file's grid
 //                        (live; skipped without the executables)
+//   gwb_gslib_grid_input gwb gslib bind kt3d --grid-input drift=NAME:BAND (M5):
+//                        the band is staged as extfl; an unknown slot or object
+//                        is refused (exit 3)
 #include "gslib_test_support.hpp"
 
 #include <catch2/catch_approx.hpp>
@@ -95,6 +98,55 @@ TEST_CASE("gwb_gslib_par_bind", "[links][gwb][par]") {
                     qpath(gwtest::oracle_dir() / "sgsim_2d_1real/sgsim.par")});
     CHECK(bad.code == 3);
     CHECK(bad.err.find("parameter file for SGSIM, not for kt3d") != std::string::npos);
+#endif
+}
+
+TEST_CASE("gwb_gslib_grid_input", "[links][gwb][M5]") {
+#ifndef GW_GWB_EXE
+    SKIP("gwb not built");
+#else
+    ensure_qt_application();
+    const fs::path dir = gwtest::work_dir("leftovers_grid_input") / "p.gwproj";
+    ObjectId drift;
+    {
+        Project p;
+        const auto ds = gwtest::add(p, gwtest::cluster_dataset(), "cluster");
+        const auto m = gwtest::add(p, gwtest::aniso_model(), "model");
+        const GridDef gd = gwtest::cluster_grid();
+        const auto g = gwtest::add(p, gd, "grid");
+        Grid d;
+        d.def = gd;
+        d.band_names = {"estimate", "variance"};
+        d.bands = {std::vector<double>(static_cast<std::size_t>(gd.cell_count()), 3.0),
+                   std::vector<double>(static_cast<std::size_t>(gd.cell_count()), 4.0)};
+        drift = gwtest::add(p, d, "drift");
+        ActiveSelection a;
+        a.dataset = Ref<Dataset>{ds};
+        a.variables = {"Primary"};
+        a.model = Ref<VariogramModel>{m};
+        a.grid = Ref<GridDef>{g};
+        p.set_active(a);
+        REQUIRE(p.save_as(dir).has_value());
+    }
+    auto c = gwb({"gslib", "bind", "kt3d", "--project", qpath(dir), "--set", "ktype=3", "--grid-input",
+                  "drift=drift:variance"});
+    INFO(c.out << c.err);
+    REQUIRE(c.code == 0);
+    const json out = json::parse(c.out);
+    CHECK(out["values"]["extfl"] == "drift.dat");
+    CHECK(out["values"]["iextve"] == 1);
+    CHECK(out["bindings"]["extfl"]["role"] == "grid_inputs.file");
+    CHECK(out["bindings"]["extfl"]["source"] == drift.to_string());
+    bool band = false;
+    for (const auto& n : out["bindings"]["extfl"]["notes"]) band = band || n == "band 'variance'";
+    CHECK(band);
+
+    auto slot = gwb({"gslib", "bind", "kt3d", "--project", qpath(dir), "--grid-input", "nope=drift"});
+    CHECK(slot.code == 3);
+    CHECK(slot.err.find("no grid input slot 'nope'") != std::string::npos);
+    auto obj = gwb({"gslib", "bind", "kt3d", "--project", qpath(dir), "--grid-input", "drift=missing"});
+    CHECK(obj.code == 3);
+    CHECK(obj.err.find("no Grid, GridStack or Dataset") != std::string::npos);
 #endif
 }
 

@@ -29,7 +29,8 @@ namespace gw::gslib {
 enum class Backend : std::uint8_t { Gslib, Native };
 
 enum class RoleGroup : std::uint8_t { Data, Grid, Variogram, Search, Transform, Seed, Count, Cutoffs, Output,
-                                      Realizations };   // m7: realizations input (postsim)
+                                      Realizations,     // m7: realizations input (postsim)
+                                      GridInput };      // M5: gridded input files (kt3d extfl, sgsim lvmfl, ...)
 
 // One field role. The JSON key that assigns it is given in the comment.
 enum class Role : std::uint8_t {
@@ -55,8 +56,12 @@ enum class Role : std::uint8_t {
     OutputFile,           // outputs[].field
     RealizationsFile,     // realizations.file (m7, additive): a GridStack written as GSLIB realizations
     RealizationsDims,     // realizations.n [nx, ny, nz] of that GridStack
+    GridInputFile,        // grid_inputs[].file (M5, additive): a Grid band / GridStack realization / Dataset column
+    GridInputColumn,      // grid_inputs[].column: 1-based column of the selected values in that file
+    RealizationsColumn,   // realizations.column: column of the values in the realizations file (1: one column staged)
+    RealizationsCells,    // realizations.cells: nodes per realization (nx*ny*nz of the GridStack)
 };
-inline constexpr int kRoleCount = 26;
+inline constexpr int kRoleCount = 30;
 
 // Layout of the variogram section in a schema (verified in the 48 schemas).
 enum class VariogramShape : std::uint8_t {
@@ -150,6 +155,23 @@ struct CutoffBinding {
 struct RealizationsBinding {
     std::string file;
     std::optional<std::array<std::string, 3>> n;
+    std::string column;                       // M5: Int field set to 1 (the staged file has one column); "" = none
+    std::string cells;                        // M5: Int field set to the node count per realization (trans nxyz)
+    bool explicit_only = false;               // M5 "explicit": only a chosen GridStack, not the newest by default
+};
+// M5 (additive): a gridded input file staged from a project object
+// (docs/schema-grammar.md section 5.3).
+struct GridInputBinding {
+    std::string slot;                         // identifier: context key, picker, gwb --grid-input
+    std::string file;                         // FilePath field
+    std::string column;                       // Int field: 1-based column of the selected values ("" = none)
+    std::string when;                         // condition (section 4); "" = always
+    bool all_bands = false;                   // Grid: write every band (postik); column unused
+    std::optional<double> missing;            // written for NaN; nullopt = NaN refuses the run
+    std::string label;                        // picker label
+    // Condition (section 4): when true the program reads one 2-D layer (nz = 1) that
+    // matches the grid in x and y (sasim with vertical averaging); "" = never.
+    std::string surface;
 };
 struct OutputBinding {
     std::string field;                        // FilePath field
@@ -171,6 +193,7 @@ struct OperationBindings {
     std::string count;
     std::optional<CutoffBinding> cutoffs;
     std::optional<RealizationsBinding> realizations;
+    std::vector<GridInputBinding> grid_inputs;   // M5
     std::vector<OutputBinding> outputs;
 };
 

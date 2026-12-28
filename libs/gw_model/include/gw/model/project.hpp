@@ -261,6 +261,20 @@ public:
     Result<void> finish_run(ObjectId run, RunCompletion completion);
     [[nodiscard]] std::vector<ObjectId> runs() const { return list(ObjectKind::RunRecord); }
 
+    // -- staged run directories (fix/leftovers: simulations are recorded only on success) --
+    // A job that writes files before its outcome is known writes them into a
+    // staging directory runs_root()/.staging/<uuid>/ (same volume as runs/<id>/),
+    // while no RunRecord exists. begin_staged_run moves the directory to
+    // runs/<id>/ (a rename; copy + delete across volumes) and begins the record
+    // in one step; on error nothing is recorded and the staging directory stays
+    // for release_staging_dir. release_staging_dir removes a directory that is
+    // not committed (failed, cancelled or abandoned job). Staging directories
+    // this Project does not hold (crash leftovers) are removed by open() and
+    // save(); save_as() does not copy staging directories.
+    [[nodiscard]] Result<std::filesystem::path> create_staging_dir();
+    void release_staging_dir(const std::filesystem::path& dir);
+    [[nodiscard]] Result<ObjectId> begin_staged_run(RunRecord, const std::filesystem::path& staging_dir);
+
     // -- persistence (docs/gwproj-v1.md) --
     [[nodiscard]] static Result<Project> open(const std::filesystem::path& gwproj_dir);
     Result<void> save();                                    // to location(); fails if empty
@@ -269,6 +283,7 @@ public:
     struct Impl;   // defined by the implementation (WS6); also used by the generic commands
 
 private:
+    ObjectId insert_run(ObjectId id, RunRecord rec);   // begin_run / begin_staged_run
     std::unique_ptr<Impl> impl_;
     friend struct ProjectAccess;
 };

@@ -70,6 +70,9 @@ struct NativeSimRunner::Job {
     std::shared_ptr<const GridDef> grid;
     std::shared_ptr<const GridStack> stack;
     std::shared_ptr<engines::ISimulator> simulator;
+    // A simulation (fix/leftovers item 4): the gw_app steps; no record until the commit.
+    std::optional<app::SimSnapshot> sim;
+    app::SimOutput sim_out;
 };
 
 NativeSimRunner::NativeSimRunner(Session* session, QObject* parent) : QObject(parent), session_(session) {
@@ -82,6 +85,7 @@ NativeSimRunner::~NativeSimRunner() {
         thread_->wait();
         delete thread_;
         thread_ = nullptr;
+        if (job_ && job_->sim) app::discard_simulation(session_->project(), *job_->sim);
     }
 }
 
@@ -93,78 +97,50 @@ bool NativeSimRunner::postsimAvailable() noexcept {
 #endif
 }
 
-std::optional<ObjectId> NativeSimRunner::start(const SimRequest& request) {
+bool NativeSimRunner::start(const SimRequest& request) {
     last_error_.clear();
     if (thread_) {
         last_error_ = tr("A simulation or postsim run is in progress");
-        return std::nullopt;
+        return false;
     }
     Project& project = session_->project();
-    auto job = std::make_unique<Job>();
     SimRequest req = request;
-    req.params.kriging.variable = req.variable;
-    const bool sgs = req.params.method == engines::SimParams::Method::SequentialGaussian;
-    job->data = project.snapshot(Ref<Dataset>{req.dataset});
-    job->grid = project.snapshot(Ref<GridDef>{req.grid});
-    if (req.model) job->model = project.snapshot(Ref<VariogramModel>{*req.model});
-    if (req.indicator_models) job->indicators = project.snapshot(Ref<IndicatorModelSet>{*req.indicator_models});
-    if (req.transform) job->transform = project.snapshot(Ref<TransformTable>{*req.transform});
-    if (!job->data) last_error_ = tr("Choose a dataset");
-    else if (!job->data->column(req.variable)) last_error_ = tr("The dataset has no column %1").arg(qstr(req.variable));
-    else if (sgs && !job->model) last_error_ = tr("Choose a variogram model");
-    else if (!sgs && !job->indicators) last_error_ = tr("Choose an indicator model set");
-    else if (!job->grid) last_error_ = tr("Choose a grid definition");
-    else if (req.transform && !job->transform) last_error_ = tr("The transform table is not in the project");
-    else if (req.params.realizations < 1) last_error_ = tr("At least one realization is needed");
-    else if (req.params.weight_set && !job->data->weight_set(*req.params.weight_set))
-        last_error_ = tr("The dataset has no weight set %1").arg(qstr(*req.params.weight_set));
-    if (!last_error_.isEmpty()) return std::nullopt;
-    auto sim = session_->services().create<engines::ISimulator>(req.service);
-    if (!sim) {
-        last_error_ = tr("Simulator %1 is not available in this build").arg(qstr(req.service));
-        return std::nullopt;
+    if (req.params.realizations < 1) {
+        last_error_ = tr("At least one realization is needed");
+        return false;
     }
-    job->simulator = std::shared_ptr<engines::ISimulator>(std::move(sim));
-    // Fix round B: the Project's seed mode (fixed seed or the seed sequence).
-    if (req.project_seed) req.params.seed = project.draw_seed();
-
-    const app::SimJob sj = job_of(req);
-    job->deps = app::sim_dependencies(project, sj);
-
-    RunRecord rec;
-    rec.operation = req.service;
-    const bool gslib = app::is_gslib_service(req.service);
-    rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
-    rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
-    rec.parameters = app::sim_parameters_json(sj);
-    rec.bindings = app::sim_bindings_json(project, sj);
-    rec.seeds = {req.params.seed};
-    job->run = project.begin_run(std::move(rec));
-
-    const std::filesystem::path dir = project.runs_root() / job->run.to_string();
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    const std::filesystem::path storage = dir / "realizations.gwgrid";
-    job->output_name = req.output_name.isEmpty()
-                           ? QStringLiteral("%1 %2 ×%3").arg(qstr(req.variable), qstr(req.service)).arg(req.params.realizations)
-                           : req.output_name;
+    {
+        const auto data = project.snapshot(Ref<Dataset>{req.dataset});
+        if (data && req.params.weight_set && !data->weight_set(*req.params.weight_set)) {
+            last_error_ = tr("The dataset has no weight set %1").arg(qstr(*req.params.weight_set));
+            return false;
+        }
+    }
+    app::SimJob sj = job_of(req);
+    sj.output_name = req.output_name.isEmpty()
+                         ? stdstr(QStringLiteral("%1 %2 ×%3").arg(qstr(req.variable), qstr(req.service)).arg(req.params.realizations))
+                         : stdstr(req.output_name);
+    auto snap = app::snapshot_simulation(project, session_->services(), sj, req.replace);
+    if (!snap) {
+        last_error_ = qstr(snap.error().message);
+        return false;
+    }
+    // Fix round B: the Project's seed mode (fixed seed or the seed sequence),
+    // drawn once the request is valid.
+    if (req.project_seed) {
+        snap->job.params.seed = project.draw_seed();
+        snap->parameters = app::sim_parameters_json(snap->job);
+    }
+    auto job = std::make_unique<Job>();
+    job->sim = std::move(*snap);
     job->summary = qstr(req.service);
-    job->replace = req.replace;
     Job* j = job.get();
-    const engines::SimParams params = req.params;
-    j->compute = [j, params, storage](JobContext& ctx) -> Result<ObjectValue> {
-        engines::SimInputs in;
-        in.data = j->data.get();
-        in.model = j->model.get();
-        in.indicator_models = j->indicators.get();
-        in.transform = j->transform.get();
-        auto st = j->simulator->run(in, params, *j->grid, storage, ctx);
-        if (!st) return st.error();
-        return ObjectValue{std::move(*st)};
+    j->compute = [j](JobContext& ctx) -> Result<ObjectValue> {
+        j->sim_out = app::compute_simulation(*j->sim, ctx);
+        return ObjectValue{GridDef{}};   // unused: the commit reads sim_out
     };
-    j->notes_of = [j] { return j->simulator->run_notes(); };   // contracts-v4 notes channel
-    j->backend_of = [j] { return j->simulator->backend_run(); };
-    return launch(std::move(job));
+    j->notes_of = [j] { return j->sim_out.service_notes; };
+    return launch(std::move(job)).has_value();
 }
 
 std::optional<ObjectId> NativeSimRunner::startPostsim(const PostsimRequest& request) {
@@ -228,7 +204,7 @@ std::optional<ObjectId> NativeSimRunner::startPostsim(const PostsimRequest& requ
 }
 
 std::optional<ObjectId> NativeSimRunner::launch(std::unique_ptr<Job> job) {
-    last_run_ = job->run;
+    last_run_ = job->sim ? std::nullopt : std::optional<ObjectId>(job->run);
     last_output_.reset();
     job_ = std::move(job);
     Job* j = job_.get();
@@ -272,6 +248,22 @@ void NativeSimRunner::commit() {
     thread_ = nullptr;
     std::unique_ptr<Job> job = std::move(job_);
     Project& project = session_->project();
+    if (job->sim) {
+        // fix/leftovers item 4: begin_staged_run + add/replace + finish_run, or nothing.
+        last_notes_.clear();
+        for (const auto& n : job->sim_out.service_notes) last_notes_ << qstr(n);
+        Session* s = session_;
+        const app::NativeRun r = app::commit_simulation(
+            project, *job->sim, std::move(job->sim_out), [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
+                if (s->execute(std::move(c))) return {};
+                return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
+            });
+        last_run_ = r.run;
+        if (r.ok && !r.outputs.empty()) last_output_ = r.outputs.front();
+        else last_error_ = qstr(r.message);
+        emit finished(r.run.value_or(ObjectId{}), r.ok);
+        return;
+    }
     Project::RunCompletion done;
     done.notes = job->notes;
     last_notes_.clear();
@@ -324,6 +316,13 @@ void NativeSimRunner::abandon() {
     delete thread_;
     thread_ = nullptr;
     std::unique_ptr<Job> job = std::move(job_);
+    if (job->sim) {
+        // No record was begun: the staging directory goes, nothing is recorded.
+        app::discard_simulation(session_->project(), *job->sim);
+        last_run_.reset();
+        emit finished(ObjectId{}, false);
+        return;
+    }
     Project::RunCompletion done;
     done.state = RunRecord::State::Cancelled;
     done.log_tail = "cancelled: the project was replaced";

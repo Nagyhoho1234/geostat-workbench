@@ -61,6 +61,8 @@ private slots:
     void loadParRefusesAnotherProgram();
     void stackPickerChoosesThePostsimInput();
     void kt3dRunHasNativeBandNames();
+    void gridInputPickerBindsTheSecondaryGrid();
+    void transStackPickerIsExplicit();
 };
 
 void TestToolboxLeftovers::loadParOverridesAndKeepsDataLinked() {
@@ -200,6 +202,110 @@ void TestToolboxLeftovers::kt3dRunHasNativeBandNames() {
     bool note = false;
     for (const auto& n : rec->notes) note = note || n.rfind("std-dev convention: kt3d", 0) == 0;
     QVERIFY(note);
+}
+
+// M5: the grid input picker (object + band) binds newcokb3d's collocated
+// secondary grid; a grid of another size blocks Run; removing it unbinds.
+void TestToolboxLeftovers::gridInputPickerBindsTheSecondaryGrid() {
+    Kt3dSession s;
+    const GridDef def = *s.project.get(Ref<GridDef>{s.grid});
+    auto grid_of = [](const GridDef& g) {
+        Grid out;
+        out.def = g;
+        out.band_names = {"b1", "b2"};
+        out.bands = {std::vector<double>(static_cast<std::size_t>(g.cell_count()), 1.0),
+                     std::vector<double>(static_cast<std::size_t>(g.cell_count()), 2.0)};
+        return out;
+    };
+    const ObjectId sec = ObjectId::generate();
+    QVERIFY(s.project.execute(add_object(s.project, sec, ObjectValue{grid_of(def)}, "secondary grid")).has_value());
+    GridDef other = def;
+    other.nx = 7;
+    const ObjectId wrong = ObjectId::generate();
+    QVERIFY(s.project.execute(add_object(s.project, wrong, ObjectValue{grid_of(other)}, "small grid")).has_value());
+
+    GslibBinder binder(GW_SCHEMAS_DIR);
+    FakeRunner runner;
+    auto kt3d = test::load_schema("kt3d");
+    QVERIFY(kt3d);
+    ToolboxPanel kpanel(*kt3d, s.project, binder, runner);
+    QVERIFY(kpanel.gridInputBox("drift"));   // the external drift / local mean grid
+    QVERIFY(!kpanel.gridInputBox("secondary"));
+
+    auto schema = test::load_schema("newcokb3d");   // icoloc = 1 by default: secfl is read
+    QVERIFY(schema);
+    ToolboxPanel panel(*schema, s.project, binder, runner);
+    QComboBox* box = panel.gridInputBox("secondary");
+    QComboBox* item = panel.gridInputItemBox("secondary");
+    QVERIFY(box && item);
+    QVERIFY(panel.gridInputBox("lvm"));
+    QCOMPARE(box->count(), 4);   // (file named in the form), two grids, the dataset
+    QCOMPARE(box->currentIndex(), 0);
+    QVERIFY(!item->isEnabled());
+    QVERIFY(panel.boundForm()->freshBinding().binding("secfl") == nullptr ||
+            panel.boundForm()->freshBinding().binding("secfl")->source.is_null());
+
+    box->setCurrentIndex(box->findData(QString::fromStdString(sec.to_string())));
+    QCOMPARE(item->count(), 2);
+    item->setCurrentIndex(item->findData(QStringLiteral("b2")));
+    const auto* fb = panel.boundForm()->freshBinding().binding("secfl");
+    QVERIFY(fb);
+    QCOMPARE(fb->source, sec);
+    QCOMPARE(panel.boundForm()->values().value("secfl").toString(), QStringLiteral("secondary.dat"));
+    QCOMPARE(panel.boundForm()->values().value("icoll").toInt(), 1);
+    QVERIFY(binder.gridInput(*schema, "secondary"));
+    QCOMPARE(binder.gridInput(*schema, "secondary")->band, std::string("b2"));
+    QVERIFY(panel.boundForm()->freshBinding().refusals.empty());
+
+    // Another geometry: refused, Run is disabled.
+    box->setCurrentIndex(box->findData(QString::fromStdString(wrong.to_string())));
+    QVERIFY(!panel.boundForm()->freshBinding().refusals.empty());
+    QVERIFY(!panel.runButton()->isEnabled());
+
+    // Back to the matching grid; then it is removed: the slot falls back to the form's file.
+    panel.setGridInput("secondary", gslib::GridInputSource{sec, "b1", 0});
+    QCOMPARE(box->currentData().toString(), QString::fromStdString(sec.to_string()));
+    QCOMPARE(item->currentText(), QStringLiteral("b1"));
+    QVERIFY(panel.boundForm()->freshBinding().refusals.empty());
+    QVERIFY(s.project.execute(remove_object(s.project, sec)).has_value());
+    QCOMPARE(box->count(), 3);
+    QCOMPARE(box->currentIndex(), 0);
+    QVERIFY(!binder.gridInput(*schema, "secondary"));
+}
+
+// M5: trans's realizations input is "explicit": its usual input is the dataset, so
+// the picker starts at "(none)" and a stack replaces the dataset only when picked.
+void TestToolboxLeftovers::transStackPickerIsExplicit() {
+    const QString dir = workDir(QStringLiteral("trans_stack_picker"));
+    Kt3dSession s;
+    const ObjectId st = addStack(s.project, dir, "realizations", 4);
+    GslibBinder binder(GW_SCHEMAS_DIR);
+    FakeRunner runner;
+    auto schema = test::load_schema("trans");
+    QVERIFY(schema);
+    ToolboxPanel panel(*schema, s.project, binder, runner);
+    QComboBox* box = panel.stackBox();
+    QVERIFY(box);
+    QCOMPARE(box->count(), 2);   // (none), the stack
+    QCOMPARE(box->currentIndex(), 0);
+    QVERIFY(!panel.inputStack());
+    auto datafl = [&] { return panel.boundForm()->freshBinding().binding("datafl"); };
+    QVERIFY(datafl());
+    QCOMPARE(datafl()->role, gslib::Role::DataFile);
+    QCOMPARE(datafl()->source, s.data);
+
+    box->setCurrentIndex(box->findData(QString::fromStdString(st.to_string())));
+    QCOMPARE(panel.inputStack(), std::optional<ObjectId>(st));
+    QCOMPARE(datafl()->role, gslib::Role::RealizationsFile);
+    QCOMPARE(datafl()->source, st);
+    const QVariantMap v = panel.boundForm()->values();
+    QCOMPARE(v.value("ivrd").toInt(), 1);
+    QCOMPARE(v.value("nxyz").toInt(), 12);
+    QCOMPARE(v.value("nsim").toInt(), 2);
+
+    box->setCurrentIndex(0);
+    QVERIFY(!panel.inputStack());
+    QCOMPARE(datafl()->role, gslib::Role::DataFile);
 }
 
 QTEST_MAIN(TestToolboxLeftovers)

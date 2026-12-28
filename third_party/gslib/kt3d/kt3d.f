@@ -450,6 +450,10 @@ c
       real, allocatable :: xv_buf(:),yv_buf(:),zv_buf(:)
       real, allocatable :: tv_buf(:)
       integer nxyz_buf
+c GW-ADAPT: external drift / local mean at the grid nodes (ktype 2/3,
+c koption 0), read from extfl before the grid loop.
+      real, allocatable :: ext_buf(:)
+      integer ierext
 c
 c Thread-private kriging arrays (used in OpenMP parallel section):
 c
@@ -640,6 +644,18 @@ c
             if(iktype.eq.1) allocate(cdf_buf(MAXCUT,nxyz_buf))
       end if
 c
+c GW-ADAPT: the optimised grid loop never read extfl (GSLIB 2 reads one
+c record per node). Pre-load the drift / mean of every node here.
+c
+      if(koption.eq.0.and.(ktype.eq.2.or.ktype.eq.3)) then
+            allocate(ext_buf(nxyz_buf))
+            do i=1,nxyz_buf
+                  read(lext,*,iostat=ierext) (var(j),j=1,iextve)
+                  if(ierext.ne.0) stop 'ERROR in external drift file!'
+                  ext_buf(i) = var(iextve)
+            end do
+      end if
+c
 c MAIN LOOP OVER ALL THE BLOCKS IN THE GRID:
 c For koption=0 (grid), we can run in parallel with OpenMP.
 c For koption>0 (cross-validation), sequential due to file I/O.
@@ -676,6 +692,18 @@ c
 c Read in the external drift variable for this grid node if needed:
 c (Note: external drift file must be pre-loaded for parallel; for now
 c  external drift with koption=0 not parallelized -- fall through)
+c GW-ADAPT: drift / mean from ext_buf; trimmed values leave the node
+c unestimated and resce is set as in GSLIB 2 (it was never set).
+c
+            if(ktype.eq.2.or.ktype.eq.3) then
+                  extest = ext_buf(index)
+                  if(extest.lt.tmin.or.extest.ge.tmax) then
+                        est_buf(index)  = UNEST
+                        estv_buf(index) = UNEST
+                        go to 11
+                  end if
+                  resce = covmax / max(extest,0.0001)
+            end if
 c
 c Find the nearest samples:
 c
@@ -922,6 +950,15 @@ c
             end do
             tr(im) = dble(bv(9))
       endif
+c GW-ADAPT: the external drift equation (ktype 3) was missing here.
+      if(ktype.eq.3) then
+            im=im+1
+            do k=1,tna
+                  ta(neq*(im-1)+k) = dble(tvea(k)*resce)
+                  ta(neq*(k-1)+im) = dble(tvea(k)*resce)
+            end do
+            tr(im) = dble(extest*resce)
+      endif
 c
 c Copy the right hand side to compute the kriging variance later:
 c
@@ -959,12 +996,16 @@ c
                   if(j.le.tna) then
                         if(ktype.eq.0) then
                               est = est + real(ts(j))*(tvra(j)-skmean)
+c GW-ADAPT: locally varying mean (ktype 2) as in the sequential path.
+                        else if(ktype.eq.2) then
+                              est = est + real(ts(j))*(tvra(j)-tvea(j))
                         else
                               est = est + real(ts(j))*tvra(j)
                         endif
                   endif
             end do
             if(ktype.eq.0) est = est + skmean
+            if(ktype.eq.2) est = est + extest
             nk   = nk + 1
             xk   = xk + est
             vk   = vk + est*est
@@ -1055,6 +1096,16 @@ c
             if(izlj.gt.0)   zloc   = var(izlj)
             if(ivrlj.gt.0)  true   = var(ivrlj)
             if(iextvj.gt.0) extest = var(iextvj)
+c GW-ADAPT: trim check and resce as in GSLIB 2 (resce was never set,
+c so every ktype 3 system was singular).
+            if(ktype.eq.2.or.ktype.eq.3) then
+                  if(extest.lt.tmin.or.extest.ge.tmax) then
+                        est  = UNEST
+                        estv = UNEST
+                        go to 1
+                  end if
+                  resce = covmax / max(extest,0.0001)
+            end if
 c
 c Find the nearest samples:
 c

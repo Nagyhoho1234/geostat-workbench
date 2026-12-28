@@ -56,6 +56,10 @@ struct ScratchInputs {
     SessionSearch search;
     SillPolicy sill_policy = SillPolicy::Require;
     bool fold_error_nugget = false;
+    // services M10: external drift / local mean at the nodes (grid_inputs slot "drift",
+    // band "drift") and the data column with the values at the data (kt3d iextv).
+    const Grid* drift = nullptr;
+    std::optional<std::string> secondary;
 };
 
 struct ScratchOutput {
@@ -106,6 +110,12 @@ public:
         bc.session_search = in.search;
         bc.sill_policy = in.sill_policy;
         bc.fold_error_nugget = in.fold_error_nugget;
+        bc.secondary = in.secondary;
+        if (in.drift) {
+            auto d = put(scratch, *in.drift, "drift");
+            if (!d) return bad("could not stage the drift grid");
+            bc.grid_inputs["drift"] = GridInputSource{d->id, "drift", 0};
+        }
 
         Binder binder;
         auto bound = binder.bind(*op, bc, scratch, user_values, pins);
@@ -224,6 +234,58 @@ void search_values(json& v, std::set<std::string>& pins, const KrigeParams& kp, 
 }  // namespace
 
 // ---- gslib.kt3d -----------------------------------------------------------------------------
+namespace {
+constexpr std::string_view kSampledDrift = "gw_drift_at_data";
+
+// services M10: a copy of the data with the drift grid's value of the cell containing
+// each datum (native.krige3d's rule; a one-layer grid ignores z) as column
+// kSampledDrift. Data outside the grid or on a NaN cell get a NaN variable, so kt3d
+// trims them, as native.krige3d skips them.
+Result<Dataset> with_sampled_drift(const Dataset& ds, const KrigeParams& kp) {
+    const Grid& g = *kp.drift_grid;
+    const std::vector<double>* band = g.band("drift");
+    if (!band && !g.bands.empty()) band = &g.bands.front();
+    if (!band) return bad("the drift grid has no band");
+    const auto role = [&](ColumnRole r) -> const Column* {
+        const auto it = ds.roles.find(r);
+        return it == ds.roles.end() || it->second.empty() || it->second.front() >= ds.columns.size()
+                   ? nullptr
+                   : &ds.columns[it->second.front()];
+    };
+    const Column* cx = role(ColumnRole::X);
+    const Column* cy = role(ColumnRole::Y);
+    const Column* cz = role(ColumnRole::Z);
+    if (!cx || !cy) return bad("the dataset has no X/Y columns");
+    const GridDef& d = g.def;
+    const auto idx = [](double c, double mn, double siz, std::int64_t n) -> std::int64_t {
+        const double f = std::floor((c - (mn - 0.5 * siz)) / siz);
+        if (f == static_cast<double>(n) &&
+            std::abs(c - (mn + (static_cast<double>(n) - 0.5) * siz)) <= 1e-9 * std::max(1.0, std::abs(siz)))
+            return n - 1;
+        return (f >= 0.0 && f < static_cast<double>(n)) ? static_cast<std::int64_t>(f) : -1;
+    };
+    Dataset out = ds;
+    std::size_t vi = out.columns.size();
+    for (std::size_t i = 0; i < out.columns.size(); ++i)
+        if (out.columns[i].name == kp.variable) vi = i;
+    if (vi == out.columns.size()) return bad("no column '" + kp.variable + "'");
+    Column c;
+    c.name = std::string(kSampledDrift);
+    c.values.resize(cx->values.size(), std::numeric_limits<double>::quiet_NaN());
+    for (std::size_t r = 0; r < c.values.size(); ++r) {
+        const std::int64_t ix = idx(cx->values[r], d.xmn, d.xsiz, d.nx);
+        const std::int64_t iy = r < cy->values.size() ? idx(cy->values[r], d.ymn, d.ysiz, d.ny) : -1;
+        const std::int64_t iz = d.nz == 1 ? 0 : (cz && r < cz->values.size() ? idx(cz->values[r], d.zmn, d.zsiz, d.nz)
+                                                                              : 0);
+        if (ix >= 0 && iy >= 0 && iz >= 0) c.values[r] = (*band)[static_cast<std::size_t>(d.index(ix, iy, iz))];
+        if (!std::isfinite(c.values[r]) && r < out.columns[vi].values.size())
+            out.columns[vi].values[r] = std::numeric_limits<double>::quiet_NaN();
+    }
+    out.columns.push_back(std::move(c));
+    return out;
+}
+}  // namespace
+
 GslibKt3dEstimator::GslibKt3dEstimator(GslibEnvironment env, fs::path schemas_dir)
     : env_(std::move(env)), schemas_dir_(std::move(schemas_dir)) {}
 
@@ -246,11 +308,46 @@ Result<Grid> GslibKt3dEstimator::run(const Dataset& ds, const VariogramModel& vm
             v["ktype"] = 1;
             for (int i = 0; i < 9; ++i) v["idrif" + std::to_string(i + 1)] = kp.drift_terms[static_cast<std::size_t>(i)] ? 1 : 0;
             break;
-        case T::NonStationarySimple:
-            return not_implemented(id + ": non-stationary simple kriging (kt3d needs a locally varying mean file); "
-                                        "use native.krige3d");
+        // services M10: the drift / local mean grid is staged as extfl (grid_inputs slot
+        // "drift"); the values at the data are column iextv.
+        case T::NonStationarySimple: v["ktype"] = 2; break;
         case T::ExternalDrift:
-            return not_implemented(id + ": external drift kriging (kt3d needs an external drift file); use native.krige3d");
+            v["ktype"] = 3;
+            for (int i = 0; i < 9; ++i) v["idrif" + std::to_string(i + 1)] = kp.drift_terms[static_cast<std::size_t>(i)] ? 1 : 0;
+            break;
+    }
+    const bool drift = kp.type == T::NonStationarySimple || kp.type == T::ExternalDrift;
+    std::optional<Dataset> with_drift;   // the data plus the drift sampled from the grid
+    std::optional<std::string> secondary;
+    if (drift) {
+        if (!kp.drift_grid)
+            return bad(id + ": external drift / local mean kriging needs a drift grid for the grid nodes");
+        if (kp.external_drift_variable && !kp.external_drift_variable->empty()) {
+            const Column* dc = ds.column(*kp.external_drift_variable);
+            if (!dc) return bad("no column '" + *kp.external_drift_variable + "'");
+            secondary = *kp.external_drift_variable;
+            // kt3d stops at a datum without a drift value; native.krige3d skips it: trim it here.
+            const Column* vc = ds.column(kp.variable);
+            std::size_t gaps = 0;
+            for (std::size_t r = 0; r < vc->values.size(); ++r)
+                gaps += std::isfinite(vc->values[r]) && !(r < dc->values.size() && std::isfinite(dc->values[r]));
+            if (gaps) {
+                Dataset copy = ds;
+                for (auto& c : copy.columns)
+                    if (c.name == kp.variable)
+                        for (std::size_t r = 0; r < c.values.size(); ++r)
+                            if (!(r < dc->values.size() && std::isfinite(dc->values[r])))
+                                c.values[r] = std::numeric_limits<double>::quiet_NaN();
+                with_drift = std::move(copy);
+                notes_.push_back(id + ": " + std::to_string(gaps) + " data without a drift value are not used");
+            }
+        } else {
+            auto copy = with_sampled_drift(ds, kp);
+            if (!copy) return copy.error();
+            with_drift = std::move(*copy);
+            secondary = std::string(kSampledDrift);
+            notes_.push_back(id + ": drift at the data sampled from the drift grid (containing cell)");
+        }
     }
     v["ndmin"] = std::max(kp.search.min_data, 0);
     std::set<std::string> pins;
@@ -267,10 +364,14 @@ Result<Grid> GslibKt3dEstimator::run(const Dataset& ds, const VariogramModel& vm
             notes_.push_back(id + ": variance includes the folded error nugget (Surfer convention, approximately)");
     }
     ScratchInputs in;
-    in.data = &ds;
+    in.data = with_drift ? &*with_drift : &ds;
     in.variable = kp.variable;
     in.model = &vm;
     in.grid = &def;
+    if (drift) {
+        in.drift = kp.drift_grid.get();
+        in.secondary = secondary;
+    }
     in.search = session_of(kp.search);
     in.fold_error_nugget = kp.fold_error_nugget;
     Runner runner(env_, schemas_dir_);

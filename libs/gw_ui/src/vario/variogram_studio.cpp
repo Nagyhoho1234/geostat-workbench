@@ -5,6 +5,7 @@
 #include "gw/ui/vario/experimental_tab.hpp"
 #include "gw/ui/vario/model_tab.hpp"
 #include "gw/ui/vario/variogram_map_tab.hpp"
+#include "lmc_tab.hpp"
 #include "vario_common.hpp"
 #include "vario_runner.hpp"
 
@@ -71,6 +72,8 @@ VariogramStudio::VariogramStudio(Session* session, QWidget* parent) : QWidget(pa
     tabs_->addTab(experimental_, QStringLiteral("Variogram"));
     tabs_->addTab(model_, QStringLiteral("Model"));
     tabs_->addTab(map_, QStringLiteral("Variogram Map"));
+    lmc_ = new LmcTab(this, tabs_);
+    tabs_->addTab(lmc_, QStringLiteral("Coregionalization"));
 
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(bar);
@@ -327,6 +330,10 @@ bool VariogramStudio::showObject(ObjectId id) {
         case ObjectKind::VariogramMap:
             map_->setCurrentObject(id);
             tabs_->setCurrentWidget(map_);
+            return true;
+        case ObjectKind::CoregionalizationModel:
+            lmc_->setCurrentLmc(id);
+            tabs_->setCurrentWidget(lmc_);
             return true;
         default: return false;
     }

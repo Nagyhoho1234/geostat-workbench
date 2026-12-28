@@ -222,6 +222,67 @@ private slots:
         QVERIFY(job);
         QCOMPARE(job->params.tmax, 2.0);
     }
+
+    // Services M10: external drift and locally varying mean from the dialog; the drift
+    // source is recorded (binding "drift") and the record re-parses to the same request.
+    void dialogExternalDriftAndLvm() {
+        Session s;
+        const Inputs in = add_inputs(s);
+        Grid drift;
+        drift.def = grid2d(10);
+        drift.band_names = {"drift"};
+        drift.bands = {std::vector<double>(100)};
+        for (int k = 0; k < 100; ++k) drift.bands[0][static_cast<std::size_t>(k)] = 0.1 * (k % 10) * 5.0 + 1.0;
+        const ObjectId did = *s.addObject(ObjectValue{drift}, QStringLiteral("drift grid"));
+        krige::KrigeDialog dlg(&s, nullptr);
+        QVERIFY(dlg.setDataset(in.ds));
+        QVERIFY(dlg.setVariable(QStringLiteral("v")));
+        QVERIFY(dlg.setModel(in.model));
+        QVERIFY(dlg.setGrid(in.small));
+        auto* source = dlg.findChild<QComboBox*>(QStringLiteral("driftSourceBox"));
+        QVERIFY(source);
+        QVERIFY(!source->isEnabled());   // ordinary kriging: no drift
+        dlg.setKrigingType(engines::KrigeParams::Type::ExternalDrift);
+        QVERIFY(source->isEnabled());
+        QVERIFY(dlg.setDriftSource(did));
+        QVERIFY(dlg.setDriftBand(QStringLiteral("drift")));
+        QVERIFY(dlg.setDriftDataColumn(QString()));   // sample the drift grid at the data
+        dlg.setDriftLinearTrend(true);
+        auto req = dlg.request();
+        QVERIFY(req);
+        QVERIFY(req->params.type == engines::KrigeParams::Type::ExternalDrift);
+        QVERIFY(req->drift == std::optional(did));
+        QCOMPARE(req->drift_band, std::string("drift"));
+        QVERIFY(!req->params.external_drift_variable);
+        QVERIFY(req->params.drift_terms[0] && req->params.drift_terms[1]);
+        QVERIFY2(dlg.run(), qPrintable(dlg.statusText()));
+        QVERIFY(dlg.waitForFinished(60000));
+        QVERIFY2(dlg.lastRun() && dlg.lastOutput(), qPrintable(dlg.statusText()));
+        const RunRecord* rec = s.project().get(Ref<RunRecord>{*dlg.lastRun()});
+        QVERIFY(rec->state == RunRecord::State::Succeeded);
+        QCOMPARE(rec->parameters.at("type").get<std::string>(), std::string("external drift"));
+        QCOMPARE(rec->bindings.at("drift").at("role").get<std::string>(), std::string("drift_grid"));
+        auto job = app::krige_job_from_run(*rec);
+        QVERIFY(job);
+        QVERIFY(job->drift == std::optional(did));
+        bool on_drift = false;
+        for (const auto& d : s.project().dependencies_of(*dlg.lastOutput())) on_drift = on_drift || d.id == did;
+        QVERIFY(on_drift);
+
+        // LVM with the data column as the mean at the data.
+        dlg.setKrigingType(engines::KrigeParams::Type::NonStationarySimple);
+        QVERIFY(dlg.setDriftDataColumn(QStringLiteral("v")));
+        req = dlg.request();
+        QVERIFY(req);
+        QVERIFY(req->params.type == engines::KrigeParams::Type::NonStationarySimple);
+        QVERIFY(req->params.external_drift_variable == std::optional<std::string>("v"));
+        QVERIFY2(dlg.run(), qPrintable(dlg.statusText()));
+        QVERIFY(dlg.waitForFinished(60000));
+        rec = s.project().get(Ref<RunRecord>{*dlg.lastRun()});
+        QVERIFY2(rec->state == RunRecord::State::Succeeded, qPrintable(dlg.statusText()));
+        QCOMPARE(rec->parameters.at("type").get<std::string>(), std::string("non-stationary simple"));
+        QCOMPARE(rec->parameters.at("external_drift_variable").get<std::string>(), std::string("v"));
+    }
 };
 
 QTEST_MAIN(TestGuiKrigeSteps)

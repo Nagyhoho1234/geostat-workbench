@@ -1,0 +1,267 @@
+{
+ "_comment": "Test-only schema for the M5 grid input tests (fake_gslib mode 0; 'infile' is the staged grid input and must exist).",
+ "program": "fake_gridin",
+ "executable": "fake_argv",
+ "invocation": "argv",
+ "title": "FAKE_GRIDIN",
+ "fields": [
+  {
+   "name": "mode",
+   "type": "Int",
+   "label": "mode",
+   "default": 0
+  },
+  {
+   "name": "outfile",
+   "type": "FilePath",
+   "label": "output",
+   "default": "fake.out"
+  },
+  {
+   "name": "infile",
+   "type": "FilePath",
+   "label": "input that must exist",
+   "default": "none"
+  },
+  {
+   "name": "sleep_ms",
+   "type": "Int",
+   "label": "sleep",
+   "default": 0
+  },
+  {
+   "name": "nx",
+   "type": "Int",
+   "label": "nx",
+   "default": 2
+  },
+  {
+   "name": "xmn",
+   "type": "Float",
+   "label": "xmn",
+   "default": 0.5
+  },
+  {
+   "name": "xsiz",
+   "type": "Float",
+   "label": "xsiz",
+   "default": 1.0
+  },
+  {
+   "name": "ny",
+   "type": "Int",
+   "label": "ny",
+   "default": 2
+  },
+  {
+   "name": "ymn",
+   "type": "Float",
+   "label": "ymn",
+   "default": 0.5
+  },
+  {
+   "name": "ysiz",
+   "type": "Float",
+   "label": "ysiz",
+   "default": 1.0
+  },
+  {
+   "name": "nz",
+   "type": "Int",
+   "label": "nz",
+   "default": 1
+  },
+  {
+   "name": "zmn",
+   "type": "Float",
+   "label": "zmn",
+   "default": 0.5
+  },
+  {
+   "name": "zsiz",
+   "type": "Float",
+   "label": "zsiz",
+   "default": 1.0
+  },
+  {
+   "name": "extra",
+   "type": "FilePath",
+   "label": "extra output",
+   "default": "extra.out"
+  },
+  {
+   "name": "datafl",
+   "type": "FilePath",
+   "label": "data",
+   "default": "none"
+  },
+  {
+   "name": "ixl",
+   "type": "Int",
+   "label": "x col",
+   "default": 1
+  },
+  {
+   "name": "iyl",
+   "type": "Int",
+   "label": "y col",
+   "default": 2
+  },
+  {
+   "name": "ivr",
+   "type": "Int",
+   "label": "var col",
+   "default": 3
+  },
+  {
+   "name": "seed",
+   "type": "Int",
+   "label": "seed",
+   "default": 69069
+  },
+  {
+   "name": "dbgfl",
+   "type": "FilePath",
+   "label": "debug file",
+   "default": "fake.dbg"
+  }
+ ],
+ "sequence": [
+  {
+   "kind": "line",
+   "fields": [
+    "mode"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "outfile"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "infile"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "sleep_ms"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "nx",
+    "xmn",
+    "xsiz"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "ny",
+    "ymn",
+    "ysiz"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "nz",
+    "zmn",
+    "zsiz"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "extra"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "datafl"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "ixl",
+    "iyl",
+    "ivr"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "seed"
+   ]
+  },
+  {
+   "kind": "line",
+   "fields": [
+    "dbgfl"
+   ]
+  }
+ ],
+ "bindings": {
+  "data": {
+   "file": "datafl",
+   "x": "ixl",
+   "y": "iyl",
+   "variables": [
+    "ivr"
+   ]
+  },
+  "grid": {
+   "x": [
+    "nx",
+    "xmn",
+    "xsiz"
+   ],
+   "y": [
+    "ny",
+    "ymn",
+    "ysiz"
+   ],
+   "z": [
+    "nz",
+    "zmn",
+    "zsiz"
+   ]
+  },
+  "seed": "seed",
+  "outputs": [
+   {
+    "field": "outfile",
+    "kind": "grid",
+    "grid": "grid",
+    "unest": -999.0,
+    "when": "mode<7"
+   },
+   {
+    "field": "outfile",
+    "kind": "points",
+    "when": "mode==7"
+   },
+   {
+    "field": "extra",
+    "kind": "grid",
+    "grid": "grid",
+    "when": "mode==5"
+   }
+  ],
+  "grid_inputs": [
+   {
+    "slot": "drift",
+    "file": "infile",
+    "when": "mode<7",
+    "label": "Drift grid"
+   }
+  ]
+ }
+}

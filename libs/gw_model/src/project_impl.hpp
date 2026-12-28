@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -40,6 +41,11 @@ struct Entry {
                                                              const std::map<std::string, Revision>* previous_revs = nullptr);
 
 inline constexpr std::int64_t kFirstSeed = 69069;
+
+// Staging directories of jobs not yet recorded: runs/<kStagingDirName>/<uuid>/
+// (Project::create_staging_dir). sweep_staging removes those not in `live`.
+inline constexpr const char* kStagingDirName = ".staging";
+void sweep_staging(const std::filesystem::path& runs_dir, const std::set<std::filesystem::path>& live);
 
 // Key of a GridStack storage path in Project::Impl::moved_stack_files.
 [[nodiscard]] std::string stack_key(const std::filesystem::path&);
@@ -88,6 +94,11 @@ struct Project::Impl {
     std::map<std::string, std::filesystem::path> moved_stack_files;
     std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moved_roots;
     void relocate_stack(Entry& e) const;
+    // Staging directories held by running jobs (Project::create_staging_dir), and
+    // a scratch root whose removal waits for them (save_as of an unsaved project).
+    std::set<std::filesystem::path> live_staging;
+    std::filesystem::path pending_scratch_removal;
+    void drop_pending_scratch();
 
     [[nodiscard]] const Entry* entry(const ObjectId& id) const noexcept {
         auto it = objects.find(id);

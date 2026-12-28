@@ -108,9 +108,10 @@
              {"name": "aa2", "type": "Float", "label": "a_vert (vertical range)", "default": 10.0}
          ],
          "itemLines": [["it", "cc", "ang1", "ang2", "ang3"], ["aa", "aa1", "aa2"]]},
-        {"kind": "line", "fields": ["residI", "residJ"]},
-        {"kind": "line", "fields": ["residNst", "residC0"]},
-        {"kind": "repeatGroup", "name": "residualStructures", "countField": "residNst",
+        {"kind": "line", "fields": ["residI", "residJ"], "when": "imodel==2",
+         "_when": "newcokb3d.f reads the residual block only for imodel=2 (MM2, lines 262-320); MM1 (imodel=1, lines 229-260) stops after the first block, so an MM1 .par (tests/oracle/v1/cokb3d_coloc_mm1) has no residual lines. With imodel=1 the first block (secI.., secondaryStructures) is the primary variogram."},
+        {"kind": "line", "fields": ["residNst", "residC0"], "when": "imodel==2"},
+        {"kind": "repeatGroup", "name": "residualStructures", "countField": "residNst", "when": "imodel==2",
          "_note": "newcokb3d.f lines 301-318 (imodel==2 branch): the residual's own i,j / nst(2),c0(2) / do i=MAXNST+1,MAXNST+nst(2) two-line structure block -- identically shaped to secondaryStructures above (see that entry's note), fixed at exactly one occurrence per COKB3D run, modeled as its own distinctly-named top-level repeatGroup rather than nested inside secondaryStructures.",
          "itemFields": [
              {"name": "it", "type": "Int", "label": "structure type", "default": 1},
@@ -129,6 +130,11 @@
         "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
         "variogram": {"shape": "coreg-fixed", "secondary_structures": "secondaryStructures", "secondary_nst": "secNst", "secondary_nugget": "secC0", "residual_structures": "residualStructures", "residual_nst": "residNst", "residual_nugget": "residC0"},
         "search": {"radii": ["radiusp", "pradius1", "pradius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
+        "grid_inputs": [
+            {"slot": "secondary", "file": "secfl", "column": "icoll", "when": "icoloc==1", "label": "Collocated secondary grid"},
+            {"slot": "lvm", "file": "lvmfl", "column": "icollvm", "when": "ilvm==1", "label": "Local mean grid",
+             "_note": "M5: newcokb3d.f reads secfl (icoloc=1) and lvmfl (ilvm=1) node by node on the estimation grid (x fastest)."}
+        ],
         "outputs": [
             {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "bands": ["estimate", "variance"]}
         ]

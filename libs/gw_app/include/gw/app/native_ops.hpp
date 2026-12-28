@@ -32,6 +32,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -99,7 +100,21 @@ struct KrigeJob {
     std::string service = std::string(engines::ids::kKrige3D);
     engines::KrigeParams params;   // variable is overwritten with `variable`
     std::string output_name;       // "" = "<variable> kriged (<service>)"
+    // External drift / locally varying mean (params.type ExternalDrift / NonStationarySimple,
+    // services M10): the values at the target nodes come from `drift`, a Grid (band
+    // `drift_band`; "" = band "drift", else the first) or a Dataset whose rows are the
+    // grid nodes in GSLIB order (column `drift_band`, required). The snapshot copies it
+    // into params.drift_grid. The values at the data: params.external_drift_variable (a
+    // column of `dataset`), else the drift grid sampled at the data (containing cell).
+    // Recorded as binding "drift" (a dependency of the result, re-read on re-run).
+    std::optional<ObjectId> drift;
+    std::string drift_band;
 };
+// True for the kriging types that read an external drift / local mean (KED, LVM).
+[[nodiscard]] bool needs_drift_input(engines::KrigeParams::Type) noexcept;
+// "ok", "sk", "kt", "ked", "lvm" (CLI spelling) <-> KrigeParams::Type.
+[[nodiscard]] const char* krige_type_cli_name(engines::KrigeParams::Type) noexcept;
+[[nodiscard]] std::optional<engines::KrigeParams::Type> parse_krige_type(std::string_view);
 // The run note describing KrigeParams::variance_includes_error_nugget (E-D-2).
 [[nodiscard]] std::string stddev_convention_note(const engines::KrigeParams&, const VariogramModel&);
 // KrigeParams::block_rule (findings V-F8): "gauss-legendre" / "surfer" (CLI and RunRecord spelling).
@@ -161,6 +176,7 @@ struct KrigeSnapshot {
     std::shared_ptr<const Dataset> data;
     std::shared_ptr<const VariogramModel> model;
     std::shared_ptr<const GridDef> grid;   // null only for a cross-validation without a grid
+    std::shared_ptr<const Grid> drift;     // KED / LVM: one band "drift" (also in job.params.drift_grid)
     std::shared_ptr<engines::IEstimator> estimator;
     nlohmann::json parameters = nlohmann::json::object();   // RunRecord parameters / bindings
     nlohmann::json bindings = nlohmann::json::object();
@@ -235,9 +251,55 @@ NativeRun commit_native(Project&, std::string operation, Result<NativeResult> pr
 NativeRun commit_krige(Project&, const KrigeSnapshot&, KrigeOutput, const Executor& exec,
                        const ReplaceSpec& replace = {});
 
-// Synchronous simulation (gwb simulate, re-run): begin_run → ISimulator::run
-// writing runs/<id>/realizations.gwgrid → add (or replace `replace`) the
-// GridStack → finish_run with the simulator's notes and backend run.
+// ---- simulation in three steps (fix/leftovers item 4: recorded only on success) ----------
+// One path for native.* and gslib.* simulators and every caller (the GUI's
+// NativeSimRunner, gwb simulate, re-run). No RunRecord and no runs/<id>/ exist
+// while computing: the realizations go to a staging directory inside the
+// project's runs root (Project::create_staging_dir).
+//   snapshot_simulation  UI thread: resolves the inputs, takes snapshots, creates
+//                        the simulator, fixes parameters, bindings, dependencies
+//                        and the output name; creates the staging directory.
+//   compute_simulation   any thread: ISimulator::run writing
+//                        <staging>/realizations.gwgrid; never touches the Project.
+//   commit_simulation    UI thread. Success: Project::begin_staged_run (staging
+//                        renamed to runs/<id>/, record begun) + add (or replace)
+//                        the GridStack + finish_run, in one go. Failure or
+//                        cancel: the staging directory is removed and nothing is
+//                        recorded (NativeRun::run empty, message = the error).
+//   discard_simulation   UI thread: removes the staging directory of a job that
+//                        will not be committed (project replaced, runner gone).
+// Undo of the commit removes the GridStack (its file stays, E30); the RunRecord
+// stays in the append-only run log (plan §2.3).
+struct SimSnapshot {
+    SimJob job;                          // params.kriging.variable = job.variable
+    std::optional<ObjectId> replace;     // re-run: the GridStack updated in place
+    std::string output_name;             // resolved
+    std::shared_ptr<const Dataset> data;
+    std::shared_ptr<const GridDef> grid;
+    std::shared_ptr<const VariogramModel> model;
+    std::shared_ptr<const IndicatorModelSet> indicator_models;
+    std::shared_ptr<const TransformTable> transform;
+    std::shared_ptr<engines::ISimulator> simulator;
+    nlohmann::json parameters = nlohmann::json::object();   // RunRecord parameters / bindings
+    nlohmann::json bindings = nlohmann::json::object();
+    std::vector<Dependency> dependencies;                   // of the GridStack
+    std::filesystem::path staging;                          // absolute staging directory
+    [[nodiscard]] std::filesystem::path storage() const { return staging / "realizations.gwgrid"; }
+};
+struct SimOutput {
+    Result<GridStack> value = gs::core::make_error(ErrorCode::InvalidArgument, "not computed");
+    std::vector<std::string> service_notes;   // ISimulator::run_notes()
+    std::optional<engines::BackendRun> backend;
+    double seconds = 0.0;
+};
+[[nodiscard]] Result<SimSnapshot> snapshot_simulation(Project&, const engines::ServiceRegistry&, const SimJob&,
+                                                      std::optional<ObjectId> replace = std::nullopt);
+[[nodiscard]] SimOutput compute_simulation(const SimSnapshot&, JobContext&);
+NativeRun commit_simulation(Project&, const SimSnapshot&, SimOutput, const Executor& exec);
+void discard_simulation(Project&, const SimSnapshot&);
+
+// Synchronous simulation (gwb simulate, re-run): snapshot_simulation +
+// compute_simulation + commit_simulation on the calling thread.
 NativeRun run_simulation(Project&, const engines::ServiceRegistry&, const SimJob&, const Executor& exec,
                          JobContext&, std::optional<ObjectId> replace = std::nullopt);
 

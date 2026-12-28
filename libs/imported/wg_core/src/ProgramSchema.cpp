@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
+#include <QRegularExpression>  // GW-ADAPT: sequenceEntryActive
 
 namespace {
 FieldType parseFieldType(const QString &s) {
@@ -173,6 +174,8 @@ bool parseSequenceEntry(const QJsonObject &e, const QString &fragmentsDir,
             entry.itemSequence = itemSeq;
         }
     }
+    // GW-ADAPT: optional condition (see SequenceEntry::when).
+    entry.when = e.value("when").toString();
     out = entry;
     return true;
 }
@@ -189,6 +192,30 @@ bool parseSequence(const QJsonArray &arr, const QString &fragmentsDir,
     out = seq;
     return true;
 }
+}
+
+// GW-ADAPT: see ProgramSchema.h.
+bool sequenceEntryActive(const SequenceEntry &entry, const QVariantMap &scope) {
+    if (entry.when.trimmed().isEmpty())
+        return true;
+    static const QRegularExpression cmp(
+        QStringLiteral("^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*(==|!=|<=|>=|<|>)\\s*([-+0-9.eE]+)\\s*$"));
+    for (const QString &part : entry.when.split(QStringLiteral("&&"))) {
+        const QRegularExpressionMatch m = cmp.match(part);
+        if (!m.hasMatch() || !scope.contains(m.captured(1)))
+            continue;
+        bool okA = false, okB = false;
+        const double a = scope.value(m.captured(1)).toDouble(&okA);
+        const double b = m.captured(3).toDouble(&okB);
+        if (!okA || !okB)
+            continue;
+        const QString op = m.captured(2);
+        const bool holds = op == "==" ? a == b : op == "!=" ? a != b : op == "<" ? a < b
+                         : op == "<=" ? a <= b : op == ">" ? a > b : a >= b;
+        if (!holds)
+            return false;
+    }
+    return true;
 }
 
 QVector<SequenceEntry> effectiveItemSequence(const SequenceEntry &entry) {

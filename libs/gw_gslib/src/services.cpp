@@ -4,6 +4,9 @@
 #include "gw/gslib/exchange.hpp"
 #include "gw/gslib/importers.hpp"
 #include "gw/model/geoeas.hpp"
+#include "gw/model/number_text.hpp"
+
+#include <fstream>
 
 #include <algorithm>
 #include <cmath>
@@ -60,6 +63,16 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
     if (p.variables.empty())
         return make_gw_error(ErrorCode::InvalidArgument, kBadParams, "no variable pair requested");
     if (p.weight_set) return not_implemented("declustering weights in GSLIB gamv");
+    // Leftovers item 3: more than one variable (cross semivariograms) bypasses the
+    // schema, whose "nvar column" line models nvar = 1 only (schemas/gslib/gamv.json).
+    if (std::any_of(p.variables.begin(), p.variables.end(),
+                    [&](const auto& vp) {
+                        // Indicator (ivtype 9) needs its cutoff on the variogram line,
+                        // which the schema does not model: written here as well.
+                        return vp.head != p.variables.front().head || vp.tail != vp.head ||
+                               vp.est == Estimator::Indicator;
+                    }))
+        return compute_multivariate(ds, p, ctx);
     const std::string var = p.variables.front().head;
     for (const auto& vp : p.variables) {
         if (vp.head != var || vp.tail != var) return not_implemented("more than one variable in the gamv schema");
@@ -126,6 +139,109 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
         if (!run->outcome.console.empty()) e.message += " (console: " + run->outcome.console.back() + ")";
         return e;
     }
+    return ev;
+}
+
+// gamv with nvar > 1: the .par is written here (format of gamv.f's readparm).
+Result<ExperimentalVariogram> GslibGamvEngine::compute_multivariate(const Dataset& ds, const engines::ExpVarParams& p,
+                                                                    JobContext& ctx) {
+    std::vector<std::string> names;   // gamv variable k+1 = names[k]
+    auto number = [&](const std::string& n) -> int {
+        auto it = std::find(names.begin(), names.end(), n);
+        if (it == names.end()) {
+            names.push_back(n);
+            return static_cast<int>(names.size());
+        }
+        return static_cast<int>(it - names.begin()) + 1;
+    };
+    json vgs = json::array();
+    for (const auto& vp : p.variables) {
+        // Indicator: gamv ivtype 9 (continuous cutoff; gamv codes v >= cut as 1, the
+        // complement of indicator_code(), with the same semivariogram except at ties).
+        const int it = vp.est == Estimator::Indicator ? 9 : ivtype_of(vp.est);
+        if (it == 0) return not_implemented("this estimator in GSLIB gamv");
+        if (vp.head != vp.tail && it != 2 && it != 3 && it != 4)
+            return not_implemented("cross variograms other than the cross semivariogram, cross covariance and "
+                                   "cross correlogram in GSLIB gamv");
+        const int t = number(vp.tail), h = number(vp.head);
+        vgs.push_back({{"tailVar", t}, {"headVar", h}, {"variogramType", it}, {"cutoff", it == 9 ? vp.cutoff : 0.0}});
+    }
+    std::vector<std::int64_t> cols;
+    for (const auto& n : names) {
+        auto c = ds.column_index(n);
+        if (!c) return make_gw_error(ErrorCode::InvalidArgument, kBadParams, "no column '" + n + "'");
+        cols.push_back(static_cast<std::int64_t>(*c + 1));
+    }
+    auto op = find_operation(schemas_dir_.empty() ? default_schemas_dir() : schemas_dir_, "gamv");
+    if (!op) return op.error();
+    const fs::path exe = env_.executable(op->program());
+    std::error_code ec;
+    if (!fs::is_regular_file(exe, ec))
+        return make_gw_error(ErrorCode::FileNotFound, kNoExecutable, exe.generic_string() + " not found");
+    auto role1 = [&](ColumnRole r) -> std::int64_t {
+        auto it = ds.roles.find(r);
+        return it == ds.roles.end() || it->second.empty() ? 0 : static_cast<std::int64_t>(it->second.front() + 1);
+    };
+    const std::vector<Direction3> directions =
+        p.directions.empty() ? std::vector<Direction3>{Direction3{}} : p.directions;
+    const double xltol = p.lag_tol > 0 ? p.lag_tol : 0.5 * p.lag_spacing;
+    auto g = [](double v) { return text::format_number(v, 9); };
+    std::string par = "                  Parameters for GAMV\n                  *******************\n\n"
+                      "START OF PARAMETERS:\ndata.dat\n";
+    par += std::to_string(role1(ColumnRole::X)) + " " + std::to_string(role1(ColumnRole::Y)) + " " +
+           std::to_string(role1(ColumnRole::Z)) + "\n";
+    par += std::to_string(names.size());
+    for (auto c : cols) par += " " + std::to_string(c);
+    par += "\n" + g(std::max(p.tmin, -exchange::kTrimLimit)) + " " + g(std::min(p.tmax, exchange::kTrimLimit)) +
+           "\ngamv.out\n" + std::to_string(p.nlags) + "\n" + g(p.lag_spacing) + "\n" + g(xltol) + "\n" +
+           std::to_string(directions.size()) + "\n";
+    json dirs = json::array();
+    for (const auto& d : directions) {
+        par += g(d.azimuth) + " " + g(d.az_tol) + " " + g(d.bandh) + " " + g(d.dip) + " " + g(d.dip_tol) + " " +
+               g(d.bandv) + "\n";
+        dirs.push_back({{"azm", d.azimuth}, {"atol", d.az_tol}, {"bandwh", d.bandh},
+                        {"dip", d.dip}, {"dtol", d.dip_tol}, {"bandwd", d.bandv}});
+    }
+    par += std::string(p.standardize_sill ? "1" : "0") + "\n" + std::to_string(vgs.size()) + "\n";
+    for (const auto& v : vgs)
+        par += std::to_string(v["tailVar"].get<int>()) + " " + std::to_string(v["headVar"].get<int>()) + " " +
+               std::to_string(v["variogramType"].get<int>()) +
+               (v["variogramType"].get<int>() == 9 ? " " + g(v["cutoff"].get<double>()) : std::string()) + "\n";
+    if (ctx.is_cancelled()) return cancelled_error("gamv");
+    auto dir = make_stage_dir(env_);
+    if (!dir) return dir.error();
+    struct Cleanup {
+        fs::path d;
+        bool keep;
+        ~Cleanup() {
+            std::error_code e;
+            if (!keep) fs::remove_all(d, e);
+        }
+    } cleanup{*dir, env_.keep_stage};
+    if (auto w = data_file(ds).write(*dir / "data.dat"); !w) return w.error();
+    {
+        std::ofstream out(*dir / "gamv.par", std::ios::binary | std::ios::trunc);
+        out << par;
+        if (!out) return make_gw_error(ErrorCode::InvalidArgument, kStageFailed, "cannot write gamv.par");
+    }
+    auto outcome = run_process(exe, op->schema.invocation, "gamv.par", *dir, env_, ctx);
+    if (!outcome) return outcome.error();
+    if (auto e = process_error(*outcome, "gamv")) return *e;
+    json values{{"nlag", p.nlags}, {"xlag", p.lag_spacing}, {"xltol", xltol}, {"isill", p.standardize_sill ? 1 : 0},
+                {"directions", dirs}, {"variograms", vgs}};
+    auto setup = importers::gamv_setup(values);
+    if (!setup) return setup.error();
+    setup->variable_names = names;
+    auto ev = importers::gamv(*dir / "gamv.out", *setup);
+    if (!ev) {
+        Error e = ev.error();
+        if (!outcome->console.empty()) e.message += " (console: " + outcome->console.back() + ")";
+        return e;
+    }
+    // gamv names an indicator curve after its cutoff number: the variable instead.
+    for (std::size_t k = 0; k < ev->curves.size(); ++k)
+        if (const auto& vp = p.variables[k / directions.size()]; vp.est == Estimator::Indicator)
+            ev->curves[k].head = ev->curves[k].tail = vp.head;
     return ev;
 }
 
@@ -226,6 +342,10 @@ void register_gslib_services(engines::ServiceRegistry& reg, GslibEnvironment env
     add(engines::ids::kGslibSisim, engines::ServiceKind::Simulator, "GSLIB sisim",
         [](const GslibEnvironment& e, const fs::path& d) -> std::unique_ptr<engines::IService> {
             return std::make_unique<GslibSisimSimulator>(e, d);
+        });
+    add(engines::ids::kGslibCokb3d, engines::ServiceKind::Cokriger, "GSLIB cokb3d",
+        [](const GslibEnvironment& e, const fs::path& d) -> std::unique_ptr<engines::IService> {
+            return std::make_unique<GslibCokb3dCokriger>(e, d);
         });
 }
 

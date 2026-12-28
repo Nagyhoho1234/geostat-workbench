@@ -40,6 +40,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -50,6 +51,8 @@ namespace gw::gslib {
 // Detail codes.
 inline constexpr std::string_view kMissingSource = "gw.gslib.missing_source";   // role needs an object that is absent
 inline constexpr std::string_view kRefused = "gw.gslib.refused";               // run blocked by a refusal
+inline constexpr std::string_view kGridInputGeometry = "gw.gslib.grid_input_geometry";   // M5: grid input != program grid
+inline constexpr std::string_view kGridInputMissing = "gw.gslib.grid_input_missing";     // M5: NaN node, no 'missing' value
 
 // What a normal-score program (variogram.normalize_sill) does with a model whose
 // total sill is not 1. Fix round B: the enum moved to gw_model (Project
@@ -78,6 +81,15 @@ struct SessionSearch {
     std::array<double, 3> angles{0.0, 0.0, 0.0};
 };
 
+// M5: the project object of a grid_inputs slot (docs/schema-grammar.md §5.3):
+// a Grid (band = band name, "" = the first band), a GridStack (realization,
+// 0-based) or a Dataset whose rows are the grid nodes (band = column name).
+struct GridInputSource {
+    ObjectId object;
+    std::string band;
+    std::int64_t realization = 0;
+};
+
 // What the user has "active" — set by the UI or the CLI (docs/plan.md §2.4).
 struct BindingContext {
     std::optional<Ref<Dataset>> data;
@@ -94,6 +106,11 @@ struct BindingContext {
     // m7: GridStack for a "realizations" binding (postsim input). from_active
     // takes the newest GridStack of the project.
     std::optional<Ref<GridStack>> realizations_input;
+    // M5: true when realizations_input is from_active's newest GridStack, not a choice;
+    // a binding with "explicit": true (trans) then ignores it.
+    bool realizations_input_is_default = false;
+    // M5: grid_inputs slot -> source. No default: an unset slot keeps its form value.
+    std::map<std::string, GridInputSource> grid_inputs;
     std::optional<SessionSearch> session_search; // wins over search.from when set (fix round B)
     SillPolicy sill_policy = SillPolicy::Require;
     bool fold_error_nugget = false;              // accept the documented approximation
@@ -149,6 +166,17 @@ struct RealizationsExport {
     std::string file_name;
 };
 
+// M5: a gridded input file the orchestrator must write (GeoEAS, GSLIB grid order).
+struct GridInputExport {
+    std::string slot;
+    std::string field;
+    std::string file_name;
+    GridInputSource source;
+    ObjectKind kind = ObjectKind::Grid;   // Grid, GridStack or Dataset
+    bool all_bands = false;               // Grid: every band, in order
+    std::optional<double> missing;        // written for NaN; nullopt = NaN refuses the run
+};
+
 struct BoundParameters {
     QVariantMap values;                     // completed form values (WinGslib QVariantMap image)
     nlohmann::json values_json;             // the same, as JSON
@@ -158,6 +186,7 @@ struct BoundParameters {
     std::optional<DataExport> data_export;
     std::optional<TransformExport> transform_export;
     std::optional<RealizationsExport> realizations_export;   // m7
+    std::vector<GridInputExport> grid_input_exports;          // M5
     std::optional<GridDef> grid;            // unshifted grid (importers)
     std::array<double, 3> origin_shift{0.0, 0.0, 0.0};
     bool seed_deferred = false;             // seed field bound; orchestrator draws it
