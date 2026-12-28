@@ -4,6 +4,7 @@
 #include "gw/app/grid_builder.hpp"
 #include "gw/app/grid_export.hpp"
 #include "gw/app/native_ops.hpp"
+#include "gw/app/rerun.hpp"
 #include "gw/app/services.hpp"
 #include "gw/model/project.hpp"
 
@@ -545,6 +546,113 @@ int export_main(const std::vector<std::string>& args) {
     }
     std::printf("wrote %s\n", a->values["--out"].c_str());
     return kOk;
+}
+
+// ---- project stale / rerun-stale ----------------------------------------------------------------
+int project_main(const std::vector<std::string>& args) {
+    if (args.empty() || args[0] == "--help" || args[0] == "-h") {
+        std::puts(
+            "usage: gwb project stale --project DIR\n"
+            "       gwb project rerun-stale --project DIR [--object NAME|ID] [--gslib-bin DIR] [--schemas DIR]\n"
+            "                              [--no-save] [--quiet]\n"
+            "  stale        lists the stale objects, the run that produced each and whether it can be re-run\n"
+            "  rerun-stale  repeats those runs (upstream first) with their recorded parameters on the current\n"
+            "               inputs and updates the stale results in place; --object re-runs one object's run\n"
+            "exit codes: 0 every re-run succeeded, 1 a re-run failed, 2 usage, 3 project error");
+        return args.empty() ? kUsage : kOk;
+    }
+    const std::string verb = args[0];
+    if (verb != "stale" && verb != "rerun-stale") {
+        std::fprintf(stderr, "gwb project: unknown subcommand '%s'\n", verb.c_str());
+        return kUsage;
+    }
+    std::string err;
+    auto a = parse_args(args, 1, {"--project", "--object", "--gslib-bin", "--schemas"}, {"--no-save", "--quiet"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb project: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    auto& reg = registry();
+    if (verb == "stale") {
+        int n = 0;
+        for (ObjectId id : p->list_all()) {
+            if (!p->is_stale(id)) continue;
+            ++n;
+            const auto plan = app::plan_rerun_for(*p, reg, id);
+            std::printf("%s %s '%s'\n", id.to_string().c_str(), std::string(object_kind_name(p->info(id)->kind)).c_str(),
+                        p->name_of(id).c_str());
+            if (plan.run)
+                std::printf("  run %s (%s): %s\n", plan.run->to_string().c_str(), plan.operation.c_str(),
+                            plan.supported ? "can be re-run" : ("cannot be re-run: " + plan.reason).c_str());
+            else
+                std::printf("  cannot be re-run: %s\n", plan.reason.c_str());
+        }
+        if (n == 0) std::puts("no stale objects");
+        return kOk;
+    }
+    std::vector<ObjectId> runs;
+    if (auto it = a->values.find("--object"); it != a->values.end()) {
+        std::optional<ObjectId> obj;
+        if (auto id = ObjectId::parse(it->second); id && p->contains(*id)) obj = id;
+        else
+            for (ObjectId cand : p->list_all())
+                if (p->name_of(cand) == it->second) obj = cand;
+        if (!obj) {
+            std::fprintf(stderr, "gwb project: no object '%s'\n", it->second.c_str());
+            return kBindError;
+        }
+        const auto plan = app::plan_rerun_for(*p, reg, *obj);
+        if (!plan.supported) {
+            std::fprintf(stderr, "gwb project: cannot re-run '%s': %s\n", it->second.c_str(), plan.reason.c_str());
+            return kBindError;
+        }
+        runs.push_back(*plan.run);
+    } else {
+        runs = app::stale_runs(*p);
+    }
+    if (runs.empty()) {
+        std::puts("no stale results to re-run");
+        return kOk;
+    }
+    app::RerunOptions opt;
+    if (auto it = a->values.find("--gslib-bin"); it != a->values.end()) opt.gslib_bin_dir = it->second;
+    if (auto it = a->values.find("--schemas"); it != a->values.end()) opt.schemas_dir = it->second;
+    if (!a->flags.contains("--quiet"))
+        opt.console = [](std::string_view line) {
+            std::fwrite(line.data(), 1, line.size(), stdout);
+            std::fputc('\n', stdout);
+        };
+    bool all_ok = true;
+    for (ObjectId run : runs) {
+        const auto plan = app::plan_rerun(*p, reg, run);
+        if (!plan.supported) {
+            std::printf("skip run %s (%s): %s\n", run.to_string().c_str(), plan.operation.c_str(), plan.reason.c_str());
+            continue;
+        }
+        JobContext ctx;
+        auto r = app::rerun(*p, reg, run, project_executor(*p), ctx, opt);
+        std::printf("re-run of %s (run %s): %s\n", plan.operation.c_str(), run.to_string().c_str(),
+                    r.ok ? "succeeded" : "failed");
+        if (r.run) std::printf("  new run %s\n", r.run->to_string().c_str());
+        if (!r.message.empty()) std::printf("  %s\n", r.message.c_str());
+        for (auto id : r.outputs)
+            if (auto info = p->info(id))
+                std::printf("  output %s %s '%s'\n", id.to_string().c_str(),
+                            std::string(object_kind_name(info->kind)).c_str(), info->name.c_str());
+        all_ok = all_ok && r.ok;
+    }
+    int still = 0;
+    for (ObjectId id : p->list_all()) still += p->is_stale(id) ? 1 : 0;
+    if (still) std::printf("%d object(s) still stale\n", still);
+    if (!a->flags.contains("--no-save"))
+        if (auto s = p->save(); !s) {
+            std::fprintf(stderr, "gwb: cannot save the project: %s\n", s.error().message.c_str());
+            return kRunFailed;
+        }
+    return all_ok ? kOk : kRunFailed;
 }
 
 }  // namespace gwb

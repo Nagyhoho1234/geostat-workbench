@@ -207,3 +207,79 @@ TEST_CASE("ed4_override_pins", "[links][live][e-d-4]") {
     CHECK(g->def.ny == 10);
     CHECK(g->def.xmn == gwtest::cluster_grid().xmn);
 }
+
+// Decision round (gui2): gwb project stale / rerun-stale, and the sill-policy
+// options of gwb gslib run (E41 / WS8-4; the refusal names the option).
+TEST_CASE("gwb_rerun_stale", "[links][gwb][rerun]") {
+#ifndef GW_GWB_EXE
+    SKIP("gwb not built");
+#else
+    ensure_qt_application();
+    const fs::path dir = make_project("w4_rerun");
+    const QString P = qpath(dir);
+    auto c = gwb({"krige", "--project", P, "--variable", "Primary", "--name", "k"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    c = gwb({"project", "stale", "--project", P});
+    CHECK(c.out.find("no stale objects") != std::string::npos);
+    CHECK(gwb({"project", "bogus", "--project", P}).code == 2);
+
+    // Edit the model: the kriged grid turns stale.
+    ObjectId grid;
+    {
+        auto p = Project::open(dir);
+        REQUIRE(p.has_value());
+        for (auto id : p->list(ObjectKind::Grid))
+            if (p->name_of(id) == "k") grid = id;
+        const auto m = p->list(ObjectKind::VariogramModel).front();
+        VariogramModel vm = *p->get(Ref<VariogramModel>{m});
+        vm.structures.front().length *= 2.0;
+        REQUIRE(p->execute(replace_object(*p, m, ObjectValue{vm})).has_value());
+        REQUIRE(p->is_stale(grid));
+        REQUIRE(p->save().has_value());
+    }
+    c = gwb({"project", "stale", "--project", P});
+    INFO(c.out);
+    CHECK(c.out.find("can be re-run") != std::string::npos);
+    c = gwb({"project", "rerun-stale", "--project", P});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    CHECK(c.out.find("succeeded") != std::string::npos);
+    {
+        auto p = Project::open(dir);
+        REQUIRE(p.has_value());
+        CHECK(p->contains(grid));
+        CHECK_FALSE(p->is_stale(grid));
+        CHECK(p->list(ObjectKind::Grid).size() == 1);
+    }
+    c = gwb({"project", "rerun-stale", "--project", P});
+    CHECK(c.out.find("no stale results") != std::string::npos);
+#endif
+}
+
+TEST_CASE("gwb_sill_policy", "[links][gwb][live][e41]") {
+#ifndef GW_GWB_EXE
+    SKIP("gwb not built");
+#else
+    if (!gwtest::gslib_available("sgsim")) SKIP("GSLIB executables not available");
+    ensure_qt_application();
+    const fs::path dir = make_project("w4_sill");
+    {
+        auto p = Project::open(dir);
+        REQUIRE(p.has_value());
+        const auto m = p->list(ObjectKind::VariogramModel).front();
+        REQUIRE(p->execute(replace_object(*p, m, ObjectValue{gwtest::aniso_model()})).has_value());   // sill 2
+        REQUIRE(p->save().has_value());
+    }
+    const QString P = qpath(dir), B = qpath(gwtest::gslib_bin());
+    auto c = gwb({"gslib", "run", "sgsim", "--project", P, "--gslib-bin", B, "--set", "nsim=1", "--no-save"});
+    INFO(c.out);
+    CHECK(c.code == 3);
+    CHECK(c.out.find("--sill-policy") != std::string::npos);   // the refusal names the option
+    CHECK(gwb({"gslib", "run", "sgsim", "--project", P, "--sill-policy", "sometimes"}).code == 2);
+    c = gwb({"gslib", "bind", "sgsim", "--project", P, "--sill-policy", "rescale"});
+    INFO(c.out);
+    CHECK(c.code == 0);
+    CHECK(c.out.find("binding option: sill policy rescale") != std::string::npos);
+#endif
+}

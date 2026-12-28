@@ -64,7 +64,9 @@ void help() {
         "  --dataset NAME|ID  --variables A,B  --weights NAME  --secondary NAME\n"
         "  --model NAME|ID  --indicator-models NAME|ID  --coreg NAME|ID\n"
         "  --grid NAME|ID  --transform NAME|ID  --seed N  --nsim N\n"
-        "  --rescale-sill | --sill-as-is   --fold-error-nugget\n"
+        "  --sill-policy require|rescale|as-is   (normal-score programs; default require)\n"
+        "  --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is\n"
+        "  --fold-error-nugget   fold the model's error nugget into c0\n"
         "  --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)\n"
         "  --set FIELD=VALUE     form value (JSON or text); the field is pinned\n"
         "run options:\n"
@@ -131,6 +133,16 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
             auto v = next();
             if (!v) return std::nullopt;
             o.threads = std::max(1, std::atoi(v->c_str()));
+        } else if (k == "--sill-policy") {
+            auto v = next();
+            if (!v) return std::nullopt;
+            auto sp = sill_policy_from_name(*v);
+            if (!sp) {
+                err = "--sill-policy is require, rescale or as-is";
+                return std::nullopt;
+            }
+            o.rescale = *sp == SillPolicy::Rescale;
+            o.as_is = *sp == SillPolicy::AsIs;
         } else if (k == "--set") {
             auto v = next();
             if (!v) return std::nullopt;
@@ -366,6 +378,9 @@ int gslib_main(const std::vector<std::string>& args) {
     g_ctx.store(nullptr);
     if (!res) {
         std::fprintf(stderr, "gwb: %s [%s]\n", res.error().message.c_str(), res.error().detail.c_str());
+        // E41: name the option that resolves a sill / error-nugget refusal.
+        if (auto hint = refusal_hint(detail_code(res.error()), true); !hint.empty())
+            std::fprintf(stderr, "gwb: %s\n", hint.c_str());
         return kBindError;
     }
     if (param_set) {
