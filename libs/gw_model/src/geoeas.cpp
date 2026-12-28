@@ -7,6 +7,7 @@
 #include "gs/core/number_parse.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -156,6 +157,11 @@ Result<Table> parse_lines(Lines& lines, const ReadOptions& o) {
 void append_number(std::string& out, double v, const WriteOptions& o) {
     char buf[64];
     if (std::isnan(v)) v = o.unest;
+    if (o.precision <= 0) {   // shortest text that reads back as the same double (D-17)
+        const auto r = std::to_chars(buf, buf + sizeof buf, v);
+        out.append(buf, r.ptr);
+        return;
+    }
     std::snprintf(buf, sizeof buf, "%.*g", o.precision, v);
     out += buf;
 }

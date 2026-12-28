@@ -223,7 +223,7 @@ Result<CutoffBinding> parse_cutoffs(const json& o) {
 }
 
 Result<OutputBinding> parse_output(const json& o) {
-    if (auto r = check_keys(o, "outputs[]", {"field", "kind", "grid", "count", "unest", "back_transformed", "when"});
+    if (auto r = check_keys(o, "outputs[]", {"field", "kind", "grid", "count", "unest", "back_transformed", "when", "bands"});
         !r)
         return r.error();
     OutputBinding out;
@@ -246,6 +246,15 @@ Result<OutputBinding> parse_output(const json& o) {
     if (o.contains("back_transformed")) {
         if (!o.at("back_transformed").is_boolean()) return bad("outputs[].back_transformed: expected a boolean");
         out.back_transformed = o.at("back_transformed").get<bool>();
+    }
+    if (o.contains("bands")) {
+        const auto& bj = o.at("bands");
+        if (!bj.is_array()) return bad("outputs[].bands: expected an array of names");
+        for (const auto& n : bj) {
+            if (!n.is_string() || n.get<std::string>().empty()) return bad("outputs[].bands: expected non-empty names");
+            out.bands.push_back(n.get<std::string>());
+        }
+        if (out.kind != OutputKind::Grid) return bad("outputs[].bands: only for kind 'grid'");
     }
     if (o.contains("when")) {
         if (!o.at("when").is_string()) return bad("outputs[].when: expected a string");
@@ -419,6 +428,7 @@ nlohmann::json encode_bindings(const OperationBindings& b) {
             if (o.unest) e["unest"] = *o.unest;
             if (o.back_transformed) e["back_transformed"] = true;
             if (!o.when.empty()) e["when"] = o.when;
+            if (!o.bands.empty()) e["bands"] = o.bands;
             arr.push_back(std::move(e));
         }
         j["outputs"] = std::move(arr);

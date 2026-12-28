@@ -56,10 +56,12 @@ QString curve_label(const DirectionalCurve& c) {
 
 QString fmt(double v, int prec = 3) { return std::isfinite(v) ? QString::number(v, 'g', prec) : QStringLiteral("–"); }
 
-// Bins at lag 0 (GSLIB/VarioWin report pairs closer than the lag tolerance) carry no envelope.
+// Bins at lag 0 (BinLayout::CentredOnMultiples: pairs closer than the lag tolerance) carry no
+// envelope; gw::is_zero_lag gives the same answer for every engine (D-04).
 ExperimentalVariogram drop_zero_lags(ExperimentalVariogram ev) {
     for (auto& c : ev.curves)
-        c.lags.erase(std::remove_if(c.lags.begin(), c.lags.end(), [](const LagBin& b) { return !(b.lag_center > 1e-12); }),
+        c.lags.erase(std::remove_if(c.lags.begin(), c.lags.end(),
+                                    [](const LagBin& b) { return is_zero_lag(b) || !(b.lag_center > 0.0); }),
                      c.lags.end());
     return ev;
 }

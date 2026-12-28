@@ -59,7 +59,7 @@
         "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"]},
         "variogram": {"shape": "gslib2d-1line", "nst": "nst", "nugget": "c0", "structures": "structures"},
         "outputs": [
-            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0}
+            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "bands": ["estimate", "variance"]}
         ]
     }
 }

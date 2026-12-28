@@ -130,7 +130,7 @@
         "variogram": {"shape": "coreg-fixed", "secondary_structures": "secondaryStructures", "secondary_nst": "secNst", "secondary_nugget": "secC0", "residual_structures": "residualStructures", "residual_nst": "residNst", "residual_nugget": "residC0"},
         "search": {"radii": ["radiusp", "pradius1", "pradius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
         "outputs": [
-            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0}
+            {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "bands": ["estimate", "variance"]}
         ]
     }
 }

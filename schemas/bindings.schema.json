@@ -124,12 +124,14 @@
       "additionalProperties": false,
       "properties": {
         "field": { "$ref": "#/$defs/field" },
-        "kind": { "enum": ["points", "transform_table", "grid", "realizations", "experimental", "varmap", "model_curve"] },
+        "kind": { "enum": ["points", "transform_table", "grid", "realizations", "experimental", "varmap", "model_curve",
+                           "experimental_gridded", "cross_validation"] },
         "grid": { "const": "grid" },
         "count": { "$ref": "#/$defs/field" },
         "unest": { "type": "number" },
         "back_transformed": { "type": "boolean" },
-        "when": { "type": "string" }
+        "when": { "type": "string" },
+        "bands": { "type": "array", "items": { "type": "string", "minLength": 1 } }
       },
       "required": ["field", "kind"],
       "allOf": [

@@ -22,7 +22,7 @@
         {"name": "zsiz", "type": "Float", "label": "zsiz", "default": 1.0},
         {"name": "ndir", "type": "Int", "label": "number of directions", "default": 2},
         {"name": "nlag", "type": "Int", "label": "number of lags", "default": 10},
-        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 1},
+        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 0},
         {"name": "nvarg", "type": "Int", "label": "number of variograms", "default": 1}
     ],
     "sequence": [
@@ -54,10 +54,11 @@
          "itemLines": [["tailVar", "headVar", "variogramType"]]}
     ],
     "bindings": {
-        "_note": "gam reads a regular grid (datafl is a gridded file); the grid binding describes it, no point dataset is exported.",
+        "_note": "gam reads a regular grid (datafl is a gridded file); no point dataset is exported. With a GridStack (realizations binding) the stack is written as datafl (one column, NaN = -1e30) and its geometry fills the grid fields; isim picks the realization. The output is imported with the gam importer (experimental_gridded): one curve per grid step, lag k at k*|step|, pairs counted once, engine gslib_gam (H1).",
         "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "realizations": {"file": "datafl"},
         "outputs": [
-            {"field": "outfile", "kind": "experimental"}
+            {"field": "outfile", "kind": "experimental_gridded"}
         ]
     }
 }

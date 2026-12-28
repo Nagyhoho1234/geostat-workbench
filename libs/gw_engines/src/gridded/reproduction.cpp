@@ -171,6 +171,7 @@ Result<ReproductionCheck> build_check(const CheckInputs& in, JobContext& ctx) {
         // Template over the grid steps; envelopes at the gridded lags.
         std::vector<gridded::GridStep> steps = gp.steps.empty() ? gridded::axis_steps(def) : gp.steps;
         chk.data_variogram.engine = ExperimentalVariogram::Engine::Gridded;
+        chk.data_variogram.bin_layout = BinLayout::GridSteps;
         chk.data_variogram.nlags = gp.nlags;
         chk.data_variogram.lag_spacing = gridded::step_length(def, steps.front());
         for (const auto& s : steps) {
@@ -206,6 +207,7 @@ Result<ReproductionCheck> build_check(const CheckInputs& in, JobContext& ctx) {
         if (!vals) return vals.error();
         ExperimentalVariogram ev;
         ev.engine = ExperimentalVariogram::Engine::Gridded;
+        ev.bin_layout = BinLayout::GridSteps;
         for (std::size_t c = 0; c < nc; ++c) {
             gridded::GriddedParams p = gp;
             p.steps = plans[c].omni ? gridded::axis_steps(def) : std::vector<gridded::GridStep>{plans[c].step};

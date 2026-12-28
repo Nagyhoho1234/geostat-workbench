@@ -47,6 +47,14 @@ struct CrossValidation {
     double correlation = 0.0;
 };
 
+// Fills the summary statistics of a CrossValidation from its true_value,
+// estimate and variance vectors: over the points with a finite estimate, ME =
+// mean(est − true), MSE = mean((est − true)²), MSSE = mean((est − true)² / var)
+// (points with var <= 0 add 0) and the Pearson correlation of true and estimate.
+// The one definition for native.krige3d, gs.kriging2d and imported GSLIB kt3d
+// cross-validation (H2).
+void summarize(CrossValidation& cv);
+
 // Realization reproduction check (link 2): variogram and histogram envelopes
 // of a GridStack against the data and the model.
 struct ReproductionCheck {

@@ -2,6 +2,8 @@
 
 #include "gw/ui/shell/qt_types.hpp"
 
+#include "gw/model/csv.hpp"
+
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -28,28 +30,18 @@ int findName(const QStringList& names, const QString& name) {
     return -1;
 }
 
-bool matches(const QString& raw, std::initializer_list<const char*> exact, std::initializer_list<const char*> prefix) {
-    const QString n = raw.trimmed().toLower();
-    for (const char* e : exact)
-        if (n == QLatin1String(e)) return true;
-    for (const char* p : prefix)
-        if (n.startsWith(QLatin1String(p))) return true;
-    return false;
-}
-
 }  // namespace
 
 DetectedColumns detectCoordinateColumns(const QStringList& names) {
+    // D-14: the one detector of the CSV import and gwb (gw/model/csv.hpp).
+    std::vector<std::string> n;
+    n.reserve(static_cast<std::size_t>(names.size()));
+    for (const auto& s : names) n.push_back(s.toStdString());
+    const csv::DetectedColumns c = csv::detect_coordinates(n);
     DetectedColumns d;
-    for (int i = 0; i < names.size(); ++i) {
-        if (d.x < 0 && matches(names[i], {"x", "xx", "xcoord"}, {"x ", "x-", "x_", "xloc", "x loc", "east"})) d.x = i;
-        else if (d.y < 0 && matches(names[i], {"y", "yy", "ycoord"}, {"y ", "y-", "y_", "yloc", "y loc", "north"})) d.y = i;
-        else if (d.z < 0 && matches(names[i], {"z", "zz", "zcoord"}, {"z ", "z-", "z_", "zloc", "z loc", "elev", "depth"})) d.z = i;
-    }
-    if (d.x < 0 && d.y < 0 && names.size() >= 3) {   // GeoEAS convention: x, y first
-        d.x = 0;
-        d.y = 1;
-    }
+    if (c.x) d.x = static_cast<int>(*c.x);
+    if (c.y) d.y = static_cast<int>(*c.y);
+    if (c.z) d.z = static_cast<int>(*c.z);
     return d;
 }
 

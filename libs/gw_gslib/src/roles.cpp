@@ -61,14 +61,16 @@ constexpr std::array<std::pair<VariogramShape, std::string_view>, 4> kShapes = {
     {VariogramShape::Gslib2d1Line, "gslib2d-1line"},
     {VariogramShape::IndicatorNested, "indicator-nested"},
     {VariogramShape::CoregFixed, "coreg-fixed"}}};
-constexpr std::array<std::pair<OutputKind, std::string_view>, 7> kOutputs = {{
+constexpr std::array<std::pair<OutputKind, std::string_view>, 9> kOutputs = {{
     {OutputKind::Points, "points"},
     {OutputKind::TransformTable, "transform_table"},
     {OutputKind::Grid, "grid"},
     {OutputKind::Realizations, "realizations"},
     {OutputKind::Experimental, "experimental"},
     {OutputKind::Varmap, "varmap"},
-    {OutputKind::ModelCurve, "model_curve"}}};
+    {OutputKind::ModelCurve, "model_curve"},
+    {OutputKind::ExperimentalGridded, "experimental_gridded"},
+    {OutputKind::CrossValidation, "cross_validation"}}};
 constexpr std::array<std::pair<SearchSource, std::string_view>, 2> kSearch = {{
     {SearchSource::VariogramMajorStructure, "variogram-major-structure"},
     {SearchSource::SessionEllipsoid, "session"}}};

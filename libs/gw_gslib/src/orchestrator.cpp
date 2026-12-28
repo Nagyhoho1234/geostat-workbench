@@ -1,6 +1,7 @@
 // gw/gslib/orchestrator.hpp — stage, run, check, import, record.
 #include "gw/gslib/orchestrator.hpp"
 
+#include "gw/gslib/exchange.hpp"
 #include "gw/gslib/importers.hpp"
 #include "gw/model/geoeas.hpp"
 
@@ -14,6 +15,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <map>
@@ -419,15 +422,12 @@ Result<PreparedRun> RunOrchestrator::prepare(Project& project, const Operation& 
         const auto& ex = *bound.data_export;
         const Dataset* ds = project.get(Ref<Dataset>{ex.dataset});
         if (!ds) return stage_error("the bound dataset is no longer in the project");
-        Dataset copy = *ds;
-        if (ex.origin_shift != std::array<double, 3>{0.0, 0.0, 0.0}) copy.origin_shift = ex.origin_shift;
-        else copy.origin_shift.reset();
         geoeas::PointExport pe;
         pe.columns = ex.columns;
         pe.weight_sets = ex.weight_sets;
-        geoeas::WriteOptions wo;
-        wo.unest = 1.0e21;
-        auto table = geoeas::from_dataset(copy, pe);
+        // The one export rule (gw/gslib/exchange.hpp): NaN -> 1e30, above the bound tmax.
+        const geoeas::WriteOptions wo = exchange::point_write_options();
+        auto table = exchange::point_table(*ds, pe, ex.origin_shift);
         if (!table) return table.error();
         if (ex.constant_z) {   // 2D data on the grid's first layer (conventions.md §4)
             const std::size_t rows = table->rows();
@@ -452,7 +452,7 @@ Result<PreparedRun> RunOrchestrator::prepare(Project& project, const Operation& 
         const auto& rx = *bound.realizations_export;
         const GridStack* st = project.get(Ref<GridStack>{rx.stack});
         if (!st) return stage_error("the bound GridStack is no longer in the project");
-        if (auto w = importers::write_realizations(stage / rx.file_name, *st, -999.0, project.name_of(rx.stack)); !w)
+        if (auto w = importers::write_realizations(stage / rx.file_name, *st, exchange::kMissingLow, project.name_of(rx.stack)); !w)
             return w.error();
         fixed.insert(rx.field);
         values[rx.field] = rx.file_name;
@@ -600,6 +600,18 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
                                                   "-999 (no value) imported as NaN");
                     if (!bound.grid || !(g == *bound.grid))
                         notes.push_back(program + ": no GridStack or grid of this size gives the geometry; unit cells used");
+                } else if (!o.bands.empty()) {
+                    // M9: the native band names (estimate, variance) instead of the file's column names.
+                    if (o.bands.size() == grid->bands.size()) {
+                        grid->band_names = o.bands;
+                        if (std::find(o.bands.begin(), o.bands.end(), "variance") != o.bands.end())
+                            notes.push_back("std-dev convention: " + program +
+                                            " writes the kriging variance (not a standard deviation) of a noise-free "
+                                            "surface; an error nugget is not added at the data points");
+                    } else {
+                        notes.push_back(program + ": " + std::to_string(grid->bands.size()) +
+                                        " column(s); band names kept from the file");
+                    }
                 }
                 pending.push_back({ObjectValue{std::move(*grid)}, grid_label});
                 break;
@@ -627,7 +639,47 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
                             setup->variable_names.push_back(exported_names[static_cast<std::size_t>(*c) - 1]);
                 auto ev = importers::gamv(file, *setup);
                 if (!ev) return finish(RunRecord::State::Failed, ev.error().message, {});
+                if (ev->standardized) notes.push_back(program + ": isill = 1, sills divided by the data variance");
                 pending.push_back({ObjectValue{std::move(*ev)}, label});
+                break;
+            }
+            case OutputKind::ExperimentalGridded: {   // H1: gam on a regular grid
+                auto setup = importers::gam_setup(values);
+                if (!setup) return finish(RunRecord::State::Failed, setup.error().message, {});
+                if (bound.realizations_export)   // the file is a GridStack written by the binder (one column)
+                    setup->variable_names.push_back(project.name_of(bound.realizations_export->stack));
+                auto ev = importers::gam(file, *setup);
+                if (!ev) return finish(RunRecord::State::Failed, ev.error().message, {});
+                if (ev->standardized) notes.push_back(program + ": isill = 1, sills divided by the data variance");
+                pending.push_back({ObjectValue{std::move(*ev)}, label});
+                break;
+            }
+            case OutputKind::CrossValidation: {   // H2: kt3d koption = 1; the dataset is not changed
+                if (!ds) return finish(RunRecord::State::Failed, "cross-validation output without a bound dataset", {});
+                std::optional<std::size_t> var;
+                if (b.data && !b.data->variables.empty() && bound.data_export)
+                    if (auto c = number_value(values, b.data->variables.front());
+                        c && *c >= 1 && *c <= static_cast<double>(bound.data_export->columns.size()))
+                        var = bound.data_export->columns[static_cast<std::size_t>(*c) - 1];
+                if (!var || *var >= ds->columns.size())
+                    return finish(RunRecord::State::Failed, "cross-validation: the validated variable is not a dataset column", {});
+                std::vector<double> truth = ds->columns[*var].values;
+                if (auto t = b.data->trim) {   // rows outside the trimming limits are not data
+                    const auto lo = number_value(values, (*t)[0]), hi = number_value(values, (*t)[1]);
+                    for (double& v : truth)
+                        if ((lo && v < *lo) || (hi && v >= *hi)) v = std::nan("");
+                }
+                auto cv = importers::cross_validation(file, truth);
+                if (!cv) return finish(RunRecord::State::Failed, cv.error().message, {});
+                char buf[240];
+                std::snprintf(buf, sizeof buf, "%s cross-validation of %zu points: ME %.6g, MSE %.6g, MSSE %.6g, r %.4f",
+                              program.c_str(), cv->rows.size(), cv->mean_error, cv->mean_squared_error,
+                              cv->mean_standardized_squared_error, cv->correlation);
+                notes.emplace_back(buf);
+                notes.push_back("std-dev convention: " + program +
+                                " reports the kriging variance of a noise-free surface; estimates are written with "
+                                "3 decimals (f12.3)");
+                pending.push_back({ObjectValue{std::move(*cv)}, ds->columns[*var].name + " cross-validation (" + program + ")"});
                 break;
             }
             case OutputKind::Varmap: {
@@ -639,6 +691,7 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
                             setup->variable_names.push_back(exported_names[static_cast<std::size_t>(*c) - 1]);
                 auto maps = importers::varmap(file, *setup);
                 if (!maps) return finish(RunRecord::State::Failed, maps.error().message, {});
+                if (setup->standardized) notes.push_back(program + ": isill = 1, sills divided by the data variance");
                 int k = 0;
                 for (auto& m : *maps) pending.push_back({ObjectValue{std::move(m)}, label + " #" + std::to_string(++k)});
                 break;

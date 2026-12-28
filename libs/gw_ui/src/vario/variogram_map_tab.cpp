@@ -155,9 +155,11 @@ void VariogramMapTab::showMap(const VariogramMap& map) {
     const auto ny = static_cast<std::size_t>(map.lag_grid.ny);
     auto grid = std::make_unique<vw::Grid2D>(nx, ny, map.lag_grid.xmn, map.lag_grid.ymn, map.lag_grid.xsiz,
                                              map.lag_grid.ysiz);
+    // D-06: a 3D map (GSLIB varmap with nzlag > 0) shows the layer of vertical lag 0.
+    const std::size_t kz = map.lag_grid.nz > 1 ? static_cast<std::size_t>((map.lag_grid.nz - 1) / 2) : 0;
     for (std::size_t iy = 0; iy < ny; ++iy)
         for (std::size_t ix = 0; ix < nx; ++ix) {
-            const std::size_t i = ix + nx * iy;
+            const std::size_t i = ix + nx * (iy + ny * kz);
             const double v = i < map.values.size() ? map.values[i] : std::numeric_limits<double>::quiet_NaN();
             grid->set(ix, iy, std::isfinite(v) ? v : vw::Grid2D::blankValue());
         }
@@ -176,8 +178,9 @@ void VariogramMapTab::refreshFromProject() {
     }
     {
         const QSignalBlocker b1(lagSpacingSpin_), b2(numLagsSpin_);
-        lagSpacingSpin_->setValue(2.0 * map->lag_grid.xsiz);
-        numLagsSpin_->setValue(static_cast<int>((map->lag_grid.nx - 1) / 4));
+        // M4/D-06: the stored request; the polar-raster guess only for maps saved without it.
+        lagSpacingSpin_->setValue(map->lag_spacing > 0.0 ? map->lag_spacing : 2.0 * map->lag_grid.xsiz);
+        numLagsSpin_->setValue(map->nlags > 0 ? map->nlags : static_cast<int>((map->lag_grid.nx - 1) / 4));
     }
     showMap(*map);
 }

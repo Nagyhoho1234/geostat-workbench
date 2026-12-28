@@ -181,8 +181,6 @@ public:
         CrossValidation cv;
         std::vector<gs::gridding::PipelinePoint> rest;
         rest.reserve(n);
-        double se = 0.0, sse = 0.0, ssse = 0.0;
-        std::size_t used = 0;
         for (std::size_t i = 0; i < n; ++i) {
             if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
             rest.clear();
@@ -199,38 +197,9 @@ public:
             cv.true_value.push_back(q.z);
             cv.estimate.push_back(est);
             cv.variance.push_back(var);
-            if (std::isfinite(est)) {
-                const double err = est - q.z;
-                se += err;
-                sse += err * err;
-                if (var > 0.0) ssse += err * err / var;
-                ++used;
-            }
             ctx.report_progress(static_cast<double>(i + 1) / static_cast<double>(n), "cross-validation");
         }
-        if (used > 0) {
-            const double k = static_cast<double>(used);
-            cv.mean_error = se / k;
-            cv.mean_squared_error = sse / k;
-            cv.mean_standardized_squared_error = ssse / k;
-            double mt = 0.0, me = 0.0;
-            for (std::size_t i = 0; i < n; ++i)
-                if (std::isfinite(cv.estimate[i])) {
-                    mt += cv.true_value[i];
-                    me += cv.estimate[i];
-                }
-            mt /= k;
-            me /= k;
-            double cte = 0.0, ctt = 0.0, cee = 0.0;
-            for (std::size_t i = 0; i < n; ++i)
-                if (std::isfinite(cv.estimate[i])) {
-                    const double a = cv.true_value[i] - mt, b = cv.estimate[i] - me;
-                    cte += a * b;
-                    ctt += a * a;
-                    cee += b * b;
-                }
-            cv.correlation = (ctt > 0.0 && cee > 0.0) ? cte / std::sqrt(ctt * cee) : 0.0;
-        }
+        summarize(cv);   // gw/model/results.hpp: shared with native.krige3d and kt3d imports
         return cv;
     }
 

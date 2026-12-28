@@ -34,6 +34,8 @@ constexpr std::array<std::string_view, 10> kEstimatorNames = {
     "pairwise_relative", "logarithmic",         "madogram",   "indicator",   "standardized_semivariogram"};
 constexpr std::array<std::string_view, 5> kEngineNames = {"polar_grid", "directional", "gslib_gamv", "gslib_gam",
                                                           "gridded"};
+constexpr std::array<std::string_view, 3> kBinLayoutNames = {"centred_on_multiples", "half_open_from_zero",
+                                                             "grid_steps"};
 constexpr std::array<std::string_view, 2> kTransformKindNames = {"normal_score", "log"};
 constexpr std::array<std::string_view, 3> kDeclusMethodNames = {"cell", "polygon", "gslib_declus"};
 constexpr std::array<std::string_view, 6> kRunStateNames = {"pending",   "running",   "succeeded",
@@ -159,18 +161,22 @@ json encode_experimental(const ExperimentalVariogram& ev) {
                                 {"tail_mean", num(l.tail_mean)},
                                 {"head_var", num(l.head_var)},
                                 {"tail_var", num(l.tail_var)}});
-        curves.push_back(json{{"dir", encode_direction(c.dir)},
-                              {"est", estimator_name(c.est)},
-                              {"head", c.head},
-                              {"tail", c.tail},
-                              {"cutoff", num(c.cutoff)},
-                              {"lags", std::move(lags)}});
+        json cj{{"dir", encode_direction(c.dir)},
+                {"est", estimator_name(c.est)},
+                {"head", c.head},
+                {"tail", c.tail},
+                {"cutoff", num(c.cutoff)},
+                {"lags", std::move(lags)}};
+        if (c.categorical) cj["categorical"] = true;
+        curves.push_back(std::move(cj));
     }
     return json{{"engine", enum_name(kEngineNames, ev.engine)},
                 {"curves", std::move(curves)},
                 {"lag_spacing", num(ev.lag_spacing)},
                 {"lag_tol", num(ev.lag_tol)},
-                {"nlags", ev.nlags}};
+                {"nlags", ev.nlags},
+                {"bin_layout", enum_name(kBinLayoutNames, ev.bin_layout)},
+                {"standardized", ev.standardized}};
 }
 ExperimentalVariogram decode_experimental(const json& j) {
     ExperimentalVariogram ev;
@@ -178,6 +184,12 @@ ExperimentalVariogram decode_experimental(const json& j) {
     ev.lag_spacing = get_num(j, "lag_spacing", 0.0);
     ev.lag_tol = get_num(j, "lag_tol", 0.0);
     ev.nlags = get_int<int>(j, "nlags", 0);
+    // Saved before bin_layout / standardized were stored: the engine's layout, not standardised.
+    if (auto bl = get_opt_str(j, "bin_layout"))
+        ev.bin_layout = enum_from<BinLayout>(kBinLayoutNames, *bl, "bin layout");
+    else
+        ev.bin_layout = default_bin_layout(ev.engine);
+    ev.standardized = get_bool(j, "standardized", false);
     if (auto it = j.find("curves"); it != j.end() && it->is_array()) {
         for (const auto& cj : *it) {
             DirectionalCurve c;
@@ -186,6 +198,7 @@ ExperimentalVariogram decode_experimental(const json& j) {
             c.head = get_str(cj, "head");
             c.tail = get_str(cj, "tail");
             c.cutoff = get_num(cj, "cutoff", 0.0);
+            c.categorical = get_bool(cj, "categorical", false);
             if (auto lit = cj.find("lags"); lit != cj.end() && lit->is_array()) {
                 for (const auto& lj : *lit) {
                     LagBin l;
@@ -555,6 +568,9 @@ json encode_payload(const ObjectId& id, const ObjectValue& v) {
             } else if constexpr (std::is_same_v<T, VariogramMap>) {
                 return json{{"lag_grid", encode_griddef(x.lag_grid)},
                             {"est", estimator_name(x.est)},
+                            {"standardized", x.standardized},
+                            {"lag_spacing", num(x.lag_spacing)},
+                            {"nlags", x.nlags},
                             {"head", x.head},
                             {"tail", x.tail},
                             {"values", nums(x.values)},
@@ -639,6 +655,9 @@ ObjectValue decode_inline_payload(ObjectKind kind, const json& j) {
             VariogramMap m;
             m.lag_grid = decode_griddef(at(j, "lag_grid"));
             m.est = estimator_from(get_str(j, "est", "semivariogram"));
+            m.standardized = get_bool(j, "standardized", false);
+            m.lag_spacing = get_num(j, "lag_spacing", 0.0);
+            m.nlags = get_int<int>(j, "nlags", 0);
             m.head = get_str(j, "head");
             m.tail = get_str(j, "tail");
             m.values = get_nums(j, "values");

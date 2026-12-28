@@ -409,6 +409,13 @@ DetectedColumns detect_coordinates(const std::vector<std::string>& names) {
         d.x = 0;
         d.y = 1;
     }
+    // D-14: "x, y, elevation" (a Surfer-style surface file) keeps the Z-named column as
+    // its only variable instead of becoming a 3D dataset without variables.
+    if (d.z) {
+        std::size_t coords = 0;
+        for (const auto& c : {d.x, d.y, d.z}) coords += c ? 1 : 0;
+        if (names.size() <= coords) d.z.reset();
+    }
     return d;
 }
 

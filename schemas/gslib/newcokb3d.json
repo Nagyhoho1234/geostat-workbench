@@ -175,7 +175,7 @@
             "from": "variogram-major-structure"
         },
         "outputs": [
-            {"field": "outfl", "kind": "grid", "grid": "grid", "unest": -999.0}
+            {"field": "outfl", "kind": "grid", "grid": "grid", "unest": -999.0, "bands": ["estimate", "variance"]}
         ]
     }
 }

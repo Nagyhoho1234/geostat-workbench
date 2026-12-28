@@ -41,6 +41,11 @@ struct GridDef {
     // Exact for nz == 1; fails with InvalidArgument otherwise.
     [[nodiscard]] Result<gs::core::GridGeometry> to_gs2d() const;
     [[nodiscard]] static GridDef from_gs2d(const gs::core::GridGeometry&);
+    // D-10: the inverse of to_gs2d() also for one column or row, where GridGeometry
+    // has no spacing (the caller gives the cell size used then), and with the z
+    // origin of the 2D grid, which GridGeometry does not carry.
+    [[nodiscard]] static GridDef from_gs2d(const gs::core::GridGeometry&, double single_xsiz, double single_ysiz,
+                                           double zmn);
     friend bool operator==(const GridDef&, const GridDef&) = default;
 };
 

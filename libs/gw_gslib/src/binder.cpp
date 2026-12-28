@@ -1,6 +1,8 @@
 // gw/gslib/binder.hpp — role binding (docs/plan.md §2.4).
 #include "gw/gslib/binder.hpp"
 
+#include "gw/gslib/exchange.hpp"
+
 #include "gw/model/convention/par_variogram.hpp"
 
 #include <algorithm>
@@ -17,7 +19,7 @@ using nlohmann::json;
 namespace conv = gw::convention;
 namespace par = gw::convention::par;
 
-constexpr double kBig = 1.0e21;
+constexpr double kBig = exchange::kTrimLimit;   // bound tmin = -1e21, tmax = 1e21 (D-01)
 
 Error missing(std::string msg) { return make_gw_error(ErrorCode::InvalidArgument, kMissingSource, std::move(msg)); }
 
@@ -28,25 +30,6 @@ std::string note_text(const conv::ConversionNote& n) {
         case conv::ConversionNote::Kind::Info: break;
     }
     return n.text;
-}
-
-// Automatic origin shift: multiples of 1000 below the minimum, per axis, when the
-// coordinates are large enough to lose precision as float32.
-std::array<double, 3> auto_shift(const Dataset& ds) {
-    std::array<double, 3> s{0.0, 0.0, 0.0};
-    const ColumnRole axes[3] = {ColumnRole::X, ColumnRole::Y, ColumnRole::Z};
-    for (std::size_t a = 0; a < 3; ++a) {
-        auto it = ds.roles.find(axes[a]);
-        if (it == ds.roles.end() || it->second.empty() || it->second.front() >= ds.columns.size()) continue;
-        double lo = std::numeric_limits<double>::infinity(), amax = 0.0;
-        for (double v : ds.columns[it->second.front()].values) {
-            if (!std::isfinite(v)) continue;
-            lo = std::min(lo, v);
-            amax = std::max(amax, std::abs(v));
-        }
-        if (amax > 1.0e5 && std::isfinite(lo)) s[a] = std::floor(lo / 1000.0) * 1000.0;
-    }
-    return s;
 }
 
 std::optional<std::size_t> role_column(const Dataset& ds, ColumnRole r) {
@@ -121,7 +104,14 @@ public:
         const auto& b = op_.bindings;
 
         if (b.data) bind_data(*b.data, b.grid && b.grid->z);
-        if (b.grid) bind_grid(*b.grid);
+        if (b.grid) {
+            // A program that reads a bound GridStack on a grid (gam) takes the stack's geometry.
+            if (b.realizations && !pinned(b.realizations->file) && ctx_.realizations_input &&
+                p_.get(*ctx_.realizations_input))
+                bind_grid_def(*b.grid, p_.get(*ctx_.realizations_input)->def(), ctx_.realizations_input->id);
+            else
+                bind_grid(*b.grid);
+        }
         if (b.cutoffs) bind_cutoffs(*b.cutoffs);
         if (b.variogram) {
             bind_variogram(*b.variogram);
@@ -172,7 +162,7 @@ private:
         ds_ = ds;
         const ObjectId id = ctx_.data->id;
         const Revision rev = p_.revision_of(id);
-        shift_ = ctx_.origin_shift ? *ctx_.origin_shift : ds->origin_shift ? *ds->origin_shift : auto_shift(*ds);
+        shift_ = ctx_.origin_shift ? *ctx_.origin_shift : ds->origin_shift ? *ds->origin_shift : exchange::auto_shift(*ds);
         out_.origin_shift = shift_;
 
         DataExport ex;
@@ -261,7 +251,7 @@ private:
         if (db.trim) {
             set((*db.trim)[0], json(-kBig), Role::DataTrim, id, rev, {});
             set((*db.trim)[1], json(kBig), Role::DataTrim, id, rev,
-                {"missing values are written as 1e21 and trimmed by tmax"});
+                {"missing values are written as 1e30, above tmax, so every GSLIB comparison trims them"});
         }
     }
 
@@ -283,8 +273,12 @@ private:
                                  op_.program() + " takes a 2D grid; the active grid has nz = " + std::to_string(g->nz)));
             return;
         }
+        bind_grid_def(gb, *g, ctx_.grid->id);
+    }
+
+    void bind_grid_def(const GridBinding& gb, const GridDef& gd, ObjectId id) {
+        const GridDef* g = &gd;
         out_.grid = *g;
-        const ObjectId id = ctx_.grid->id;
         const Revision rev = p_.revision_of(id);
         auto axis = [&](const std::optional<std::array<std::string, 3>>& f, std::int64_t n, double mn, double siz,
                         double shift, Role role) {
@@ -734,7 +728,7 @@ private:
         const std::string file_name = "realiz.dat";
         const GridDef& g = st->def();
         char buf[200];
-        std::snprintf(buf, sizeof buf, "GridStack '%s': %lld realization(s) of %lld x %lld x %lld (missing = -999)",
+        std::snprintf(buf, sizeof buf, "GridStack '%s': %lld realization(s) of %lld x %lld x %lld (missing = -1e30, below tmin)",
                       p_.name_of(id).c_str(), static_cast<long long>(st->realizations()), static_cast<long long>(g.nx),
                       static_cast<long long>(g.ny), static_cast<long long>(g.nz));
         set(rb.file, json(file_name), Role::RealizationsFile, id, rev, {buf});

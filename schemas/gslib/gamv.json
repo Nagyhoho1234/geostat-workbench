@@ -17,7 +17,7 @@
         {"name": "xlag", "type": "Float", "label": "lag separation distance", "default": 5.0},
         {"name": "xltol", "type": "Float", "label": "lag tolerance", "default": 3.0},
         {"name": "ndir", "type": "Int", "label": "number of directions", "default": 1},
-        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 1},
+        {"name": "isill", "type": "Int", "label": "standardize sill? (0=no, 1=yes)", "default": 0},
         {"name": "nvarg", "type": "Int", "label": "number of variograms", "default": 1}
     ],
     "sequence": [

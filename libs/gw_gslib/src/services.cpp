@@ -1,12 +1,15 @@
 // gw/gslib/services.hpp — GslibGamv engine and registration.
 #include "gw/gslib/services.hpp"
 
+#include "gw/gslib/exchange.hpp"
 #include "gw/gslib/importers.hpp"
 #include "gw/model/geoeas.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <set>
+#include <string_view>
 
 namespace gw::gslib {
 namespace {
@@ -28,26 +31,23 @@ int ivtype_of(Estimator e) {
     }
 }
 
-// Export with an automatic origin shift for large coordinates (> 1e5).
-Dataset shifted_copy(const Dataset& ds) {
-    Dataset copy = ds;
-    std::array<double, 3> shift{0.0, 0.0, 0.0};
-    if (!copy.origin_shift) {
-        const ColumnRole axes[3] = {ColumnRole::X, ColumnRole::Y, ColumnRole::Z};
-        for (std::size_t a = 0; a < 3; ++a) {
-            auto it = copy.roles.find(axes[a]);
-            if (it == copy.roles.end() || it->second.empty()) continue;
-            double lo = 1e300, amax = 0;
-            for (double x : copy.columns[it->second.front()].values)
-                if (std::isfinite(x)) {
-                    lo = std::min(lo, x);
-                    amax = std::max(amax, std::abs(x));
-                }
-            if (amax > 1e5) shift[a] = std::floor(lo / 1000.0) * 1000.0;
-        }
-        if (shift != std::array<double, 3>{0.0, 0.0, 0.0}) copy.origin_shift = shift;
-    }
-    return copy;
+// The data file of a standalone run: the same export rule as the orchestrator
+// (gw/gslib/exchange.hpp, D-15): automatic origin shift, NaN -> 1e30.
+StagedFile data_file(const Dataset& ds) {
+    return StagedFile{"data.dat", [&ds](const fs::path& path) -> Result<void> {
+                          return exchange::write_points(path, ds, {}, exchange::export_shift(ds));
+                      }};
+}
+
+// A failed start, a timeout or a cancellation is an error of the engine, not a
+// missing output file (M5).
+std::optional<Error> process_error(const ProcessOutcome& o, std::string_view program) {
+    const std::string p(program);
+    if (o.cancelled) return make_gw_error(ErrorCode::Cancelled, "gw.gslib.cancelled", p + " cancelled");
+    if (!o.start_error.empty())
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.start_failed", p + " failed to start: " + o.start_error);
+    if (o.timed_out) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.timeout", p + " timed out");
+    return std::nullopt;
 }
 
 }  // namespace
@@ -87,9 +87,11 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
     v["nlag"] = p.nlags;
     v["xlag"] = p.lag_spacing;
     v["xltol"] = p.lag_tol > 0 ? p.lag_tol : 0.5 * p.lag_spacing;
-    v["ndir"] = static_cast<std::int64_t>(p.directions.size());
+    // D-18: no direction requested = one omnidirectional direction, as in the native engines.
+    const std::vector<Direction3> directions = p.directions.empty() ? std::vector<Direction3>{Direction3{}} : p.directions;
+    v["ndir"] = static_cast<std::int64_t>(directions.size());
     json dirs = json::array();
-    for (const auto& d : p.directions)
+    for (const auto& d : directions)
         dirs.push_back({{"azm", d.azimuth}, {"atol", d.az_tol}, {"bandwh", d.bandh},
                         {"dip", d.dip}, {"dtol", d.dip_tol}, {"bandwd", d.bandv}});
     v["directions"] = dirs;
@@ -99,13 +101,7 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
     for (const auto& vp : p.variables) vgs.push_back({{"tailVar", 1}, {"headVar", 1}, {"variogramType", ivtype_of(vp.est)}});
     v["variograms"] = vgs;
 
-    Dataset copy = shifted_copy(ds);   // automatic origin shift for large coordinates
-    StagedFile data{"data.dat", [&copy](const fs::path& path) -> Result<void> {
-                        geoeas::WriteOptions wo;
-                        wo.unest = 1.0e21;
-                        return geoeas::write_points(path, copy, {}, wo);
-                    }};
-    auto run = run_standalone(*op, v, {data}, env_, ctx);
+    auto run = run_standalone(*op, v, {data_file(ds)}, env_, ctx);
     if (!run) return run.error();
     struct Cleanup {
         fs::path d;
@@ -115,7 +111,7 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
             if (!keep) fs::remove_all(d, ec);
         }
     } cleanup{run->dir, env_.keep_stage};
-    if (run->outcome.cancelled) return make_gw_error(ErrorCode::Cancelled, "gw.gslib.cancelled", "gamv cancelled");
+    if (auto e = process_error(run->outcome, "gamv")) return *e;
     auto setup = importers::gamv_setup(run->values);
     if (!setup) return setup.error();
     setup->variable_names = {var};
@@ -168,13 +164,7 @@ Result<VariogramMap> GslibVarmapEngine::compute(const Dataset& ds, const engines
     v["isill"] = p.standardize_sill ? 1 : 0;
     v["nvarg"] = 1;
     v["variograms"] = json::array({{{"tailVar", 1}, {"headVar", 1}, {"variogramType", 1}}});
-    Dataset copy = shifted_copy(ds);
-    StagedFile data{"data.dat", [&copy](const fs::path& path) -> Result<void> {
-                        geoeas::WriteOptions wo;
-                        wo.unest = 1.0e21;
-                        return geoeas::write_points(path, copy, {}, wo);
-                    }};
-    auto run = run_standalone(*op, v, {data}, env_, ctx);
+    auto run = run_standalone(*op, v, {data_file(ds)}, env_, ctx);
     if (!run) return run.error();
     struct Cleanup {
         fs::path d;
@@ -184,7 +174,7 @@ Result<VariogramMap> GslibVarmapEngine::compute(const Dataset& ds, const engines
             if (!keep) fs::remove_all(d, ec);
         }
     } cleanup{run->dir, env_.keep_stage};
-    if (run->outcome.cancelled) return make_gw_error(ErrorCode::Cancelled, "gw.gslib.cancelled", "varmap cancelled");
+    if (auto e = process_error(run->outcome, "varmap")) return *e;
     auto setup = importers::varmap_setup(run->values);
     if (!setup) return setup.error();
     setup->variable_names = {vp.head};

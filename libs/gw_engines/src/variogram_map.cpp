@@ -22,6 +22,9 @@ VariogramMap rasterize_sector_curves(const ExperimentalVariogram& ev, int nsecto
     map.lag_grid.ysiz = cell;
     map.lag_grid.xmn = -cell * static_cast<double>(2 * nlags);
     map.lag_grid.ymn = -cell * static_cast<double>(2 * nlags);
+    map.lag_spacing = lag;    // M4/D-06: the nominal request, not derived from the raster
+    map.nlags = nlags;
+    map.standardized = ev.standardized;
     if (!ev.curves.empty()) {
         map.est = ev.curves.front().est;
         map.head = ev.curves.front().head;

@@ -121,6 +121,9 @@ TEST_CASE("gs.polar_grid: cone slices equal the copied polar grid", "[gw_engines
     REQUIRE(ev.has_value());
     REQUIRE(ev->curves.size() == 2);
     CHECK(ev->engine == ExperimentalVariogram::Engine::PolarGrid);
+    CHECK(ev->bin_layout == BinLayout::HalfOpenFromZero);   // D-04: [k·lag, (k+1)·lag), no zero lag
+    CHECK_FALSE(ev->standardized);
+    for (const auto& b : ev->curves[0].lags) CHECK_FALSE(is_zero_lag(b));
 
     auto smp = gsadapt::extract_samples(d, "v", -1e21, 1e21);
     REQUIRE(smp.has_value());

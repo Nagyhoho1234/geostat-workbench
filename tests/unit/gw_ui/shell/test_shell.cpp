@@ -132,6 +132,12 @@ private slots:
         QCOMPARE(d.x, 1);
         QCOMPARE(d.y, 2);
         QCOMPARE(d.z, 3);
+        // D-14: the GeoEAS dialog uses the CSV detector ("x(m)" style names, a lone Z kept as variable).
+        d = detectCoordinateColumns({QStringLiteral("x(m)"), QStringLiteral("y(m)"), QStringLiteral("Au")});
+        QCOMPARE(d.x, 0);
+        QCOMPARE(d.y, 1);
+        d = detectCoordinateColumns({QStringLiteral("x"), QStringLiteral("y"), QStringLiteral("elevation")});
+        QCOMPARE(d.z, -1);
     }
 
     void importGeoEasWithUndoRedo() {

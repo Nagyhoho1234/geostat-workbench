@@ -428,3 +428,33 @@ TEST_CASE("gridded engine equals vw.directional on regular data (axes, diagonal,
     }
 }
 #endif
+
+TEST_CASE("gridded results carry the grid-step layout and the standardisation flag (D-04, M2, D-05)",
+          "[gridded][layout]") {
+    GridDef def;
+    def.nx = 6;
+    def.ny = 1;
+    def.nz = 1;
+    std::vector<double> v = {0.05, 0.05, 0.05, 1.0, 1.0, 1.0};
+    gridded::GriddedParams p;
+    p.nlags = 2;
+    p.steps = {{1, 0, 0}};
+    JobContext job;
+    auto ev = gridded::compute(def, std::span<const double>(v), p, job);
+    REQUIRE(ev);
+    CHECK(ev->bin_layout == BinLayout::GridSteps);
+    CHECK_FALSE(ev->standardized);
+    for (const auto& b : ev->curves[0].lags) CHECK_FALSE(is_zero_lag(b));
+    p.standardize_sill = true;
+    auto st = gridded::compute(def, std::span<const double>(v), p, job);
+    REQUIRE(st);
+    CHECK(st->standardized);
+    // Indicator at a cutoff equal to the low values: they code 1 (cdf convention, as vw.directional).
+    p.standardize_sill = false;
+    p.est = Estimator::Indicator;
+    p.cutoff = 0.05;
+    auto ind = gridded::compute(def, std::span<const double>(v), p, job);
+    REQUIRE(ind);
+    CHECK(ind->curves[0].lags[0].value == Approx(0.5 * 1.0 / 5.0));   // one 0/1 change among 5 pairs
+    CHECK(ind->curves[0].lags[0].tail_mean == Approx(0.6));           // cells 0..4: three at the cutoff
+}

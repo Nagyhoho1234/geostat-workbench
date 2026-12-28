@@ -142,3 +142,12 @@ TEST_CASE("csv: dataset roles like the GeoEAS import", "[csv]") {
     CHECK_FALSE(csv::find_column(names, "nope"));
     CHECK_FALSE(csv::read_points(dir / "missing.csv", {}));
 }
+
+TEST_CASE("csv: a Z-named column that is the only non-coordinate column stays a variable (D-14)", "[csv]") {
+    auto d = csv::detect_coordinates({"x", "y", "elevation"});
+    CHECK(d.x == 0u);
+    CHECK(d.y == 1u);
+    CHECK_FALSE(d.z.has_value());
+    d = csv::detect_coordinates({"x", "y", "z", "Au"});
+    CHECK(d.z == 2u);
+}
