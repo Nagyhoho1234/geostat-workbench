@@ -11,6 +11,7 @@
 #include "gw/gslib/services.hpp"
 
 #include "gw/gslib/binder.hpp"
+#include "gw/gslib/exchange.hpp"
 #include "gw/model/convention/convert.hpp"
 
 #include <algorithm>
@@ -186,11 +187,32 @@ std::pair<double, double> data_range(const Dataset& ds, const std::string& var, 
 }
 
 // Search counts and options shared by the three programs.
-void search_values(json& v, const KrigeParams& kp, std::vector<std::string>& notes, const std::string& id) {
+// Trimming limits (gw/gslib/exchange.hpp, D-01): the binder binds tmin/tmax to
+// -/+kTrimLimit so the missing-value sentinel (1e30) is trimmed by every GSLIB
+// comparison. Limits the request narrows are pinned (the binder would replace
+// them); limits wider than kTrimLimit are clamped, with a note.
+void trim_values(json& v, std::set<std::string>& pins, const KrigeParams& kp, std::vector<std::string>& notes,
+                 const std::string& id) {
+    constexpr double lim = exchange::kTrimLimit;
+    if (kp.tmin <= -lim && kp.tmax >= lim) {
+        if (kp.tmin < -lim || kp.tmax > lim)
+            notes.push_back(id + ": trimming limits wider than +/-1e21 are not used: missing values are written as "
+                                 "1e30 and must stay outside them");
+        return;   // the binder's limits
+    }
+    v["tmin"] = std::max(kp.tmin, -lim);
+    v["tmax"] = std::min(kp.tmax, lim);
+    pins.insert("tmin");
+    pins.insert("tmax");
+    if (kp.tmin < -lim || kp.tmax > lim)
+        notes.push_back(id + ": trimming limits clamped to +/-1e21 so missing values (1e30) stay trimmed");
+}
+
+void search_values(json& v, std::set<std::string>& pins, const KrigeParams& kp, std::vector<std::string>& notes,
+                   const std::string& id) {
     v["ndmax"] = kp.search.max_data;
     v["noct"] = std::max(kp.search.max_per_octant, 0);
-    v["tmin"] = kp.tmin;
-    v["tmax"] = kp.tmax;
+    trim_values(v, pins, kp, notes, id);
     v["idbg"] = 0;
     if (kp.search.max_per_octant > 0)
         notes.push_back(id + ": max per octant " + std::to_string(kp.search.max_per_octant) +
@@ -229,7 +251,8 @@ Result<Grid> GslibKt3dEstimator::run(const Dataset& ds, const VariogramModel& vm
             return not_implemented(id + ": external drift kriging (kt3d needs an external drift file); use native.krige3d");
     }
     v["ndmin"] = std::max(kp.search.min_data, 0);
-    search_values(v, kp, notes_, id);
+    std::set<std::string> pins;
+    search_values(v, pins, kp, notes_, id);
     v["nxdis"] = std::max(kp.block_discretization[0], 1);
     v["nydis"] = std::max(kp.block_discretization[1], 1);
     v["nzdis"] = std::max(kp.block_discretization[2], 1);
@@ -249,7 +272,7 @@ Result<Grid> GslibKt3dEstimator::run(const Dataset& ds, const VariogramModel& vm
     in.search = session_of(kp.search);
     in.fold_error_nugget = kp.fold_error_nugget;
     Runner runner(env_, schemas_dir_);
-    auto out = runner.run("kt3d", in, std::move(v), {}, ctx);
+    auto out = runner.run("kt3d", in, std::move(v), pins, ctx);
     if (!out) return out.error();
     for (auto& n : out->notes) notes_.push_back(std::move(n));
     backend_ = std::move(out->backend);
@@ -285,9 +308,10 @@ Result<Grid> GslibKt3dEstimator::run(const Dataset& ds, const VariogramModel& vm
 namespace {
 
 // Fields common to sgsim and sisim.
-void sim_values(json& v, const SimParams& p, std::vector<std::string>& notes, const std::string& id) {
+void sim_values(json& v, std::set<std::string>& pins, const SimParams& p, std::vector<std::string>& notes,
+                const std::string& id) {
     const KrigeParams& kp = p.kriging;
-    search_values(v, kp, notes, id);
+    search_values(v, pins, kp, notes, id);
     v["nodmax"] = p.max_previous_nodes < 0 ? kp.search.max_data : p.max_previous_nodes;
     v["sstrat"] = p.assign_data_to_nodes ? 1 : 0;
     v["mults"] = p.multiple_grid_levels > 0 ? 1 : 0;
@@ -334,7 +358,8 @@ Result<GridStack> GslibSgsimSimulator::run(const engines::SimInputs& in, const S
     v["ismooth"] = 0;
     v["isecvr"] = 0;
     v["ndmin"] = std::max(kp.search.min_data, 0);
-    sim_values(v, p, notes_, id);
+    std::set<std::string> pins;
+    sim_values(v, pins, p, notes_, id);
     if (!in.transform) {
         const auto [lo, hi] = data_range(*in.data, kp.variable, kp.tmin, kp.tmax);
         v["zmin"] = p.zmin ? std::min(*p.zmin, lo) : lo;
@@ -361,7 +386,7 @@ Result<GridStack> GslibSgsimSimulator::run(const engines::SimInputs& in, const S
     si.sill_policy = p.sill_policy;
     si.fold_error_nugget = kp.fold_error_nugget;
     Runner runner(env_, schemas_dir_);
-    auto out = runner.run("sgsim", si, std::move(v), {}, ctx);
+    auto out = runner.run("sgsim", si, std::move(v), pins, ctx);
     if (!out) return out.error();
     for (auto& n : out->notes) notes_.push_back(std::move(n));
     backend_ = std::move(out->backend);
@@ -393,7 +418,8 @@ Result<GridStack> GslibSisimSimulator::run(const engines::SimInputs& in, const S
     v["ivtype"] = p.categorical ? 0 : 1;
     v["imbsim"] = 0;
     v["mik"] = in.indicator_models->median_ik ? 1 : 0;
-    sim_values(v, p, notes_, id);
+    std::set<std::string> pins;
+    sim_values(v, pins, p, notes_, id);
     if (kp.search.min_data > 1)
         notes_.push_back(id + ": min data " + std::to_string(kp.search.min_data) + " ignored (sisim has no minimum)");
     const auto [lo, hi] = data_range(*in.data, kp.variable, kp.tmin, kp.tmax);
@@ -405,7 +431,6 @@ Result<GridStack> GslibSisimSimulator::run(const engines::SimInputs& in, const S
     v["mpar"] = p.middle_tail.param;
     v["utail"] = p.upper_tail.option;
     v["utpar"] = p.upper_tail.param;
-    std::set<std::string> pins;
     if (!p.global_distribution.empty()) {
         v["cdf"] = p.global_distribution;
         pins.insert("cdf");

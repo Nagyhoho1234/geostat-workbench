@@ -138,8 +138,6 @@ void apply_project_settings(const Project&, engines::SimParams&);
 [[nodiscard]] std::vector<Dependency> simulation_dataset_dependencies(const Project&, ObjectId dataset,
                                                                       const std::string& variable,
                                                                       const engines::SimParams&);
-// Search radii 0 → practical ranges of the model's longest structure (and its angles).
-void fill_search_from_model(engines::SearchParams&, const VariogramModel&);
 [[nodiscard]] nlohmann::json krige_parameters_json(const KrigeJob&);
 [[nodiscard]] Result<NativeResult> prepare_krige(Project&, const engines::ServiceRegistry&, const KrigeJob&,
                                                  JobContext&, const ReplaceSpec& replace = {});

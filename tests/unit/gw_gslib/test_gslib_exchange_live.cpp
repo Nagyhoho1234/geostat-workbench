@@ -281,3 +281,48 @@ TEST_CASE("live M1 / D-18 / M5: gslib.gamv lag centres, default direction, timeo
     REQUIRE_FALSE(t.has_value());
     CHECK(detail_code(t.error()) == "gw.gslib.timeout");
 }
+
+// m8 integration (fix rounds A x C): the CrossValidation of a kt3d koption=1 run
+// depends on the dataset parts kt3d reads, so a new column or weight set leaves
+// it current and an edit of the variable makes it stale.
+TEST_CASE("live m8: a kt3d CrossValidation has per-part dataset dependencies", "[gslib][live][H2][m8]") {
+    if (!gwtest::gslib_available("kt3d")) SKIP("GSLIB executables not available");
+    ensure_qt_application();
+    Project p;
+    BindingContext ctx;
+    const ObjectId ds = gwtest::add(p, gwtest::cluster_dataset(), "cluster");
+    ctx.data = Ref<Dataset>{ds};
+    VariogramModel m = gwtest::aniso_model();
+    for (auto& s : m.structures) s.aniso.dip = 0.0;
+    ctx.model = Ref<VariogramModel>{gwtest::add(p, m, "model")};
+    ctx.grid = Ref<GridDef>{gwtest::add(p, gwtest::cluster_grid(), "grid")};
+    ctx.variables = {"Primary"};
+    auto cv_run = run_live(p, "kt3d", ctx, json{{"koption", 1}}, {"koption"});
+    REQUIRE(cv_run.outputs.size() == 1);
+    const ObjectId cv = cv_run.outputs[0];
+    REQUIRE(p.get(Ref<CrossValidation>{cv}));
+    const auto info = p.info(cv);
+    REQUIRE(info.has_value());
+    bool on_primary = false, whole_dataset = false;
+    for (const auto& d : info->dependencies) {
+        if (d.id != ds) continue;
+        on_primary = on_primary || d.part == column_part("Primary");
+        whole_dataset = whole_dataset || d.part.empty();
+    }
+    CHECK(on_primary);
+    CHECK_FALSE(whole_dataset);
+
+    Dataset d = *p.get(Ref<Dataset>{ds});   // declustering-like: a weight set and a new column
+    d.weights.push_back(WeightSet{"w", std::vector<double>(d.row_count(), 1.0), std::nullopt});
+    d.columns.push_back(Column{"extra", std::vector<double>(d.row_count(), 0.0)});
+    REQUIRE(p.execute(replace_object(p, ds, ObjectValue{d})).has_value());
+    CHECK_FALSE(p.is_stale(cv));
+
+    Column* prim = nullptr;
+    for (auto& c : d.columns)
+        if (c.name == "Primary") prim = &c;
+    REQUIRE(prim);
+    prim->values[0] += 1.0;
+    REQUIRE(p.execute(replace_object(p, ds, ObjectValue{d})).has_value());
+    CHECK(p.is_stale(cv));
+}

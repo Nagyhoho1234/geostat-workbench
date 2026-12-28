@@ -91,6 +91,8 @@ variables and one missing value. Amend WS8-2.
 
 **Resolution (fix/a-gslib-exchange):** fixed. One export rule in `gw/gslib/exchange.hpp` (`point_table`, `write_points`, `auto_shift`, constants) used by the orchestrator and both `gslib.*` engines: NaN in point data is written as 1e30 with bound `tmin/tmax = ∓1e21`, so `.ge.` and `.gt.` both trim it; a GridStack written as GSLIB input uses -1e30, because postsim tests only `< tmin` (with -999 its missing cells were used as values). Checked every program that reads trimming limits (`grep` over `third_party/gslib`): `.gt. tmax` in gamv, ik3d, bivplt, sasim, sisim_gs; postsim/postsim2 `tmin` only; pfsim had limits but no `trim` binding (added). Programs with no limits (bootavg, bootcorr, maps, rotcoord, scatsmth) are documented. WS8-2 amended in open-decisions.md. Tests: unit (file text, binder limits for 7 schemas, realizations sentinel), live (gamv with two variables, missing values in the second: values finite and equal to a run without those rows).
 
+**Resolution (m8 merge):** the `gslib.kt3d`/`sgsim`/`sisim` services of fix round B export through the same orchestrator path. Their request trimming limits were silently replaced by the binder's ±1e21; a narrower limit is now pinned and a wider one clamped to ±`kTrimLimit` with a note, so the 1e30 sentinel is always trimmed. Test: `test_m8_interactions` ("B x A").
+
 ### D-02 (High) The Krige and Simulate dialogs drop the search radii when the GSLIB engine is chosen
 
 **Where**
@@ -506,6 +508,8 @@ shows a binding refusal for the same selection.
 `target_2d`, with a conversion note.
 
 **Resolution (fix/a-gslib-exchange):** not changed: the kb2d refusal of dipping models is a documented convention (conventions.md §3.5, refusal `gw.convert.not_2d`, binder test). Replacing it with an automatic horizontal section changes a recorded decision; left for a decision.
+
+**Resolution (m8 merge):** closed by decision D27 ([decisions.md](../decisions.md), Round 5): the user accepted the refusal as is on 2026-12-28.
 
 ### D-14 (Low) Coordinate-column detection and missing-value defaults are written twice
 

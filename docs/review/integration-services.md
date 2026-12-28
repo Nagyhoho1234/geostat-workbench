@@ -95,6 +95,8 @@ Fix: add `prepare_experimental`, `prepare_fit` and `prepare_variogram_map` to `g
 
 **Resolution (fix/c-project-integrity):** Fixed with UI H4/M2: Studio experimental, map and fit results have RunRecords through `gw_app/vario_ops`, and re-run-stale repeats them.
 
+**Resolution (m8 merge):** the Studio run records also carry fix round A's result layout: `bin_layout` and `standardized` for experimental variograms, `standardized` for maps, `experimental_bin_layout` for fits (`gw::bin_layout_name`). Test: `test_m8_interactions` ("C x A").
+
 # Medium
 
 ## M1. `gamv` imports carry `lag_center` one lag too far; `vw.directional` does not

@@ -36,6 +36,9 @@ constexpr std::array<std::string_view, 5> kEngineNames = {"polar_grid", "directi
                                                           "gridded"};
 constexpr std::array<std::string_view, 3> kBinLayoutNames = {"centred_on_multiples", "half_open_from_zero",
                                                              "grid_steps"};
+static_assert(kBinLayoutNames[0] == bin_layout_name(BinLayout::CentredOnMultiples) &&
+              kBinLayoutNames[1] == bin_layout_name(BinLayout::HalfOpenFromZero) &&
+              kBinLayoutNames[2] == bin_layout_name(BinLayout::GridSteps));
 constexpr std::array<std::string_view, 2> kTransformKindNames = {"normal_score", "log"};
 constexpr std::array<std::string_view, 3> kDeclusMethodNames = {"cell", "polygon", "gslib_declus"};
 constexpr std::array<std::string_view, 6> kRunStateNames = {"pending",   "running",   "succeeded",

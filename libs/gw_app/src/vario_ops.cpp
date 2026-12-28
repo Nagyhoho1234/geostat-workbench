@@ -223,6 +223,10 @@ Result<NativeResult> prepare_experimental(Project& p, const engines::ServiceRegi
     NativeResult r;
     r.parameters = exp_var_parameters_json(params);
     r.parameters["service"] = std::string(service);
+    // The result's bin layout and standardisation (D-04, M2), so a run record says
+    // how its lags were binned without re-deriving it from the engine.
+    r.parameters["bin_layout"] = bin_layout_name(ev->bin_layout);
+    r.parameters["standardized"] = ev->standardized;
     r.bindings["data"] = binding(p, "dataset", dataset);
     if (service == engines::ids::kGslibGamv)
         r.notes.push_back("computed through the gslib.gamv service (no .par file is kept with this record)");
@@ -254,6 +258,7 @@ Result<NativeResult> prepare_variogram_map(Project& p, const engines::ServiceReg
     NativeResult r;
     r.parameters = exp_var_parameters_json(params);
     r.parameters["service"] = std::string(service);
+    r.parameters["standardized"] = map->standardized;
     r.bindings["data"] = binding(p, "dataset", dataset);
     r.summary = std::string(service) + ": " + std::to_string(map->lag_grid.nx) + " x " + std::to_string(map->lag_grid.ny) + " lag cells";
     const auto old = replace.find(p, ObjectKind::VariogramMap);
@@ -282,6 +287,7 @@ Result<NativeResult> prepare_fit(Project& p, const engines::ServiceRegistry& reg
     r.parameters = fit_spec_json(spec);
     r.parameters["service"] = std::string(fitter);
     r.parameters["start"] = start_model ? "model" : "default";
+    r.parameters["experimental_bin_layout"] = bin_layout_name(ev->bin_layout);   // what the fit's lags mean
     r.bindings["experimental"] = binding(p, "experimental_variogram", experimental);
     if (start_model && p.contains(*start_model)) r.bindings["start_model"] = binding(p, "variogram_model", *start_model);
     r.notes = fit->notes;

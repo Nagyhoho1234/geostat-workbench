@@ -71,7 +71,7 @@ All text files are UTF-8 JSON without BOM. Paths inside JSON are relative to the
   `part_revisions` are read as if every part changed at the stored `revision`.
 - Additive keys of the m8 fix rounds, all within format version 1 and schema version 1 (no
   migration step; a file without a key reads as the default given, and readers older than m8 ignore
-  the keys): `project.json` `settings` (round B, ง2); dependency `part` and object `part_revisions`
+  the keys): `project.json` `settings` (round B, ยง2); dependency `part` and object `part_revisions`
   (round C, above); `experimental_variogram` `bin_layout` (`"centred_on_multiples"`,
   `"half_open_from_zero"`, `"grid_steps"`; default: the engine's own layout) and `standardized`
   (default `false`), curve `categorical` (default `false`); `variogram_map` `standardized`,

@@ -19,3 +19,15 @@ gw_add_catch2_test(test_fix_b_requests
 if(TARGET test_fix_b_requests)
     target_compile_definitions(test_fix_b_requests PRIVATE GW_GSLIB_BIN_TEST="${GW_GSLIB_RUNTIME_DIR}")
 endif()
+
+# m8 integration: interactions between fix rounds A (GSLIB exchange), B (engine
+# requests) and C (project integrity). Needs the GSLIB library (exchange rule).
+if(TARGET gw_gslib)
+gw_add_catch2_test(test_m8_interactions
+    SOURCES test_m8_interactions.cpp
+    DEPS gw_app gw_engines gw_model gw_gslib
+    LABELS "unit;gw_app")
+if(TARGET test_m8_interactions)
+    target_compile_definitions(test_m8_interactions PRIVATE GW_GSLIB_BIN_TEST="${GW_GSLIB_RUNTIME_DIR}")
+endif()
+endif()

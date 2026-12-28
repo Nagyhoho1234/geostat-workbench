@@ -3,7 +3,9 @@
 //   H2  GridStack storage survives Save As -> Undo -> Redo of an unsaved project.
 #include "test_support.hpp"
 
+#include "gw/model/experimental.hpp"
 #include "gw/model/grid.hpp"
+#include "gw/model/settings.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -220,4 +222,82 @@ TEST_CASE("L3: removing an object clears it from the active selection; undo rest
     REQUIRE(q);
     CHECK_FALSE(q->active().model.has_value());
     CHECK(q->active().grid == a.grid);
+}
+
+// m8: the additive version-1 keys of the three fix rounds are saved and read
+// back together (docs/gwproj-v1.md §3): project settings (B), part dependencies
+// and part revisions (C), the experimental variogram bin layout and the
+// standardised flags (A).
+TEST_CASE("m8 keys round-trip: settings, part dependencies, bin layout", "[model][integrity][m8]") {
+    TempDir tmp("gw_m8");
+    const auto dir = tmp / "p.gwproj";
+    ObjectId ds, ev_id, map_id;
+    ModellingSettings st;
+    st.sill_policy = SillPolicy::Rescale;
+    st.fold_error_nugget = true;
+    st.fixed_seed = 777;
+    st.variance_includes_error_nugget = false;
+    st.azimuth_angles = true;
+    {
+        Project p;
+        p.set_settings(st);
+        ds = add(p, xyv(), "d");
+        ExperimentalVariogram ev;
+        ev.engine = ExperimentalVariogram::Engine::GslibGam;
+        ev.bin_layout = BinLayout::GridSteps;
+        ev.standardized = true;
+        ev.lag_spacing = 2.0;
+        ev.nlags = 3;
+        DirectionalCurve c;
+        c.head = c.tail = "v";
+        c.est = Estimator::Indicator;
+        c.cutoff = 2.0;
+        c.categorical = true;
+        LagBin b;
+        b.lag_center = 2.0;
+        b.mean_distance = 2.0;
+        b.value = 0.5;
+        b.pairs = 4;
+        c.lags = {b};
+        ev.curves = {c};
+        ev_id = add(p, ev, "gam", dataset_dependencies(p, ds, {"v"}));
+        VariogramMap m;
+        m.lag_grid = def3();
+        m.values.assign(static_cast<std::size_t>(m.lag_grid.cell_count()), 1.0);
+        m.pairs.assign(m.values.size(), 2);
+        m.standardized = true;
+        m.lag_spacing = 1.5;
+        m.nlags = 4;
+        m.head = m.tail = "v";
+        map_id = add(p, m, "map", dataset_dependencies(p, ds, {"v"}));
+        REQUIRE(p.save_as(dir));
+    }
+    auto q = Project::open(dir);
+    REQUIRE(q);
+    CHECK(q->settings() == st);
+    const auto* ev = q->get(Ref<ExperimentalVariogram>{ev_id});
+    REQUIRE(ev);
+    CHECK(ev->bin_layout == BinLayout::GridSteps);
+    CHECK(ev->standardized);
+    REQUIRE(ev->curves.size() == 1);
+    CHECK(ev->curves[0].categorical);
+    const auto* m = q->get(Ref<VariogramMap>{map_id});
+    REQUIRE(m);
+    CHECK(m->standardized);
+    CHECK(m->lag_spacing == 1.5);
+    CHECK(m->nlags == 4);
+    for (ObjectId id : {ev_id, map_id}) {
+        const auto deps = q->dependencies_of(id);
+        REQUIRE(deps.size() == 3);
+        CHECK(deps[2].part == column_part("v"));
+        CHECK_FALSE(q->is_stale(id));
+    }
+    Dataset d = xyv();
+    d.columns[3].values[0] = 9;   // 'u' changes: neither result is stale
+    run(*q, replace_object(*q, ds, ObjectValue{d}));
+    CHECK_FALSE(q->is_stale(ev_id));
+    d.columns[2].values[0] = 9;   // 'v' changes
+    run(*q, replace_object(*q, ds, ObjectValue{d}));
+    CHECK(q->is_stale(ev_id));
+    CHECK(q->is_stale(map_id));
 }

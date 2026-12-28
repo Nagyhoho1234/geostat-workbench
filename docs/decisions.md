@@ -63,6 +63,12 @@ ifx 2025.3.0 (Build 20251010) is installed: Fortran compiler only, Visual Studio
 
 GPL-3.0 terms apply to any binary distribution that includes these parts. These records state the user's choice and are not legal advice.
 
+## Round 5 (2026-12-28), integration review
+
+| # | Decision | Consequence |
+|---|---|---|
+| D27 | **kb2d (and native 2D kriging paths that share the convention) refuses dipping variogram models.** Accepted as is by the user on 2026-12-28 (review finding D-13, docs/review/integration-data.md). | No automatic horizontal section for kb2d: a model with dip or plunge is refused with `gw.convert.not_2d` (conventions.md §3.5). D-13 is closed. |
+
 ## Still open
 
 - Visual Studio version on CI runners (VS 2022 is fine if GitHub doesn't offer VS 2026). Parked with CI (D25).

@@ -102,6 +102,15 @@ struct ExperimentalVariogram {
     bool standardized = false;
 };
 
+// The stored name of a layout (.gwproj "bin_layout", run records).
+[[nodiscard]] constexpr const char* bin_layout_name(BinLayout b) noexcept {
+    switch (b) {
+        case BinLayout::HalfOpenFromZero: return "half_open_from_zero";
+        case BinLayout::GridSteps: return "grid_steps";
+        default: return "centred_on_multiples";
+    }
+}
+
 // The layout each engine writes (also the default for objects saved before
 // bin_layout was stored).
 [[nodiscard]] constexpr BinLayout default_bin_layout(ExperimentalVariogram::Engine e) noexcept {
