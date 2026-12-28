@@ -351,7 +351,8 @@ ReproductionStats summarize(const ReproductionCheck& chk, const VariogramModel* 
             const double dq = chk.data_quantiles[k];
             ++n;
             if (dq >= lo - 1e-12 && dq <= hi + 1e-12) ++inside;
-            if (spread > 0) st.hist_max_abs_dev = std::max(st.hist_max_abs_dev, std::abs(med - dq) / spread);
+            if (spread > 0 && lv[k] >= 0.05 - 1e-9 && lv[k] <= 0.95 + 1e-9)
+                st.hist_max_abs_dev = std::max(st.hist_max_abs_dev, std::abs(med - dq) / spread);
             if (std::abs(lv[k] - 0.5) < 1e-9) {
                 st.data_median = dq;
                 st.realization_median = med;

@@ -75,7 +75,7 @@ struct ReproductionStats {
     std::vector<CurveStats> curves;
     // Histogram: per level the median realization quantile vs the data quantile.
     double hist_inside_fraction = 0;   // data quantiles inside the realization P05–P95 band
-    double hist_max_abs_dev = 0;       // max |median − data| / (data q95 − q05)
+    double hist_max_abs_dev = 0;       // max |median − data| / (data q95 − q05) over levels 0.05…0.95 (tails excluded)
     double data_median = std::numeric_limits<double>::quiet_NaN();
     double realization_median = std::numeric_limits<double>::quiet_NaN();
 };

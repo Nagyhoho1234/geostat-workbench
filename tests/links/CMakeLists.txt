@@ -5,6 +5,7 @@
 #                   covered by test_gw_model (vmodel cases, label parity via
 #                   test_variogram_vmodel.cpp) and test_gw_engines_gs
 #                   ("gs.kriging2d equals the copied grid_kriging").
+gw_add_optional_subdirectory(ws12)   # WS12: link2 realizations, link4
 if(NOT TARGET gw_engines OR NOT TARGET vw_core)
     return()
 endif()
