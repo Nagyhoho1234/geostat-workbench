@@ -186,6 +186,19 @@ Result<SearchBinding> parse_search(const json& o) {
     return s;
 }
 
+Result<RealizationsBinding> parse_realizations(const json& o) {
+    if (auto r = check_keys(o, "realizations", {"file", "n"}); !r) return r.error();
+    RealizationsBinding rb;
+    if (auto r = opt_field(o, "realizations", "file", rb.file); !r) return r.error();
+    if (rb.file.empty()) return bad("realizations: 'file' is required");
+    if (o.contains("n")) {
+        auto f = fields_n<3>(o, "realizations", "n");
+        if (!f) return f.error();
+        rb.n = *f;
+    }
+    return rb;
+}
+
 Result<TransformBinding> parse_transform(const json& o) {
     if (auto r = check_keys(o, "transform", {"flag", "table_file", "tails"}); !r) return r.error();
     TransformBinding t;
@@ -269,7 +282,8 @@ Error bad_cond(std::string_view when, std::string msg) {
 
 Result<OperationBindings> parse_bindings(const nlohmann::json& j) {
     if (auto r = check_keys(j, "bindings",
-                            {"data", "grid", "variogram", "search", "transform", "seed", "count", "cutoffs", "outputs"});
+                            {"data", "grid", "variogram", "search", "transform", "seed", "count", "cutoffs", "realizations",
+                             "outputs"});
         !r)
         return r.error();
     OperationBindings b;
@@ -304,6 +318,11 @@ Result<OperationBindings> parse_bindings(const nlohmann::json& j) {
         auto c = parse_cutoffs(j.at("cutoffs"));
         if (!c) return c.error();
         b.cutoffs = std::move(*c);
+    }
+    if (j.contains("realizations")) {
+        auto r = parse_realizations(j.at("realizations"));
+        if (!r) return r.error();
+        b.realizations = std::move(*r);
     }
     if (j.contains("outputs")) {
         const auto& arr = j.at("outputs");
@@ -382,6 +401,12 @@ nlohmann::json encode_bindings(const OperationBindings& b) {
         c["thresholds"] = b.cutoffs->thresholds;
         if (!b.cutoffs->cdf.empty()) c["cdf"] = b.cutoffs->cdf;
         j["cutoffs"] = std::move(c);
+    }
+    if (b.realizations) {
+        json r = json::object();
+        r["file"] = b.realizations->file;
+        if (b.realizations->n) r["n"] = *b.realizations->n;
+        j["realizations"] = std::move(r);
     }
     if (!b.outputs.empty()) {
         json arr = json::array();

@@ -2583,7 +2583,7 @@
       "sha256_at_import": "a4817394ecaf6875db51d2acdb8adadbf6da578cf038601d50b7ca890c5f6ecd",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); m7: a 'realizations' binding (input GridStack -> datafl, nx/ny/nz, nsim) and the 'outfile' grid output (-999 -> NaN, native postsim band names). The rest of the file is unchanged."
     },
     {
       "path": "schemas/gslib/postsim2.json",
@@ -2592,7 +2592,7 @@
       "sha256_at_import": "",
       "status": "adapted",
       "notices": [],
-      "note": "Written for the Workbench (WS3) from the readparm routine of postsim/postsim2.f; WinGslib had no schema for this program. Contains no GSLIB code."
+      "note": "Written for the Workbench (WS3) from the readparm routine of postsim/postsim2.f; WinGslib had no schema for this program. m7: 'realizations' binding (input GridStack). Contains no GSLIB code."
     },
     {
       "path": "schemas/gslib/probplt.json",

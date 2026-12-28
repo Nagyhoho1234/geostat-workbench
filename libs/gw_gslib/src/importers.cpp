@@ -426,6 +426,49 @@ Result<void> write_trn(const fs::path& p, const TransformTable& t) {
     return {};
 }
 
+// ---- realizations as GSLIB input ---------------------------------------------------------------------
+Result<void> write_realizations(const fs::path& p, const GridStack& st, double unest, const std::string& title) {
+    std::ofstream out(p, std::ios::binary | std::ios::trunc);
+    if (!out) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.stage", p.generic_string() + ": cannot write");
+    out << title << "\n1\nvalue\n";
+    std::string buf;
+    buf.reserve(1 << 20);
+    for (std::int64_t r = 0; r < st.realizations(); ++r) {
+        auto values = st.read(r);
+        if (!values) return values.error();
+        for (float v : *values) {
+            char num[32];
+            const double d = std::isfinite(v) ? static_cast<double>(v) : unest;
+            auto res = std::to_chars(num, num + sizeof num, d, std::chars_format::general, 9);
+            buf.append(num, res.ptr);
+            buf.push_back('\n');
+        }
+        if (buf.size() > (1u << 20) - 4096 || r + 1 == st.realizations()) {
+            out.write(buf.data(), static_cast<std::streamsize>(buf.size()));
+            buf.clear();
+        }
+    }
+    if (!out) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.stage", p.generic_string() + ": write failed");
+    return {};
+}
+
+// ---- postsim -------------------------------------------------------------------------------------------
+std::vector<std::string> postsim_band_names(std::string_view program, int iout) {
+    const bool v2 = program == "postsim2";
+    if (!v2 && program != "postsim") return {};
+    std::vector<std::string> n;
+    switch (iout) {
+        case 1: n = {"etype"}; break;
+        case 2: n = {"prob_above", "mean_above", "mean_below"}; break;
+        case 3: n = {"quantile"}; break;
+        case 4: n = {"lower", "upper"}; break;
+        case 5: n = v2 ? std::vector<std::string>{} : std::vector<std::string>{"etype"}; break;
+        default: return {};
+    }
+    if (!v2 || iout == 5) n.emplace_back("variance");
+    return n;
+}
+
 // ---- declus summary ---------------------------------------------------------------------------------
 Result<DeclusterResult> declus_summary(const fs::path& p) {
     auto t = geoeas::read(p);

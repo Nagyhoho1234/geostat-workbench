@@ -87,3 +87,19 @@ if(TARGET test_links_w4)
         target_compile_definitions(test_links_w4 PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
     endif()
 endif()
+
+# m7 decision round: gwb data import-csv; gwb gslib run sgsim -> postsim with the
+# GridStack bound as postsim input and the output imported as a Grid (live part
+# skipped without the executables).
+gw_add_catch2_test(test_links_dec
+    SOURCES test_links_dec.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model
+    LABELS links)
+if(TARGET test_links_dec)
+    target_compile_definitions(test_links_dec PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_dec PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_dec gwb)
+        target_compile_definitions(test_links_dec PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()

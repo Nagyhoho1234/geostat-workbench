@@ -447,6 +447,15 @@ Result<PreparedRun> RunOrchestrator::prepare(Project& project, const Operation& 
         fixed.insert(tx.field);
         values[tx.field] = tx.file_name;
     }
+    if (bound.realizations_export) {   // m7: a GridStack as GSLIB realizations (postsim)
+        const auto& rx = *bound.realizations_export;
+        const GridStack* st = project.get(Ref<GridStack>{rx.stack});
+        if (!st) return stage_error("the bound GridStack is no longer in the project");
+        if (auto w = importers::write_realizations(stage / rx.file_name, *st, -999.0, project.name_of(rx.stack)); !w)
+            return w.error();
+        fixed.insert(rx.field);
+        values[rx.field] = rx.file_name;
+    }
     for (const auto& o : b.outputs) outputs.insert(o.field);
     if (auto s = stage_file_fields(op, values, stage, fixed, outputs, taken); !s) return s.error();
     auto completed = complete_values(op, std::move(values));
@@ -572,7 +581,26 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
                 const GridDef g = o.grid.empty() ? output_grid(bound, values) : (bound.grid ? *bound.grid : output_grid(bound, values));
                 auto grid = importers::grid(file, g, o.unest);
                 if (!grid) return finish(RunRecord::State::Failed, grid.error().message + " " + grid.error().detail, {});
-                pending.push_back({ObjectValue{std::move(*grid)}, label});
+                std::string grid_label = label;
+                if (auto iout = number_value(values, "iout"); iout && (program == "postsim" || program == "postsim2")) {
+                    // m7 (E-G-10/E18): band names of the native postsim (E-WS11-7).
+                    auto names = importers::postsim_band_names(program, static_cast<int>(*iout));
+                    if (names.size() == grid->bands.size()) {
+                        grid->band_names = std::move(names);
+                        static const char* kinds[] = {"", "E-type", "probability", "quantile", "interval", "variance"};
+                        if (*iout >= 1 && *iout <= 5) grid_label += std::string(" (") + kinds[static_cast<int>(*iout)] + ")";
+                    } else {
+                        notes.push_back(program + ": " + std::to_string(grid->bands.size()) +
+                                        " column(s) for iout = " + std::to_string(static_cast<int>(*iout)) +
+                                        "; band names kept from the file");
+                    }
+                    if (*iout == 2)
+                        notes.push_back(program + ": prob_above counts z >= cutoff (native postsim: z > cutoff); "
+                                                  "-999 (no value) imported as NaN");
+                    if (!bound.grid || !(g == *bound.grid))
+                        notes.push_back(program + ": no GridStack or grid of this size gives the geometry; unit cells used");
+                }
+                pending.push_back({ObjectValue{std::move(*grid)}, grid_label});
                 break;
             }
             case OutputKind::Realizations: {

@@ -33,7 +33,7 @@ set(_defs
 
 gw_add_catch2_test(test_gw_gslib
     SOURCES test_gslib_roles.cpp test_gslib_values.cpp test_gslib_importers.cpp
-            test_gslib_binder.cpp test_gslib_orchestrator.cpp gslib_test_support.cpp
+            test_gslib_binder.cpp test_gslib_orchestrator.cpp test_gslib_postsim.cpp gslib_test_support.cpp
     DEPS gw_gslib gw_engines gw_model
     LABELS unit)
 if(TARGET test_gw_gslib)
@@ -47,4 +47,16 @@ gw_add_catch2_test(test_gw_gslib_live
     LABELS "unit;gslib_live")
 if(TARGET test_gw_gslib_live)
     target_compile_definitions(test_gw_gslib_live PRIVATE ${_defs})
+endif()
+
+# m7: GSLIB postsim/postsim2 on a GridStack, imported as a Grid and compared
+# with the native postsim (needs gw_estim; skipped without the executables).
+if(TARGET gw_estim)
+    gw_add_catch2_test(test_gw_gslib_postsim_live
+        SOURCES test_gslib_postsim_live.cpp gslib_test_support.cpp
+        DEPS gw_gslib gw_estim gw_engines gw_model
+        LABELS "unit;gslib_live")
+    if(TARGET test_gw_gslib_postsim_live)
+        target_compile_definitions(test_gw_gslib_postsim_live PRIVATE ${_defs})
+    endif()
 endif()

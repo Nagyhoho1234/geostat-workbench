@@ -96,6 +96,13 @@ def check_names(name: str, b: dict, idx: SchemaIndex, errors: list[str]) -> None
     for k in ("seed", "count"):
         if k in b:
             scalar(b[k], k)
+    real = b.get("realizations", {})
+    if "file" in real:
+        scalar(real["file"], "realizations.file")
+        if idx.fields.get(real["file"], {}).get("type") not in (None, "FilePath"):
+            errors.append(f"{name}: realizations.file {real['file']!r} is not a FilePath field")
+    for v in real.get("n", []):
+        scalar(v, "realizations.n")
     cut = b.get("cutoffs")
     if cut:
         if "count" in cut:
