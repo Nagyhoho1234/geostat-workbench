@@ -13,6 +13,7 @@ gw_add_catch2_test(test_gw_model_session
         test_model_gridstack.cpp
         test_model_vwproj.cpp
         test_model_gwpz.cpp
+        test_model_csv.cpp
     DEPS gw_model
     LABELS unit)
 if(TARGET test_gw_model_session)

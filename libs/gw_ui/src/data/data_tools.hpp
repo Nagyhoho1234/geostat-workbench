@@ -3,6 +3,7 @@
 //  data/data_tools.hpp — wave-4 "Data" menu on the main window
 // =============================================================================
 //  install(window) adds a "Data" menu (before Analysis / Help) with
+//    Import CSV points…      CsvImportDialog (gw/model/csv.hpp) → Dataset
 //    New grid definition…    GridDefDialog (from the dataset extent or typed)
 //    Decluster…              DeclusDialog  (vw.declus.cell / vw.declus.polygon)
 //    Normal score…           NscoreDialog  (vw.nscore)
@@ -20,9 +21,11 @@
 //  application calls install() once. Installing twice returns the instance.
 // =============================================================================
 
+#include "gw/model/csv.hpp"
 #include "gw/model/ids.hpp"
 
 #include <QObject>
+#include <QString>
 
 #include <optional>
 
@@ -60,6 +63,12 @@ public:
     // lastError() on failure. exportGridInteractive asks for the file (and band).
     bool exportGrid(ObjectId grid, const QString& path, const QString& band = {});
     void exportGridInteractive(std::optional<ObjectId> grid = std::nullopt);
+    // Reads a delimited text file (gw::csv) into a new Dataset, makes it the
+    // active dataset and shows it; nullopt and lastError() on failure.
+    // importCsvInteractive asks for the file and shows CsvImportDialog.
+    std::optional<ObjectId> importCsv(const QString& path, const csv::ReadOptions& read = {},
+                                      const geoeas::PointSpec& spec = {});
+    void importCsvInteractive();
     [[nodiscard]] QString lastError() const { return last_error_; }
 
 private:

@@ -1,5 +1,6 @@
 #include "data/data_tools.hpp"
 
+#include "data/csv_import.hpp"
 #include "data/data_dialogs.hpp"
 
 #include "gw/app/grid_export.hpp"
@@ -7,9 +8,11 @@
 #include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/project_tree.hpp"
 #include "gw/ui/shell/session.hpp"
+#include "gw/ui/shell/settings.hpp"
 
 #include <QAction>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QInputDialog>
 #include <QMenu>
 #include <QMenuBar>
@@ -32,6 +35,10 @@ DataTools::DataTools(MainWindow* window) : QObject(window), window_(window) {
     setObjectName(QStringLiteral("dataTools"));
     menu_ = new QMenu(tr("&Data"), window_);
     menu_->setObjectName(QStringLiteral("dataMenu"));
+    auto* csvAct = menu_->addAction(tr("Import &CSV points…"));
+    csvAct->setObjectName(QStringLiteral("importCsvAction"));
+    connect(csvAct, &QAction::triggered, this, [this] { importCsvInteractive(); });
+    menu_->addSeparator();
     connect(menu_->addAction(tr("New &grid definition…")), &QAction::triggered, this, [this] { openGridDefDialog(); });
     menu_->addSeparator();
     connect(menu_->addAction(tr("&Decluster…")), &QAction::triggered, this, [this] { openDeclusDialog(); });
@@ -176,6 +183,47 @@ void DataTools::exportGridInteractive(std::optional<ObjectId> grid) {
         if (!ok) return;
     }
     if (!exportGrid(*grid, path, band)) QMessageBox::warning(window_, tr("Export grid"), last_error_);
+}
+
+std::optional<ObjectId> DataTools::importCsv(const QString& path, const csv::ReadOptions& read,
+                                             const geoeas::PointSpec& spec) {
+    last_error_.clear();
+    Session* session = window_->session();
+    geoeas::PointSpec s = spec;
+    if (s.name.empty()) s.name = stdstr(QFileInfo(path).completeBaseName());
+    auto ds = csv::read_points(std::filesystem::path(path.toStdWString()), s, read);
+    if (!ds) {
+        session->reportError(tr("Import %1").arg(QFileInfo(path).fileName()), ds.error());
+        last_error_ = qstr(ds.error().message);
+        return std::nullopt;
+    }
+    const QString name = qstr(ds->name);
+    const std::size_t rows = ds->row_count();
+    auto id = session->addObject(ObjectValue{std::move(*ds)}, name);
+    if (!id) {
+        last_error_ = session->lastError();
+        return std::nullopt;
+    }
+    ActiveSelection a = session->project().active();
+    a.dataset = Ref<Dataset>{*id};
+    a.variables.clear();
+    a.weight_set.reset();
+    session->setActive(std::move(a));
+    session->reportMessage(tr("Imported %1 (%2 points) from %3").arg(name).arg(rows).arg(QFileInfo(path).fileName()));
+    window_->showObject(*id);
+    return id;
+}
+
+void DataTools::importCsvInteractive() {
+    if (!window_->isInteractive()) return;
+    const QString path = QFileDialog::getOpenFileName(window_, tr("Import CSV points"), AppSettings::lastDirectory(),
+                                                      tr("Delimited text (*.csv *.txt *.tsv *.dat);;All files (*)"));
+    if (path.isEmpty()) return;
+    AppSettings::setLastDirectory(QFileInfo(path).absolutePath());
+    CsvImportDialog dlg(path, window_);
+    if (dlg.exec() != QDialog::Accepted || !dlg.isValid()) return;
+    if (!importCsv(path, dlg.readOptions(), dlg.pointSpec()))
+        QMessageBox::warning(window_, tr("Import CSV"), last_error_);
 }
 
 }  // namespace gw::ui::data
