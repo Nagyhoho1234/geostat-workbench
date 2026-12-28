@@ -1,0 +1,440 @@
+#include "gw/ui/shell/main_window.hpp"
+
+#include "gw/model/persistence.hpp"
+#include "gw/ui/shell/project_tree.hpp"
+#include "gw/ui/shell/session.hpp"
+#include "gw/ui/shell/settings.hpp"
+#include "gw/ui/vario/variogram_studio.hpp"
+
+#include <QAction>
+#include <QApplication>
+#include <QCloseEvent>
+#include <QDateTime>
+#include <QDir>
+#include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QKeySequence>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QStatusBar>
+#include <QTabWidget>
+#include <QTextBrowser>
+
+#include <filesystem>
+
+namespace gw::ui {
+
+MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
+    setObjectName(QStringLiteral("workbenchMainWindow"));
+    session_ = new Session(this);
+
+    pages_ = new QTabWidget(this);
+    pages_->setObjectName(QStringLiteral("centralPages"));
+    pages_->setDocumentMode(true);
+    studio_ = new VariogramStudio(session_, pages_);
+    pages_->addTab(studio_, QStringLiteral("Variogram Studio"));
+    setCentralWidget(pages_);
+
+    createActions();
+    createDocks();
+    createMenus();
+    statusBar()->showMessage(QStringLiteral("Ready"));
+
+    connect(session_, &Session::undoStateChanged, this, &MainWindow::updateUndoActions);
+    connect(session_, &Session::documentStateChanged, this, &MainWindow::updateTitle);
+    connect(session_, &Session::projectReplaced, this, &MainWindow::updateTitle);
+    connect(session_, &Session::projectReplaced, this, &MainWindow::updateProperties);
+    connect(session_->events(), &ProjectEvents::changed, this, &MainWindow::updateProperties);
+    connect(session_, &Session::message, this, &MainWindow::appendMessage);
+    connect(session_, &Session::errorOccurred, this, &MainWindow::appendError);
+    connect(tree_, &ProjectTreeWidget::objectSelected, this, &MainWindow::updateProperties);
+    connect(tree_, &ProjectTreeWidget::objectActivated, this, &MainWindow::showObject);
+
+    resize(1280, 860);
+    if (const QByteArray g = AppSettings::windowGeometry(); !g.isEmpty()) restoreGeometry(g);
+    if (const QByteArray s = AppSettings::windowState(); !s.isEmpty()) restoreState(s);
+    updateTitle();
+    updateUndoActions();
+    updateProperties();
+}
+
+MainWindow::~MainWindow() = default;
+
+void MainWindow::createActions() {
+    newAct_ = new QAction(QStringLiteral("&New Project"), this);
+    newAct_->setShortcut(QKeySequence::New);
+    connect(newAct_, &QAction::triggered, this, [this] { newProject(); });
+
+    openAct_ = new QAction(QStringLiteral("&Open Project…"), this);
+    openAct_->setShortcut(QKeySequence::Open);
+    connect(openAct_, &QAction::triggered, this, &MainWindow::onOpen);
+
+    saveAct_ = new QAction(QStringLiteral("&Save"), this);
+    saveAct_->setShortcut(QKeySequence::Save);
+    connect(saveAct_, &QAction::triggered, this, [this] { saveProject(); });
+
+    saveAsAct_ = new QAction(QStringLiteral("Save &As…"), this);
+    saveAsAct_->setShortcut(QKeySequence::SaveAs);
+    connect(saveAsAct_, &QAction::triggered, this, &MainWindow::onSaveAs);
+
+    importGeoEasAct_ = new QAction(QStringLiteral("Import &GeoEAS Points…"), this);
+    importGeoEasAct_->setObjectName(QStringLiteral("importGeoEasAction"));
+    connect(importGeoEasAct_, &QAction::triggered, this, &MainWindow::onImportGeoEas);
+
+    importVwAct_ = new QAction(QStringLiteral("Import &VarioWin Project…"), this);
+    connect(importVwAct_, &QAction::triggered, this, &MainWindow::onImportVarioWin);
+
+    quitAct_ = new QAction(QStringLiteral("E&xit"), this);
+    quitAct_->setShortcut(QKeySequence::Quit);
+    connect(quitAct_, &QAction::triggered, this, &QWidget::close);
+
+    undoAct_ = new QAction(QStringLiteral("&Undo"), this);
+    undoAct_->setObjectName(QStringLiteral("undoAction"));
+    undoAct_->setShortcut(QKeySequence::Undo);
+    connect(undoAct_, &QAction::triggered, session_, &Session::undo);
+
+    redoAct_ = new QAction(QStringLiteral("&Redo"), this);
+    redoAct_->setObjectName(QStringLiteral("redoAction"));
+    redoAct_->setShortcut(QKeySequence::Redo);
+    connect(redoAct_, &QAction::triggered, session_, &Session::redo);
+
+    settingsAct_ = new QAction(QStringLiteral("&Settings…"), this);
+    connect(settingsAct_, &QAction::triggered, this, &MainWindow::onSettings);
+
+    aboutAct_ = new QAction(QStringLiteral("&About Geostatistics Workbench"), this);
+    connect(aboutAct_, &QAction::triggered, this, &MainWindow::onAbout);
+}
+
+void MainWindow::createMenus() {
+    QMenu* file = menuBar()->addMenu(QStringLiteral("&File"));
+    file->addAction(newAct_);
+    file->addAction(openAct_);
+    recentMenu_ = file->addMenu(QStringLiteral("Open &Recent"));
+    file->addAction(saveAct_);
+    file->addAction(saveAsAct_);
+    file->addSeparator();
+    file->addAction(importGeoEasAct_);
+    file->addAction(importVwAct_);
+    file->addSeparator();
+    file->addAction(quitAct_);
+    rebuildRecentMenu();
+
+    QMenu* edit = menuBar()->addMenu(QStringLiteral("&Edit"));
+    edit->addAction(undoAct_);
+    edit->addAction(redoAct_);
+
+    viewMenu_ = menuBar()->addMenu(QStringLiteral("&View"));
+    viewMenu_->addAction(treeDock_->toggleViewAction());
+    viewMenu_->addAction(propertiesDock_->toggleViewAction());
+    viewMenu_->addAction(logDock_->toggleViewAction());
+
+    QMenu* tools = menuBar()->addMenu(QStringLiteral("&Tools"));
+    tools->addAction(settingsAct_);
+
+    QMenu* help = menuBar()->addMenu(QStringLiteral("&Help"));
+    help->addAction(aboutAct_);
+}
+
+void MainWindow::createDocks() {
+    tree_ = new ProjectTreeWidget(session_, this);
+    treeDock_ = new QDockWidget(QStringLiteral("Project"), this);
+    treeDock_->setObjectName(QStringLiteral("projectDock"));
+    treeDock_->setWidget(tree_);
+    addDockWidget(Qt::LeftDockWidgetArea, treeDock_);
+
+    properties_ = new QTextBrowser(this);
+    properties_->setObjectName(QStringLiteral("propertiesView"));
+    propertiesDock_ = new QDockWidget(QStringLiteral("Properties"), this);
+    propertiesDock_->setObjectName(QStringLiteral("propertiesDock"));
+    propertiesDock_->setWidget(properties_);
+    addDockWidget(Qt::RightDockWidgetArea, propertiesDock_);
+
+    log_ = new QPlainTextEdit(this);
+    log_->setObjectName(QStringLiteral("messageLog"));
+    log_->setReadOnly(true);
+    log_->setMaximumBlockCount(2000);
+    logDock_ = new QDockWidget(QStringLiteral("Messages"), this);
+    logDock_->setObjectName(QStringLiteral("messagesDock"));
+    logDock_->setWidget(log_);
+    addDockWidget(Qt::BottomDockWidgetArea, logDock_);
+    resizeDocks({logDock_}, {110}, Qt::Vertical);
+    resizeDocks({treeDock_, propertiesDock_}, {260, 260}, Qt::Horizontal);
+}
+
+int MainWindow::addPage(QWidget* page, const QString& title) { return pages_->addTab(page, title); }
+
+void MainWindow::addDock(QDockWidget* dock, Qt::DockWidgetArea area) {
+    addDockWidget(area, dock);
+    if (viewMenu_) viewMenu_->addAction(dock->toggleViewAction());
+}
+
+void MainWindow::rebuildRecentMenu() {
+    recentMenu_->clear();
+    const QStringList recent = AppSettings::recentProjects();
+    for (const QString& path : recent) {
+        QAction* a = recentMenu_->addAction(path);
+        connect(a, &QAction::triggered, this, [this, path] {
+            if (maybeDiscardChanges()) openProject(path);
+        });
+    }
+    if (recent.isEmpty()) recentMenu_->addAction(QStringLiteral("(none)"))->setEnabled(false);
+    else {
+        recentMenu_->addSeparator();
+        connect(recentMenu_->addAction(QStringLiteral("Clear list")), &QAction::triggered, this, [this] {
+            AppSettings::clearRecentProjects();
+            rebuildRecentMenu();
+        });
+    }
+}
+
+// ---- file actions -------------------------------------------------------------------------------
+
+bool MainWindow::maybeDiscardChanges() {
+    if (!session_->isDirty() || !interactive_) return true;
+    const auto answer = QMessageBox::question(
+        this, QStringLiteral("Unsaved changes"),
+        QStringLiteral("The project \"%1\" has unsaved changes. Save them first?").arg(session_->displayName()),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (answer == QMessageBox::Cancel) return false;
+    if (answer == QMessageBox::Save) return saveProject();
+    return true;
+}
+
+QString MainWindow::askDirectory(const QString& caption, bool forSave) {
+    if (!interactive_) return {};
+    QString start = AppSettings::lastDirectory();
+    if (start.isEmpty()) start = QDir::homePath();
+    QString path;
+    if (forSave) {
+        path = QFileDialog::getSaveFileName(this, caption, start, QStringLiteral("Workbench project (*.gwproj)"));
+        if (!path.isEmpty() && !path.endsWith(QStringLiteral(".gwproj"), Qt::CaseInsensitive))
+            path += QStringLiteral(".gwproj");
+    } else {
+        path = QFileDialog::getExistingDirectory(this, caption, start);
+    }
+    if (!path.isEmpty()) AppSettings::setLastDirectory(QFileInfo(path).absolutePath());
+    return path;
+}
+
+bool MainWindow::newProject() {
+    if (!maybeDiscardChanges()) return false;
+    session_->newProject();
+    return true;
+}
+
+bool MainWindow::openProject(const QString& gwprojDir) {
+    if (!session_->open(gwprojDir)) {
+        if (interactive_) QMessageBox::warning(this, QStringLiteral("Open project"), session_->lastError());
+        return false;
+    }
+    AppSettings::addRecentProject(gwprojDir);
+    rebuildRecentMenu();
+    return true;
+}
+
+bool MainWindow::saveProject() {
+    if (session_->location().isEmpty()) {
+        const QString path = askDirectory(QStringLiteral("Save project as"), true);
+        return !path.isEmpty() && saveProjectAs(path);
+    }
+    if (!session_->save()) {
+        if (interactive_) QMessageBox::warning(this, QStringLiteral("Save project"), session_->lastError());
+        return false;
+    }
+    return true;
+}
+
+bool MainWindow::saveProjectAs(const QString& gwprojDir) {
+    if (!session_->saveAs(gwprojDir)) {
+        if (interactive_) QMessageBox::warning(this, QStringLiteral("Save project"), session_->lastError());
+        return false;
+    }
+    AppSettings::addRecentProject(gwprojDir);
+    rebuildRecentMenu();
+    return true;
+}
+
+std::optional<ObjectId> MainWindow::importGeoEas(const QString& path, const GeoEasImportOptions& options) {
+    auto ds = loadGeoEasDataset(path, options);
+    if (!ds) {
+        session_->reportError(QStringLiteral("Import %1").arg(QFileInfo(path).fileName()), ds.error());
+        if (interactive_) QMessageBox::warning(this, QStringLiteral("Import GeoEAS"), session_->lastError());
+        return std::nullopt;
+    }
+    const QString name = qstr(ds->name);
+    const std::size_t rows = ds->row_count();
+    auto id = session_->addObject(ObjectValue{std::move(*ds)}, name);
+    if (!id) return std::nullopt;
+    ActiveSelection a = session_->project().active();
+    a.dataset = Ref<Dataset>{*id};
+    a.variables.clear();
+    a.weight_set.reset();
+    session_->setActive(std::move(a));
+    session_->reportMessage(QStringLiteral("Imported %1 (%2 points)").arg(name).arg(rows));
+    showObject(*id);
+    return id;
+}
+
+bool MainWindow::importVarioWinProject(const QString& vwprojPath) {
+    auto r = persistence::import_vwproj(session_->project(),
+                           std::filesystem::path(QDir::toNativeSeparators(vwprojPath).toStdWString()));
+    if (!r) {
+        session_->reportError(QStringLiteral("Import %1").arg(QFileInfo(vwprojPath).fileName()), r.error());
+        if (interactive_) QMessageBox::warning(this, QStringLiteral("Import VarioWin project"), session_->lastError());
+        return false;
+    }
+    updateUndoActions();
+    session_->reportMessage(
+        QStringLiteral("Imported %1 object(s) from %2").arg(r->size()).arg(QFileInfo(vwprojPath).fileName()));
+    return true;
+}
+
+void MainWindow::onOpen() {
+    if (!maybeDiscardChanges()) return;
+    const QString path = askDirectory(QStringLiteral("Open project (.gwproj folder)"), false);
+    if (!path.isEmpty()) openProject(path);
+}
+
+void MainWindow::onSaveAs() {
+    const QString path = askDirectory(QStringLiteral("Save project as"), true);
+    if (!path.isEmpty()) saveProjectAs(path);
+}
+
+void MainWindow::onImportGeoEas() {
+    if (!interactive_) return;
+    QString start = AppSettings::lastDirectory();
+    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Import GeoEAS points"), start,
+                                                      QStringLiteral("GeoEAS / GSLIB data (*.dat *.txt *.out);;All files (*)"));
+    if (path.isEmpty()) return;
+    AppSettings::setLastDirectory(QFileInfo(path).absolutePath());
+    GeoEasImportDialog dlg(path, this);
+    if (dlg.exec() != QDialog::Accepted || !dlg.isValid()) return;
+    importGeoEas(path, dlg.options());
+}
+
+void MainWindow::onImportVarioWin() {
+    if (!interactive_) return;
+    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Import VarioWin project"),
+                                                      AppSettings::lastDirectory(),
+                                                      QStringLiteral("VarioWin project (*.vwproj);;All files (*)"));
+    if (!path.isEmpty()) importVarioWinProject(path);
+}
+
+void MainWindow::onSettings() {
+    SettingsDialog dlg(session_->services(), this);
+    if (dlg.exec() == QDialog::Accepted) studio_->reloadSettings();
+}
+
+void MainWindow::onAbout() {
+    QMessageBox::about(this, QStringLiteral("Geostatistics Workbench"),
+                       QStringLiteral("<b>Geostatistics Workbench</b> %1<br>"
+                                      "VarioWin views, GSLIB programs and Gridding Studio engines on one session.")
+                           .arg(QApplication::applicationVersion()));
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (!maybeDiscardChanges()) {
+        event->ignore();
+        return;
+    }
+    AppSettings::setWindowLayout(saveGeometry(), saveState());
+    event->accept();
+}
+
+// ---- state -------------------------------------------------------------------------------------
+
+void MainWindow::updateTitle() {
+    setWindowTitle(QStringLiteral("%1[*] \u2014 Geostatistics Workbench").arg(session_->displayName()));
+    setWindowModified(session_->isDirty());
+}
+
+void MainWindow::updateUndoActions() {
+    undoAct_->setEnabled(session_->canUndo());
+    redoAct_->setEnabled(session_->canRedo());
+    const QString u = session_->undoText();
+    const QString r = session_->redoText();
+    undoAct_->setText(u.isEmpty() ? QStringLiteral("&Undo") : QStringLiteral("&Undo %1").arg(u));
+    redoAct_->setText(r.isEmpty() ? QStringLiteral("&Redo") : QStringLiteral("&Redo %1").arg(r));
+}
+
+void MainWindow::updateProperties() {
+    const auto id = tree_ ? tree_->selectedObject() : std::nullopt;
+    const Project& p = session_->project();
+    if (!id || !p.contains(*id)) {
+        properties_->setHtml(QStringLiteral("<p><b>%1</b></p><p>%2 object(s)</p>")
+                                 .arg(session_->displayName().toHtmlEscaped())
+                                 .arg(p.list_all().size()));
+        return;
+    }
+    const auto info = p.info(*id);
+    QString html = QStringLiteral("<p><b>%1</b><br>%2</p><table>")
+                       .arg(qstr(info->name).toHtmlEscaped(), kindLabel(info->kind));
+    html += QStringLiteral("<tr><td>Id</td><td><tt>%1</tt></td></tr>").arg(idString(*id));
+    html += QStringLiteral("<tr><td>Revision</td><td>%1</td></tr>").arg(info->rev);
+    html += QStringLiteral("<tr><td>State</td><td>%1</td></tr>")
+                .arg(info->stale ? QStringLiteral("<span style='color:#c06000'>stale</span>")
+                                 : QStringLiteral("up to date"));
+    html += QStringLiteral("</table>");
+    if (!info->dependencies.empty()) {
+        html += QStringLiteral("<p><b>Built from</b></p><ul>");
+        for (const Dependency& d : info->dependencies) {
+            if (!p.contains(d.id)) {
+                html += QStringLiteral("<li>(removed object)</li>");
+                continue;
+            }
+            const Revision cur = p.revision_of(d.id);
+            html += QStringLiteral("<li>%1 rev %2%3</li>")
+                        .arg(qstr(p.name_of(d.id)).toHtmlEscaped())
+                        .arg(d.rev)
+                        .arg(cur != d.rev ? QStringLiteral(" (now %1)").arg(cur) : QString());
+        }
+        html += QStringLiteral("</ul>");
+    }
+    const auto dependents = p.dependents_of(*id);
+    if (!dependents.empty()) {
+        html += QStringLiteral("<p><b>Used by</b></p><ul>");
+        for (ObjectId d : dependents) html += QStringLiteral("<li>%1</li>").arg(qstr(p.name_of(d)).toHtmlEscaped());
+        html += QStringLiteral("</ul>");
+    }
+    if (const auto* ds = p.get(Ref<Dataset>{*id})) {
+        html += QStringLiteral("<p><b>Data</b>: %1 rows, %2 columns%3</p><ul>")
+                    .arg(ds->row_count())
+                    .arg(ds->columns.size())
+                    .arg(ds->is3d() ? QStringLiteral(", 3D") : QStringLiteral(", 2D"));
+        for (const Column& c : ds->columns) html += QStringLiteral("<li>%1</li>").arg(qstr(c.name).toHtmlEscaped());
+        html += QStringLiteral("</ul>");
+        for (const WeightSet& w : ds->weights)
+            html += QStringLiteral("<p>Weight set: %1</p>").arg(qstr(w.name).toHtmlEscaped());
+    } else if (const auto* m = p.get(Ref<VariogramModel>{*id})) {
+        html += QStringLiteral("<p><b>Model</b>: nugget %1").arg(m->nugget());
+        for (std::size_t i = 0; i < m->structures.size(); ++i) {
+            const Structure& s = m->structures[i];
+            html += QStringLiteral("<br>%1 sill %2, A %3").arg(qstr(structure_type_name(s.type))).arg(s.sill).arg(s.length);
+        }
+        html += QStringLiteral("</p>");
+    }
+    properties_->setHtml(html);
+}
+
+void MainWindow::appendMessage(const QString& text) {
+    log_->appendPlainText(QStringLiteral("[%1] %2").arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss")), text));
+    statusBar()->showMessage(text, 5000);
+}
+
+void MainWindow::appendError(const QString& text) {
+    log_->appendPlainText(
+        QStringLiteral("[%1] ERROR: %2").arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss")), text));
+    statusBar()->showMessage(text, 8000);
+}
+
+void MainWindow::showObject(ObjectId id) {
+    if (!session_->project().contains(id)) return;
+    tree_->selectObject(id);
+    updateProperties();
+    if (studio_->showObject(id)) pages_->setCurrentWidget(studio_);
+}
+
+}  // namespace gw::ui
