@@ -67,7 +67,21 @@ Parity: the native simulators are checked against GSLIB ensembles at statistical
 
 The variance is the population variance. The local cdf uses (i + 0.5)/n with linear interpolation, clamped to the extreme values; this matches GSLIB postsim on its four oracle cases. An empty conditional set gives a missing value (GSLIB writes −999).
 
-GSLIB `postsim` has no output binding in the Toolbox; `postsim2` imports a grid.
+### GSLIB postsim and postsim2
+
+In the Toolbox (and `gwb gslib run postsim`) the realizations file comes from a realization stack: the newest stack in the project, or `--stack NAME|ID` in `gwb`. The stack is written into the run directory as a GSLIB realizations file (missing → −999), and `nx`, `ny`, `nz` and `nsim` are filled from it (linked fields, like the grid fields of other programs). Pin `datafl` to use a file of your own; then nothing is taken from the stack.
+
+The output file is imported as a grid on the stack's grid definition, with −999 read as missing. The bands get the native names:
+
+| `iout` | `postsim` bands | `postsim2` bands |
+|---|---|---|
+| 1 E-type | `etype`, `variance` | `etype` |
+| 2 probability above `outpar` | `prob_above`, `mean_above`, `mean_below`, `variance` | `prob_above`, `mean_above`, `mean_below` |
+| 3 quantile at cdf `outpar` | `quantile`, `variance` | `quantile` |
+| 4 interval of probability `outpar` | `lower`, `upper`, `variance` | `lower`, `upper` |
+| 5 conditional variance | `etype`, `variance` | `variance` |
+
+GSLIB counts z ≥ cutoff in `prob_above` (the native postsim counts z > cutoff); the run notes say so. GSLIB writes values with 4 decimals for options 2–4. When neither a stack nor a grid definition of the same size gives the geometry, the grid has unit cells starting at 0.5 and a run note says so.
 
 ## Reproduction checks
 

@@ -34,8 +34,18 @@ Double-click an object in the tree (or right-click → Open chart view) to open 
 | Grid | Grid slice, Histogram, Probability plot |
 | Realizations, Variogram map | Grid slice |
 | Experimental variogram, Variogram model | Variogram plot (the active model is overlaid along each curve direction) |
-| Cross-validation | Scatter plot (true value against estimate) |
+| Cross-validation | Cross-validation view (below) |
 
 Dataset charts take their columns from the column roles (variable, X/Y); you can pick other columns. Grid histograms and probability plots drop missing values. In grid slices, missing cells are light pink.
 
 Experimental variograms and models open in the Variogram Studio on double-click; use "Open chart view" for the chart page.
+
+### Cross-validation view
+
+A `CrossValidation` object (from the Krige dialog's **Cross-validate** or `gwb krige --xvalid`) opens in a read-only view:
+
+- **Statistics**: n (estimated points of all validated points), ME, MSE, MSSE and r. They are recomputed from the object with the definitions of `native.krige3d`: error = estimate − true value; MSSE averages error² / variance over points with a positive variance (≈ 1 for a consistent model); r is the correlation of estimate and true value.
+- **Table**, one row per validated point: dataset row (1-based), X, Y, Z (from the dataset the cross-validation was built from, by its X/Y/Z roles), true value, estimate, error, std. dev. = √variance, standardized error = error / std. dev. A dash marks a value that does not exist (point not estimated, zero variance). The variance follows the std-dev convention chosen in the Krige dialog ([kriging](kriging.md#standard-deviation-convention)).
+- **Charts**: *Estimate vs true* (scatter plot) and *Error map* (location map of the points coloured by error).
+
+If the dataset has been removed, the coordinate columns and the error map are left out. If it has changed since the run, the view says the object is stale and shows the current coordinates.

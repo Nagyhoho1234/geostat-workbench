@@ -21,7 +21,7 @@ The run happens in the background; the status line shows progress. The result is
 
 The dialog offers only Ordinary and Simple kriging. Universal kriging, external drift and non-stationary SK are implemented in `native.krige3d` but have no GUI; use GSLIB kt3d (`ktype`) in the Toolbox.
 
-**Cross-validate** (native methods) runs leave-one-out cross-validation with the dialog's settings and adds a `CrossValidation` object; the run record's log line gives the point count, ME, MSE, MSSE and the correlation. For GSLIB kt3d use `koption` = 1 in the Toolbox (results become dataset columns).
+**Cross-validate** (native methods) runs leave-one-out cross-validation with the dialog's settings and adds a `CrossValidation` object; the run record's log line gives the point count, ME, MSE, MSSE and the correlation. Double-click the object in the project tree for the [cross-validation view](view3d.md#cross-validation-view) (table, statistics, scatter plot, error map). For GSLIB kt3d use `koption` = 1 in the Toolbox (results become dataset columns).
 
 ## Native or Gridding Studio or GSLIB
 

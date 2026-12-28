@@ -86,13 +86,13 @@ Running a program is not undoable. The objects it adds are: undo removes them, t
 |---|---|---|
 | `points` | new columns on the dataset; declus weights become a weight set | declus, nscore, kt3d cross-validation, backtr |
 | `transform_table` | a transform table (`.trn`) | nscore, sgsim |
-| `grid` | a grid (UNEST → missing) | kt3d, kb2d, ik3d, cokb3d, postsim2 |
+| `grid` | a grid (UNEST → missing) | kt3d, kb2d, ik3d, cokb3d, postsim, postsim2 (native band names, see [Simulation](simulation.md#gslib-postsim-and-postsim2)) |
 | `realizations` | a realization stack | sgsim, sisim, lusim, sasim, dssim, ellipsim |
 | `experimental` | an experimental variogram (opens in the Variogram Studio) | gamv, gam |
 | `varmap` | a variogram map | varmap, newvarmap |
 | `model_curve` | validated only, not stored (a run note says so) | vmodel, bigaus |
 
-`gwb gslib list` shows the roles and outputs of each schema. Programs with no output entry (plots, `postsim`, `anneal`, `fluvsim`, `gtsim`, …) run and keep their files in the run directory, but nothing is imported.
+`gwb gslib list` shows the roles and outputs of each schema. Programs with no output entry (plots, `anneal`, `fluvsim`, `gtsim`, …) run and keep their files in the run directory, but nothing is imported.
 
 A dataset change made by a run (new columns or weights) is two undo steps: the dataset update and "Import <program> results".
 
@@ -100,5 +100,5 @@ A dataset change made by a run (new columns or weights) is two undo steps: the d
 
 - `gamv` and `varmap` schemas: one variable per run (direct variograms only), no indicator cutoff field, no declustering weights.
 - Overriding grid fields (`nx`, `xmn`, …) by hand while a grid definition is bound: since wave 4 (E-D-4) the outputs are read on the **effective** grid, the one written to the `.par`; the run log has the warning "grid fields overridden: outputs are read on the effective grid …". Without an active grid definition the typed grid fields define the output grid (realizations import too).
-- `postsim` (GSLIB) has no output binding; use the native Postsim dialog or `postsim2`.
+- `postsim` / `postsim2` read the newest realization stack of the project; the Toolbox has no picker for another stack (pin `datafl` and give a file, or use `gwb gslib run postsim --stack`).
 - Process-tree cancel is tested on Windows only.
