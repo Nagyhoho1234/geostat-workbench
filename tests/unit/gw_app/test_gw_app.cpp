@@ -3,11 +3,13 @@
 #include "gw/app/grid_export.hpp"
 #include "gw/model/geoeas.hpp"
 #include "gw/app/native_ops.hpp"
+#include "gw/app/rerun.hpp"
 #include "gw/app/services.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 
@@ -341,4 +343,172 @@ TEST_CASE("grid export: GeoEAS round trip, other formats by extension", "[gw_app
     CHECK(detail_code(app::export_grid(g, dir / "nob.grd", "nope").error()) ==
           (app::export_format_available(app::GridExportFormat::SurferGrd) ? "gw.app.missing_input" : std::string(kNotImplemented)));
     fs::remove_all(dir);
+}
+
+// ---- re-run of stale results (gw/app/rerun.hpp) ---------------------------------------------------
+namespace {
+
+ObjectId add_model_and_grid(Fixture& f, ObjectId& gid) {
+    const ObjectId mid = ObjectId::generate();
+    gid = ObjectId::generate();
+    REQUIRE(f.p.execute(add_object(f.p, mid, ObjectValue{sph(1.0, 15.0)}, "m")).has_value());
+    GridDef g;
+    g.nx = g.ny = 5;
+    g.xmn = 10.0;
+    g.ymn = 100.0;
+    g.xsiz = g.ysiz = 4.0;
+    REQUIRE(f.p.execute(add_object(f.p, gid, ObjectValue{g}, "g")).has_value());
+    return mid;
+}
+
+// Edits the dataset (all values + 1): every object depending on it turns stale.
+void touch_dataset(Fixture& f) {
+    Dataset d = *f.p.get(Ref<Dataset>{f.ds});
+    for (auto& v : d.column("v") ? d.columns[2].values : d.columns[0].values) v += 1.0;
+    REQUIRE(f.p.execute(replace_object(f.p, f.ds, ObjectValue{std::move(d)})).has_value());
+}
+
+}  // namespace
+
+TEST_CASE("rerun: declustering and normal score update their results in place", "[gw_app][rerun]") {
+    Fixture f;
+    JobContext ctx;
+    engines::DeclusParams dp;
+    dp.variable = "v";
+    dp.ncell = 6;
+    auto d1 = app::commit_native(f.p, "vw.declus.cell",
+                                 app::prepare_declustering(f.p, f.reg, "vw.declus.cell", f.ds, dp, ctx), f.exec);
+    REQUIRE(d1.ok);
+    engines::NscoreParams np;
+    np.variable = "v";
+    auto n1 = app::commit_native(f.p, "vw.nscore", app::prepare_normal_score(f.p, f.reg, "vw.nscore", f.ds, np, ctx),
+                                 f.exec);
+    REQUIRE(n1.ok);
+    ObjectId summary, table;
+    for (auto id : d1.outputs)
+        if (f.p.get(Ref<DeclusterResult>{id})) summary = id;
+    for (auto id : n1.outputs)
+        if (f.p.get(Ref<TransformTable>{id})) table = id;
+    // The normal score updated the dataset after the declustering: its summary is stale.
+    CHECK(f.p.is_stale(summary));
+    CHECK(f.p.get(Ref<RunRecord>{*n1.run})->parameters["column"] == "v_ns");
+    touch_dataset(f);
+    CHECK(f.p.is_stale(table));
+
+    // Datasets are inputs, objects without a run cannot be re-run.
+    CHECK_FALSE(app::plan_rerun_for(f.p, f.reg, f.ds).supported);
+    CHECK_FALSE(app::producing_run(f.p, f.ds).has_value());
+
+    const auto runs = app::stale_runs(f.p);
+    REQUIRE(runs.size() == 2);
+    CHECK(app::producing_run(f.p, summary) == d1.run);
+    const auto plan = app::plan_rerun_for(f.p, f.reg, table);
+    REQUIRE(plan.supported);
+    CHECK(plan.kind == app::RerunKind::NativeOperation);
+    CHECK(plan.outputs == std::vector<ObjectId>{table});
+
+    const std::size_t cols = f.p.get(Ref<Dataset>{f.ds})->columns.size();
+    auto r = app::rerun(f.p, f.reg, *n1.run, f.exec, ctx);
+    REQUIRE(r.ok);
+    CHECK(std::find(r.outputs.begin(), r.outputs.end(), table) != r.outputs.end());
+    CHECK_FALSE(f.p.is_stale(table));
+    const Dataset* ds = f.p.get(Ref<Dataset>{f.ds});
+    CHECK(ds->columns.size() == cols);   // the score column was overwritten, not added
+    CHECK(ds->transforms.size() == 1);
+    CHECK(f.p.list(ObjectKind::TransformTable).size() == 1);
+    CHECK(f.p.undo_label().rfind("Re-run normal score", 0) == 0);
+    CHECK(app::producing_run(f.p, table) == r.run);
+
+    auto rd = app::rerun(f.p, f.reg, *d1.run, f.exec, ctx);
+    REQUIRE(rd.ok);
+    CHECK_FALSE(f.p.is_stale(summary));
+    CHECK(f.p.get(Ref<Dataset>{f.ds})->weights.size() == 1);   // the weight set was overwritten
+    CHECK(f.p.list(ObjectKind::DeclusterResult).size() == 1);
+}
+
+TEST_CASE("rerun: kriging and cross-validation on a changed model, one undo entry", "[gw_app][rerun]") {
+    Fixture f;
+    ObjectId gid;
+    const ObjectId mid = add_model_and_grid(f, gid);
+    app::KrigeJob job;
+    job.dataset = f.ds;
+    job.model = mid;
+    job.grid = gid;
+    job.variable = "v";
+    job.params.search.max_data = 12;
+    app::fill_search_from_model(job.params.search, *f.p.get(Ref<VariogramModel>{mid}));
+    JobContext ctx;
+    auto k = app::commit_native(f.p, job.service, app::prepare_krige(f.p, f.reg, job, ctx), f.exec);
+    REQUIRE(k.ok);
+    auto cv = app::commit_native(f.p, job.service, app::prepare_cross_validation(f.p, f.reg, job, ctx), f.exec,
+                                 app::krige_parameters_json(job));
+    REQUIRE(cv.ok);
+    const ObjectId grid = k.outputs.front();
+    const std::string name = f.p.name_of(grid);
+    const std::vector<double> before = f.p.get(Ref<Grid>{grid})->bands.front();
+
+    REQUIRE(f.p.execute(replace_object(f.p, mid, ObjectValue{sph(1.0, 25.0)})).has_value());
+    REQUIRE(f.p.is_stale(grid));
+    REQUIRE(f.p.is_stale(cv.outputs.front()));
+    const auto job2 = app::krige_job_from_run(*f.p.get(Ref<RunRecord>{*k.run}));
+    REQUIRE(job2.has_value());
+    CHECK(job2->params.search.max_data == 12);
+    CHECK(job2->grid == gid);
+    CHECK(app::plan_rerun_for(f.p, f.reg, grid).kind == app::RerunKind::NativeKrige);
+    CHECK(app::plan_rerun_for(f.p, f.reg, cv.outputs.front()).kind == app::RerunKind::NativeOperation);
+
+    auto r = app::rerun(f.p, f.reg, *k.run, f.exec, ctx);
+    REQUIRE(r.ok);
+    CHECK(r.outputs == std::vector<ObjectId>{grid});
+    CHECK(f.p.name_of(grid) == name);
+    CHECK_FALSE(f.p.is_stale(grid));
+    CHECK(f.p.list(ObjectKind::Grid).size() == 1);
+    CHECK(f.p.get(Ref<Grid>{grid})->bands.front() != before);   // the longer range changes the estimate
+    REQUIRE(f.p.undo().has_value());
+    CHECK(f.p.get(Ref<Grid>{grid})->bands.front() == before);
+    CHECK(f.p.is_stale(grid));
+    REQUIRE(f.p.redo().has_value());
+
+    auto rc = app::rerun(f.p, f.reg, *cv.run, f.exec, ctx);
+    REQUIRE(rc.ok);
+    CHECK(rc.outputs == cv.outputs);
+    CHECK(f.p.list(ObjectKind::CrossValidation).size() == 1);
+    CHECK(app::stale_runs(f.p).empty());
+}
+
+TEST_CASE("rerun: what cannot be re-run says why", "[gw_app][rerun]") {
+    Fixture f;
+    ObjectId gid;
+    const ObjectId mid = add_model_and_grid(f, gid);
+    // No producing run.
+    auto none = app::plan_rerun_for(f.p, f.reg, mid);
+    CHECK_FALSE(none.supported);
+    CHECK(none.reason.find("not produced by a recorded run") != std::string::npos);
+    // Drift kriging: the record does not keep the drift settings.
+    RunRecord rec;
+    rec.operation = "native.krige3d";
+    rec.parameters = {{"variable", "v"}, {"type", "external drift"}};
+    rec.bindings["data"] = {{"source", f.ds.to_string()}};
+    rec.bindings["variogram"] = {{"source", mid.to_string()}};
+    rec.bindings["grid"] = {{"source", gid.to_string()}};
+    auto job = app::krige_job_from_run(rec);
+    REQUIRE_FALSE(job.has_value());
+    CHECK(job.error().message.find("drift") != std::string::npos);
+    // A removed input.
+    app::KrigeJob kj;
+    kj.dataset = f.ds;
+    kj.model = mid;
+    kj.grid = gid;
+    kj.variable = "v";
+    app::fill_search_from_model(kj.params.search, *f.p.get(Ref<VariogramModel>{mid}));
+    JobContext ctx;
+    auto k = app::commit_native(f.p, kj.service, app::prepare_krige(f.p, f.reg, kj, ctx), f.exec);
+    REQUIRE(k.ok);
+    REQUIRE(f.p.execute(remove_object(f.p, mid)).has_value());
+    REQUIRE(f.p.is_stale(k.outputs.front()));
+    auto plan = app::plan_rerun_for(f.p, f.reg, k.outputs.front());
+    CHECK_FALSE(plan.supported);
+    CHECK(plan.reason.find("removed") != std::string::npos);
+    auto r = app::rerun(f.p, f.reg, *k.run, f.exec, ctx);
+    CHECK_FALSE(r.ok);
 }

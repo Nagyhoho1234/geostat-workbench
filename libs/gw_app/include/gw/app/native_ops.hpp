@@ -48,6 +48,18 @@ struct NativeResult {
     std::string summary;                            // RunRecord::log_tail
 };
 
+// Re-run (gw/app/rerun.hpp): objects of an earlier run that a prepare_*
+// function updates in place (replace_object: same id and name, new value and
+// dependencies) instead of adding new objects; matched by kind. Declustering
+// overwrites the weight set the replaced DeclusterResult names; normal score
+// overwrites `column` (when the dataset has it) and keeps the replaced table's
+// place in Dataset::transforms. Empty = add new objects.
+struct ReplaceSpec {
+    std::vector<ObjectId> outputs;
+    std::string column;   // normal score: the score column to overwrite
+    [[nodiscard]] std::optional<ObjectId> find(const Project&, ObjectKind) const;
+};
+
 // Executes a command on the caller's undo stack (Project::execute or gw::ui::Session::execute).
 using Executor = std::function<Result<void>(std::unique_ptr<gs::core::ICommand>)>;
 
@@ -58,21 +70,25 @@ using Executor = std::function<Result<void>(std::unique_ptr<gs::core::ICommand>)
     std::function<std::vector<std::unique_ptr<gs::core::ICommand>>()> then);
 
 [[nodiscard]] Result<NativeResult> prepare_grid_def(Project&, const GridDef&, std::string name,
-                                                    std::vector<Dependency> dependencies = {});
+                                                    std::vector<Dependency> dependencies = {},
+                                                    const ReplaceSpec& replace = {});
 
 [[nodiscard]] Result<NativeResult> prepare_declustering(Project&, const engines::ServiceRegistry&,
                                                         std::string_view service, ObjectId dataset,
-                                                        const engines::DeclusParams&, JobContext&);
+                                                        const engines::DeclusParams&, JobContext&,
+                                                        const ReplaceSpec& replace = {});
 
 [[nodiscard]] Result<NativeResult> prepare_normal_score(Project&, const engines::ServiceRegistry&,
                                                         std::string_view service, ObjectId dataset,
-                                                        const engines::NscoreParams&, JobContext&);
+                                                        const engines::NscoreParams&, JobContext&,
+                                                        const ReplaceSpec& replace = {});
 
 // bands: names of the grid's bands to back-transform; empty = the first band.
 [[nodiscard]] Result<NativeResult> prepare_back_transform(Project&, const engines::ServiceRegistry&,
                                                           std::string_view service, ObjectId table, ObjectId grid,
                                                           const std::vector<std::string>& bands, JobContext&,
-                                                          std::string output_name = {});
+                                                          std::string output_name = {},
+                                                          const ReplaceSpec& replace = {});
 
 struct KrigeJob {
     ObjectId dataset, model, grid;
@@ -87,10 +103,11 @@ struct KrigeJob {
 void fill_search_from_model(engines::SearchParams&, const VariogramModel&);
 [[nodiscard]] nlohmann::json krige_parameters_json(const KrigeJob&);
 [[nodiscard]] Result<NativeResult> prepare_krige(Project&, const engines::ServiceRegistry&, const KrigeJob&,
-                                                 JobContext&);
+                                                 JobContext&, const ReplaceSpec& replace = {});
 // grid: optional, passed to IEstimator::cross_validate (search order of kt3d / native.krige3d).
 [[nodiscard]] Result<NativeResult> prepare_cross_validation(Project&, const engines::ServiceRegistry&,
-                                                            const KrigeJob&, JobContext&);
+                                                            const KrigeJob&, JobContext&,
+                                                            const ReplaceSpec& replace = {});
 
 struct NativeRun {
     std::optional<ObjectId> run;
