@@ -229,6 +229,27 @@ private slots:
         QVERIFY(std::abs(s0.length * 3.0 - shown) < 1e-3);
     }
 
+    // Review UI M1: the Model tab follows the model made active elsewhere.
+    void modelTabFollowsActiveModel() {
+        MainWindow w;
+        w.setInteractive(false);
+        auto ev = prepareVariogram(w);
+        QVERIFY(ev);
+        Session* s = w.session();
+        ModelTab* tab = w.variogramStudio()->modelTab();
+        QVERIFY(tab->addStructure());
+        const ObjectId a = *tab->currentModel();
+        VariogramModel mb = *s->project().get(Ref<VariogramModel>{a});
+        mb.nugget_micro = 0.75;
+        auto b = s->addObject(ObjectValue{mb}, QStringLiteral("B"));
+        QVERIFY(b);
+        QVERIFY(w.projectTree()->setActiveObject(*b));
+        QCOMPARE(tab->currentModel(), std::optional<ObjectId>(*b));
+        tab->nuggetSpin()->setValue(1.5);   // edits B, the active model
+        QCOMPARE(s->project().get(Ref<VariogramModel>{*b})->nugget_micro, 1.5);
+        QVERIFY(s->project().get(Ref<VariogramModel>{a})->nugget_micro != 1.5);
+    }
+
     // Review UI L6: spin-box steps of one field are one undo entry.
     void nuggetStepsMergeIntoOneUndo() {
         MainWindow w;

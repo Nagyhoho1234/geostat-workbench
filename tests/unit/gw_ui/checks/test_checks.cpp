@@ -6,6 +6,7 @@
 #include "checks/analysis_tools.hpp"
 #include "checks/reproduction_panel.hpp"
 #include "krige/krige_dialog.hpp"
+#include "sim/simulate_dialog.hpp"
 #include "krige/krige_runner.hpp"
 #include "view3d/volume_view.hpp"
 
@@ -215,6 +216,35 @@ private slots:
         // Incomplete input.
         panel.setRealizationList(QStringLiteral("99"));
         QVERIFY(!panel.run());
+    }
+
+    // Review UI M1: a model added while the dialog is open can be chosen; the
+    // current choices are kept.
+    void krigeDialogListsNewObjects() {
+        Session s;
+        Dataset ds;
+        ds.name = "pts";
+        ds.columns = {Column{"X", {0, 1, 2}}, Column{"Y", {0, 1, 0}}, Column{"v", {1, 2, 3}}};
+        ds.roles[ColumnRole::X] = {0};
+        ds.roles[ColumnRole::Y] = {1};
+        ds.roles[ColumnRole::Variable] = {2};
+        auto did = s.addObject(ObjectValue{ds}, QStringLiteral("pts"));
+        auto ma = s.addObject(ObjectValue{sph(1.0, 10.0, 0.0)}, QStringLiteral("A"));
+        auto gid = s.addObject(ObjectValue{grid2d(5)}, QStringLiteral("grid"));
+        QVERIFY(did && ma && gid);
+        krige::KrigeDialog dlg(&s, nullptr);
+        QVERIFY(dlg.setModel(*ma));
+        auto mb = s.addObject(ObjectValue{sph(2.0, 20.0, 0.0)}, QStringLiteral("B"));
+        QVERIFY(mb);
+        QVERIFY(dlg.setModel(*mb));
+        QVERIFY(dlg.setModel(*ma));
+        auto mc = s.addObject(ObjectValue{sph(3.0, 30.0, 0.0)}, QStringLiteral("C"));
+        QVERIFY(mc);
+        QVERIFY(dlg.setModel(*mc));   // listed ...
+        sim::SimulateDialog sdlg(&s, nullptr);
+        auto md = s.addObject(ObjectValue{sph(4.0, 40.0, 0.0)}, QStringLiteral("D"));
+        QVERIFY(md);
+        QVERIFY(sdlg.setModel(*md));
     }
 
     void krigeDialogNative() {

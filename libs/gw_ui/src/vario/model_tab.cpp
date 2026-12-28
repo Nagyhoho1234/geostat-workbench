@@ -10,6 +10,7 @@
 #include "gw/engines/services.hpp"
 #include "gw/model/convention/convert.hpp"
 #include "gw/model/convention/par_variogram.hpp"
+#include "gw/ui/shell/project_events.hpp"
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/shell/settings.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
@@ -221,6 +222,13 @@ ModelTab::ModelTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), 
         if (!updating_) refreshChart();
     });
     connect(studio_, &VariogramStudio::contextChanged, this, &ModelTab::refreshDimensionality);
+    // Review UI M1: the tab edits the project's active model when another window
+    // (tree "Set active", Krige / Simulate dialogs) makes a model active.
+    connect(studio_->session()->events(), &ProjectEvents::activeChanged, this, [this] {
+        const Project& p = studio_->session()->project();
+        const auto& a = p.active().model;
+        if (a && p.get(a.value()) && currentModel() != a->id) setCurrentModel(a->id);
+    });
     connect(studio_, &VariogramStudio::angleConventionChanged, this, &ModelTab::refreshFromProject);
     connect(session->events(), &ProjectEvents::changed, this, &ModelTab::refreshFromProject);
 
