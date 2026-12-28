@@ -73,7 +73,7 @@ std::vector<std::int64_t> parse_realization_list(const QString& text, std::int64
     for (const QString& part0 : text.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
         const QString part = part0.trimmed();
         bool ok1 = false, ok2 = false;
-        const int dash = part.indexOf(QLatin1Char('-'));
+        const qsizetype dash = part.indexOf(QLatin1Char('-'));
         long long a = 0, b = 0;
         if (dash > 0) {
             a = part.left(dash).trimmed().toLongLong(&ok1);

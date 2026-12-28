@@ -54,10 +54,11 @@ if(EXISTS "${_vw_types}/src/variogram_model.cpp" AND EXISTS "${_gs_gridding}/var
 endif()
 
 # vmodel oracle. GW_VMODEL_EXE (cache or environment) wins; otherwise the
-# prebuilt GSLIB directory, then the local WS2 build.
+# build's GSLIB directory (prebuilt GW_GSLIB_BIN_DIR or the GSLIB
+# ExternalProject), then the local WS2 build.
 set(_vmodel_default "")
-if(GW_GSLIB_BIN_DIR)
-    set(_vmodel_default "${GW_GSLIB_BIN_DIR}/vmodel${CMAKE_EXECUTABLE_SUFFIX}")
+if(GW_GSLIB_RUNTIME_DIR)
+    set(_vmodel_default "${GW_GSLIB_RUNTIME_DIR}/vmodel${CMAKE_EXECUTABLE_SUFFIX}")
 elseif(WIN32 AND EXISTS "C:/gw/build/ws2-gslib/bin/vmodel.exe")
     set(_vmodel_default "C:/gw/build/ws2-gslib/bin/vmodel.exe")
 endif()

@@ -90,7 +90,7 @@ TEST_CASE("dataset_extent and grid_from_extent", "[gw_app][grid]") {
     CHECK(g->nx == 5);           // 10 / 2 exactly
     CHECK(g->xmn == Approx(1.0));
     CHECK(g->ny == 3);           // ceil(4 / 1.5)
-    CHECK(g->ymn + (g->ny - 1) * g->ysiz / 2.0 == Approx(2.0));   // centred on the extent
+    CHECK(g->ymn + static_cast<double>(g->ny - 1) * g->ysiz / 2.0 == Approx(2.0));   // centred on the extent
     CHECK(g->nz == 1);
     CHECK(g->zmn == Approx(6.0));   // 2D: the middle of the data's Z range
     s.three_d = true;

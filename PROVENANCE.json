@@ -1030,8 +1030,9 @@
       "source": "gridding-software",
       "source_path": "libs/gs_io/src/gdal_grids.cpp",
       "sha256_at_import": "035655543c75d3db6bcae7ac1645ebe7c75405f6889d9a29d55e98542e503440",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: USGS DEMs written by write_usgs_dem (off-lattice origin) are read by the native reader, since the GDAL USGSDEM driver snaps the extent to the spacing lattice (GDAL 3.8: extra row with shifted values, 3.12: nodata); GDAL supplies the CRS and remains the fallback."
     },
     {
       "path": "libs/imported/gs_io/src/gdal_grids.hpp",
@@ -2961,8 +2962,9 @@
       "source": "gridding-software",
       "source_path": "tests/unit/test_t-017.cpp",
       "sha256_at_import": "67d926d67a4f2154b98a549105240f9f09342d2139efa1af87350f3c08918971",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: LAEA round-trip tolerance 1e-3 m with PROJ < 9.7 (truncated authalic-latitude series before PROJ #4441); <proj.h> included for PROJ_VERSION_*."
     },
     {
       "path": "tests/imported/gridding/unit/test_t-018.cpp",
@@ -4345,8 +4347,9 @@
       "source": "gslib-reborn",
       "source_path": "cokb3d/newcokb3d.f",
       "sha256_at_import": "7093f3156605ff3b27930c2007c0614a49211c41cb01b5356d4ef34fa2811daf",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: nsec = 0 before the icoloc test in cokb3d (undefined for co-located cokriging; gfortran -O2 sorted vr out of step with x,y,z)."
     },
     {
       "path": "third_party/gslib/cokb3d/newcokb3d.inc",
@@ -5024,7 +5027,7 @@
       "sha256_at_import": "1d6f6551845cccfd97dd586dc7f53ca2810f0e92901c4ab1f77d707435bffe1a",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT (N-15): readparm blanks str with do i=1,len(str) (str is character*40; the loop ran to 512)."
+      "note": "GW-ADAPT (N-15): readparm blanks str with do i=1,len(str) (str is character*40; the loop ran to 512). GW-ADAPT: nsec = 0 before the icoloc test in cokb3d (undefined for co-located cokriging; gfortran -O2 sorted vr out of step with x,y,z)."
     },
     {
       "path": "third_party/gslib/newcokb3d/newcokb3d.inc",

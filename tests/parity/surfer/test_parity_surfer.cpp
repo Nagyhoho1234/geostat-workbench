@@ -72,6 +72,11 @@ Diff diff(const std::vector<double>& a, const std::vector<double>& b) {
     return d;
 }
 
+std::vector<double> squared(std::vector<double> v) {
+    for (double& x : v) x *= x;
+    return v;
+}
+
 double max_finite(const std::vector<double>& v) {
     double m = 0.0;
     for (double x : v)
@@ -178,11 +183,20 @@ TEST_CASE("gs.kriging2d reproduces Gridding Studio (regression oracle)", "[parit
             const Diff dv = diff(r.estimate, arr(fx.at("gridding_studio").at("estimate")));
             INFO("value max abs " << dv.max_abs);
             CHECK(dv.mask_mismatch == 0);
-            CHECK(dv.max_abs <= tol);
+            // The oracle was recorded with MSVC; another compiler may round the
+            // last bits differently (GCC 13: 9e-13 on diablo11 values ~1000).
+            CHECK(dv.max_abs <= std::max(tol, 1e-12 * max_finite(r.estimate)));
             if (fx.at("gridding_studio").contains("stddev")) {
-                const Diff ds = diff(r.stddev, arr(fx.at("gridding_studio").at("stddev")));
-                INFO("stddev max abs " << ds.max_abs);
-                CHECK(ds.max_abs <= std::max(tol, 1e-12 * max_finite(r.stddev)));
+                const auto gs_sd = arr(fx.at("gridding_studio").at("stddev"));
+                const Diff ds = diff(r.stddev, gs_sd);
+                // Block-kriging variances are differences of covariance sums; the
+                // square root enlarges another compiler's last-bit noise where the
+                // variance is small (GCC 13: 2.6e-8 on stddev ~125), so the
+                // variances are compared as well, relative to the largest one.
+                const Diff dvar = diff(squared(r.stddev), squared(gs_sd));
+                INFO("stddev max abs " << ds.max_abs << ", variance max abs " << dvar.max_abs);
+                CHECK((ds.max_abs <= std::max(tol, 1e-12 * max_finite(r.stddev)) ||
+                       dvar.max_abs <= 1e-12 * max_finite(squared(gs_sd))));
             }
         }
     }

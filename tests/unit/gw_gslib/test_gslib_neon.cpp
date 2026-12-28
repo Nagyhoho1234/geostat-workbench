@@ -114,7 +114,7 @@ TEST_CASE("N-11: a postsim re-run binds its recorded GridStack and re-exports it
     g.nz = 1;
     auto st = GridStack::create(g, 2, dir / "s.gwgrid");
     REQUIRE(st.has_value());
-    for (std::int64_t r = 0; r < 2; ++r) REQUIRE(st->write(r, std::vector<float>(6, 1.0f + r)).has_value());
+    for (std::int64_t r = 0; r < 2; ++r) REQUIRE(st->write(r, std::vector<float>(6, 1.0f + static_cast<float>(r))).has_value());
     Project p;
     const ObjectId sid = gwtest::add(p, std::move(*st), "realizations");
     auto op = gwtest::op("postsim");

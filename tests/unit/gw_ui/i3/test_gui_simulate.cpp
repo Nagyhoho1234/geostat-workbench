@@ -174,7 +174,11 @@ private slots:
         const GridStack* cs = p.get(Ref<GridStack>{*dlg.lastOutput()});
         QVERIFY(cs);
         bool codes = true;
-        for (float v : *cs->read(1)) codes = codes && (v == 1.0f || v == 2.0f);
+        // Keep the Result alive: a range-for over *cs->read(1) iterates a destroyed
+        // temporary before C++23's P2718 (garbage values with GCC 13).
+        const auto real1 = cs->read(1);
+        QVERIFY(real1);
+        for (float v : *real1) codes = codes && (v == 1.0f || v == 2.0f);
         QVERIFY(codes);
         QCOMPARE(p.get(Ref<RunRecord>{*dlg.lastRun()})->operation, std::string("native.sisim"));
 

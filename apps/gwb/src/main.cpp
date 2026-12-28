@@ -101,7 +101,7 @@ int self_test_main(const std::vector<std::string>& args) {
                 failed.push_back("schema " + f.filename().string() + " does not load");
             }
         if (files.empty()) failed.push_back("no schemas in " + schemas.string());
-        ok.push_back(std::to_string(files.size() - bad) + "/" + std::to_string(files.size()) + " schemas in " +
+        ok.push_back(std::to_string(files.size() - static_cast<std::size_t>(bad)) + "/" + std::to_string(files.size()) + " schemas in " +
                      schemas.string());
     }
 

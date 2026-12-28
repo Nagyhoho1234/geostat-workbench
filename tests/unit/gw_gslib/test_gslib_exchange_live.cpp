@@ -210,7 +210,7 @@ TEST_CASE("live H2: kt3d cross-validation is a CrossValidation and leaves the da
     CHECK(cv->rows.size() == 140);
     CHECK(cv->true_value[0] == p.get(Ref<Dataset>{ds})->column("Primary")->values[0]);
     std::size_t finite = 0;
-    for (double e : cv->estimate) finite += std::isfinite(e) ? 1 : 0;
+    for (double e : cv->estimate) finite += std::isfinite(e) ? 1u : 0u;
     CHECK(finite > 100);
     CHECK(cv->mean_squared_error > 0.0);
     CHECK(p.name_of(cv_run.outputs[0]) == "Primary cross-validation (kt3d)");

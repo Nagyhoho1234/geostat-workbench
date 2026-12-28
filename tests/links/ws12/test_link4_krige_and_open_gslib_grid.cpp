@@ -34,10 +34,12 @@
 #include <QTabWidget>
 #include <QtTest>
 
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 
 using namespace gw;
 using namespace gw::ui;
@@ -150,8 +152,10 @@ void writeGeoEasGrid(const fs::path& path, const GridDef& g, int nreal, bool mas
                 for (std::int64_t ix = 0; ix < g.nx; ++ix) {
                     double v = r + 0.1 * static_cast<double>(ix) + 0.01 * static_cast<double>(iy) + iz;
                     if (mask_corner && ix == 0 && iy == 0) v = -999.0;
-                    std::snprintf(buf, sizeof buf, "%.6f\n", v);
-                    out << buf;
+                    // to_chars, not printf: QApplication applies the user's
+                    // locale, and GSLIB files always use a decimal point.
+                    const auto res = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::fixed, 6);
+                    out << std::string_view(buf, static_cast<std::size_t>(res.ptr - buf)) << '\n';
                 }
 }
 

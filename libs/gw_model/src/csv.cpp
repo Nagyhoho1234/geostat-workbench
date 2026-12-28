@@ -416,7 +416,7 @@ DetectedColumns detect_coordinates(const std::vector<std::string>& names) {
     // its only variable instead of becoming a 3D dataset without variables.
     if (d.z) {
         std::size_t coords = 0;
-        for (const auto& c : {d.x, d.y, d.z}) coords += c ? 1 : 0;
+        for (const auto& c : {d.x, d.y, d.z}) coords += c ? 1u : 0u;
         if (names.size() <= coords) d.z.reset();
     }
     return d;

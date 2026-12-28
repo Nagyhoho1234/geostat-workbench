@@ -35,9 +35,9 @@ detail::Mat3 anisotropy_metric(const Anisotropy3& a) {
     const detail::Mat3 r = detail::setrot_rotation(a.azimuth, a.dip, a.plunge);
     const double f[3] = {1.0, 1.0 / (a.anis1 * a.anis1), 1.0 / (a.anis2 * a.anis2)};
     detail::Mat3 m{};
-    for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j)
-            for (int k = 0; k < 3; ++k) m[i][j] += r[k][i] * f[k] * r[k][j];
+    for (std::size_t i = 0; i < 3; ++i)
+        for (std::size_t j = 0; j < 3; ++j)
+            for (std::size_t k = 0; k < 3; ++k) m[i][j] += r[k][i] * f[k] * r[k][j];
     return m;
 }
 bool same_basic_structure(const Structure& a, const Structure& b) {
@@ -53,10 +53,10 @@ bool same_basic_structure(const Structure& a, const Structure& b) {
     if (!(a.aniso.anis1 > 0.0 && a.aniso.anis2 > 0.0 && b.aniso.anis1 > 0.0 && b.aniso.anis2 > 0.0)) return false;
     const auto ma = anisotropy_metric(a.aniso), mb = anisotropy_metric(b.aniso);
     double scale = 0.0;
-    for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j) scale = std::max({scale, std::abs(ma[i][j]), std::abs(mb[i][j])});
-    for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j)
+    for (std::size_t i = 0; i < 3; ++i)
+        for (std::size_t j = 0; j < 3; ++j) scale = std::max({scale, std::abs(ma[i][j]), std::abs(mb[i][j])});
+    for (std::size_t i = 0; i < 3; ++i)
+        for (std::size_t j = 0; j < 3; ++j)
             if (std::abs(ma[i][j] - mb[i][j]) > 1e-9 * std::max(scale, 1.0)) return false;
     return true;
 }

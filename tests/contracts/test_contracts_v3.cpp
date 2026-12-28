@@ -170,7 +170,7 @@ TEST_CASE("contracts-v3: variogram map engine", "[contracts][v3]") {
     CHECK(map->lag_grid.ny == 21);
     CHECK(map->values.size() == 441u);
     std::size_t finite = 0;
-    for (double v : map->values) finite += std::isfinite(v) ? 1 : 0;
+    for (double v : map->values) finite += std::isfinite(v) ? 1u : 0u;
     CHECK(finite > 100u);
     // Same as rasterising the polar-grid sectors directly.
     auto pg = reg.create<IExperimentalEngine>(ids::kPolarGrid);

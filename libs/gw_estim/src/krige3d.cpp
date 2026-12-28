@@ -131,14 +131,14 @@ Result<Samples> extract(const Dataset& data, const KrigeParams& p, const DriftGr
         if (sec) s.sec.push_back(e);
         s.rows.push_back(i);
         const double c[3] = {x, y, z};
-        for (int a = 0; a < 3; ++a) {
+        for (std::size_t a = 0; a < 3; ++a) {
             lo[a] = std::min(lo[a], c[a]);
             hi[a] = std::max(hi[a], c[a]);
         }
     }
     if (s.v.empty()) return make_gw_error(ErrorCode::InvalidArgument, kNoData, "no valid samples after trimming");
     double e2 = 0.0;
-    for (int a = 0; a < 3; ++a) e2 += (hi[a] - lo[a]) * (hi[a] - lo[a]);
+    for (std::size_t a = 0; a < 3; ++a) e2 += (hi[a] - lo[a]) * (hi[a] - lo[a]);
     s.extent = std::sqrt(e2);
     return s;
 }

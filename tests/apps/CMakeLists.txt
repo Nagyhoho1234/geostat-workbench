@@ -2,6 +2,8 @@
 #   GeostatWorkbench --self-test [project]   (offscreen, label ui)
 #   gwb self-test                            (label unit)
 # tools/package_smoke.ps1 runs the same commands on the unpacked ZIP.
+# The result line is matched at the start of a line, not of the output: Qt's
+# offscreen plugin on Linux prints "does not support propagateSizeHints()" first.
 
 set(_gw_apps_qt_bin "")
 if(WIN32 AND TARGET Qt6::Core)
@@ -21,7 +23,7 @@ endfunction()
 
 if(TARGET gwb)
     add_test(NAME app_gwb_self_test COMMAND gwb self-test)
-    set_tests_properties(app_gwb_self_test PROPERTIES LABELS "unit" PASS_REGULAR_EXPRESSION "^gwb self-test: OK \\(")
+    set_tests_properties(app_gwb_self_test PROPERTIES LABELS "unit" PASS_REGULAR_EXPRESSION "(^|\n)gwb self-test: OK \\(")
     _gw_apps_env(app_gwb_self_test)
     # A missing schemas directory must fail with exit code 1.
     add_test(NAME app_gwb_self_test_no_schemas
@@ -33,7 +35,7 @@ endif()
 if(TARGET geostat-workbench)
     add_test(NAME app_gui_self_test COMMAND geostat-workbench --self-test)
     set_tests_properties(app_gui_self_test PROPERTIES LABELS "ui" TIMEOUT 120
-        PASS_REGULAR_EXPRESSION "^GeostatWorkbench self-test: OK \\(.*charts")
+        PASS_REGULAR_EXPRESSION "(^|\n)GeostatWorkbench self-test: OK \\(.*charts")
     _gw_apps_env(app_gui_self_test)
     add_test(NAME app_gui_self_test_bad_project
              COMMAND geostat-workbench --self-test "${CMAKE_CURRENT_BINARY_DIR}/no-such.gwproj")
@@ -55,7 +57,7 @@ if(TARGET geostat-workbench)
         add_test(NAME app_gui_self_test_project COMMAND geostat-workbench --self-test "${_proj}")
         set_tests_properties(app_gui_self_test_project PROPERTIES LABELS "ui" TIMEOUT 120
             FIXTURES_REQUIRED gw_app_sample_project
-            PASS_REGULAR_EXPRESSION "^GeostatWorkbench self-test: OK \\(.*project cluster-kt3d\\.gwproj: [1-9]")
+            PASS_REGULAR_EXPRESSION "(^|\n)GeostatWorkbench self-test: OK \\(.*project cluster-kt3d\\.gwproj: [1-9]")
         set_property(TEST app_gui_self_test_project APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
         if(_qt_bin)
             set_property(TEST app_gui_self_test_project APPEND PROPERTY ENVIRONMENT_MODIFICATION

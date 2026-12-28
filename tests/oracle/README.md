@@ -27,6 +27,10 @@ python tools/generate_gslib_oracle.py make-inputs                 # rewrite test
 
 `generate` runs every case twice in fresh directories and stops if any output differs. `live --print-precision` (the ctest form) accepts a difference of one unit in the last printed digit, and compares summaries to a relative 1e-4, so the same test is the Windows-ifx = Linux-ifx gate. `oracle_gslib_live` is skipped (exit code 77) when `GW_GSLIB_RUNTIME_DIR` is empty.
 
+### Other Fortran compilers (gfortran on Linux and macOS)
+
+`live` reads the compiler id from `<bin>/gslib_build.json`. When it differs from the compiler that made the fixtures (`gslib_build.compiler.id` in the manifest, IntelLLVM), the comparison uses cross-compiler tolerances instead of the last-digit rule: a printed value may differ by up to 1e-3 times the largest absolute value on the same oracle line (`CROSS_COMPILER_LINE_RTOL`), and summaries by a relative 1e-3 (`CROSS_COMPILER_SUMMARY_RTOL`). The programs compute in single precision (REAL*4), and gfortran and ifx round and contract float32 expressions differently, so long accumulations and simulation paths drift in the last printed digits. Measured on Ubuntu 24.04, gfortran 13.3 `-O2`, against the ifx fixtures (largest difference relative to the line maximum): about 24 outputs byte-identical; `sgsim_2d_10real` 6.3e-4, `sgsim_2d_1real` 1.4e-4, kb2d/kt3d up to 1.9e-4, the `sgsim_3d_100real` summary 1.0e-4, `postsim` variance 4e-5 (cancellation), `vmodel_all_types_nested` 7e-8 (7 printed digits on a power-model cancellation). A run with `-fcheck=all -finit-real=snan` and floating-point traps found no further problem. The gfortran run found one real bug: `cokb3d` left `nsec` undefined for collocated cokriging (`icoloc=1`), so `cokb3d_coloc_mm1` came out as 2.7529 instead of 3.9630; both copies of `newcokb3d.f` now set `nsec = 0` (`c GW-ADAPT`), which does not change the ifx output.
+
 ## Results recorded by the fixtures
 
 - **Determinism (Windows, ifx):** every case gave byte-identical outputs in two runs, and a third full regeneration (`live`) matched the committed fixtures.

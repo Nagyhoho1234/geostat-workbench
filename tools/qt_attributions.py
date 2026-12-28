@@ -13,6 +13,12 @@ checks that every SPDX licence id they use has a text in LICENSES/.
   python tools/qt_attributions.py --qt-dir ... --check       # exit 1 if stale
   python tools/qt_attributions.py --qt-dir ... --fetch       # download missing
                                                              # SPDX texts
+  python3 tools/qt_attributions.py --qt-dir ~/gw/qt/6.8.3/gcc_64   # Linux package
+
+--platform (default: the platform the script runs on) selects the shipped
+modules and plugins and the output file: windows -> THIRD-PARTY-ATTRIBUTIONS.txt
+(windeployqt), linux -> THIRD-PARTY-ATTRIBUTIONS-linux.txt (Qt's deployment
+script, cmake/gw_install.cmake).
 
 The generated file starts with "Qt version: <x.y.z>"; the install step
 (packaging/collect_licenses.cmake) compares that line with the Qt version of
@@ -28,19 +34,22 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_OUT = ROOT / "LICENSES" / "Qt" / "THIRD-PARTY-ATTRIBUTIONS.txt"
+DEFAULT_OUT = {
+    "windows": ROOT / "LICENSES" / "Qt" / "THIRD-PARTY-ATTRIBUTIONS.txt",
+    "linux": ROOT / "LICENSES" / "Qt" / "THIRD-PARTY-ATTRIBUTIONS-linux.txt",
+}
 LICENSES_DIR = ROOT / "LICENSES"
 SPDX_URL = "https://raw.githubusercontent.com/spdx/license-list-data/main/text/{}.txt"
 
 SBOM_MODULES = ("qtbase", "qtsvg", "qtcharts")
 
 # Qt modules / plugins / bundled libraries whose code is in the DLLs that the
-# package ships (windeployqt output for GeostatWorkbench.exe and gwb.exe:
+# Windows package ships (windeployqt output for GeostatWorkbench.exe and gwb.exe:
 # Qt6Core, Gui, Widgets, Network, OpenGL, OpenGLWidgets, Svg, Charts and the
 # platforms/styles/imageformats/iconengines/generic/networkinformation/tls
 # plugins). Build tools (moc, rcc, ...), Test, DBus, Sql and the CMake-only
 # "Platform" attributions are not shipped.
-SHIPPED_SCOPES = {
+SHIPPED_SCOPES_WINDOWS = {
     # qtbase modules
     "Core", "Gui", "Widgets", "Network", "OpenGL", "OpenGLWidgets",
     # qtbase bundled third-party libraries linked into the modules above
@@ -56,6 +65,33 @@ SHIPPED_SCOPES = {
     # qtcharts
     "Charts",
 }
+
+# Linux package (qt_deploy_runtime_dependencies in cmake/gw_install.cmake):
+# lib/libQt6{Core,Gui,Widgets,OpenGL,OpenGLWidgets,DBus,XcbQpa,Svg,Charts,
+# EglFSDeviceIntegration,EglFsKms*}.so.6 and the platforms (xcb, offscreen),
+# xcbglintegrations, egldeviceintegrations, platforminputcontexts,
+# imageformats and iconengines plugins. FreeType and zlib are the system's.
+SHIPPED_SCOPES_LINUX = {
+    # qtbase modules (and the static helper modules linked into them)
+    "Core", "Gui", "Widgets", "OpenGL", "OpenGLWidgets", "DBus", "XcbQpaPrivate",
+    "EglFSDeviceIntegrationPrivate", "EglFsKmsSupportPrivate", "EglFsKmsGbmSupportPrivate",
+    "KmsSupportPrivate", "InputSupportPrivate", "DeviceDiscoverySupportPrivate", "FbSupportPrivate",
+    # qtbase bundled third-party libraries linked into the modules above
+    "BundledPcre2", "BundledLibpng", "PngPrivate", "BundledLibjpeg", "BundledLibjpeg12bits",
+    "BundledLibjpeg16bits", "JpegPrivate", "BundledHarfbuzz", "HarfbuzzPrivate",
+    # qtbase plugins in the package
+    "QXcbIntegrationPlugin", "QOffscreenIntegrationPlugin", "QXcbEglIntegrationPlugin",
+    "QXcbGlxIntegrationPlugin", "QEglFSEmulatorIntegrationPlugin", "QEglFSKmsEglDeviceIntegrationPlugin",
+    "QEglFSKmsGbmIntegrationPlugin", "QEglFSX11IntegrationPlugin", "QComposePlatformInputContextPlugin",
+    "QIbusPlatformInputContextPlugin", "QGifPlugin", "QICOPlugin", "QJpegPlugin",
+    # qtsvg
+    "Svg", "QSvgPlugin", "QSvgIconPlugin",
+    # qtcharts
+    "Charts",
+}
+
+SHIPPED_SCOPES_BY_PLATFORM = {"windows": SHIPPED_SCOPES_WINDOWS, "linux": SHIPPED_SCOPES_LINUX}
+SHIPPED_SCOPES = SHIPPED_SCOPES_WINDOWS   # set by main() from --platform
 
 ID_RE = re.compile(r"^SPDXRef-Package-(?P<mod>qt[a-z0-9]+)-(?P<kind>qt-module|qt-plugin|qt-bundled-3rdparty-module|qt-3rdparty-sources)-(?P<rest>.+)$")
 TOKEN_RE = re.compile(r"[A-Za-z0-9.+\-]+")
@@ -212,10 +248,17 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--qt-dir", required=True, help="Qt prefix, e.g. C:/Qt/6.8.3/msvc2022_64")
     ap.add_argument("--qt-version", help="default: the version in the SBOM file names")
-    ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--platform", choices=sorted(DEFAULT_OUT),
+                    default="windows" if sys.platform == "win32" else "linux",
+                    help="package whose shipped Qt modules are listed (default: this platform)")
+    ap.add_argument("--out", type=Path, help="default: LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS[-linux].txt")
     ap.add_argument("--check", action="store_true", help="compare with --out, do not write")
     ap.add_argument("--fetch", action="store_true", help="download missing SPDX texts into LICENSES/")
     a = ap.parse_args()
+    global SHIPPED_SCOPES
+    SHIPPED_SCOPES = SHIPPED_SCOPES_BY_PLATFORM[a.platform]
+    if a.out is None:
+        a.out = DEFAULT_OUT[a.platform]
 
     sbom_dir = Path(a.qt_dir) / "sbom"
     version = a.qt_version

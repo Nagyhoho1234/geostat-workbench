@@ -358,11 +358,11 @@ Result<NodeTemplate> build_template(const NodeGrid& g, const engines::SearchPara
     const double siz[3] = {g.def.xsiz, g.def.ysiz, g.def.zsiz};
     const std::int64_t nn[3] = {g.nx, g.ny, g.nz};
     std::array<std::int64_t, 3> half{};
-    for (int a = 0; a < 3; ++a) {
+    for (std::size_t a = 0; a < 3; ++a) {
         double e = 0.0;
         if (!unlimited) {
             double e2 = 0.0;
-            for (int k = 0; k < 3; ++k) {
+            for (std::size_t k = 0; k < 3; ++k) {
                 const double rk = std::min(sp.radii[k], 1e15);
                 e2 += (rk * r[k][a]) * (rk * r[k][a]);
             }
@@ -380,10 +380,10 @@ Result<NodeTemplate> build_template(const NodeGrid& g, const engines::SearchPara
     const double limit = 4.0 * static_cast<double>(std::max<std::size_t>(cap, 1));
     if (box > limit) {
         int dims = 0;
-        for (int a = 0; a < 3; ++a)
+        for (std::size_t a = 0; a < 3; ++a)
             if (half[a] > 0) ++dims;
         const double f = std::pow(limit / box, 1.0 / std::max(dims, 1));
-        for (int a = 0; a < 3; ++a) half[a] = std::max<std::int64_t>(half[a] > 0 ? 1 : 0, static_cast<std::int64_t>(half[a] * f));
+        for (std::size_t a = 0; a < 3; ++a) half[a] = std::max<std::int64_t>(half[a] > 0 ? 1 : 0, static_cast<std::int64_t>(static_cast<double>(half[a]) * f));
         t.truncated = true;
     }
     struct Item {

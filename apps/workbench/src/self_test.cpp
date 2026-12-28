@@ -10,6 +10,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImageReader>
@@ -31,6 +32,11 @@
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
+
+#if !defined(_WIN32) && __has_include(<link.h>)
+#include <link.h>
+#define GW_HAVE_DL_ITERATE_PHDR 1
+#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -83,8 +89,9 @@ void process_events_for(int ms) {
     } while (t.elapsed() < ms);
 }
 
-// GW_SELF_TEST_MODULES=<file>: the full path of every DLL loaded by the
-// process, one per line (tools/package_smoke.ps1 checks where they come from).
+// GW_SELF_TEST_MODULES=<file>: the full path of every DLL (shared object on
+// Linux) loaded by the process, one per line (tools/package_smoke.ps1 and
+// tools/package_smoke.sh check where they come from).
 bool write_loaded_modules(const QString& file) {
 #ifdef _WIN32
     HMODULE mods[1024];
@@ -98,6 +105,19 @@ bool write_loaded_modules(const QString& file) {
         if (GetModuleFileNameW(mods[i], path, MAX_PATH * 4))
             std::fprintf(f, "%s\n", QString::fromWCharArray(path).toUtf8().constData());
     }
+    std::fclose(f);
+    return true;
+#elif defined(GW_HAVE_DL_ITERATE_PHDR)
+    FILE* f = std::fopen(QFile::encodeName(file).constData(), "w");
+    if (!f) return false;
+    dl_iterate_phdr(
+        [](dl_phdr_info* info, std::size_t, void* out) -> int {
+            // The executable and the vDSO have no (or a non-path) name.
+            if (info->dlpi_name && info->dlpi_name[0] == '/')
+                std::fprintf(static_cast<FILE*>(out), "%s\n", info->dlpi_name);
+            return 0;
+        },
+        f);
     std::fclose(f);
     return true;
 #else

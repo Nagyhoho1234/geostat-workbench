@@ -25,7 +25,15 @@ find_package(PROJ CONFIG REQUIRED)
 find_package(GEOS CONFIG REQUIRED)
 find_package(CGAL CONFIG REQUIRED)
 find_package(SQLite3 REQUIRED)
-find_package(libzip CONFIG QUIET)
+# Ubuntu 24.04 libzip-dev ships a CMake package whose targets file also
+# imports the zipcmp/zipmerge/ziptool programs (package libzip-tools) and stops
+# the configure step when they are absent. gs_io falls back to find_library.
+set(_gw_libzip_cfg "/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}/cmake/libzip/libzip-targets.cmake")
+if(CMAKE_LIBRARY_ARCHITECTURE AND EXISTS "${_gw_libzip_cfg}" AND NOT EXISTS "/usr/bin/zipcmp")
+    message(STATUS "[gw] libzip CMake package unusable (libzip-tools not installed); using find_library")
+else()
+    find_package(libzip CONFIG QUIET)
+endif()
 
 if(GW_BUILD_GUI)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Charts Test)
