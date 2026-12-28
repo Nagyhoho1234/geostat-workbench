@@ -2,6 +2,7 @@
 // events, staleness, seeds, run log (contract C2). Persistence (open/save)
 // is in project_io.cpp.
 #include "gw/model/project.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include "project_impl.hpp"
 #include "run_log_io.hpp"
@@ -87,7 +88,7 @@ std::vector<Dependency> dataset_dependencies(const Project& p, ObjectId dataset,
 }
 
 // ---- GridStack storage relocation (review UI H2) ----------------------------------------
-std::string stack_key(const std::filesystem::path& p) { return p.lexically_normal().generic_string(); }
+std::string stack_key(const std::filesystem::path& p) { return generic_utf8_of(p.lexically_normal()); }
 
 void Project::Impl::relocate_stack(Entry& e) const {
     const auto* gs = e.value ? std::get_if<GridStack>(e.value.get()) : nullptr;

@@ -1,5 +1,6 @@
 // json_codec.cpp — JSON image of every object value (docs/gwproj-v1.md §3).
 #include "json_codec.hpp"
+#include "gw/model/utf8_path.hpp"
 
 #include <array>
 #include <cmath>
@@ -400,6 +401,8 @@ GridDef decode_griddef(const json& j) {
     g.zsiz = get_num(j, "zsiz", 1.0);
     g.azimuth = get_num(j, "azimuth", 0.0);
     if (g.nx < 1 || g.ny < 1 || g.nz < 1) fail("grid sizes must be >= 1");
+    if (g.nx > GridDef::kMaxCells / g.ny || g.nx * g.ny > GridDef::kMaxCells / g.nz)   // N-21
+        fail("grid has too many cells");
     return g;
 }
 
@@ -434,7 +437,7 @@ json encode_run_record(const RunRecord& r) {
                 {"bindings", r.bindings},
                 {"notes", strs(r.notes)},
                 {"seeds", r.seeds},
-                {"workdir", r.workdir.generic_string()},
+                {"workdir", generic_utf8_of(r.workdir)},
                 {"state", enum_name(kRunStateNames, r.state)},
                 {"exit_code", r.exit_code},
                 {"outputs", ids(r.outputs)},
@@ -454,7 +457,7 @@ RunRecord decode_run_record(const json& j) {
     if (auto it = j.find("bindings"); it != j.end() && !it->is_null()) r.bindings = *it;
     r.notes = get_strs(j, "notes");
     r.seeds = get_ints<std::int64_t>(j, "seeds");
-    r.workdir = std::filesystem::path(get_str(j, "workdir"));
+    r.workdir = path_from_utf8(get_str(j, "workdir"));
     r.state = run_state_from(get_str(j, "state", "pending"));
     r.exit_code = get_int<int>(j, "exit_code", 0);
     r.outputs = get_ids(j, "outputs");

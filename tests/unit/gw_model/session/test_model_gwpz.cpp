@@ -1,6 +1,8 @@
 // .gwpz: zip of a .gwproj directory.
 #include "test_support.hpp"
 
+#include "file_io.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <fstream>
@@ -40,4 +42,41 @@ TEST_CASE("pack and unpack a project", "[persist][gwpz]") {
     CHECK_FALSE(persistence::pack_gwpz(tmp / "nothing", tmp / "x.gwpz"));
     std::ofstream(tmp / "junk.gwpz") << "not a zip";
     CHECK_FALSE(persistence::unpack_gwpz(tmp / "junk.gwpz", tmp / "u3"));
+}
+
+// N-48: a failed write while extracting (full disk) is an error, not a
+// truncated file reported as success.
+TEST_CASE("unpack reports a failed entry write (N-48)", "[persist][gwpz]") {
+    namespace pd = gw::persistence::detail;
+    struct Disarm {
+        ~Disarm() { pd::set_write_fault(-1); }
+    } disarm;
+    gwtest::TempDir tmp("gwpz_n48");
+    Project p;
+    add(p, gwtest::sample_dataset(1), "data");
+    const auto dir = tmp / "P.gwproj";
+    REQUIRE(p.save_as(dir));
+    REQUIRE(persistence::pack_gwpz(dir, tmp / "p.gwpz"));
+    pd::set_write_fault(0);
+    auto out = persistence::unpack_gwpz(tmp / "p.gwpz", tmp / "unpacked");
+    pd::set_write_fault(-1);
+    REQUIRE_FALSE(out);
+    CHECK(out.error().detail == "gw.persist.io");
+}
+
+// N-49: a project path outside the ANSI code page saves, opens and packs.
+TEST_CASE("projects under non-ANSI paths (N-49)", "[persist][gwpz][unicode]") {
+    gwtest::TempDir tmp("gwpz_n49");
+    Project p;
+    add(p, gwtest::sample_dataset(1), "data");
+    const auto dir = tmp.path() / fs::path(u8"Δοκιμή őű 测试.gwproj");
+    REQUIRE(p.save_as(dir));
+    REQUIRE(p.save());
+    auto q = Project::open(dir);
+    REQUIRE(q);
+    CHECK(q->name() == std::string(reinterpret_cast<const char*>(u8"Δοκιμή őű 测试")));
+    REQUIRE(persistence::pack_gwpz(dir, tmp.path() / fs::path(u8"Δ.gwpz")));
+    auto out = persistence::unpack_gwpz(tmp.path() / fs::path(u8"Δ.gwpz"), tmp.path() / fs::path(u8"κ"));
+    REQUIRE(out);
+    REQUIRE(Project::open(*out));
 }

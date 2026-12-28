@@ -521,3 +521,33 @@ TEST_CASE("runs of an unsaved project move into the project on first save", "[pe
     CHECK(fs::is_regular_file(dir / "runs" / "r1" / "out.txt"));
     CHECK_FALSE(fs::exists(scratch.parent_path()));
 }
+
+// N-47: a crafted object file cannot point its sidecar outside the project.
+TEST_CASE("sidecar paths may not leave the project directory (N-47)", "[persist]") {
+    gwtest::TempDir tmp("gwproj_n47");
+    const auto dir = tmp / "p.gwproj";
+    Project p;
+    const auto d = add(p, gwtest::sample_dataset(1), "data");
+    const auto g = add(p, gwtest::sample_grid(1), "grid");
+    REQUIRE(p.save_as(dir));
+    const persistence::Layout layout{dir};
+    fs::copy_file(layout.column_file(d), tmp / "outside.gwcol");
+
+    for (const std::string& bad :
+         std::vector<std::string>{"../outside.gwcol", "data/../../outside.gwcol", (tmp / "outside.gwcol").generic_string()}) {
+        CAPTURE(bad);
+        auto j = read_json_file(layout.object_json(d));
+        const auto good = j["payload"]["columns_file"];
+        j["payload"]["columns_file"] = bad;
+        write_json_file(layout.object_json(d), j);
+        auto r = Project::open(dir);
+        REQUIRE_FALSE(r);
+        CHECK(r.error().detail == "gw.persist.corrupt");
+        j["payload"]["columns_file"] = good;
+        write_json_file(layout.object_json(d), j);
+    }
+    auto jg = read_json_file(layout.object_json(g));
+    jg["payload"]["file"] = "../x.gwgrid";
+    write_json_file(layout.object_json(g), jg);
+    CHECK_FALSE(Project::open(dir));
+}
