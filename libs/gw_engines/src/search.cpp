@@ -1,5 +1,6 @@
 // gw/engines/search.hpp — search from the model, normal-score sill policy (fix round B).
 #include "gw/engines/search.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "gw/model/convention/convert.hpp"
 
@@ -10,11 +11,7 @@ namespace gw::engines {
 
 namespace {
 
-std::string num(double v) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.6g", v);
-    return buf;
-}
+std::string num(double v) { return text::format_number(v, 6); }
 
 bool given(double r) { return r > 0.0 && r < 1e20; }
 

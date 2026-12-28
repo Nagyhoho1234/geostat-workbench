@@ -1,5 +1,6 @@
 // Variogram blocks of GSLIB .par files, four schema shapes (see par_variogram.hpp).
 #include "gw/model/convention/par_variogram.hpp"
+#include "gw/model/number_text.hpp"
 
 #include <array>
 #include <cctype>
@@ -19,12 +20,8 @@ constexpr std::array<std::string_view, 4> kShapeNames = {"gslib3d-2line", "gslib
                                                          "coreg-fixed"};
 
 // %.9g round-trips IEEE single precision, which is what GSLIB reads.
-// std::to_chars is locale-independent (N-18: snprintf follows LC_NUMERIC).
-std::string fmt(double v) {
-    char buf[40];
-    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, 9);
-    return std::string(buf, r.ptr);
-}
+// Locale-independent (N-18, gw/model/number_text.hpp).
+std::string fmt(double v) { return text::format_number(v, 9); }
 
 std::string pad(std::string s, std::size_t width = 34) {
     if (s.size() < width) s.append(width - s.size(), ' ');

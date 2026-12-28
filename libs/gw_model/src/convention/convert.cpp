@@ -2,6 +2,7 @@
 // rule set over plain numbers (review D-03). The overloads on vw_core's and
 // Gridding Studio's types live in libs/gw_engines/src/convention/.
 #include "gw/model/convention/convert.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "../variogram_detail.hpp"
 
@@ -18,11 +19,7 @@ Error refuse(std::string_view code, std::string msg) {
     return make_gw_error(ErrorCode::InvalidArgument, code, std::move(msg));
 }
 
-std::string num(double v) {
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "%.10g", v);
-    return buf;
-}
+std::string num(double v) { return text::format_number(v, 10); }
 
 }  // namespace
 

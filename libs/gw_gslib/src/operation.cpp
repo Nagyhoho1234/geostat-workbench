@@ -1,5 +1,6 @@
 // gw/gslib/operation.hpp — schema loading, value completion, .par text.
 #include "gw/gslib/operation.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "core/ConfigManager.h"
 
@@ -146,13 +147,8 @@ json default_item(const QVector<ParameterField>& fields, const QVector<SequenceE
 }
 
 // ---- .par text -----------------------------------------------------------------------------
-// N-18: std::to_chars ignores LC_NUMERIC (snprintf would write "0,5" under a
-// comma-decimal C locale, which GSLIB cannot read).
-std::string fmt_float(double v) {
-    char buf[48];
-    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, 9);
-    return std::string(buf, r.ptr);
-}
+// N-18: locale-independent (gw/model/number_text.hpp); GSLIB cannot read "0,5".
+std::string fmt_float(double v) { return text::format_number(v, 9); }
 
 std::string format_value(FieldType t, const json& v) {
     switch (t) {

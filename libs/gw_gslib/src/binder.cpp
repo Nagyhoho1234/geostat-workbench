@@ -1,5 +1,6 @@
 // gw/gslib/binder.hpp — role binding (docs/plan.md §2.4).
 #include "gw/gslib/binder.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "gw/engines/search.hpp"
 #include "gw/gslib/exchange.hpp"
@@ -719,10 +720,8 @@ private:
             const double big = diag > 0.0 ? std::max(10.0 * diag, 1.0) : 1e9;
             for (double& r : radii)
                 if (!std::isfinite(r) || r >= kUnlimited) r = big;
-            char buf[160];
-            std::snprintf(buf, sizeof buf, "unlimited search radii written as %.6g (10 x the data/grid extent; GSLIB "
-                                           "squares radii in single precision)", big);
-            notes.emplace_back(buf);
+            notes.emplace_back("unlimited search radii written as " + text::format_number(big, 6) +
+                               " (10 x the data/grid extent; GSLIB squares radii in single precision)");
         }
         // Swap only when all six fields are bound and none is pinned.
         bool free = sb.radii.has_value() && sb.angles.has_value();

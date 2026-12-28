@@ -1,6 +1,7 @@
 // Coregionalization model: positive semi-definiteness of the linear model of
 // coregionalization (docs/plan.md §3.4.4). Reported, never auto-fixed.
 #include "gw/model/convention/convert.hpp"
+#include "gw/model/number_text.hpp"
 #include "gw/model/variogram.hpp"
 #include "variogram_detail.hpp"
 
@@ -163,11 +164,9 @@ Result<void> CoregionalizationModel::check_positive_semidefinite() const {
         const auto ev = symmetric_eigenvalues(b);
         const double lo = *std::min_element(ev.begin(), ev.end());
         if (lo < -1e-10 * std::max(scale, 1e-300)) {
-            char buf[64];
-            std::snprintf(buf, sizeof buf, "%.6g", lo);
             return make_gw_error(ErrorCode::InvalidArgument, convention::kLmcNotPsd,
                                  what + " coefficient matrix is not positive semi-definite (smallest eigenvalue " +
-                                     buf + ")");
+                                     text::format_number(lo, 6) + ")");
         }
         return {};
     };

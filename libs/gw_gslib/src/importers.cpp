@@ -1,5 +1,6 @@
 // gw/gslib/importers.hpp — GSLIB output parsers.
 #include "gw/gslib/importers.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "gw/engines/gridded.hpp"
 
@@ -617,11 +618,11 @@ Result<void> write_trn(const fs::path& p, const TransformTable& t) {
     // table back-transforms exactly like the native one.
     char buf[96];
     for (const auto& [z, y] : t.table) {
-        auto r = std::to_chars(buf, buf + 40, z);
-        *r.ptr++ = ' ';
-        r = std::to_chars(r.ptr, buf + sizeof buf - 2, y);
-        *r.ptr++ = '\n';
-        out.write(buf, r.ptr - buf);
+        char* e = text::write_number(buf, buf + 40, z, 0);
+        *e++ = ' ';
+        e = text::write_number(e, buf + sizeof buf - 2, y, 0);
+        *e++ = '\n';
+        out.write(buf, e - buf);
     }
     if (!out) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.stage", p.generic_string() + ": write failed");
     return {};
@@ -638,10 +639,8 @@ Result<void> write_realizations(const fs::path& p, const GridStack& st, double u
         auto values = st.read(r);
         if (!values) return values.error();
         for (float v : *values) {
-            char num[32];
             const double d = std::isfinite(v) ? static_cast<double>(v) : unest;
-            auto res = std::to_chars(num, num + sizeof num, d, std::chars_format::general, 9);
-            buf.append(num, res.ptr);
+            text::append_number(buf, d, 9);
             buf.push_back('\n');
         }
         if (buf.size() > (1u << 20) - 4096 || r + 1 == st.realizations()) {

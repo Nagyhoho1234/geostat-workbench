@@ -1,5 +1,6 @@
 // geoeas.cpp — GeoEAS / GSLIB text codec for points and grids.
 #include "gw/model/geoeas.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "file_io.hpp"
 #include "gw/model/persistence.hpp"
@@ -155,17 +156,11 @@ Result<Table> parse_lines(Lines& lines, const ReadOptions& o) {
     return t;
 }
 
+// precision <= 0: shortest text that reads back as the same double (D-17).
+// Locale-independent (N-18, gw/model/number_text.hpp).
 void append_number(std::string& out, double v, const WriteOptions& o) {
-    char buf[64];
     if (std::isnan(v)) v = o.unest;
-    if (o.precision <= 0) {   // shortest text that reads back as the same double (D-17)
-        const auto r = std::to_chars(buf, buf + sizeof buf, v);
-        out.append(buf, r.ptr);
-        return;
-    }
-    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general,
-                                 std::min(o.precision, 40));   // N-18: locale-free
-    out.append(buf, r.ptr);
+    text::append_number(out, v, o.precision);
 }
 
 }  // namespace

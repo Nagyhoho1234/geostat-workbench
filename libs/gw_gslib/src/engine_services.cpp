@@ -9,6 +9,7 @@
 // either written to a program field, or refused (gw.not_implemented), or noted
 // in run_notes() when the program cannot honour it.
 #include "gw/gslib/services.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "gw/gslib/binder.hpp"
 #include "gw/gslib/exchange.hpp"
@@ -28,11 +29,7 @@ namespace fs = std::filesystem;
 using engines::KrigeParams;
 using engines::SimParams;
 
-std::string num(double v) {
-    char buf[64];
-    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, 6);   // N-18
-    return std::string(buf, r.ptr);
-}
+std::string num(double v) { return text::format_number(v, 6); }   // N-18
 
 Error bad(const std::string& msg) { return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", msg); }
 
