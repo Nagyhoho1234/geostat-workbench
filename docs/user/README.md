@@ -1,6 +1,6 @@
 # User guide
 
-Geostatistics Workbench 0.1.0 (development build). The pages describe the GUI and the `gwb` CLI as they are at tag `i3`, plus the wave-4 additions (Data menu, `gwb grid/krige/declus/nscore/export`, std-dev convention switch, GSLIB folder setting).
+Geostatistics Workbench 0.1.0 (development build). The pages describe the GUI and the `gwb` CLI as they are at tag `m7`.
 
 1. [Getting started](getting-started.md): start the program, import data, the project tree, undo, saving `.gwproj` projects.
 2. [Data menu](data.md): grid definitions, declustering, normal score, back-transform, indicator model sets, grid export.
@@ -15,16 +15,13 @@ Conventions used by every part (angles, ranges, nuggets, grid layout) are in [..
 
 ## What is not in the GUI yet
 
-These gaps were found while writing this guide. Workarounds are given where one exists. Wave 4 closed: grid definition creation and editing, native declustering / normal-score / back-transform dialogs, the indicator model set editor, cross-validation (native), grid export, the std-dev convention switch and the GSLIB folder setting.
+These gaps were found while writing this guide. Workarounds are given where one exists. Wave 4 closed: grid definition creation and editing, native declustering / normal-score / back-transform dialogs, the indicator model set editor, cross-validation (native), grid export, the std-dev convention switch and the GSLIB folder setting. Milestone `m7` closed: CSV point import, the cross-validation view, import of GSLIB postsim outputs as grids, `.gwpz` open/save, the Binding options of GSLIB forms (sill policy, error-nugget folding, seed) and re-running stale results.
 
 | Missing | Workaround |
 |---|---|
-| CSV/GDAL vector import | None (GeoEAS only) |
-| Viewing a cross-validation result | The Krige dialog's Cross-validate creates a `CrossValidation` object (summary in the run record); there is no plot or table view of it yet |
-| Importing GSLIB postsim outputs as grids | Use the native Postsim dialog |
-| `.gwpz` single-file projects, `.par` file import | None (the library supports them; there is no menu entry) |
-| Sill policy and error-nugget folding for GSLIB forms | Override the affected fields by hand; `gwb` has `--rescale-sill`, `--sill-as-is`, `--fold-error-nugget` |
-| "Re-run with current inputs" for stale results | Run the operation again by hand |
-| Gridding Studio's other 2D methods (IDW, minimum curvature, RBF, …) | None; only kriging is exposed |
+| GDAL vector import (shapefile, GeoPackage, …) | Export the points to CSV or GeoEAS and import that |
+| `.par` file import into a Toolbox form | None (the library reads `.par` files; there is no menu entry) |
+| Choosing which GridStack GSLIB postsim reads | The Toolbox uses the newest GridStack; `gwb gslib run` has `--stack NAME\|ID` |
+| Gridding Studio's other 2D methods (IDW, minimum curvature, RBF, …) | None; only kriging is exposed (the service layer has no adapters for the others) |
 
 No screenshots are included. The GUI was not captured for this version.

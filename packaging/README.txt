@@ -24,7 +24,8 @@ THIRD-PARTY-NOTICES.txt    the list of third-party components in this package,
 Try it:
   copy samples\cluster-kt3d.gwproj to a writable folder, then
   bin\gwb.exe gslib run kt3d --project <that folder>\cluster-kt3d.gwproj
-or open the folder from the application (File > Open).
+or open the folder from the application (File > Open). A packed .gwpz
+copy opens with File > Open Packed Project (.gwpz).
 
 Check the installation (no window is shown):
   bin\GeostatWorkbench.exe --self-test     (prints one line, exit code 0 = OK)

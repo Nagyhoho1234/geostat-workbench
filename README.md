@@ -13,19 +13,21 @@ All parts read and write one project model, so datasets, weights, normal-score t
 
 ## Status
 
-Version 0.1.0, development. Integration milestone `i3` is done (tag `i3`, header contracts `contracts-v4`). Not released.
+Version 0.1.0, development. Milestone `m7` is done (header contracts `contracts-v4`). Not released.
 
 What works (Windows, MSVC build):
 
-- GeoEAS point import, VarioWin `.vwproj` import, `.gwproj` projects with undo/redo.
+- GeoEAS and CSV point import, VarioWin `.vwproj` import, `.gwproj` projects (and packed `.gwpz` copies) with undo/redo; re-run of stale results.
 - Variogram Studio: experimental variograms (four engines), variogram maps, model editing, auto-fit (Powell, Levenberg–Marquardt).
 - GSLIB Toolbox: 58 program schemas with role bindings, linked/overridden/pinned fields, runs with live console, results imported as objects.
-- Kriging: native 3D kriging, Gridding Studio 2D kriging, GSLIB kt3d.
-- Simulation: native SGSIM and SISIM, GSLIB sgsim/sisim and the other GSLIB simulators, native postsim, variogram and histogram reproduction checks.
+- Data menu: grid definitions, declustering, normal score, back-transform, indicator model sets, grid export.
+- Kriging: native 3D kriging, Gridding Studio 2D kriging, GSLIB kt3d; cross-validation with a result view.
+- Simulation: native SGSIM and SISIM, GSLIB sgsim/sisim and the other GSLIB simulators, native postsim and GSLIB postsim import, variogram and histogram reproduction checks.
 - A 3D view (slices, voxel block, cutaway) and 2D chart views.
-- `gwb`, a CLI for GSLIB runs on a project.
+- `gwb`, a CLI for GSLIB runs, CSV import, grids, native kriging, declustering, normal score, export and re-running stale results on a project.
+- `GeostatWorkbench --self-test` and `gwb self-test` check an installation without opening a window.
 
-Known gaps are listed in the user guide pages where they matter (for example, there is no dialog yet to create a grid definition). See [docs/user/](docs/user/README.md).
+Known gaps (for example GDAL vector import, `.par` import, Gridding Studio 2D methods other than kriging) are listed in [docs/user/](docs/user/README.md#what-is-not-in-the-gui-yet); open decisions in [docs/open-decisions-digest.md](docs/open-decisions-digest.md).
 
 ## Build quick start
 
