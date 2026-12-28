@@ -314,7 +314,7 @@ private slots:
         QVERIFY(tools);
         QCOMPARE(checks::AnalysisTools::install(&w), tools);   // idempotent
         QVERIFY(w.menuBar()->actions().contains(tools->menu()->menuAction()));
-        QCOMPARE(tools->menu()->actions().size(), 3);
+        QCOMPARE(tools->menu()->actions().size(), 6);   // I3: + Simulate…, Postsim…, separator
 
         Session* s = w.session();
         GridStack st;

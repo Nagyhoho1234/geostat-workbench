@@ -41,3 +41,4 @@ gw_add_optional_subdirectory(charts)    # WS10
 gw_add_optional_subdirectory(i2)        # lead (I2): GUI links + cluster.dat workflow
 gw_add_optional_subdirectory(checks)    # WS12
 gw_add_optional_subdirectory(view3d)    # WS12
+gw_add_optional_subdirectory(i3)        # lead (I3): Simulate/Postsim dialogs, tree hooks, native-SGSIM workflow

@@ -10,6 +10,10 @@
 //
 //  ProjectTreeWidget: the dock content (tree view + context menu: set active,
 //  rename, delete). Keeps selection and expansion across rebuilds.
+//  I3: other panels add entries to the context menu through
+//  addContextMenuHook() (e.g. the Analysis tools: Krige…, Simulate…, Check
+//  reproduction…, Postsim…, 3D view); populateContextMenu() builds the menu
+//  of an object without showing it (used by showContextMenu and tests).
 // =============================================================================
 
 #include "gw/ui/shell/qt_types.hpp"
@@ -17,9 +21,11 @@
 #include <QAbstractItemModel>
 #include <QWidget>
 
+#include <functional>
 #include <optional>
 #include <vector>
 
+class QMenu;
 class QTreeView;
 
 namespace gw::ui {
@@ -79,6 +85,14 @@ public:
     bool setActiveObject(ObjectId id);
     bool deleteObject(ObjectId id);
 
+    // I3: a hook appends actions for an object (kind given) to its context
+    // menu; actions are connected by the hook (the menu owns them). Hooks run
+    // in the order added, after the built-in entries and a separator.
+    using ContextMenuHook = std::function<void(QMenu& menu, gw::ObjectId id, gw::ObjectKind kind)>;
+    void addContextMenuHook(ContextMenuHook hook);
+    // Fills `menu` with the entries of the object's context menu (built-in + hooks).
+    void populateContextMenu(QMenu& menu, ObjectId id);
+
 signals:
     void objectSelected(gw::ObjectId id);
     void objectActivated(gw::ObjectId id);   // double-click / Enter
@@ -93,6 +107,7 @@ private:
     ProjectTreeModel* model_;
     QTreeView* view_;
     std::optional<ObjectId> pendingSelection_;
+    std::vector<ContextMenuHook> hooks_;
 };
 
 }  // namespace gw::ui

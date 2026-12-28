@@ -280,36 +280,50 @@ bool ProjectTreeWidget::deleteObject(ObjectId id) {
     return session_->execute(remove_object(session_->project(), id));
 }
 
+void ProjectTreeWidget::addContextMenuHook(ContextMenuHook hook) {
+    if (hook) hooks_.push_back(std::move(hook));
+}
+
+void ProjectTreeWidget::populateContextMenu(QMenu& menu, ObjectId id) {
+    const auto info = session_->project().info(id);
+    if (!info) return;
+    const auto kind = info->kind;
+    if (kind == ObjectKind::Dataset || kind == ObjectKind::VariogramModel || kind == ObjectKind::IndicatorModelSet ||
+        kind == ObjectKind::CoregionalizationModel || kind == ObjectKind::GridDef ||
+        kind == ObjectKind::TransformTable)
+        connect(menu.addAction(QStringLiteral("Set active")), &QAction::triggered, this,
+                [this, id] { setActiveObject(id); });
+    connect(menu.addAction(QStringLiteral("Open")), &QAction::triggered, this, [this, id] { emit objectActivated(id); });
+    // I2: every object with a chart (datasets, grids, variograms, maps, …) opens as a chart view.
+    if (kind != ObjectKind::RunRecord && kind != ObjectKind::ParameterSet)
+        connect(menu.addAction(QStringLiteral("Open chart view")), &QAction::triggered, this,
+                [this, id] { emit chartRequested(id); });
+    if (kind != ObjectKind::RunRecord) {
+        connect(menu.addAction(QStringLiteral("Rename")), &QAction::triggered, this, [this, id] {
+            const QModelIndex idx = model_->indexOf(id);
+            if (idx.isValid()) view_->edit(idx);
+        });
+    }
+    // I3: entries of other panels (hooks), then Delete last.
+    if (!hooks_.empty()) {
+        QAction* sep = menu.addSeparator();
+        const int before = static_cast<int>(menu.actions().size());
+        for (const auto& hook : hooks_) hook(menu, id, kind);
+        if (static_cast<int>(menu.actions().size()) == before) menu.removeAction(sep);
+    }
+    if (kind != ObjectKind::RunRecord) {
+        menu.addSeparator();
+        connect(menu.addAction(QStringLiteral("Delete")), &QAction::triggered, this, [this, id] { deleteObject(id); });
+    }
+}
+
 void ProjectTreeWidget::showContextMenu(const QPoint& pos) {
     const QModelIndex idx = view_->indexAt(pos);
     const auto id = model_->objectAt(idx);
     if (!id) return;
-    const auto kind = session_->project().info(*id)->kind;
     QMenu menu(this);
-    QAction* activeAct = nullptr;
-    if (kind == ObjectKind::Dataset || kind == ObjectKind::VariogramModel || kind == ObjectKind::IndicatorModelSet ||
-        kind == ObjectKind::CoregionalizationModel || kind == ObjectKind::GridDef ||
-        kind == ObjectKind::TransformTable)
-        activeAct = menu.addAction(QStringLiteral("Set active"));
-    QAction* openAct = menu.addAction(QStringLiteral("Open"));
-    // I2: every object with a chart (datasets, grids, variograms, maps, …) opens as a chart view.
-    QAction* chartAct = kind != ObjectKind::RunRecord && kind != ObjectKind::ParameterSet
-                            ? menu.addAction(QStringLiteral("Open chart view"))
-                            : nullptr;
-    QAction* renameAct = nullptr;
-    QAction* deleteAct = nullptr;
-    if (kind != ObjectKind::RunRecord) {
-        renameAct = menu.addAction(QStringLiteral("Rename"));
-        menu.addSeparator();
-        deleteAct = menu.addAction(QStringLiteral("Delete"));
-    }
-    QAction* chosen = menu.exec(view_->viewport()->mapToGlobal(pos));
-    if (!chosen) return;
-    if (chosen == activeAct) setActiveObject(*id);
-    else if (chosen == openAct) emit objectActivated(*id);
-    else if (chosen == chartAct) emit chartRequested(*id);
-    else if (chosen == renameAct) view_->edit(idx);
-    else if (chosen == deleteAct) deleteObject(*id);
+    populateContextMenu(menu, *id);
+    menu.exec(view_->viewport()->mapToGlobal(pos));
 }
 
 }  // namespace gw::ui

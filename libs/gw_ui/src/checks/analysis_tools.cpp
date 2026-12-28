@@ -2,6 +2,7 @@
 
 #include "checks/reproduction_panel.hpp"
 #include "krige/krige_dialog.hpp"
+#include "sim/simulate_dialog.hpp"
 #include "view3d/volume_view.hpp"
 
 #include "gw/ui/shell/main_window.hpp"
@@ -31,6 +32,9 @@ AnalysisTools::AnalysisTools(MainWindow* window) : QObject(window), window_(wind
     menu_ = new QMenu(tr("&Analysis"), window_);
     menu_->setObjectName(QStringLiteral("analysisMenu"));
     krige_act_ = menu_->addAction(tr("&Krige…"));
+    sim_act_ = menu_->addAction(tr("&Simulate…"));
+    postsim_act_ = menu_->addAction(tr("&Postsim…"));
+    menu_->addSeparator();
     repro_act_ = menu_->addAction(tr("Check &reproduction…"));
     view3d_act_ = menu_->addAction(tr("&3D view"));
     QAction* help = nullptr;
@@ -40,6 +44,10 @@ AnalysisTools::AnalysisTools(MainWindow* window) : QObject(window), window_(wind
     else window_->menuBar()->addMenu(menu_);
 
     connect(krige_act_, &QAction::triggered, this, [this] { openKrigeDialog(); });
+    connect(sim_act_, &QAction::triggered, this, [this] { openSimulateDialog(); });
+    connect(postsim_act_, &QAction::triggered, this, [this] { openPostsimDialog(); });
+    window_->projectTree()->addContextMenuHook(
+        [this](QMenu& menu, ObjectId id, ObjectKind kind) { addTreeEntries(menu, id, kind); });
     connect(repro_act_, &QAction::triggered, this, [this] { openReproduction(selectedOrLatest(false)); });
     connect(view3d_act_, &QAction::triggered, this, [this] {
         if (auto id = selectedOrLatest(true)) open3DView(*id);
@@ -88,19 +96,97 @@ std::optional<ObjectId> AnalysisTools::selectedOrLatest(bool grids) const {
     return latest;
 }
 
-krige::KrigeDialog* AnalysisTools::openKrigeDialog() {
+void AnalysisTools::addTreeEntries(QMenu& menu, ObjectId id, ObjectKind kind) {
+    auto add = [&](const QString& text, auto fn) {
+        QAction* a = menu.addAction(text);
+        connect(a, &QAction::triggered, this, fn);
+    };
+    switch (kind) {
+        case ObjectKind::Dataset:
+        case ObjectKind::VariogramModel:
+        case ObjectKind::GridDef:
+            add(tr("Krige…"), [this, id] { openKrigeDialog(id); });
+            add(tr("Simulate…"), [this, id] { openSimulateDialog(id); });
+            break;
+        case ObjectKind::IndicatorModelSet:
+        case ObjectKind::TransformTable: add(tr("Simulate…"), [this, id] { openSimulateDialog(id); }); break;
+        case ObjectKind::GridStack:
+            add(tr("Check reproduction…"), [this, id] { openReproduction(id); });
+            add(tr("Postsim…"), [this, id] { openPostsimDialog(id); });
+            add(tr("3D view"), [this, id] { open3DView(id); });
+            break;
+        case ObjectKind::Grid: add(tr("3D view"), [this, id] { open3DView(id); }); break;
+        default: break;
+    }
+}
+
+void AnalysisTools::openResult(ObjectId id) {
+    const Project& p = window_->session()->project();
+    if (p.get(Ref<GridStack>{id})) {
+        open3DView(id);
+        return;
+    }
+    const Grid* g = p.get(Ref<Grid>{id});
+    if (g && !g->def.is2d()) open3DView(id);
+    else window_->openChartView(id);
+}
+
+sim::SimulateDialog* AnalysisTools::openSimulateDialog(std::optional<ObjectId> preselect) {
+    if (!sim_) {
+        sim_ = new sim::SimulateDialog(window_->session(), window_->toolbox(), window_);
+        connect(sim_, &sim::SimulateDialog::openRequested, this, [this](ObjectId id) { openResult(id); });
+        connect(sim_, &sim::SimulateDialog::runFinished, this, [this](ObjectId, bool ok) {
+            if (ok && sim_->lastOutput()) window_->projectTree()->selectObject(*sim_->lastOutput());
+        });
+    } else {
+        sim_->reloadChoices();
+    }
+    if (preselect) sim_->preselect(*preselect);
+    if (window_->isInteractive()) {
+        sim_->show();
+        sim_->raise();
+    }
+    return sim_;
+}
+
+sim::PostsimDialog* AnalysisTools::openPostsimDialog(std::optional<ObjectId> stack) {
+    if (!postsim_) {
+        postsim_ = new sim::PostsimDialog(window_->session(), window_);
+        connect(postsim_, &sim::PostsimDialog::openRequested, this, [this](ObjectId id) { openResult(id); });
+        connect(postsim_, &sim::PostsimDialog::runFinished, this, [this](ObjectId, bool ok) {
+            if (ok && postsim_->lastOutput()) window_->projectTree()->selectObject(*postsim_->lastOutput());
+        });
+    } else {
+        postsim_->reloadChoices();
+    }
+    if (!stack) {
+        const auto s = window_->projectTree()->selectedObject();
+        if (s && window_->session()->project().get(Ref<GridStack>{*s})) stack = s;
+    }
+    if (stack) postsim_->setStack(*stack);
+    if (window_->isInteractive()) {
+        postsim_->show();
+        postsim_->raise();
+    }
+    return postsim_;
+}
+
+krige::KrigeDialog* AnalysisTools::openKrigeDialog(std::optional<ObjectId> preselect) {
     if (!krige_) {
         krige_ = new krige::KrigeDialog(window_->session(), window_->toolbox(), window_);
-        connect(krige_, &krige::KrigeDialog::openRequested, this, [this](ObjectId id) {
-            const Grid* g = window_->session()->project().get(Ref<Grid>{id});
-            if (g && !g->def.is2d()) open3DView(id);
-            else window_->openChartView(id);
-        });
+        connect(krige_, &krige::KrigeDialog::openRequested, this, [this](ObjectId id) { openResult(id); });
         connect(krige_, &krige::KrigeDialog::runFinished, this, [this](ObjectId, bool ok) {
             if (ok && krige_->lastOutput()) window_->projectTree()->selectObject(*krige_->lastOutput());
         });
     } else {
         krige_->reloadChoices();
+    }
+    if (preselect) {
+        if (const auto info = window_->session()->project().info(*preselect)) {
+            if (info->kind == ObjectKind::Dataset) krige_->setDataset(*preselect);
+            else if (info->kind == ObjectKind::VariogramModel) krige_->setModel(*preselect);
+            else if (info->kind == ObjectKind::GridDef) krige_->setGrid(*preselect);
+        }
     }
     if (window_->isInteractive()) {
         krige_->show();
