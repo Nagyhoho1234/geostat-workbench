@@ -87,6 +87,8 @@ Fix: add `prepare_experimental`, `prepare_fit` and `prepare_variogram_map` to `g
 
 ---
 
+**Resolution (fix/c-project-integrity):** Fixed with UI H4/M2: Studio experimental, map and fit results have RunRecords through `gw_app/vario_ops`, and re-run-stale repeats them.
+
 # Medium
 
 ## M1. `gamv` imports carry `lag_center` one lag too far; `vw.directional` does not
@@ -136,6 +138,8 @@ Verified: **code**.
 Failure scenario: a user fits with Powell (error nugget 0.2, Fix nugget on, omni + two directions), then selects "Levenberg-Marquardt" to compare. The fit is refused because of the error nugget. After zeroing it, LM fits the nugget despite "Fix nugget", rotates the anisotropy despite "Fix angles", and returns a model flagged as having a vertical definition. The notes appear once in the status line and are not stored (see H4).
 
 Fix: make the adapter honour the shared contract or refuse: hold `nugget_error` aside and add it back (as Powell does), copy `vertical_defined`/`notes`/type of Linear from the start model, map `fix_nugget`/`fix_angles` to bounds or return `gw.not_implemented`, pick the same curve policy as Powell for 2 directions (or refuse), and treat unsupported curve estimators the same way in both. Add one conformance test that runs both fitters over the same matrix of `FitSpec` options.
+
+**Resolution (fix/c-project-integrity):** Fixed. `vw.lm` holds the error nugget, returns the start model with fitted parameters (Linear stays Linear, notes and `vertical_defined` kept), treats omnidirectional curves as isotropic, and refuses options it cannot honour (weighting other than pairs, fix-nugget, free angles/ratios in 3D, ...) with `gw.not_implemented` through the common API. Tests: `test_vw_lm_fitter.cpp` FitSpec conformance matrix for both fitters.
 
 ## M4. Variogram maps: `gslib.varmap` cannot be selected, the default engine fails with weights or 3D data, and the two engines return different layouts
 
