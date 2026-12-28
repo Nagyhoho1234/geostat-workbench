@@ -13,6 +13,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
@@ -314,7 +315,7 @@ private slots:
         bool found = false;
         for (QAction* a : w.menuBar()->actions()) found = found || a->text().remove(QLatin1Char('&')) == QStringLiteral("Data");
         QVERIFY(found);
-        QCOMPARE(tools->menu()->actions().size(), 7);   // 5 entries + 2 separators
+        QCOMPARE(tools->menu()->actions().size(), 9);   // 6 entries + 3 separators
         auto did = w.session()->addObject(ObjectValue{points(20)}, QStringLiteral("pts"));
         QVERIFY(did);
         auto* gd = tools->openGridDefDialog(*did);
@@ -327,6 +328,18 @@ private slots:
         QVERIFY(tools->openNscoreDialog(*did));
         QVERIFY(tools->openBackTransformDialog());
         QVERIFY(tools->openIndicatorModelsDialog());
+        // Export grid (GeoEAS; every band).
+        Grid g;
+        g.def.nx = 3;
+        g.def.ny = 2;
+        g.band_names = {"estimate", "variance"};
+        g.bands = {{1, 2, 3, 4, 5, std::nan("")}, {0.1, 0.2, 0.3, 0.4, 0.5, 0.6}};
+        auto kid = w.session()->addObject(ObjectValue{g}, QStringLiteral("k"));
+        const QString out = workDir(QStringLiteral("export")) + QStringLiteral("/k.dat");
+        QVERIFY2(tools->exportGrid(*kid, out), qPrintable(tools->lastError()));
+        QVERIFY(QFileInfo(out).size() > 0);
+        QVERIFY(!tools->exportGrid(*kid, out + QStringLiteral(".xyz")));
+        QVERIFY(tools->lastError().contains(QStringLiteral("unknown grid format")));
     }
 };
 

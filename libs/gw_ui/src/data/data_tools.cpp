@@ -2,13 +2,20 @@
 
 #include "data/data_dialogs.hpp"
 
+#include "gw/app/grid_export.hpp"
 #include "gw/ui/shell/main_window.hpp"
+#include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/project_tree.hpp"
 #include "gw/ui/shell/session.hpp"
 
 #include <QAction>
+#include <QFileDialog>
+#include <QInputDialog>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
+
+#include <filesystem>
 
 namespace gw::ui::data {
 
@@ -33,6 +40,8 @@ DataTools::DataTools(MainWindow* window) : QObject(window), window_(window) {
     menu_->addSeparator();
     connect(menu_->addAction(tr("&Indicator models…")), &QAction::triggered, this,
             [this] { openIndicatorModelsDialog(); });
+    menu_->addSeparator();
+    connect(menu_->addAction(tr("&Export grid…")), &QAction::triggered, this, [this] { exportGridInteractive(); });
     // Before "Analysis" when installed, else before "Help".
     QAction* before = nullptr;
     for (QAction* a : window_->menuBar()->actions()) {
@@ -67,6 +76,9 @@ void DataTools::addTreeEntries(QMenu& menu, ObjectId id, ObjectKind kind) {
             break;
         case ObjectKind::GridDef: add(tr("Edit grid definition…"), [this, id] { openGridDefDialog(id); }); break;
         case ObjectKind::Grid:
+            add(tr("Back-transform…"), [this, id] { openBackTransformDialog(id); });
+            add(tr("Export grid…"), [this, id] { exportGridInteractive(id); });
+            break;
         case ObjectKind::TransformTable: add(tr("Back-transform…"), [this, id] { openBackTransformDialog(id); }); break;
         case ObjectKind::IndicatorModelSet:
             add(tr("Edit indicator models…"), [this, id] { openIndicatorModelsDialog(id); });
@@ -122,6 +134,48 @@ IndicatorModelsDialog* DataTools::openIndicatorModelsDialog(std::optional<Object
     else if (id && p.get(Ref<VariogramModel>{*id})) ims_->setModelForAll(*id);
     present(ims_);
     return ims_;
+}
+
+bool DataTools::exportGrid(ObjectId grid, const QString& path, const QString& band) {
+    last_error_.clear();
+    const Grid* g = window_->session()->project().get(Ref<Grid>{grid});
+    if (!g) {
+        last_error_ = tr("Choose a grid");
+        return false;
+    }
+    auto r = app::export_grid(*g, std::filesystem::path(path.toStdWString()), stdstr(band));
+    if (!r) {
+        last_error_ = qstr(r.error().message);
+        return false;
+    }
+    window_->session()->reportMessage(tr("Exported %1 to %2").arg(qstr(window_->session()->project().name_of(grid)), path));
+    return true;
+}
+
+void DataTools::exportGridInteractive(std::optional<ObjectId> grid) {
+    const Project& p = window_->session()->project();
+    if (!grid) {
+        if (auto s = window_->projectTree()->selectedObject(); s && p.get(Ref<Grid>{*s})) grid = s;
+        else {
+            const auto all = p.list(ObjectKind::Grid);
+            if (!all.empty()) grid = all.back();
+        }
+    }
+    const Grid* g = grid ? p.get(Ref<Grid>{*grid}) : nullptr;
+    if (!g || !window_->isInteractive()) return;
+    const QString path = QFileDialog::getSaveFileName(
+        window_, tr("Export grid"), qstr(p.name_of(*grid)),
+        tr("GeoEAS (*.dat);;Surfer 7 grid (*.grd);;GeoTIFF (*.tif);;ESRI ASCII (*.asc);;VTK (*.vtk)"));
+    if (path.isEmpty()) return;
+    QString band;
+    if (!path.endsWith(QStringLiteral(".dat"), Qt::CaseInsensitive) && g->band_names.size() > 1) {
+        QStringList names;
+        for (const auto& b : g->band_names) names << qstr(b);
+        bool ok = false;
+        band = QInputDialog::getItem(window_, tr("Export grid"), tr("Band"), names, 0, false, &ok);
+        if (!ok) return;
+    }
+    if (!exportGrid(*grid, path, band)) QMessageBox::warning(window_, tr("Export grid"), last_error_);
 }
 
 }  // namespace gw::ui::data

@@ -8,10 +8,11 @@
 //    Normal score…           NscoreDialog  (vw.nscore)
 //    Back-transform…         BackTransformDialog (Grid band with a TransformTable)
 //    Indicator models…       IndicatorModelsDialog (IndicatorModelSet for SISIM)
+//    Export grid…            a Grid to GeoEAS / Surfer .grd / GeoTIFF / .asc / .vtk
 //  and project-tree context-menu entries:
 //    Dataset            New grid definition…, Decluster…, Normal score…
 //    GridDef            Edit grid definition…
-//    Grid               Back-transform…
+//    Grid               Back-transform…, Export grid…
 //    TransformTable     Back-transform…
 //    IndicatorModelSet  Edit indicator models…
 //    VariogramModel     Indicator models…
@@ -55,6 +56,11 @@ public:
     NscoreDialog* openNscoreDialog(std::optional<ObjectId> dataset = std::nullopt);
     BackTransformDialog* openBackTransformDialog(std::optional<ObjectId> id = std::nullopt);
     IndicatorModelsDialog* openIndicatorModelsDialog(std::optional<ObjectId> id = std::nullopt);
+    // Writes a Grid (gw::app::export_grid; format from the extension). False and
+    // lastError() on failure. exportGridInteractive asks for the file (and band).
+    bool exportGrid(ObjectId grid, const QString& path, const QString& band = {});
+    void exportGridInteractive(std::optional<ObjectId> grid = std::nullopt);
+    [[nodiscard]] QString lastError() const { return last_error_; }
 
 private:
     explicit DataTools(MainWindow* window);
@@ -69,6 +75,7 @@ private:
     NscoreDialog* nscore_ = nullptr;
     BackTransformDialog* backtr_ = nullptr;
     IndicatorModelsDialog* ims_ = nullptr;
+    QString last_error_;
 };
 
 }  // namespace gw::ui::data

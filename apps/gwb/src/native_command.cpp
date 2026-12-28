@@ -2,6 +2,7 @@
 #include "native_command.hpp"
 
 #include "gw/app/grid_builder.hpp"
+#include "gw/app/grid_export.hpp"
 #include "gw/app/native_ops.hpp"
 #include "gw/app/services.hpp"
 #include "gw/model/project.hpp"
@@ -505,6 +506,44 @@ int nscore_main(const std::vector<std::string>& args) {
     auto run = app::commit_native(*p, service, std::move(prepared), project_executor(*p),
                                   nlohmann::json{{"variable", np.variable}});
     return finish(*p, *a, run);
+}
+
+// ---- export ---------------------------------------------------------------------------------------
+int export_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        std::puts(
+            "usage: gwb export --project DIR --grid NAME|ID --out FILE [--band NAME]\n"
+            "  Writes a Grid object. Format from the extension: .dat/.gslib/.out (GeoEAS, every band,\n"
+            "  2D or 3D), .grd (Surfer 7), .tif (GeoTIFF), .asc (ESRI ASCII), .vtk (VTK); the last four\n"
+            "  take one band (default: the first) of a 2D grid. Empty nodes are written as blanks.");
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0, {"--project", "--grid", "--out", "--band"}, {}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb export: %s\n", err.c_str());
+        return kUsage;
+    }
+    if (!a->values.contains("--grid") || !a->values.contains("--out")) {
+        std::fprintf(stderr, "gwb export: --grid and --out are required\n");
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    auto id = resolve(*p, ObjectKind::Grid, a->values["--grid"]);
+    const Grid* g = id ? p->get(Ref<Grid>{*id}) : nullptr;
+    if (!g) {
+        std::fprintf(stderr, "gwb export: no grid '%s'\n", a->values["--grid"].c_str());
+        return kBindError;
+    }
+    const std::string band = a->values.contains("--band") ? a->values["--band"] : std::string();
+    if (auto r = app::export_grid(*g, fs::path(a->values["--out"]), band); !r) {
+        std::fprintf(stderr, "gwb export: %s\n", r.error().message.c_str());
+        return kRunFailed;
+    }
+    std::printf("wrote %s\n", a->values["--out"].c_str());
+    return kOk;
 }
 
 }  // namespace gwb

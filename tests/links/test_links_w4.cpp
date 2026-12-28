@@ -1,6 +1,6 @@
 // Wave 4 (gaps), headless:
 //   gwb_native_cli      gwb grid create/list, declus, nscore, krige (both std-dev
-//                       conventions), krige --xvalid on a saved cluster.dat project
+//                       conventions), krige --xvalid, export on a saved cluster.dat project
 //   ed4_override_cli    gwb gslib run sgsim --set nx=20 imports the 20-column
 //                       realizations (E-D-4); skipped without the executables
 //   ed4_override_pins   the Toolbox path: Binder pins on nx (a typed form value)
@@ -137,6 +137,16 @@ TEST_CASE("gwb_native_cli", "[links][gwb][w4]") {
         }
     }
     CHECK(krige_runs == 3);
+
+    // gwb export: GeoEAS (every band) and Surfer .grd (one band).
+    const fs::path out = gwtest::work_dir("w4_cli_export");
+    c = gwb({"export", "--project", P, "--grid", "noise-free", "--out", qpath(out / "k.dat")});
+    INFO(c.out);
+    CHECK(c.code == 0);
+    CHECK(fs::file_size(out / "k.dat") > 0);
+    c = gwb({"export", "--project", P, "--grid", "noise-free", "--band", "stddev", "--out", qpath(out / "k.grd")});
+    CHECK(c.code == 0);
+    CHECK(gwb({"export", "--project", P, "--grid", "nope", "--out", qpath(out / "x.dat")}).code == 3);
 #endif
 }
 

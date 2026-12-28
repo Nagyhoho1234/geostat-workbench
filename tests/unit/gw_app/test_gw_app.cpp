@@ -1,5 +1,7 @@
 // gw_app (wave 4): grid builder, native operations as commands, registry defaults.
 #include "gw/app/grid_builder.hpp"
+#include "gw/app/grid_export.hpp"
+#include "gw/model/geoeas.hpp"
 #include "gw/app/native_ops.hpp"
 #include "gw/app/services.hpp"
 
@@ -7,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <filesystem>
 
 using Catch::Approx;
 using namespace gw;
@@ -290,4 +293,52 @@ TEST_CASE("registry defaults: experimental engine and estimator (E-G-1)", "[gw_a
         for (const auto& s : reg.list(k)) n += s.is_default ? 1 : 0;
         CHECK(n <= 1);
     }
+}
+
+TEST_CASE("grid export: GeoEAS round trip, other formats by extension", "[gw_app][export]") {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "gw_app_export_test";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    Grid g;
+    g.def.nx = 4;
+    g.def.ny = 3;
+    g.def.xmn = 100.5;
+    g.def.ymn = 200.5;
+    g.band_names = {"estimate", "variance"};
+    for (int k = 0; k < 2; ++k) {
+        std::vector<double> b;
+        for (int i = 0; i < 12; ++i) b.push_back(k * 10.0 + i);
+        g.bands.push_back(b);
+    }
+    g.bands[0][5] = std::nan("");
+    REQUIRE(app::export_grid(g, dir / "g.dat").has_value());
+    geoeas::ReadOptions ro;
+    ro.unest = {-999.0};   // NaN is written as -999 (geoeas::WriteOptions)
+    auto back = geoeas::read_grid(dir / "g.dat", g.def, ro);
+    REQUIRE(back.has_value());
+    REQUIRE(back->bands.size() == 2);
+    CHECK(back->bands[1][11] == Approx(21.0));
+    CHECK(std::isnan(back->bands[0][5]));
+
+    CHECK(app::export_format_for("a.GRD").value() == app::GridExportFormat::SurferGrd);
+    CHECK(app::export_format_for("a.tif").value() == app::GridExportFormat::GeoTiff);
+    CHECK(detail_code(app::export_format_for("a.xyz").error()) == "gw.app.unknown_format");
+    for (const char* name : {"g.grd", "g.asc", "g.tif", "g.vtk"}) {
+        const auto f = app::export_format_for(name).value();
+        if (!app::export_format_available(f)) continue;
+        INFO(name);
+        auto r = app::export_grid(g, dir / name, "variance");
+        REQUIRE(r.has_value());
+        CHECK(fs::file_size(dir / name) > 0);
+    }
+    Grid g3 = g;
+    g3.def.nz = 2;
+    for (auto& b : g3.bands) b.resize(24, 1.0);
+    if (app::export_format_available(app::GridExportFormat::SurferGrd))
+        CHECK(detail_code(app::export_grid(g3, dir / "g3.grd").error()) == "gw.app.export_not_2d");
+    CHECK(app::export_grid(g3, dir / "g3.dat").has_value());
+    CHECK(detail_code(app::export_grid(g, dir / "nob.grd", "nope").error()) ==
+          (app::export_format_available(app::GridExportFormat::SurferGrd) ? "gw.app.missing_input" : std::string(kNotImplemented)));
+    fs::remove_all(dir);
 }
