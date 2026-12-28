@@ -168,6 +168,8 @@ Fix: add an engine combo to the tab (as the Variogram tab has), drop the weight 
 
 **Resolution (fix/a-gslib-exchange):** partly fixed (data-type part): `VariogramMap` records the nominal `lag_spacing` and `nlags` (set by `rasterize_sector_curves` and the varmap importer, stored in `.gwproj`), and the map tab reads them instead of assuming the polar raster (fallback for old objects); a 3D varmap shows the layer of vertical lag 0. The engine combo, the weight-set handling and the per-cell `pairs` meaning are Studio UI work, not changed here. Tests: codec round trip, `rasterize_sector_curves` and varmap importer checks.
 
+**Resolution (fix/leftovers):** Fixed. See data D-06: map engine combo from the registry, refused weight sets dropped with a note, same-engine replacement; both map engines report the meaning of `pairs` as a run note (polar map: the bin count repeated over its cells, D33). Test `test_gw_ui_vario_jobs`.
+
 ## M5. `gslib.gamv` from the Studio pumps a nested event loop on the UI thread; native engines block; neither can be cancelled
 
 Verified: **code**.
@@ -181,6 +183,8 @@ Failure scenario: with "GSLIB gamv" selected the window stays live while the wai
 Fix: run Studio computations through a small runner (thread + `JobContext` + cancel button), as `NativeKrigeRunner` does; until then disable the Studio controls during `compute()` and pass `QEventLoop::ExcludeUserInputEvents` when `run_process` is called on the GUI thread. Return `outcome.start_error` / timeout as errors in the two `gslib.*` engines.
 
 **Resolution (fix/a-gslib-exchange):** partly fixed: `gslib.gamv` and `gslib.varmap` now return a start failure (`gw.gslib.start_failed`), a timeout (`gw.gslib.timeout`) or a cancellation as errors instead of falling through to the importer. The Studio runner / nested event loop part is UI work and not changed. Test: live, a 1 ms timeout on a 20000-point gamv gives `gw.gslib.timeout`.
+
+**Resolution (fix/leftovers):** Fixed. Studio computations (Variogram and Map Compute, Auto-fit) run on a worker thread (`libs/gw_ui/src/vario/vario_runner.*`) with a busy bar and Cancel; `gslib.gamv`/`gslib.varmap` run their process loop on the worker and Cancel kills the process; the result is committed on the UI thread as one undo entry; replacing the project or closing the Studio cancels and waits. An engine that does not check the cancel flag finishes and its result is discarded (D33). The reproduction panel's data variogram runs on its worker as well. Tests `test_gw_ui_vario_jobs`, `test_vario_jobs`.
 
 ## M6. "Search from the model" is implemented four times and the copies disagree
 
@@ -215,6 +219,8 @@ Fix: split `prepare_krige` into snapshot / compute / commit steps (the `IPrepare
 
 **Resolution (fix round B):** Partly fixed. The GUI runners now write the `gw_app` parameter JSON (`krige_parameters_json`, `sim_parameters_json`, `sim_bindings_json`, `sim_dependencies`), so GUI and `gwb` records are identical (`"service"` key, `"universal"`, `drift_terms`); `gwb simulate` and `app::run_simulation` (used by re-run) exist. Not done: splitting `prepare_krige` into snapshot/compute/commit steps for the GUI thread (the GUI still begins the run before computing).
 
+**Resolution (fix/leftovers):** Fixed for kriging: `app::snapshot_krige` (UI thread) / `compute_krige` (any thread) / `commit_krige` (UI thread), used by the GUI runner, `gwb krige` and re-run; the run is recorded only after the compute, so a failed or cancelled compute is one finished record and a project replacement records nothing. The simulation runner still begins its run first because realizations are written under `runs/<run id>/` while computing (kept). Tests `test_leftovers_app`, `test_gui_krige_steps`.
+
 ## M8. Same `KrigeParams` field, different meaning in `gs.kriging2d` and `native.krige3d`
 
 Verified: **code**.
@@ -231,6 +237,8 @@ Failure scenario: "max per octant = 2" on a 2D dataset gives at most 8 neighbour
 Fix: document the 2D octant rule in `KrigeParams` and add run notes in `gs.kriging2d` for every field it reinterprets or ignores (block counts, octants as sectors, min 1, drift column); or map `max_per_octant` in 2D to 4 sectors of `2 * n`.
 
 **Resolution (fix round B):** Partly fixed: the `max_per_octant` rule is documented (`SearchParams` comment, conventions.md §4.1, dialog tooltips; data D-08). The other `gs.kriging2d` reinterpretations (block counts, min 1, drift column, NaN variance) are engine-internal notes outside this round's request/dialog scope; not changed.
+
+**Resolution (fix/leftovers):** Fixed. `gs.kriging2d` writes run notes for min data 0 used as 1, block counts other than 3x3 being unused, a drift column ignored when a drift grid is given, blocks dropped in cross-validation, and the number of nodes with NaN variance. Test `test_gw_engines_gs` (M8 notes).
 
 ## M9. GSLIB grids do not look like native grids: band names and convention notes differ
 
@@ -264,6 +272,8 @@ Fix: decide per item: wire (drift types into the dialog and `gwb krige --type kt
 
 **Resolution (fix round B):** Partly fixed: `BindingContext::session_search` is now set (by the GSLIB services from the request) and wins over `search.from`. Universal drift is recorded (`drift_terms`) and mapped to kt3d `idrif`. The other unreachable items (dialog drift types, `IOperation`, trimming limits, Studio options) were not in scope.
 
+**Resolution (fix/leftovers):** Partly fixed further: universal kriging (linear/quadratic drift) and trimming limits in the Krige dialog; `gwb krige --type kt --drift`, `--tmin/--tmax`; all recorded and re-run. `IOperation` / schemas/native are replaced by the gw_app job path (D28). Still open: external drift / locally varying mean (need a drift-grid binding in the request and the run record) and Studio options. Tests `test_gui_krige_steps:dialogTrimmingLimits`, `test_links_leftovers_app`.
+
 ---
 
 # Low
@@ -282,6 +292,8 @@ Fix: add `std::vector<std::string> notes` to `ExperimentalVariogram`/`VariogramM
 
 **Resolution (fix/a-gslib-exchange):** partly fixed: `gslib.gamv` computes one omnidirectional direction when `directions` is empty (D-18). Notes channels for experimental/map engines and refusals in `gs.polar_grid` are engine-interface work and not changed. Test: live, empty directions give one omni curve.
 
+**Resolution (fix/leftovers):** Fixed. `IExperimentalEngine` and `IVariogramMapEngine` gained `run_notes()` (default empty, additive like `IEstimator::run_notes`); `gs.polar_grid` refuses `standardize_sill` and a finite bandwidth and notes its fixed lag bins; notes reach the Studio status and the RunRecord. Test `test_gw_ui_vario_jobs`, engine tests.
+
 ## L2. The same failure has a different detail code in each engine
 
 Verified: **code**.
@@ -293,6 +305,8 @@ Verified: **code**.
 Fix: shared constants in `services.hpp` (`gw.cancelled`, `gw.engines.unknown_column`, `gw.engines.bad_params`) and one `cancelled_error()` helper used by every engine.
 
 **Resolution (fix round B):** Partly fixed: the new GSLIB estimator/simulator services return cancellation as `ErrorCode::Cancelled` with `gw.cancelled` and failures as `Error` (`gw.gslib.run_failed`), like the native engines, so GUI and `gwb` handle both alike. The shared constant/helper for the remaining engines was not added.
+
+**Resolution (fix/leftovers):** Fixed. `gw::kCancelled`, `cancelled_error()`, `with_cancel_code()`, `kUnknownColumn` and `kBadParams` (gw/model/ids.hpp) are used by every engine; `gw.engines.gs.missing_column` and `gw.estim.missing_column` became `gw.engines.unknown_column`; gslib.* services do not start a program for a cancelled job. A test checks that every registered service, the interpolators included, reports cancellation with `gw.cancelled` (`test_leftovers_app`).
 
 ## L3. Run operations that are not services, and duplicated native transforms
 
@@ -315,6 +329,8 @@ Verified: **code**.
 Fix: map all five `Engine` values in `loadObject`; use the settings' default engine in the reproduction panel or state the engine in the check's notes.
 
 **Resolution (fix round B):** Partly fixed: the Krige and Simulate method lists come from the registry (with availability per service). Reproduction panel and `ExperimentalTab::loadObject` (Variogram Studio, other agents' scope) not changed.
+
+**Resolution (fix/leftovers):** Fixed. `ExperimentalTab::loadObject` and the map tab take the engine from the object's run or its recorded engine; the reproduction panel uses the Settings default engine, or the registry default when that engine's lags would not line up with the grid steps, and names the engine in its status. Test `test_gw_ui_vario_jobs`.
 
 ## L5. Documentation out of step with the code
 

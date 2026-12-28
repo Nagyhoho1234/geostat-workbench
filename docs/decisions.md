@@ -69,6 +69,23 @@ GPL-3.0 terms apply to any binary distribution that includes these parts. These 
 |---|---|---|
 | D27 | **kb2d (and native 2D kriging paths that share the convention) refuses dipping variogram models.** Accepted as is by the user on 2026-12-28 (review finding D-13, docs/review/integration-data.md). | No automatic horizontal section for kb2d: a model with dip or plunge is refused with `gw.convert.not_2d` (conventions.md §3.5). D-13 is closed. |
 
+## Round 6 (2026-12-28), leftovers round (fix/leftovers)
+
+Taken by Claude where the open items left a choice ("do as you wish", D26). Each row names the open item it settles.
+
+| # | Decision | Consequence |
+|---|---|---|
+| D28 | **Native operations run through the gw_app job functions** (snapshot → compute → commit, plus commit_native), shared by the GUI, `gwb` and re-run. `IOperation`/`IPreparedRun` and schemas/native are not implemented (E-D-3, services M10). | The contract types stay documented as unused; remove them or keep them at the next breaking contract revision (with the normalize_sill_to_one alias, E46). |
+| D29 | **Deterministic gridding is a separate contract:** `ServiceKind::Interpolator` / `IInterpolator`, options described by each service and passed as JSON, not `IEstimator` (E-G-10). An anisotropy ratio of 1 is isotropic and passes Gridding Studio's default angle 0. | Additive (contracts-v6 additions, together with `run_notes()` on experimental and map engines, services L1). Cokriging and indicator kriging are not adapted: no cross-variogram object, and indicator kriging would need its own request; native SISIM + postsim cover that workflow. |
+| D30 | **Loading a `.par` into a Toolbox form:** fields that describe a project input (data file, its columns, realizations file and nx/ny/nz, transform table) stay linked while the project binds them; every other value becomes an override; output names stay plain values. The whole load is one undo step. | `.par` column numbers refer to the file's own data file, not to the project export. |
+| D31 | **Accept model:** accepting a stale object records its inputs' current revisions without bumping its own revision (`accept_dependencies`, one undo step), so results built from it stay fresh (UI L6). | The Model tab's stale label offers the action it names. |
+| D32 | **VarioWin settings in Workbench vocabulary** (D-12): `parameter_set` schema_version 2 stores `.vwproj` settings under service ids and run-record keys with GSLIB azimuths; version-1 sets marked `_source: vwproj` are migrated on load. A migrated set has no `variable` key; the dataset's Variable role supplies it. | docs/gwproj-v1.md §3 and §8. Older Workbench builds read schema-2 sets as unknown parameters. |
+| D33 | **Variogram Studio jobs:** computations run on a worker thread; an engine that does not check the cancel flag finishes and its result is discarded. Cancelled or failed Studio runs write no RunRecord. A weight set that an engine refuses is dropped in the Studio with a note (`requested_weight_set` recorded); the CLI and re-run still refuse. Polar-map `pairs` are the sector/lag bin's count repeated over its raster cells. | E-WS9-2, services M4/M5, data D-06. |
+| D34 | **Vector import takes points only:** line and polygon layers are refused (a centroid is not a sample location) and a mixed layer is refused, not filtered. `Dataset` gets no CRS field in this round; the importer reports the CRS. | Adding a CRS field changes the C2 contract and the codec; left for when a CRS-aware workflow exists. |
+| D35 | **Band metadata is a free-text map** band name → note on `Grid` (`band_notes`), stored in the .gwgrid header; the object payload carries an informative copy that is not read back (UI M3). | Kriged grids name the std-dev convention on their bands; imported grids name their source file. |
+| D36 | **Native run-parameter codecs stay in gw_app** (D-20): one writer and one reader, guarded by a write-then-parse test, rather than one codec per struct in gw_engines, which would move re-run compatibility rules into the engine contract. | D-20 is closed as decided, not as changed. |
+| D37 | **Stress tests** carry the `stress` label (CMake helper flag `STRESS`), stay in the default ctest run without the `unit` label (outside the `-L "unit\|imported"` gate), stay under about a minute each and scale with `GW_STRESS_SCALE`. **User-guide screenshots** are generated only by `gw_doc_screenshots` (offscreen) and committed as palette PNGs. | E-D-7, E-D-1; docs/dev/testing.md. |
+
 ## Still open
 
 - Visual Studio version on CI runners (VS 2022 is fine if GitHub doesn't offer VS 2026). Parked with CI (D25).
