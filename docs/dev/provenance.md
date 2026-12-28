@@ -52,6 +52,16 @@ Allowed only in the stream that owns the directory. For every change:
 - **Statios.** `third_party/gslib/sgsim/sgsim2.*` are kept per decision U1, never built, and excluded from installers. See `third_party/gslib/STATIOS-REFERENCE.md`.
 - **MIT** (WinGslib, VarioWin) and **LessStrict** (Gridding Studio): the license files stay in `libs/imported/wg_core/LICENSE`, `vw_core/LICENSE`, `gs_core/LICENSE`.
 
+## Licence texts in the package
+
+The install step (`packaging/collect_licenses.cmake`, called from `cmake/gw_install.cmake`) fills `licenses/` and writes `THIRD-PARTY-NOTICES.txt` from `packaging/THIRD-PARTY-NOTICES.header.txt` plus an inventory of the files in the package.
+
+- `LICENSES/<SPDX-ID>.txt` (repository root) holds the canonical texts from the SPDX licence list (`https://raw.githubusercontent.com/spdx/license-list-data/main/text/<SPDX-ID>.txt`): `LGPL-3.0-only`, `GPL-3.0-only` (Qt), `GPL-3.0-or-later`, `LGPL-3.0-or-later` (CGAL), and every id used by the shipped Qt attributions.
+- `LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt` is generated from the Qt SBOMs (`<Qt>/sbom/{qtbase,qtsvg,qtcharts}-<version>.spdx.json`) by `python tools/qt_attributions.py --qt-dir <Qt prefix>`. It lists the shipped Qt modules and plugins, the bundled libraries and the `qt_attribution.json` entries of those modules (name, version, SPDX licence, copyright), and the `LicenseRef-*` texts. Its first line is `Qt version: <x.y.z>`. The shipped scopes are listed in `SHIPPED_SCOPES` in the script; if windeployqt starts shipping another Qt DLL, the install step warns.
+- After a Qt upgrade: run `python tools/qt_attributions.py --qt-dir <new Qt prefix> --fetch` (`--fetch` downloads texts for new SPDX ids) and commit the result. Until then configure warns, the install step stops (`GW_QT_ATTRIBUTION_CHECK=OFF` turns that into a warning), and the ctest `licenses_qt_attributions_current` fails.
+- The package gets `licenses/Qt/` (the attribution file, every SPDX text it names, including `LGPL-3.0-only.txt` and `GPL-3.0-only.txt`, and the SBOMs), `licenses/CGAL/` (`GPL-3.0-or-later.txt`, `LGPL-3.0-or-later.txt`; CGAL's own notice is in `licenses/vcpkg/cgal/copyright`), `licenses/GSLIB/`, `licenses/vcpkg/<port>/copyright` and the Workbench's own licence files.
+- The GPL-3.0 parts (Qt Charts in the GUI's chart views, CGAL's 2D triangulation packages compiled in through `gs_geom`) are listed in the header's "Parts of this program used under the GNU General Public License" section, with the Workbench components that use them and the upstream source locations. If a new component uses Qt Charts or `gs_geom` triangulation, add it there.
+
 ## Tools
 
 ```sh
