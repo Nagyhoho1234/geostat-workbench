@@ -1,0 +1,219 @@
+# =============================================================================
+#  gw_install.cmake — install rules and CPack packaging (WS1, plan §6.3)
+# =============================================================================
+#  Package layout (Windows; the code looks for schemas and GSLIB next to the
+#  executable, PROJ/GDAL look for their data in <exe dir>/../share):
+#
+#    bin/GeostatWorkbench.exe, bin/gwb.exe     applications
+#    bin/*.dll, bin/<qt plugin dirs>/          vcpkg runtime DLLs, Qt (windeployqt),
+#                                              MSVC runtime (app-local)
+#    bin/gslib/*.exe, gslib_build.json         the 49 GSLIB programs (E17: <app>/gslib)
+#    bin/schemas/                              operation schemas (default_schemas_dir)
+#    share/proj/, share/gdal/                  PROJ and GDAL data
+#    samples/gslib, samples/variowin,          sample data and a ready project
+#    samples/cluster-kt3d.gwproj
+#    licenses/, THIRD-PARTY-NOTICES.txt        every component licence (generated)
+#    README.txt
+#
+#  cmake --install <build> --prefix <dir>       staged install
+#  cmake --build <build> --target package       ZIP (+ NSIS / WiX when found)
+# =============================================================================
+include_guard(GLOBAL)
+
+option(GW_INSTALL "Add install rules and CPack packaging" ON)
+if(NOT GW_INSTALL OR GW_CONTRACTS_ONLY)
+    return()
+endif()
+
+set(GW_INSTALL_BINDIR bin)
+set(GW_INSTALL_GSLIBDIR bin/gslib)
+set(GW_INSTALL_SCHEMADIR bin/schemas)
+
+# ---- sample project (built in the build tree) ------------------------------------
+add_subdirectory("${CMAKE_SOURCE_DIR}/packaging/sample_project" "${CMAKE_BINARY_DIR}/packaging/sample_project")
+
+# ---- applications and their runtime DLLs ----------------------------------------------
+set(_gw_apps "")
+foreach(_t IN ITEMS geostat-workbench gwb)
+    if(TARGET ${_t})
+        list(APPEND _gw_apps ${_t})
+    endif()
+endforeach()
+if(NOT _gw_apps)
+    message(STATUS "[gw] install: no applications configured, packaging skipped")
+    return()
+endif()
+
+if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
+    set(GW_VCPKG_TRIPLET_DIR "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+else()
+    set(GW_VCPKG_TRIPLET_DIR "")
+endif()
+
+if(WIN32)
+    install(TARGETS ${_gw_apps} RUNTIME_DEPENDENCY_SET gw_runtime_deps RUNTIME DESTINATION ${GW_INSTALL_BINDIR})
+    # Qt DLLs are left to windeployqt (it also deploys their plugins); system
+    # DLLs stay on the system. Everything else (GDAL, PROJ, GEOS, GMP, ... and
+    # their transitive imports) comes from the vcpkg tree.
+    install(RUNTIME_DEPENDENCY_SET gw_runtime_deps
+        DESTINATION ${GW_INSTALL_BINDIR}
+        PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-" "^[Qq]t6"
+        POST_EXCLUDE_REGEXES "[/\\\\][Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\]" "[/\\\\][Ww][Ii][Nn][Dd][Oo][Ww][Ss][/\\\\]"
+        DIRECTORIES "${GW_VCPKG_TRIPLET_DIR}/bin")
+
+    # MSVC runtime, app-local, so the ZIP runs without the VC++ redistributable.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${GW_INSTALL_BINDIR})
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_NO_WARNINGS ON)
+    include(InstallRequiredSystemLibraries)
+
+    # Qt: windeployqt on the installed executables.
+    set(GW_WINDEPLOYQT "" CACHE FILEPATH "windeployqt executable (default: next to the Qt used for the build)")
+    if(NOT GW_WINDEPLOYQT)
+        if(TARGET Qt6::windeployqt)
+            get_target_property(GW_WINDEPLOYQT Qt6::windeployqt IMPORTED_LOCATION)
+        elseif(DEFINED QT6_INSTALL_PREFIX)
+            set(GW_WINDEPLOYQT "${QT6_INSTALL_PREFIX}/bin/windeployqt.exe")
+        endif()
+    endif()
+    if(GW_WINDEPLOYQT AND EXISTS "${GW_WINDEPLOYQT}")
+        set(_gw_deploy_files "")
+        foreach(_t IN LISTS _gw_apps)
+            list(APPEND _gw_deploy_files "\${_gw_bin}/$<TARGET_FILE_NAME:${_t}>")
+        endforeach()
+        list(JOIN _gw_deploy_files "\" \"" _gw_deploy_args)
+        install(CODE "
+            set(_gw_bin \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_INSTALL_BINDIR}\")
+            message(STATUS \"[gw] windeployqt -> \${_gw_bin}\")
+            execute_process(
+                COMMAND \"${GW_WINDEPLOYQT}\" --release --no-translations --no-system-d3d-compiler --no-system-dxc-compiler
+                        --no-opengl-sw --no-compiler-runtime --verbose 0 --dir \"\${_gw_bin}\" \"${_gw_deploy_args}\"
+                RESULT_VARIABLE _gw_rc)
+            if(NOT _gw_rc EQUAL 0)
+                message(FATAL_ERROR \"windeployqt failed (\${_gw_rc})\")
+            endif()")
+        # The offscreen platform plugin, for headless use (gwb, smoke tests,
+        # QT_QPA_PLATFORM=offscreen); windeployqt deploys only qwindows.
+        if(DEFINED QT6_INSTALL_PREFIX AND EXISTS "${QT6_INSTALL_PREFIX}/plugins/platforms/qoffscreen.dll")
+            install(FILES "${QT6_INSTALL_PREFIX}/plugins/platforms/qoffscreen.dll"
+                DESTINATION ${GW_INSTALL_BINDIR}/platforms)
+        endif()
+    else()
+        message(WARNING "[gw] install: windeployqt not found; the package will lack the Qt runtime")
+    endif()
+else()
+    install(TARGETS ${_gw_apps} RUNTIME DESTINATION ${GW_INSTALL_BINDIR})
+endif()
+
+# ---- PROJ and GDAL data -------------------------------------------------------------------
+# AUTO: share/proj and share/gdal are installed when the package contains the
+# library that reads them (proj_*.dll / gdal*.dll in bin/, found at install
+# time). The current applications link neither (E-P-2), so AUTO ships none.
+set(GW_INSTALL_GEODATA "AUTO" CACHE STRING "Install PROJ/GDAL data: ON, OFF or AUTO (only with the DLL)")
+set_property(CACHE GW_INSTALL_GEODATA PROPERTY STRINGS ON OFF AUTO)
+if(GW_VCPKG_TRIPLET_DIR AND NOT GW_INSTALL_GEODATA STREQUAL "OFF")
+    install(CODE "
+        set(_gw_prefix \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
+        foreach(_gw_pair IN ITEMS \"proj:proj_*.dll\" \"gdal:gdal*.dll\")
+            string(REPLACE \":\" \";\" _gw_pair \"\${_gw_pair}\")
+            list(GET _gw_pair 0 _gw_d)
+            list(GET _gw_pair 1 _gw_glob)
+            file(GLOB _gw_dll \"\${_gw_prefix}/${GW_INSTALL_BINDIR}/\${_gw_glob}\")
+            if(\"${GW_INSTALL_GEODATA}\" STREQUAL \"ON\" OR _gw_dll)
+                file(GLOB _gw_items \"${GW_VCPKG_TRIPLET_DIR}/share/\${_gw_d}/*\")
+                list(FILTER _gw_items EXCLUDE REGEX \"(\\\\.cmake|/usage|/copyright|/vcpkg[^/]*)$\")
+                file(INSTALL \${_gw_items} DESTINATION \"\${_gw_prefix}/share/\${_gw_d}\")
+            else()
+                message(STATUS \"[gw] share/\${_gw_d} not installed: no \${_gw_glob} in the package\")
+            endif()
+        endforeach()")
+endif()
+
+# ---- GSLIB executables ------------------------------------------------------------------
+if(GW_GSLIB_RUNTIME_DIR)
+    install(DIRECTORY "${GW_GSLIB_RUNTIME_DIR}/" DESTINATION ${GW_INSTALL_GSLIBDIR}
+        FILES_MATCHING
+        PATTERN "*.exe"
+        PATTERN "gslib_build.json"
+        PATTERN "sgsim2*" EXCLUDE)   # Statios reference: never shipped (plan §10.1)
+    install(CODE "
+        file(GLOB _gw_gx \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_INSTALL_GSLIBDIR}/*.exe\")
+        list(LENGTH _gw_gx _gw_ngx)
+        message(STATUS \"[gw] GSLIB executables installed: \${_gw_ngx}\")
+        if(_gw_ngx LESS 49)
+            message(WARNING \"[gw] expected 49 GSLIB executables, found \${_gw_ngx}\")
+        endif()")
+else()
+    message(STATUS "[gw] install: no GSLIB executables (set GW_GSLIB_BIN_DIR); the package will lack bin/gslib")
+endif()
+
+# ---- schemas, samples, readme -------------------------------------------------------------
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/schemas/" DESTINATION ${GW_INSTALL_SCHEMADIR})
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/third_party/gslib/data/" DESTINATION samples/gslib)
+install(FILES
+    "${CMAKE_SOURCE_DIR}/tests/imported/variowin/fixtures/GOSSAN.DAT"
+    "${CMAKE_SOURCE_DIR}/tests/imported/variowin/fixtures/PCA.DAT"
+    DESTINATION samples/variowin)
+install(FILES "${CMAKE_SOURCE_DIR}/packaging/samples/README.txt" DESTINATION samples)
+if(GW_SAMPLE_PROJECT_DIR)
+    install(DIRECTORY "${GW_SAMPLE_PROJECT_DIR}" DESTINATION samples)
+endif()
+install(FILES "${CMAKE_SOURCE_DIR}/packaging/README.txt" DESTINATION .)
+
+# ---- licences and THIRD-PARTY-NOTICES.txt (last: it inventories bin/) -------------------
+if(NOT DEFINED Qt6_VERSION)
+    set(Qt6_VERSION "")
+endif()
+set(GW_HEADER_ONLY_PORTS cgal eigen3 nlohmann-json boost-headers)
+install(CODE "
+    set(GW_PREFIX \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
+    set(GW_SOURCE_DIR \"${CMAKE_SOURCE_DIR}\")
+    set(GW_VCPKG_TRIPLET_DIR \"${GW_VCPKG_TRIPLET_DIR}\")
+    set(GW_VCPKG_INFO_DIR \"${VCPKG_INSTALLED_DIR}/vcpkg/info\")
+    set(GW_QT_DIR \"${QT6_INSTALL_PREFIX}\")
+    set(GW_QT_VERSION \"${Qt6_VERSION}\")
+    set(GW_VERSION \"${PROJECT_VERSION}\")
+    set(GW_HEADER_ONLY_PORTS \"${GW_HEADER_ONLY_PORTS}\")
+    set(GW_GSLIB_DIR \"${GW_INSTALL_GSLIBDIR}\")
+    include(\"${CMAKE_SOURCE_DIR}/packaging/collect_licenses.cmake\")")
+
+# ---- CPack ----------------------------------------------------------------------------------
+configure_file("${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/packaging/LICENSE.txt" COPYONLY)
+set(CPACK_PACKAGE_NAME "GeostatWorkbench")
+set(CPACK_PACKAGE_VENDOR "LessStrict")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Geostatistics Workbench")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "Geostatistics Workbench")
+set(CPACK_PACKAGE_EXECUTABLES "GeostatWorkbench" "Geostatistics Workbench")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_BINARY_DIR}/packaging/LICENSE.txt")
+if(WIN32)
+    set(CPACK_PACKAGE_FILE_NAME "GeostatWorkbench-${PROJECT_VERSION}-win64")
+else()
+    set(CPACK_PACKAGE_FILE_NAME "GeostatWorkbench-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}")
+endif()
+set(CPACK_GENERATOR ZIP)
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
+
+# Installers only when their tool is installed locally (no system software is
+# installed by the build). NSIS: makensis; WiX: v3 candle/light or v4+ wix.
+find_program(GW_MAKENSIS makensis PATHS "$ENV{ProgramFiles}/NSIS" "$ENV{ProgramFiles\(x86\)}/NSIS")
+find_program(GW_WIX_V4 wix)
+find_program(GW_WIX_V3 candle PATHS "$ENV{WIX}/bin")
+if(GW_MAKENSIS)
+    list(APPEND CPACK_GENERATOR NSIS)
+    set(CPACK_NSIS_DISPLAY_NAME "Geostatistics Workbench ${PROJECT_VERSION}")
+    set(CPACK_NSIS_PACKAGE_NAME "Geostatistics Workbench")
+    set(CPACK_NSIS_INSTALLED_ICON_NAME "bin\\\\GeostatWorkbench.exe")
+    set(CPACK_NSIS_MENU_LINKS "bin\\\\GeostatWorkbench.exe" "Geostatistics Workbench")
+    set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+endif()
+if(GW_WIX_V4 OR GW_WIX_V3)
+    list(APPEND CPACK_GENERATOR WIX)
+    if(GW_WIX_V4)
+        set(CPACK_WIX_VERSION 4)
+    endif()
+    set(CPACK_WIX_UPGRADE_GUID "6B7C8E54-2F1D-4C7A-9E3B-5A0D8F1C2E47")
+    set(CPACK_WIX_PROGRAM_MENU_FOLDER "Geostatistics Workbench")
+endif()
+string(REPLACE ";" ", " _gw_gens "${CPACK_GENERATOR}")
+message(STATUS "[gw] CPack generators: ${_gw_gens}")
+include(CPack)
