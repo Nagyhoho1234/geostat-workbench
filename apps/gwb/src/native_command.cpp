@@ -182,7 +182,6 @@ int grid_main(const std::vector<std::string>& args) {
     }
 
     GridDef g;
-    std::vector<Dependency> deps;
     if (auto def = a->values.find("--def"); def != a->values.end()) {
         auto v = numbers(def->second, 9, 9);
         if (!v) {
@@ -242,8 +241,7 @@ int grid_main(const std::vector<std::string>& args) {
             std::fprintf(stderr, "gwb grid: %s\n", made.error().message.c_str());
             return kBindError;
         }
-        g = *made;
-        deps.push_back(Dependency{*ds_id, p->revision_of(*ds_id)});
+        g = *made;   // no dependency on the dataset (E-G-2)
     }
     std::string name = a->values.contains("--name") ? a->values["--name"] : std::string();
     if (name.empty()) {
@@ -252,23 +250,31 @@ int grid_main(const std::vector<std::string>& args) {
                       static_cast<long long>(g.ny), static_cast<long long>(g.nz));
         name = buf;
     }
-    auto prepared = app::prepare_grid_def(*p, g, name, deps);
+    auto prepared = app::prepare_grid_def(*p, g, name);
     if (!prepared) {
         std::fprintf(stderr, "gwb grid: %s\n", prepared.error().message.c_str());
         return kBindError;
     }
     const ObjectId id = prepared->outputs.front();
-    auto run = app::commit_native(*p, "native.griddef", std::move(prepared), project_executor(*p));
-    if (run.ok && a->flags.contains("--activate")) {
+    // A grid definition is an edit, not a computation: no run record (as in the GUI).
+    if (auto r = p->execute(std::move(prepared->command)); !r) {
+        std::fprintf(stderr, "gwb grid: %s\n", r.error().message.c_str());
+        return kBindError;
+    }
+    if (a->flags.contains("--activate")) {
         ActiveSelection sel = p->active();
         sel.grid = Ref<GridDef>{id};
         p->set_active(sel);
     }
-    if (run.ok)
-        std::printf("grid %s '%s': %lld x %lld x %lld, origin (%.10g, %.10g, %.10g), cell (%.10g, %.10g, %.10g)\n",
-                    id.to_string().c_str(), name.c_str(), static_cast<long long>(g.nx), static_cast<long long>(g.ny),
-                    static_cast<long long>(g.nz), g.xmn, g.ymn, g.zmn, g.xsiz, g.ysiz, g.zsiz);
-    return finish(*p, *a, run);
+    std::printf("grid %s '%s': %lld x %lld x %lld, origin (%.10g, %.10g, %.10g), cell (%.10g, %.10g, %.10g)\n",
+                id.to_string().c_str(), name.c_str(), static_cast<long long>(g.nx), static_cast<long long>(g.ny),
+                static_cast<long long>(g.nz), g.xmn, g.ymn, g.zmn, g.xsiz, g.ysiz, g.zsiz);
+    if (!a->flags.contains("--no-save"))
+        if (auto s = p->save(); !s) {
+            std::fprintf(stderr, "gwb: cannot save the project: %s\n", s.error().message.c_str());
+            return kRunFailed;
+        }
+    return kOk;
 }
 
 // ---- krige -----------------------------------------------------------------------------------------

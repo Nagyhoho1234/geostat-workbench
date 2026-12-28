@@ -6,6 +6,7 @@
 #include "toolbox/toolbox_page.hpp"
 #include "toolbox/toolbox_panel.hpp"
 
+#include "gw/app/native_ops.hpp"
 #include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/session.hpp"
 
@@ -144,6 +145,8 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     auto* buttons = new QDialogButtonBox(this);
     run_button_ = buttons->addButton(tr("Run"), QDialogButtonBox::ActionRole);
     run_button_->setObjectName(QStringLiteral("runButton"));
+    xvalid_button_ = buttons->addButton(tr("Cross-validate"), QDialogButtonBox::ActionRole);
+    xvalid_button_->setObjectName(QStringLiteral("crossValidateButton"));
     open_button_ = buttons->addButton(tr("Open result"), QDialogButtonBox::ActionRole);
     open_button_->setObjectName(QStringLiteral("openButton"));
     buttons->addButton(QDialogButtonBox::Close);
@@ -151,6 +154,7 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
 
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(run_button_, &QPushButton::clicked, this, [this] { run(); });
+    connect(xvalid_button_, &QPushButton::clicked, this, [this] { crossValidate(); });
     connect(open_button_, &QPushButton::clicked, this, [this] {
         if (last_output_) emit openRequested(*last_output_);
     });
@@ -391,6 +395,46 @@ bool KrigeDialog::run() {
     setStatus(tr("Running %1…").arg(qstr(req->service)));
     updateState();
     return true;
+}
+
+bool KrigeDialog::crossValidate() {
+    if (isRunning()) {
+        setStatus(tr("A run is in progress"));
+        return false;
+    }
+    if (engine() == KrigeEngine::GslibKt3d) {
+        setStatus(tr("Cross-validation runs with the native estimators; for kt3d set koption = 1 in the Toolbox"));
+        return false;
+    }
+    auto req = request();
+    if (!req) {
+        setStatus(tr("Choose a dataset, a variable, a variogram model and a grid"));
+        return false;
+    }
+    app::KrigeJob job;
+    job.dataset = req->dataset;
+    job.model = req->model;
+    job.grid = req->grid;
+    job.variable = req->variable;
+    job.service = req->service;
+    job.params = req->params;
+    Project& p = session_->project();
+    JobContext ctx;
+    auto prepared = app::prepare_cross_validation(p, session_->services(), job, ctx);
+    Session* s = session_;
+    const auto r = app::commit_native(
+        p, job.service, std::move(prepared),
+        [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
+            if (s->execute(std::move(c))) return {};
+            return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
+        },
+        app::krige_parameters_json(job));
+    last_run_ = r.run;
+    last_output_ = r.ok && !r.outputs.empty() ? std::optional(r.outputs.front()) : std::nullopt;
+    setStatus(r.ok ? tr("Cross-validation: %1").arg(qstr(r.message)) : tr("Cross-validation failed: %1").arg(qstr(r.message)));
+    updateState();
+    if (r.run) emit runFinished(*r.run, r.ok);
+    return r.ok;
 }
 
 bool KrigeDialog::runGslib() {

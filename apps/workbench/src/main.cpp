@@ -1,6 +1,7 @@
 // Geostatistics Workbench — GUI entry point.
 // Usage: GeostatWorkbench [project.gwproj]
 #include "checks/analysis_tools.hpp"
+#include "data/data_tools.hpp"
 #include "gw/ui/shell/main_window.hpp"
 
 #include <QApplication>
@@ -24,6 +25,9 @@ int main(int argc, char* argv[]) {
     // I3: Analysis menu (Krige…, Simulate…, Postsim…, Check reproduction…, 3D
     // view) and the project-tree context-menu entries (E-WS12-5).
     gw::ui::checks::AnalysisTools::install(&window);
+    // Wave 4: Data menu (grid definitions, declustering, normal score,
+    // back-transform, indicator model sets) and its project-tree entries.
+    gw::ui::data::DataTools::install(&window);
     window.show();
     if (!parser.positionalArguments().isEmpty()) window.openProject(parser.positionalArguments().constFirst());
     return QApplication::exec();

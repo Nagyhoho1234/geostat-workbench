@@ -83,6 +83,9 @@ public:
 
     // Starts the run. False (statusText()) when the choices are incomplete or the run cannot start.
     bool run();
+    // Wave 4: leave-one-out cross-validation with the chosen native estimator
+    // (synchronous); a CrossValidation object and a RunRecord. False (statusText()) on failure.
+    bool crossValidate();
     [[nodiscard]] bool isRunning() const;
     // Waits for the current run (native or GSLIB); false on timeout.
     bool waitForFinished(int timeout_ms);
@@ -126,6 +129,7 @@ private:
     QLabel* status_ = nullptr;
     QPushButton* run_button_ = nullptr;
     QPushButton* open_button_ = nullptr;
+    QPushButton* xvalid_button_ = nullptr;
 };
 
 }  // namespace gw::ui::krige
