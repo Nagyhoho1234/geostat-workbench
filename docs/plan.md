@@ -394,6 +394,9 @@ class ServiceRegistry { /* id → factory; enumerated by UI and CLI */ };
 // contracts-v3 (I2, additive): IEstimator::run_notes(), cross_validate(..., const GridDef*),
 // IVariogramMapEngine (gs.polar_grid.map, gslib.varmap); gw::app::register_all_services
 // (libs/gw_app) is the one registration used by the GUI and gwb. See conventions.md §6b.
+// contracts-v4 (I3, additive): ISimulator::run_notes(); SimParams gains max_previous_nodes,
+// categorical, global_distribution, zmin/zmax, tails and weight_set (honoured by native.sgsim /
+// native.sisim); ReproductionCheck::realizations (.gwproj reproduction_check schema 2). See §6c.
 }
 ```
 

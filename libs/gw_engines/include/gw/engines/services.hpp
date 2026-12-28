@@ -162,6 +162,27 @@ struct SimParams {
     bool assign_data_to_nodes = true;
     int multiple_grid_levels = 0;            // 0 = no multiple-grid search
     bool back_transform = true;              // SGSIM on normal scores: back-transform via the table
+
+    // contracts-v4 (I3, additive). Defaults reproduce the contracts-v3
+    // behaviour; a non-default value here wins over the simulator's own
+    // options (estim::SgsimOptions / SisimOptions) so every registered
+    // service honours it.
+    // Previously simulated nodes per kriging system (GSLIB nodmax); < 0 = search.max_data.
+    int max_previous_nodes = -1;
+    // SISIM only: categorical variable (cutoffs = category codes, pdf) instead of continuous (cdf).
+    bool categorical = false;
+    // SISIM only: global cdf (continuous) / pdf (categorical) at the cutoffs of the
+    // IndicatorModelSet, used as SK means; empty = computed from the data (weight_set).
+    std::vector<double> global_distribution;
+    // SISIM: value range and tails of the class interpolation (GSLIB zmin/zmax,
+    // ltail/middle/utail: 1 linear, 2 power, 3 tabulated, 4 hyperbolic upper).
+    // SGSIM: zmin/zmax and lower/upper tails of the normal-score table SGSIM
+    // builds itself (no SimInputs::transform); middle_tail is not used.
+    std::optional<double> zmin, zmax;          // nullopt = data min / max
+    TransformTable::Tail lower_tail{1, 1.0}, middle_tail{1, 1.0}, upper_tail{1, 1.0};
+    // Declustering weight set: SGSIM's own normal-score table / SISIM's global
+    // cdf from the data and its tabulated tails. nullopt = equal weights.
+    std::optional<std::string> weight_set;
 };
 // What a simulator conditions on; pointers stay owned by the caller (snapshots).
 struct SimInputs {
@@ -243,6 +264,9 @@ public:
     // Writes realizations to 'storage' (a .gwgrid file inside the project).
     [[nodiscard]] virtual Result<GridStack> run(const SimInputs&, const SimParams&, const GridDef&,
                                                 const std::filesystem::path& storage, JobContext&) = 0;
+    // contracts-v4: run notes of the last run() on this instance (as
+    // IEstimator::run_notes); callers copy them into RunCompletion::notes.
+    [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
 };
 
 // contracts-v3: variogram map (lag grid) of one variable. Uses from ExpVarParams:

@@ -356,8 +356,20 @@ TEST_CASE("open refuses non-projects, newer formats and broken files", "[persist
 }
 
 TEST_CASE("migrate_payload and schema versions", "[persist]") {
-    for (int k = 0; k <= static_cast<int>(ObjectKind::RunRecord); ++k)
-        CHECK(persistence::current_schema_version(static_cast<ObjectKind>(k)) == 1);
+    for (int k = 0; k <= static_cast<int>(ObjectKind::RunRecord); ++k) {
+        const auto kind = static_cast<ObjectKind>(k);
+        // contracts-v4 (I3): reproduction_check payloads are at version 2.
+        CHECK(persistence::current_schema_version(kind) == (kind == ObjectKind::ReproductionCheck ? 2 : 1));
+    }
+    // reproduction_check v1 -> v2: realizations = 0 … n-1 (one per stored variogram).
+    auto up = persistence::migrate_payload(ObjectKind::ReproductionCheck,
+                                           json{{"realization_variograms", json::array({json::object(), json::object()})}}, 1);
+    REQUIRE(up);
+    CHECK((*up)["realizations"] == json::array({0, 1}));
+    auto kept = persistence::migrate_payload(ObjectKind::ReproductionCheck,
+                                             json{{"realizations", json::array({4})}}, 1);
+    REQUIRE(kept);
+    CHECK((*kept)["realizations"] == json::array({4}));
     auto same = persistence::migrate_payload(ObjectKind::Grid, json{{"a", 1}}, 1);
     REQUIRE(same);
     CHECK((*same)["a"] == 1);

@@ -26,9 +26,10 @@ std::string fmt(double v) {
 }  // namespace
 
 Result<GridStack> sgsim(const SimInputs& in, const SimParams& p, const GridDef& def,
-                        const std::filesystem::path& storage, JobContext& ctx, const SgsimOptions& opt,
+                        const std::filesystem::path& storage, JobContext& ctx, const SgsimOptions& opt_in,
                         std::vector<std::string>* notes_out) {
     std::vector<std::string> notes;
+    const SgsimOptions opt = effective_options(opt_in, p);   // contracts-v4: SimParams fields win
     const auto bad = [](std::string m) { return make_gw_error(ErrorCode::InvalidArgument, kSimInvalid, std::move(m)); };
     if (!in.data) return bad("sgsim: no conditioning dataset");
     if (!in.model) return make_gw_error(ErrorCode::InvalidArgument, kSimNoModel, "sgsim: no variogram model");
@@ -199,6 +200,16 @@ Result<GridStack> sgsim(const SimInputs& in, const SimParams& p, const GridDef& 
     if (!res) return res.error();
     if (notes_out) *notes_out = std::move(notes);
     return std::move(*stack);
+}
+
+SgsimOptions effective_options(SgsimOptions o, const SimParams& p) {
+    if (p.max_previous_nodes >= 0) o.max_previous_nodes = p.max_previous_nodes;
+    if (p.weight_set) o.weight_set = p.weight_set;
+    if (p.zmin) o.zmin = p.zmin;
+    if (p.zmax) o.zmax = p.zmax;
+    if (p.lower_tail.option != 1 || p.lower_tail.param != 1.0) o.lower = p.lower_tail;
+    if (p.upper_tail.option != 1 || p.upper_tail.param != 1.0) o.upper = p.upper_tail;
+    return o;
 }
 
 Result<GridStack> Sgsim::run(const engines::SimInputs& in, const engines::SimParams& p, const GridDef& def,

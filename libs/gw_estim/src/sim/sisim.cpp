@@ -69,9 +69,10 @@ double class_value(double lo, double hi, double flo, double fhi, double p, const
 }  // namespace
 
 Result<GridStack> sisim(const SimInputs& in, const SimParams& p, const GridDef& def,
-                        const std::filesystem::path& storage, JobContext& ctx, const SisimOptions& opt,
+                        const std::filesystem::path& storage, JobContext& ctx, const SisimOptions& opt_in,
                         std::vector<std::string>* notes_out) {
     std::vector<std::string> notes;
+    const SisimOptions opt = effective_options(opt_in, p);   // contracts-v4: SimParams fields win
     const auto bad = [](std::string m) { return make_gw_error(ErrorCode::InvalidArgument, kSimInvalid, std::move(m)); };
     if (!in.data) return bad("sisim: no conditioning dataset");
     if (!in.indicator_models)
@@ -321,6 +322,20 @@ Result<GridStack> sisim(const SimInputs& in, const SimParams& p, const GridDef& 
     if (!res) return res.error();
     if (notes_out) *notes_out = std::move(notes);
     return std::move(*stack);
+}
+
+SisimOptions effective_options(SisimOptions o, const SimParams& p) {
+    if (p.categorical) o.categorical = true;
+    if (!p.global_distribution.empty()) o.global = p.global_distribution;
+    if (p.max_previous_nodes >= 0) o.max_previous_nodes = p.max_previous_nodes;
+    if (p.weight_set) o.weight_set = p.weight_set;
+    if (p.zmin) o.zmin = p.zmin;
+    if (p.zmax) o.zmax = p.zmax;
+    const auto set = [](const TransformTable::Tail& t) { return t.option != 1 || t.param != 1.0; };
+    if (set(p.lower_tail)) o.lower = p.lower_tail;
+    if (set(p.middle_tail)) o.middle = p.middle_tail;
+    if (set(p.upper_tail)) o.upper = p.upper_tail;
+    return o;
 }
 
 Result<GridStack> Sisim::run(const engines::SimInputs& in, const engines::SimParams& p, const GridDef& def,

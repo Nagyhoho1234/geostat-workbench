@@ -131,6 +131,15 @@ All changes are additive; contracts-v2 code compiles unchanged.
 - **Registration (application level).** `gw::app::register_all_services(registry, options)` in the new library `libs/gw_app` (it may depend on gw_engines, gw_estim and gw_gslib) registers `gs.*`, `vw.*`, `native.krige3d` and `gslib.gamv`/`gslib.varmap`. The GUI session and `gwb` (`gwb services`) use it.
 - **Phased GSLIB runs (C5 library, not a header contract).** `RunOrchestrator::prepare` (UI thread: stage, begin_run) → `execute` (any QThread, no project; stdout and stderr merged) → `complete` (UI thread: check, import, finish_run). `run()` is the three in sequence.
 
+## 6c. Simulation options and reproduction checks (contracts-v4, I3)
+
+All changes are additive; contracts-v3 code compiles unchanged.
+
+- **Simulator notes channel (C4).** `ISimulator::run_notes()` (virtual, default none) returns the notes of the last `run()` on that instance, like `IEstimator::run_notes()`. `native.sgsim` and `native.sisim` override it; the GUI copies them into `RunCompletion::notes`.
+- **SimParams (C4).** New fields, defaults = contracts-v3 behaviour: `max_previous_nodes` (GSLIB nodmax; < 0 = `search.max_data`), `categorical` (SISIM), `global_distribution` (SISIM global cdf/pdf at the cutoffs, empty = from the data), `zmin`/`zmax`, `lower_tail`/`middle_tail`/`upper_tail` (`TransformTable::Tail`: 1 linear, 2 power, 3 tabulated, 4 hyperbolic upper; SGSIM uses lower/upper for the normal-score table it builds itself), `weight_set` (SGSIM's own normal-score table, SISIM's global cdf and tabulated tails). `estim::effective_options(SgsimOptions|SisimOptions, SimParams)` applies them: a SimParams field that differs from its default replaces the option. The free functions `estim::sgsim/sisim` and the registered services both call it, so `SimParams` alone configures a run made through the registry.
+- **Reproduction checks (C2).** `ReproductionCheck::realizations`: the 0-based stack realizations used, in the order of `realization_variograms`. `.gwproj`: `reproduction_check` payload schema version 2 (key `realizations`); version-1 payloads are migrated on reading to `0 … n-1` (WS12 always used every realization in order).
+- `normalize_sill_to_one` (deprecated since contracts-v2, E40) is still kept: removing it is not additive (E46).
+
 ## 7. Errors and identifiers
 
 - Errors are `gs::core::Error`. Workbench codes are dotted, lower-case strings at the start of `Error::detail` (`"gw.convert.error_nugget"` or `"gw.convert.error_nugget: <text>"`). Unimplemented paths return `gw.not_implemented`.

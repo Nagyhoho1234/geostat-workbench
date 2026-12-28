@@ -58,6 +58,10 @@ struct ReproductionCheck {
     std::vector<double> quantile_levels;              // e.g. 0.01 … 0.99
     std::vector<double> data_quantiles;
     std::vector<std::vector<double>> realization_quantiles;   // [realization][level]
+    // contracts-v4: the stack realizations used (0-based), in the order of
+    // realization_variograms / realization_quantiles. Checks saved before
+    // schema version 2 read as 0 … n-1.
+    std::vector<std::int64_t> realizations;
 };
 
 }  // namespace gw

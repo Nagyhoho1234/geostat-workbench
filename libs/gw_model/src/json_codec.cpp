@@ -599,7 +599,8 @@ json encode_payload(const ObjectId& id, const ObjectValue& v) {
                             {"p95", encode_quantile_rows(x.p95)},
                             {"quantile_levels", nums(x.quantile_levels)},
                             {"data_quantiles", nums(x.data_quantiles)},
-                            {"realization_quantiles", encode_quantile_rows(x.realization_quantiles)}};
+                            {"realization_quantiles", encode_quantile_rows(x.realization_quantiles)},
+                            {"realizations", x.realizations}};
             } else if constexpr (std::is_same_v<T, ParameterSet>) {
                 return encode_parameter_set(x);
             } else {
@@ -682,6 +683,7 @@ ObjectValue decode_inline_payload(ObjectKind kind, const json& j) {
             r.quantile_levels = get_nums(j, "quantile_levels");
             r.data_quantiles = get_nums(j, "data_quantiles");
             r.realization_quantiles = get_quantile_rows(j, "realization_quantiles");
+            r.realizations = get_ints<std::int64_t>(j, "realizations");
             return r;
         }
         case ObjectKind::ParameterSet: return decode_parameter_set(j);

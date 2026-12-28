@@ -78,7 +78,29 @@ Result<ProjectHeader> decode_header(const json& j) {
 }
 
 // ---- objects ------------------------------------------------------------------------------
-int current_schema_version(ObjectKind) noexcept { return 1; }
+// Per-kind payload schema versions (docs/gwproj-v1.md §3).
+//   reproduction_check 2 (contracts-v4): "realizations" (0-based stack indices used)
+int current_schema_version(ObjectKind kind) noexcept { return kind == ObjectKind::ReproductionCheck ? 2 : 1; }
+
+namespace {
+// One migration step: payload of 'kind' at schema version v -> v + 1.
+json migrate_step(ObjectKind kind, int v, json payload) {
+    if (kind == ObjectKind::ReproductionCheck && v == 1) {
+        // Version 1 did not record the realizations; WS12 always used the
+        // stack's realizations in order, one variogram each.
+        if (!payload.contains("realizations")) {
+            json reals = json::array();
+            std::size_t n = 0;
+            if (auto it = payload.find("realization_variograms"); it != payload.end() && it->is_array()) n = it->size();
+            if (n == 0)
+                if (auto it = payload.find("realization_quantiles"); it != payload.end() && it->is_array()) n = it->size();
+            for (std::size_t i = 0; i < n; ++i) reals.push_back(static_cast<std::int64_t>(i));
+            payload["realizations"] = std::move(reals);
+        }
+    }
+    return payload;
+}
+}  // namespace
 
 json encode_object(const ObjectInfo& info, const ObjectValue& value) {
     json deps = json::array();
@@ -101,8 +123,7 @@ Result<json> migrate_payload(ObjectKind kind, json payload, int from_version) {
                                  " is newer than supported (" + std::to_string(cur) + ")");
     if (from_version < 1)
         return make_gw_error(ErrorCode::ParseError, kCorruptFile, "schema_version must be >= 1");
-    // One step per (kind, version) is added here when a payload changes:
-    //   for (int v = from_version; v < cur; ++v) payload = step(kind, v, std::move(payload));
+    for (int v = from_version; v < cur; ++v) payload = migrate_step(kind, v, std::move(payload));
     return payload;
 }
 

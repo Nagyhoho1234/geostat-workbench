@@ -144,6 +144,7 @@ Result<ReproductionCheck> build_check(const CheckInputs& in, JobContext& ctx) {
                                  "realization " + std::to_string(r + 1) + " is not in the stack");
 
     ReproductionCheck chk;
+    chk.realizations = reals;   // contracts-v4
     // ---- the curves to follow --------------------------------------------------------------
     gridded::GriddedParams gp = in.gridded;
     struct Plan {

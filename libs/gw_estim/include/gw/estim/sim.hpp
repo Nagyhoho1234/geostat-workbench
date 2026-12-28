@@ -93,6 +93,14 @@ struct SisimOptions {
     std::size_t max_template = 100000;
 };
 
+// contracts-v4: the options a run uses. A SimParams field that differs from
+// its default (max_previous_nodes >= 0, categorical, global_distribution,
+// weight_set, zmin/zmax, tails other than {1, 1.0}) replaces the option; the
+// rest keep the SgsimOptions / SisimOptions values. Both the free functions
+// and the registered services apply this, so SimParams alone configures a run.
+[[nodiscard]] SgsimOptions effective_options(SgsimOptions, const engines::SimParams&);
+[[nodiscard]] SisimOptions effective_options(SisimOptions, const engines::SimParams&);
+
 // Free-function forms (the ISimulator classes forward to these). 'notes'
 // receives run notes (conventions applied, options ignored, approximations).
 [[nodiscard]] Result<GridStack> sgsim(const engines::SimInputs&, const engines::SimParams&, const GridDef&,
@@ -147,8 +155,8 @@ public:
     [[nodiscard]] Result<GridStack> run(const engines::SimInputs&, const engines::SimParams&, const GridDef&,
                                         const std::filesystem::path& storage, JobContext&) override;
     [[nodiscard]] const std::vector<std::string>& notes() const noexcept { return notes_; }
-    // Not virtual: ISimulator has no notes channel in contracts-v3 (CCR WS11-1).
-    [[nodiscard]] std::vector<std::string> run_notes() const { return notes_; }
+    // contracts-v4: ISimulator::run_notes() (CCR WS11-1).
+    [[nodiscard]] std::vector<std::string> run_notes() const override { return notes_; }
 
 private:
     SgsimOptions opt_;
@@ -163,7 +171,7 @@ public:
     [[nodiscard]] Result<GridStack> run(const engines::SimInputs&, const engines::SimParams&, const GridDef&,
                                         const std::filesystem::path& storage, JobContext&) override;
     [[nodiscard]] const std::vector<std::string>& notes() const noexcept { return notes_; }
-    [[nodiscard]] std::vector<std::string> run_notes() const { return notes_; }
+    [[nodiscard]] std::vector<std::string> run_notes() const override { return notes_; }
 
 private:
     SisimOptions opt_;
