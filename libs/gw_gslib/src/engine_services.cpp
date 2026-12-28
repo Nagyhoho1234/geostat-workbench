@@ -15,6 +15,7 @@
 #include "gw/model/convention/convert.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -29,8 +30,8 @@ using engines::SimParams;
 
 std::string num(double v) {
     char buf[64];
-    std::snprintf(buf, sizeof buf, "%.6g", v);
-    return buf;
+    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, 6);   // N-18
+    return std::string(buf, r.ptr);
 }
 
 Error bad(const std::string& msg) { return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", msg); }

@@ -67,6 +67,9 @@ struct Operation {
 // GSLIB executables: $GW_GSLIB_BIN_DIR, else the GSLIB toolbox setting
 // (ConfigManager::resolvedGslibPath, i.e. <application dir>/gslib by default).
 [[nodiscard]] std::filesystem::path default_gslib_bin_dir();
+// N-76: executable programs in a GSLIB directory (Windows: *.exe; elsewhere:
+// regular files with an execute permission bit). 0 when the directory is missing.
+[[nodiscard]] std::size_t count_gslib_programs(const std::filesystem::path& dir);
 
 // Schema defaults; repeat groups and counted lists sized by their count field's default.
 [[nodiscard]] nlohmann::json default_values(const Operation&);

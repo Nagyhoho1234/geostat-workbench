@@ -73,6 +73,9 @@ c
 c Local variables for Manhattan distance pre-filter:
 c
       real    rad,ddx,ddy,ddz
+c GW-ADAPT: smallest row norm of the anisotropic rotation matrix (N-43)
+      real*8  rown,rowmin
+      integer ir
 c
 c Pre-compute search radius for Manhattan distance filter.
 c Manhattan distance >= Euclidean distance, but we use a generous
@@ -80,7 +83,18 @@ c factor since the rotation/anisotropy can scale differently per axis.
 c Use sqrt(radsqd) as the isotropic cutoff — this is a cheap pre-filter
 c that avoids the full rotation-matrix distance for obviously far points.
 c
-      rad = sqrt(radsqd)
+c GW-ADAPT: (N-43) the rows of rotmat are scaled by 1/anis, so a point
+c within the anisotropic radius can be up to sqrt(radsqd)/min(row norm)
+c = radius*max(1,anis1,anis2) away along one axis. The original bound
+c sqrt(radsqd) rejected valid data whenever anis1 or anis2 exceeded 1
+c (minor radius larger than the major one).
+      rowmin = 1.0d0
+      do ir=1,3
+            rown = sqrt(rotmat(irot,ir,1)**2 + rotmat(irot,ir,2)**2
+     +                + rotmat(irot,ir,3)**2)
+            if(rown.gt.0.0d0 .and. rown.lt.rowmin) rowmin = rown
+      end do
+      rad = real(dble(sqrt(radsqd))/rowmin)
 c
 c Pre-compute nxsup*nysup to avoid repeated multiplication:
 c

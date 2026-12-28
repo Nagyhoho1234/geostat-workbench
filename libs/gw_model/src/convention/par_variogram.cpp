@@ -19,10 +19,11 @@ constexpr std::array<std::string_view, 4> kShapeNames = {"gslib3d-2line", "gslib
                                                          "coreg-fixed"};
 
 // %.9g round-trips IEEE single precision, which is what GSLIB reads.
+// std::to_chars is locale-independent (N-18: snprintf follows LC_NUMERIC).
 std::string fmt(double v) {
     char buf[40];
-    std::snprintf(buf, sizeof buf, "%.9g", v);
-    return buf;
+    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, 9);
+    return std::string(buf, r.ptr);
 }
 
 std::string pad(std::string s, std::size_t width = 34) {
@@ -101,7 +102,8 @@ Result<std::vector<double>> numbers(std::span<const std::string> lines, std::siz
     if (pos >= lines.size()) return bad("unexpected end of file reading " + std::string(what));
     std::string line = lines[pos];
     for (char& c : line) {
-        if (c == ',' || c == '\t') c = ' ';
+        // N-45: CR (CRLF files), VT and FF separate like blanks too.
+        if (c == ',' || c == '\t' || c == '\r' || c == '\v' || c == '\f') c = ' ';
         else if (c == 'd' || c == 'D') c = 'e';  // Fortran double exponent
     }
     std::vector<double> out;

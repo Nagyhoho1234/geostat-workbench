@@ -28,9 +28,7 @@
         {"kind": "line", "fields": ["nz", "zmn", "zsiz"]}
     ],
     "bindings": {
-        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
-        "outputs": [
-            {"field": "outfile", "kind": "points"}
-        ]
+        "_outputs": "GN-38: no output binding. The input is a gridded realization file (datafile, unbound), not a project dataset, so a 'points' output had no dataset to attach to and every run failed after the program succeeded; the output stays in the run directory.",
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]}
     }
 }

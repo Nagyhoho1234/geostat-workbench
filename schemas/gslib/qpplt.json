@@ -1,6 +1,7 @@
 {
     "program": "qpplt",
     "executable": "qpplt",
+    "invocation": "stdin",
     "title": "QPPLT",
     "fields": [
         {"name": "datafl1", "type": "FilePath", "label": "file with first set of data (X axis)", "default": "cluster.dat"},

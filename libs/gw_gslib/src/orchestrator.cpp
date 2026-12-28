@@ -99,6 +99,22 @@ Result<void> stage_file_fields(const Operation& op, json& values, const fs::path
         if (values.contains(f) && values[f].is_string()) taken.insert(values[f].get<std::string>());
     for (const auto& f : outputs)
         if (values.contains(f) && values[f].is_string()) taken.insert(values[f].get<std::string>());
+    // An input value: copied into the stage under a short name when the file
+    // exists elsewhere, else shortened when it is not a bare name.
+    auto stage_input = [&](std::string& v, int k) -> Result<void> {
+        std::error_code ec;
+        const fs::path src(QString::fromStdString(v).toStdWString());
+        const bool exists = !v.empty() && fs::is_regular_file(src, ec);
+        if (exists && !(fs::equivalent(src.parent_path().empty() ? fs::current_path() : src.parent_path(), stage, ec))) {
+            const std::string name = short_unique(v, "in" + std::to_string(k), taken);
+            fs::copy_file(src, stage / name, fs::copy_options::overwrite_existing, ec);
+            if (ec) return stage_error("cannot copy input '" + v + "' into the run directory: " + ec.message());
+            v = name;
+        } else if (!is_bare_ok(v)) {
+            v = short_unique(v, op.program() + "_f" + std::to_string(k), taken);
+        }
+        return {};
+    };
     int k = 0;
     for (const auto& f : op.file_fields()) {
         ++k;
@@ -111,23 +127,36 @@ Result<void> stage_file_fields(const Operation& op, json& values, const fs::path
             }
             continue;
         }
-        std::error_code ec;
-        const fs::path src(QString::fromStdString(v).toStdWString());
-        const bool exists = !v.empty() && fs::is_regular_file(src, ec);
-        if (exists && !(fs::equivalent(src.parent_path().empty() ? fs::current_path() : src.parent_path(), stage, ec))) {
-            const std::string name = short_unique(v, "in" + std::to_string(k), taken);
-            fs::copy_file(src, stage / name, fs::copy_options::overwrite_existing, ec);
-            if (ec) return stage_error("cannot copy input '" + v + "' into the run directory: " + ec.message());
-            values[f] = name;
-        } else if (!is_bare_ok(v)) {
-            values[f] = short_unique(v, op.program() + "_f" + std::to_string(k), taken);
-        }
+        const std::string orig = v;
+        if (auto r = stage_input(v, k); !r) return r.error();
+        if (v != orig) values[f] = v;
     }
     for (const auto& f : op.file_fields()) {
         const std::string v = values.contains(f) && values[f].is_string() ? values[f].get<std::string>() : std::string();
         if (!is_bare_ok(v))
             return make_gw_error(ErrorCode::InvalidArgument, kPathTooLong,
                                  op.program() + "." + f + ": '" + v + "' is not a bare name of at most 40 characters");
+    }
+    // N-68: FilePath items of repeat groups (trans 'localfl') get the same
+    // copy / shorten / 40-character rule as top-level fields.
+    for (const auto& e : op.schema.sequence) {
+        if (e.kind != SequenceKind::RepeatGroup) continue;
+        const std::string group = str(e.repeatGroupName);
+        if (!values.contains(group) || !values[group].is_array()) continue;
+        for (const auto& item : e.itemFields) {
+            if (item.type != FieldType::FilePath) continue;
+            const std::string name = str(item.name);
+            for (auto& rep : values[group]) {
+                if (!rep.is_object() || !rep.contains(name) || !rep[name].is_string()) continue;
+                std::string v = rep[name].get<std::string>();
+                if (auto r = stage_input(v, ++k); !r) return r.error();
+                if (!is_bare_ok(v))
+                    return make_gw_error(ErrorCode::InvalidArgument, kPathTooLong,
+                                         op.program() + "." + group + "." + name + ": '" + v +
+                                             "' is not a bare name of at most 40 characters");
+                rep[name] = v;
+            }
+        }
     }
     return {};
 }
@@ -292,17 +321,16 @@ Result<ProcessOutcome> run_process(const fs::path& exe, InvocationMode mode, con
         }
     });
 
-    // OMP_NUM_THREADS is inherited at process start; set it around the start only.
-    const QByteArray prev = qgetenv("OMP_NUM_THREADS");
-    const bool had_prev = qEnvironmentVariableIsSet("OMP_NUM_THREADS");
-    qputenv("OMP_NUM_THREADS", QByteArray::number(std::max(1, env.omp_threads)));
+    // OMP_NUM_THREADS for this child only (N-13: changing the shared process
+    // environment around start() raced with concurrent runs).
+    QProcessEnvironment penv = QProcessEnvironment::systemEnvironment();
+    penv.insert(QStringLiteral("OMP_NUM_THREADS"), QString::number(std::max(1, env.omp_threads)));
+    runner.setProcessEnvironment(penv);
     const QString qexe = QString::fromStdWString(exe.wstring());
     const QString qcwd = QString::fromStdWString(cwd.wstring());
     clock.start();
     if (mode == InvocationMode::Stdin) runner.runViaStdin(qexe, QString::fromStdString(par_name), qcwd);
     else runner.run(qexe, {QString::fromStdString(par_name)}, qcwd);
-    if (had_prev) qputenv("OMP_NUM_THREADS", prev);
-    else qunsetenv("OMP_NUM_THREADS");
     out.started = true;
     poll.start();
     if (!done) loop.exec();
@@ -882,16 +910,22 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
     }
     if (declus_result) {
         if (auto v = number_value(values, "iminmax")) {
+            // N-69: the same rule as declus.f: start at (0, naive mean), accept a
+            // size only when strictly better; with ncell = 1 the last size tried wins.
             const bool maximize = *v != 0.0;
-            std::size_t best = 0;
-            for (std::size_t i = 1; i < declus_result->declustered_means.size(); ++i) {
-                const double m = declus_result->declustered_means[i], mb = declus_result->declustered_means[best];
-                if (maximize ? m > mb : m < mb) best = i;
+            const auto nc = number_value(values, "ncell");
+            const bool take_last = nc && *nc == 1.0;
+            double best_size = 0.0, best_mean = declus_result->naive_mean;
+            for (std::size_t i = 0; i < declus_result->declustered_means.size() && i < declus_result->cell_sizes.size();
+                 ++i) {
+                const double m = declus_result->declustered_means[i];
+                if (take_last || (maximize ? m > best_mean : m < best_mean)) {
+                    best_size = declus_result->cell_sizes[i];
+                    best_mean = m;
+                }
             }
-            if (!declus_result->cell_sizes.empty()) {
-                declus_result->chosen_cell_size = declus_result->cell_sizes[best];
-                declus_result->declustered_mean = declus_result->declustered_means[best];
-            }
+            declus_result->chosen_cell_size = best_size;
+            declus_result->declustered_mean = best_mean;
         }
         if (bound.data_export && ds && b.data && !b.data->variables.empty())
             if (auto c = number_value(values, b.data->variables.front());

@@ -8,6 +8,9 @@ namespace gw::app {
 
 namespace {
 
+// N-54: upper bound on the cells along one axis of a built grid.
+constexpr double kMaxCellsPerAxis = 1e7;
+
 Error bad_spec(std::string message) {
     return make_gw_error(ErrorCode::InvalidArgument, "gw.app.bad_grid_spec", std::move(message));
 }
@@ -62,6 +65,9 @@ Result<GridDef> grid_from_extent(const Extent3& e, const GridSpec& s) {
             if (!(size > 0.0) || !std::isfinite(size)) return bad_spec("cell sizes must be > 0");
             // Tolerate rounding: a width of exactly k cells gives k cells.
             const double cells = width / size;
+            // N-54: range-check before the cast (UB for cells >= 2^63, and absurd sizes).
+            if (!std::isfinite(cells) || cells > kMaxCellsPerAxis)
+                return bad_spec("too many cells along an axis (more than 10 million); use a larger cell size");
             std::int64_t k = static_cast<std::int64_t>(std::ceil(cells - 1e-9 * std::max(1.0, cells)));
             k = std::max<std::int64_t>(1, k);
             *n[a] = k;
@@ -70,6 +76,8 @@ Result<GridDef> grid_from_extent(const Extent3& e, const GridSpec& s) {
         } else {
             const std::int64_t k = s.counts[a];
             if (k < 1) return bad_spec("node counts must be >= 1");
+            if (static_cast<double>(k) > kMaxCellsPerAxis)
+                return bad_spec("too many cells along an axis (more than 10 million)");
             const double size = width > 0.0 ? width / static_cast<double>(k) : 1.0;
             *n[a] = k;
             *siz[a] = size;

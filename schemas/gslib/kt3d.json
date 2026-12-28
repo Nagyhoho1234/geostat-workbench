@@ -115,8 +115,8 @@
         "outputs": [
             {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -999.0, "when": "koption==0",
              "bands": ["estimate", "variance"]},
-            {"field": "outfile", "kind": "cross_validation", "when": "koption==1"},
-            {"field": "outfile", "kind": "points", "when": "koption==2"}
-        ]
+            {"field": "outfile", "kind": "cross_validation", "when": "koption==1"}
+        ],
+        "_koption2": "GN-39: koption 2 (jackknife) estimates the points of jackfl, not of the bound dataset, so its output is not attached to the dataset; it stays in the run directory."
     }
 }

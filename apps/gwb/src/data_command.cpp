@@ -2,6 +2,8 @@
 // the same parser as the GUI's Data > Import CSV…).
 #include "data_command.hpp"
 
+#include "cli_parse.hpp"
+
 #include "gw/model/csv.hpp"
 #include "gw/model/project.hpp"
 
@@ -107,7 +109,15 @@ int import_csv(const std::vector<std::string>& args) {
             return kUsage;
         }
     }
-    if (auto it = v.find("--skip"); it != v.end()) ro.skip_lines = static_cast<std::size_t>(std::stoul(it->second));
+    if (auto it = v.find("--skip"); it != v.end()) {
+        // N-24: std::stoul aborted gwb on junk and wrapped "-1".
+        auto n = parse_int<std::size_t>(it->second);
+        if (!n) {
+            std::fprintf(stderr, "gwb data: --skip expects a non-negative integer, not '%s'\n", it->second.c_str());
+            return kUsage;
+        }
+        ro.skip_lines = *n;
+    }
     if (auto it = v.find("--missing"); it != v.end())
         ro.missing = split_list(it->second, it->second.find(';') != std::string::npos ? ';' : ',');
 

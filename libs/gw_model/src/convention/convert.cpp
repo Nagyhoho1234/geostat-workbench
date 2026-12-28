@@ -213,6 +213,16 @@ Result<Converted<GslibModel>> to_gslib(const VariogramModel& m, const ToGslibOpt
                                  "sills rescaled by 1/" + num(total) + " to a total sill of 1 (normal scores)"});
         }
     }
+    // N-44: GSLIB programs stop on nst <= 0 (kt3d, sgsim, kb2d, ...). A pure-nugget
+    // model gets one spherical structure with zero contribution, which adds nothing.
+    if (g.structures.empty()) {
+        GslibStructure zero;
+        zero.it = 1;
+        zero.cc = 0.0;
+        g.structures.push_back(zero);
+        out.notes.push_back({ConversionNote::Kind::Info,
+                             "pure nugget model: a spherical structure with zero sill is written (GSLIB needs nst >= 1)"});
+    }
     return out;
 }
 

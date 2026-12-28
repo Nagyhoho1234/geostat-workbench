@@ -66,7 +66,8 @@
       "properties": {
         "count": { "$ref": "#/$defs/field" },
         "thresholds": { "$ref": "#/$defs/field" },
-        "cdf": { "$ref": "#/$defs/field" }
+        "cdf": { "$ref": "#/$defs/field" },
+        "categorical": { "$ref": "#/$defs/field" }
       },
       "required": ["thresholds"]
     },

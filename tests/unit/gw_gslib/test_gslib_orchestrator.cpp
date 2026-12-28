@@ -47,7 +47,9 @@ struct Fixture {
         grid = gwtest::add(p, g, "grid 3x2");
         ctx.grid = Ref<GridDef>{grid};
         env.bin_dir = fs::path(GW_FAKE_BIN_DIR);
-        env.stage_root = gwtest::work_dir("stage_" + std::to_string(reinterpret_cast<std::uintptr_t>(this) & 0xffff));
+        env.stage_root = gwtest::work_dir("stage_" + std::to_string(QCoreApplication::applicationPid()) + "_" +
+                                        std::to_string(reinterpret_cast<std::uintptr_t>(this) & 0xffff));
+        // The pid keeps concurrent ctest processes (one per test case) out of each other's stage.
     }
     BoundParameters bind(const Operation& op, json user = json::object(), std::set<std::string> pins = {}) {
         auto b = Binder{}.bind(op, ctx, p, user, std::move(pins));

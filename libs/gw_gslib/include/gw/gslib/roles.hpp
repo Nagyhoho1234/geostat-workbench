@@ -140,6 +140,9 @@ struct CutoffBinding {
     std::string count;                        // ncut field
     std::string thresholds;                   // counted list name
     std::string cdf;                          // counted list name (optional)
+    // Optional Int field (GSLIB ivtype) whose value 0 marks categorical data: the
+    // thresholds are category codes and 'cdf' receives class proportions (a pdf).
+    std::string categorical;
 };
 // m7 (additive): a GridStack as the input realizations file of a post-processor
 // (postsim): file = FilePath field, n = [nx, ny, nz] fields; the top-level

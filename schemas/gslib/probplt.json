@@ -1,6 +1,7 @@
 {
     "program": "probplt",
     "executable": "probplt",
+    "invocation": "stdin",
     "title": "PROBPLT",
     "fields": [
         {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},

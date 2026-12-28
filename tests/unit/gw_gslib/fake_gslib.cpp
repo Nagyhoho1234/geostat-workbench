@@ -10,6 +10,8 @@
 //   mode 5  write the grid to outfile and to extra
 //   mode 6  write nothing, no message
 //   mode 7  copy the data file and append a column "fake value" = x + y
+//   mode 8  print OMP_NUM_THREADS, write the grid, end with an unterminated line
+//   mode 9  argv program that still prompts on stdin (reads one line), then mode 0
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -93,7 +95,21 @@ int main(int argc, char** argv) {
         if (t % 500 == 0) std::cout << "working " << t << std::endl;
     }
     const long long n = nx * ny * nz;
+    if (mode == 9) {
+        std::cout << "press enter" << std::endl;
+        std::string ignored;
+        std::getline(std::cin, ignored);
+        std::cout << "stdin returned" << std::endl;
+    }
     switch (mode) {
+        case 8: {
+            const char* omp = std::getenv("OMP_NUM_THREADS");
+            std::cout << "omp=" << (omp ? omp : "unset") << std::endl;
+            if (!write_grid(outfile, n)) return fail("cannot write output");
+            std::cout << "last line without newline" << std::flush;
+            return 0;
+        }
+        case 9:
         case 0:
             if (!write_grid(outfile, n)) return fail("cannot write output");
             break;

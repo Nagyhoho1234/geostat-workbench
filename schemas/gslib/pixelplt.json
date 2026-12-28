@@ -1,6 +1,7 @@
 {
     "program": "pixelplt",
     "executable": "pixelplt",
+    "invocation": "stdin",
     "title": "PIXELPLT",
     "fields": [
         {"name": "datafl", "type": "FilePath", "label": "file with gridded data", "default": "true.dat"},

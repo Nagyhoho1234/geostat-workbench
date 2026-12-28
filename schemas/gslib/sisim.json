@@ -148,7 +148,7 @@
         "search": {"radii": ["radius", "radius1", "radius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
         "seed": "seed",
         "count": "nsim",
-        "cutoffs": {"count": "ncut", "thresholds": "thres", "cdf": "cdf"},
+        "cutoffs": {"count": "ncut", "thresholds": "thres", "cdf": "cdf", "categorical": "ivtype"},
         "outputs": [
             {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nsim", "unest": -99.0, "back_transformed": true}
         ]

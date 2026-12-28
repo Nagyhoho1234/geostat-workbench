@@ -1,6 +1,7 @@
 {
     "program": "vargplt",
     "executable": "vargplt",
+    "invocation": "stdin",
     "title": "VARGPLT",
     "fields": [
         {"name": "outfile", "type": "FilePath", "label": "file for PostScript output", "default": "VP.ps"},

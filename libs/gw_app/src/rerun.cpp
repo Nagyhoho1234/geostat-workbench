@@ -107,6 +107,9 @@ RerunKind kind_of_run(const RunRecord& rec) {
     if (request && is_krige(op))
         return is_cross_validation(rec) ? RerunKind::NativeOperation : RerunKind::NativeKrige;
     if (request && is_sim(op)) return RerunKind::NativeSimulation;
+    // N-22: Studio runs of gslib.gamv / gslib.varmap are recorded with Backend::Gslib
+    // but hold ExpVarParams; they re-run through the Studio path, not the gamv binder.
+    if (is_studio_vario_record(rec)) return RerunKind::NativeOperation;
     if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     if (is_declus(op) || is_nscore(op) || is_backtr(op)) return RerunKind::NativeOperation;
     // Review services H4: Variogram Studio runs.
@@ -298,7 +301,9 @@ Result<KrigeJob> krige_job_from_run(const RunRecord& rec) {
     using T = engines::KrigeParams::Type;
     if (type == "simple") kp.type = T::Simple;
     else if (type == "ordinary") kp.type = T::Ordinary;
-    else if (type == "non-stationary simple") kp.type = T::NonStationarySimple;
+    // N-55 (integration-services M7): the record keeps no local-mean grid, so a
+    // non-stationary simple kriging run cannot be repeated; refuse it like the
+    // other drift types below instead of failing later in krige3d.
     else if ((type == "universal" || type == "universal drift") && j.contains("drift_terms") &&
              j["drift_terms"].is_array()) {
         kp.type = T::UniversalDrift;

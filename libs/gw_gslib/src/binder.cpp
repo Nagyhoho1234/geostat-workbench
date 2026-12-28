@@ -81,6 +81,23 @@ double cdf_at(const WeightedSample& s, double c) {
         if (z <= c) cum += w;
     return cum / s.total;
 }
+// Categorical codes: equal within a relative tolerance (codes are written as %.9g).
+bool same_code(double a, double b) { return std::abs(a - b) <= 1e-6 * std::max(1.0, std::abs(b)); }
+// Weighted proportion of the data equal to category code c (GSLIB ivtype 0 wants a pdf).
+double pdf_at(const WeightedSample& s, double c) {
+    if (s.total <= 0.0) return 0.0;
+    double cum = 0.0;
+    for (const auto& [z, w] : s.zw)
+        if (same_code(z, c)) cum += w;
+    return cum / s.total;
+}
+// Distinct category codes of a sorted sample.
+std::vector<double> codes_of(const WeightedSample& s) {
+    std::vector<double> out;
+    for (const auto& zw : s.zw)
+        if (out.empty() || !same_code(zw.first, out.back())) out.push_back(zw.first);
+    return out;
+}
 
 std::string bare_name(const std::string& v) {
     std::string s = v;
@@ -341,6 +358,10 @@ private:
         ObjectId src;
         Revision rev = 0;
         std::string note;
+        // GN-10: categorical (ivtype 0) programs want class proportions, not a cdf.
+        bool categorical = false;
+        if (!cb.categorical.empty())
+            if (auto t = number_value(values_, cb.categorical); t && *t == 0.0) categorical = true;
         if (ctx_.indicator_models) {
             const IndicatorModelSet* set_ = p_.get(*ctx_.indicator_models);
             if (!set_) {
@@ -353,8 +374,21 @@ private:
             note = "cutoffs of the indicator model set";
             if (ds_ && primary_) {
                 const auto s = sample_of(*ds_, *primary_, weights_);
-                for (double c : thr) cdf.push_back(cdf_at(s, c));
+                for (double c : thr) cdf.push_back(categorical ? pdf_at(s, c) : cdf_at(s, c));
             }
+        } else if (ds_ && primary_ && categorical) {
+            const auto s = sample_of(*ds_, *primary_, weights_);
+            if (s.zw.empty()) return;
+            thr = codes_of(s);
+            if (thr.size() > 100) {
+                out_.warnings.push_back("categorical cutoffs: the primary variable has " + std::to_string(thr.size()) +
+                                        " distinct values; cutoffs keep their form values");
+                return;
+            }
+            for (double c : thr) cdf.push_back(pdf_at(s, c));
+            src = ctx_.data->id;
+            rev = p_.revision_of(src);
+            note = "category codes of the data";
         } else if (ds_ && primary_) {
             int ncut = 5;
             if (!cb.count.empty())
@@ -383,7 +417,9 @@ private:
         }
         set(cb.thresholds, json(thr), Role::CutoffThresholds, src, rev, {note});
         if (!cb.cdf.empty() && cdf.size() == thr.size())
-            set(cb.cdf, json(cdf), Role::CutoffCdf, src, rev, {weights_ ? "declustered cdf" : "data cdf"});
+            set(cb.cdf, json(cdf), Role::CutoffCdf, src, rev,
+                {categorical ? (weights_ ? "declustered class proportions (pdf)" : "data class proportions (pdf)")
+                             : (weights_ ? "declustered cdf" : "data cdf")});
         ncut_ = thr.size();
     }
 
@@ -625,6 +661,80 @@ private:
     }
 
     // ---- search ----------------------------------------------------------------------------
+    // Diagonal of the bounding box of the bound data and grid (0 when neither is known).
+    double extent_diagonal() const {
+        std::array<double, 3> lo{}, hi{};
+        bool any = false;
+        auto take = [&](std::size_t a, double v) {
+            if (!std::isfinite(v)) return;
+            if (!any) {
+                lo.fill(std::numeric_limits<double>::infinity());
+                hi.fill(-std::numeric_limits<double>::infinity());
+                any = true;
+            }
+            lo[a] = std::min(lo[a], v);
+            hi[a] = std::max(hi[a], v);
+        };
+        const Dataset* ds = ds_ ? ds_ : (ctx_.data ? p_.get(*ctx_.data) : nullptr);
+        if (ds) {
+            const ColumnRole roles[3] = {ColumnRole::X, ColumnRole::Y, ColumnRole::Z};
+            for (std::size_t a = 0; a < 3; ++a)
+                if (auto c = role_column(*ds, roles[a]))
+                    for (double v : ds->columns[*c].values) take(a, v);
+        }
+        std::optional<GridDef> g = out_.grid;
+        if (!g && ctx_.grid)
+            if (const GridDef* gd = p_.get(*ctx_.grid)) g = *gd;
+        if (g) {
+            take(0, g->xmn - 0.5 * g->xsiz);
+            take(0, g->xmn + (static_cast<double>(g->nx) - 0.5) * g->xsiz);
+            take(1, g->ymn - 0.5 * g->ysiz);
+            take(1, g->ymn + (static_cast<double>(g->ny) - 0.5) * g->ysiz);
+            take(2, g->zmn - 0.5 * g->zsiz);
+            take(2, g->zmn + (static_cast<double>(g->nz) - 0.5) * g->zsiz);
+        }
+        if (!any) return 0.0;
+        double d2 = 0.0;
+        for (std::size_t a = 0; a < 3; ++a)
+            if (hi[a] >= lo[a]) d2 += (hi[a] - lo[a]) * (hi[a] - lo[a]);
+        return std::sqrt(d2);
+    }
+
+    // GSLIB-safe search ellipsoid.
+    //  N-12: GSLIB squares the radii in single precision (radsqd), so an
+    //  "unlimited" 1e21 radius overflows to Inf (kt3d's drift scaling then
+    //  zeroes the drift columns). Such radii become ten times the data+grid
+    //  diagonal, which still covers every datum.
+    //  N-43: GSLIB expects radius (major) >= radius1 (minor). When the
+    //  ellipsoid is horizontal (no dip, no plunge) and the minor radius is the
+    //  longer one, the two axes are swapped and the azimuth turned by 90
+    //  degrees: the same ellipsoid.
+    void normalize_search(const SearchBinding& sb, std::array<double, 3>& radii, std::array<double, 3>& angles,
+                          std::vector<std::string>& notes) const {
+        constexpr double kUnlimited = 1e20;
+        bool unlimited = false;
+        for (double r : radii) unlimited = unlimited || !std::isfinite(r) || r >= kUnlimited;
+        if (unlimited) {
+            const double diag = extent_diagonal();
+            const double big = diag > 0.0 ? std::max(10.0 * diag, 1.0) : 1e9;
+            for (double& r : radii)
+                if (!std::isfinite(r) || r >= kUnlimited) r = big;
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "unlimited search radii written as %.6g (10 x the data/grid extent; GSLIB "
+                                           "squares radii in single precision)", big);
+            notes.emplace_back(buf);
+        }
+        // Swap only when all six fields are bound and none is pinned.
+        bool free = sb.radii.has_value() && sb.angles.has_value();
+        if (free)
+            for (std::size_t i = 0; i < 3; ++i) free = free && !pinned((*sb.radii)[i]) && !pinned((*sb.angles)[i]);
+        if (free && radii[1] > radii[0] && angles[1] == 0.0 && angles[2] == 0.0) {
+            std::swap(radii[0], radii[1]);
+            angles[0] = std::fmod(angles[0] + 90.0, 360.0);
+            notes.emplace_back("search radii reordered so the major radius is the longest (azimuth turned by 90)");
+        }
+    }
+
     void bind_search(const SearchBinding& sb) {
         std::array<double, 3> radii{}, angles{};
         ObjectId src;
@@ -659,10 +769,12 @@ private:
             else if (ctx_.model) src = ctx_.model->id;
             rev = p_.revision_of(src);
         }
+        std::vector<std::string> notes{note};
+        normalize_search(sb, radii, angles, notes);
         if (sb.radii)
-            for (std::size_t i = 0; i < 3; ++i) set((*sb.radii)[i], json(radii[i]), Role::SearchRadii, src, rev, {note});
+            for (std::size_t i = 0; i < 3; ++i) set((*sb.radii)[i], json(radii[i]), Role::SearchRadii, src, rev, notes);
         if (sb.angles)
-            for (std::size_t i = 0; i < 3; ++i) set((*sb.angles)[i], json(angles[i]), Role::SearchAngles, src, rev, {note});
+            for (std::size_t i = 0; i < 3; ++i) set((*sb.angles)[i], json(angles[i]), Role::SearchAngles, src, rev, notes);
     }
 
     // ---- transform ---------------------------------------------------------------------------

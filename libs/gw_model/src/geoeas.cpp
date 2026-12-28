@@ -162,8 +162,9 @@ void append_number(std::string& out, double v, const WriteOptions& o) {
         out.append(buf, r.ptr);
         return;
     }
-    std::snprintf(buf, sizeof buf, "%.*g", o.precision, v);
-    out += buf;
+    // N-18: locale-independent (snprintf follows LC_NUMERIC).
+    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, o.precision);
+    out.append(buf, r.ptr);
 }
 
 }  // namespace

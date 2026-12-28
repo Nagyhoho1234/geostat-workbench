@@ -103,3 +103,17 @@ if(TARGET test_links_dec)
         target_compile_definitions(test_links_dec PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
     endif()
 endif()
+
+# Neon review fix round (n1): gwb option parsing and plumbing.
+gw_add_catch2_test(test_links_neon_n1
+    SOURCES test_links_neon_n1.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model
+    LABELS links)
+if(TARGET test_links_neon_n1)
+    target_compile_definitions(test_links_neon_n1 PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_neon_n1 PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_neon_n1 gwb)
+        target_compile_definitions(test_links_neon_n1 PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()

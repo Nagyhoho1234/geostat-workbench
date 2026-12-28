@@ -1944,7 +1944,7 @@
       "sha256_at_import": "c5f619c8df85d32e46e6028189d6f0a7c9f8f5c4807f2b891f5393c1d469a715",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: process-tree termination. Windows: one kill-on-close job object per run, child assigned on started(), cancel() sweeps descendants (Toolhelp snapshot) then terminates the job. POSIX: child in its own process group (setpgid), cancel() sends SIGKILL to the group."
+      "note": "GW-ADAPT: process-tree termination. Windows: one kill-on-close job object per run, child assigned on started(), cancel() sweeps descendants (Toolhelp snapshot) then terminates the job. POSIX: child in its own process group (setpgid), cancel() sends SIGKILL to the group. GW-ADAPT (N-14): Argv runs get the null device as stdin. (N-67): finished() first emits the unterminated last output line."
     },
     {
       "path": "libs/imported/wg_core/src/ProcessRunner.h",
@@ -1953,7 +1953,7 @@
       "sha256_at_import": "5f7cd1f34be0191ac89617228950e7565309d1840186ef31c301edbab4b9eee6",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: process-tree termination: cancel(), isRunning(), processId(), destructor that kills a running tree; private job handle."
+      "note": "GW-ADAPT: process-tree termination: cancel(), isRunning(), processId(), destructor that kills a running tree; private job handle. GW-ADAPT (N-13): setProcessEnvironment() for a per-run environment."
     },
     {
       "path": "libs/imported/wg_core/src/ProgramSchema.cpp",
@@ -2243,7 +2243,7 @@
       "sha256_at_import": "",
       "status": "adapted",
       "notices": [],
-      "note": "Written for the Workbench (WS3) from the readparm routine of addcoord/addcoord2.f; WinGslib had no schema for this program. Contains no GSLIB code."
+      "note": "Written for the Workbench (WS3) from the readparm routine of addcoord/addcoord2.f; WinGslib had no schema for this program. Contains no GSLIB code. GW-ADAPT (N-38): the points output binding removed (no dataset input)."
     },
     {
       "path": "schemas/gslib/anneal.json",
@@ -2288,7 +2288,7 @@
       "sha256_at_import": "e42108fb86232dbffffb285085999671ab7da82124133e648841045a9fecc250",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-40): cutoffs binding removed (bigaus reads cumulative probabilities, the binder had written data-unit thresholds)."
     },
     {
       "path": "schemas/gslib/bivplt.json",
@@ -2297,7 +2297,7 @@
       "sha256_at_import": "7e6c8adb593f985c79fe4ee295a3219199bb3e29c21b7e95c84393f91a9399d0",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
     },
     {
       "path": "schemas/gslib/bootavg.json",
@@ -2459,7 +2459,7 @@
       "sha256_at_import": "941c9b34d99fbf28a9a94436a4b07a9daeb166557fcac3f239f900ca58f676c2",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-10): cutoffs binding has \"categorical\": \"ivtype\" (class proportions for ivtype 0)."
     },
     {
       "path": "schemas/gslib/iksim.json",
@@ -2486,7 +2486,7 @@
       "sha256_at_import": "571d2280e9aee90c2569d9d255c0bc58d6a710f30fac12d21622c08d1aff038c",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-39): the koption 2 (jackknife) points output binding removed."
     },
     {
       "path": "schemas/gslib/locmap.json",
@@ -2495,7 +2495,7 @@
       "sha256_at_import": "56cf752c4bdd1d9759e1da8a5ae756d24ac92cc1a3966ca6cf79a27237ee9d80",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
     },
     {
       "path": "schemas/gslib/lusim.json",
@@ -2558,7 +2558,7 @@
       "sha256_at_import": "fba774a308a0a1475f58e6cfa41224c005585ae8a24d9b9bfebeb641bd34d705",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
     },
     {
       "path": "schemas/gslib/plotem.json",
@@ -2603,7 +2603,7 @@
       "sha256_at_import": "bb3b3b218ba9d4c6384c668c8a1dfcecc15ce03e560ea5ff0bda8824cf6cfb8e",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
     },
     {
       "path": "schemas/gslib/qpplt.json",
@@ -2612,7 +2612,7 @@
       "sha256_at_import": "032428605efa41e4698d71a37242370a6da1919713595fdbdd2f042d17a6e9e8",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
     },
     {
       "path": "schemas/gslib/rotcoord.json",
@@ -2639,7 +2639,7 @@
       "sha256_at_import": "7f522ae4da38f5ff304e11a5b2127f24b042ee70b79065e7c7c797874184d8f9",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
     },
     {
       "path": "schemas/gslib/scatsmth.json",
@@ -2675,7 +2675,7 @@
       "sha256_at_import": "4f56300b29c407e37190983e41ab39579a850b8ecbed94991820467b45c3489b",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-10): cutoffs binding has \"categorical\": \"ivtype\" (class proportions for ivtype 0)."
     },
     {
       "path": "schemas/gslib/sisim_gs.json",
@@ -2711,7 +2711,7 @@
       "sha256_at_import": "59ac86aa0186987f4d01ba13ad1e6d887f04a6e93ed3830b99c722a5e77b29a2",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
     },
     {
       "path": "schemas/gslib/varmap.json",
@@ -4824,8 +4824,9 @@
       "source": "gslib-reborn",
       "source_path": "gslib/srchsupr.f",
       "sha256_at_import": "fbde0685ade9009e657d40de1e235dcc88fa00c6ea4b43c1e0849fe7cc108b88",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (N-43): the Manhattan pre-filter bound is sqrt(radsqd)/min(row norm of rotmat) = radius*max(1,anis1,anis2) instead of sqrt(radsqd), so data inside an ellipsoid whose minor radius exceeds the major one are no longer rejected."
     },
     {
       "path": "third_party/gslib/gslib/srchsuprsisim.f",
@@ -4856,8 +4857,9 @@
       "source": "gslib-reborn",
       "source_path": "histplt/histplt.f",
       "sha256_at_import": "50a3e494ed8fa47e11e0865207505f40d4897653ab4b649dfe3bdd9476dcdbda",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (N-15): readparm blanks str with do i=1,len(str) (str is character*80; the loop ran to 512)."
     },
     {
       "path": "third_party/gslib/histplt/histplt.par",
@@ -5020,8 +5022,9 @@
       "source": "gslib-reborn",
       "source_path": "newcokb3d/newcokb3d.f",
       "sha256_at_import": "1d6f6551845cccfd97dd586dc7f53ca2810f0e92901c4ab1f77d707435bffe1a",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (N-15): readparm blanks str with do i=1,len(str) (str is character*40; the loop ran to 512)."
     },
     {
       "path": "third_party/gslib/newcokb3d/newcokb3d.inc",
@@ -5199,8 +5202,9 @@
       "source": "gslib-reborn",
       "source_path": "sgsim/sgsim.f",
       "sha256_at_import": "a39f21cb14743a52bea8c74e36455c20477efa62da3cae8b36c0a21e1be121f7",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (N-15): readparm blanks str with do i=1,len(str) (str is character*40; the loop ran to 512)."
     },
     {
       "path": "third_party/gslib/sgsim/sgsim.inc",

@@ -71,6 +71,13 @@ ProcessRunner::ProcessRunner(QObject *parent) : QObject(parent) {
 
     connect(&m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, [this](int exitCode, QProcess::ExitStatus) {
+        // GW-ADAPT: (N-67) emit the last output line even when it has no
+        // trailing newline; readyRead only drains complete lines.
+        const QByteArray rest = m_process.readAll();
+        for (const QByteArray &line : rest.split('\n')) {
+            const QString t = QString::fromUtf8(line).trimmed();
+            if (!t.isEmpty()) emit outputLine(t);
+        }
         emit finished(exitCode);
     });
 
@@ -84,7 +91,9 @@ void ProcessRunner::run(const QString &exePath, const QStringList &args, const Q
     // Clear any stdin-file redirection left over from a prior runViaStdin()
     // call on this runner so an Argv-mode run gets QProcess's normal
     // managed input channel.
-    m_process.setStandardInputFile(QString());
+    // GW-ADAPT: (N-14) an Argv-mode program that still prompts on stdin gets
+    // EOF at once instead of blocking on an open pipe until cancel.
+    m_process.setStandardInputFile(QProcess::nullDevice());
     m_stdinFile.reset();
 
     prepareStart();  // GW-ADAPT

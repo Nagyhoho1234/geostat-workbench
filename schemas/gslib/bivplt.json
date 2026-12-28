@@ -1,6 +1,7 @@
 {
     "program": "bivplt",
     "executable": "bivplt",
+    "invocation": "stdin",
     "title": "BIVPLT",
     "fields": [
         {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "data.dat"},

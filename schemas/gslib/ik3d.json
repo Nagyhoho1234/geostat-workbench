@@ -112,7 +112,7 @@
         "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
         "variogram": {"shape": "indicator-nested", "per_cutoff": "thresholds", "nst": "nst", "nugget": "c0", "structures": "structures"},
         "search": {"radii": ["radius", "radius1", "radius2"], "angles": ["sang1", "sang2", "sang3"], "from": "variogram-major-structure"},
-        "cutoffs": {"count": "ncut", "thresholds": "thres", "cdf": "gcdf"},
+        "cutoffs": {"count": "ncut", "thresholds": "thres", "cdf": "gcdf", "categorical": "ivtype"},
         "outputs": [
             {"field": "outfile", "kind": "grid", "grid": "grid", "unest": -9.9999, "when": "koption==0"},
             {"field": "outfile", "kind": "points", "when": "koption>0"}

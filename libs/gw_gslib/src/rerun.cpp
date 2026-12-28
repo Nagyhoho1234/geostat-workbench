@@ -60,6 +60,8 @@ RerunBinding rerun_binding(const Project& p, const RunRecord& rec, const Operati
                 case ObjectKind::CoregionalizationModel: c.coregionalization = Ref<CoregionalizationModel>{*id}; break;
                 case ObjectKind::GridDef: c.grid = Ref<GridDef>{*id}; break;
                 case ObjectKind::TransformTable: c.transform = Ref<TransformTable>{*id}; break;
+                // GN-11: postsim/postsim2/gam re-runs re-export their realizations.
+                case ObjectKind::GridStack: c.realizations_input = Ref<GridStack>{*id}; break;
                 default: break;
             }
         }

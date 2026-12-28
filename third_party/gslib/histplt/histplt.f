@@ -87,7 +87,9 @@ c
 c
 c Get the name of the parameter file - try the default name if no input:
 c
-      do i=1,512
+c GW-ADAPT: (N-15) blank only len(str) characters; str is shorter
+c than 512 here and the old loop wrote past its end.
+      do i=1,len(str)
             str(i:i) = ' '
       end do
       call getarg(1,str)

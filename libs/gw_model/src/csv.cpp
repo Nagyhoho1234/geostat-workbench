@@ -4,6 +4,8 @@
 #include "gs/core/number_parse.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <system_error>
 #include <array>
 #include <cctype>
 #include <cmath>
@@ -79,7 +81,10 @@ Delimiter sniff_delimiter(const std::vector<std::string_view>& lines) {
         bool consistent = true;
         for (std::string_view l : lines)
             if (count_outside_quotes(l, c) != first) consistent = false;
-        if (consistent && first > best_count) {
+        // N-19: the first consistent delimiter in Tab > Semicolon > Comma order
+        // wins. Decimal commas ("1,5;2,5;3,5") give more commas than
+        // semicolons, so "most occurrences" picked the comma.
+        if (consistent && best_count == 0) {
             best = d;
             best_count = first;
         }
@@ -336,6 +341,8 @@ Result<Parsed> parse(std::string_view text, const ReadOptions& o) {
 
     std::vector<std::vector<double>> cols(ncol);
     std::vector<bool> text_col(ncol, false);
+    // N-50: missing cells per column; text columns are dropped, so theirs are not counted.
+    std::vector<std::size_t> missing_in(ncol, 0);
     for (auto& c : cols) c.reserve(rows.size() - first);
     for (std::size_t r = first; r < rows.size(); ++r) {
         const auto& row = rows[r];
@@ -345,13 +352,13 @@ Result<Parsed> parse(std::string_view text, const ReadOptions& o) {
         for (std::size_t c = 0; c < ncol; ++c) {
             if (c >= row.size()) {
                 cols[c].push_back(kNaN);
-                ++out.missing_cells;
+                ++missing_in[c];
                 continue;
             }
             const auto v = to_number(row[c], out.decimal);
             if (missing.matches(row[c], v)) {
                 cols[c].push_back(kNaN);
-                ++out.missing_cells;
+                ++missing_in[c];
             } else if (v) {
                 cols[c].push_back(*v);
             } else {
@@ -365,6 +372,7 @@ Result<Parsed> parse(std::string_view text, const ReadOptions& o) {
             out.text_columns.push_back(names[c]);
             continue;
         }
+        out.missing_cells += missing_in[c];
         out.table.names.push_back(names[c]);
         out.table.columns.push_back(std::move(cols[c]));
     }
@@ -424,8 +432,10 @@ std::optional<std::size_t> find_column(const std::vector<std::string>& names, st
     for (std::size_t i = 0; i < names.size(); ++i)
         if (lower(trim(names[i])) == k) return i;
     if (!k.empty() && std::all_of(k.begin(), k.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); })) {
-        const std::size_t n = std::stoul(k);
-        if (n >= 1 && n <= names.size()) return n - 1;
+        // N-20: std::stoul threw out_of_range (gwb aborted) on long digit strings.
+        std::size_t n = 0;
+        const auto r = std::from_chars(k.data(), k.data() + k.size(), n);
+        if (r.ec == std::errc() && r.ptr == k.data() + k.size() && n >= 1 && n <= names.size()) return n - 1;
     }
     return std::nullopt;
 }
