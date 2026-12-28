@@ -179,7 +179,13 @@ void NativeKrigeRunner::commit() {
         const QString name = job->request.output_name.isEmpty()
                                  ? QStringLiteral("%1 kriged (%2)").arg(qstr(job->request.variable), qstr(job->request.service))
                                  : job->request.output_name;
-        auto id = session_->addObject(ObjectValue{std::move(grid)}, name, job->deps);
+        std::optional<ObjectId> id;
+        if (job->request.replace && project.get(Ref<Grid>{*job->request.replace})) {
+            if (session_->execute(replace_object(project, *job->request.replace, ObjectValue{std::move(grid)}, job->deps)))
+                id = *job->request.replace;
+        } else {
+            id = session_->addObject(ObjectValue{std::move(grid)}, name, job->deps);
+        }
         if (!id) {
             done.state = RunRecord::State::Failed;
             done.log_tail = "could not add the result: " + stdstr(session_->lastError());

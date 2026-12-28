@@ -20,8 +20,11 @@ std::string program_key(const ProgramSchema& schema) {
 std::string refusal_text(const Error& e) {
     const std::string code(detail_code(e));
     if (code.empty()) return e.message;
-    if (e.message.rfind(code, 0) == 0) return e.message;
-    return code + ": " + e.message;
+    // E41: point to the form switch that resolves the refusal.
+    const std::string hint = gslib::refusal_hint(code, false);
+    const std::string tail = hint.empty() ? std::string() : " — " + hint;
+    if (e.message.rfind(code, 0) == 0) return e.message + tail;
+    return code + ": " + e.message + tail;
 }
 
 }  // namespace
@@ -44,6 +47,27 @@ gslib::BindingContext GslibBinder::context(const Project& project) const {
     gslib::BindingContext ctx = gslib::BindingContext::from_active(project);
     if (hook_) hook_(ctx, project);
     return ctx;
+}
+
+gslib::BindingContext GslibBinder::context(const Project& project, const ProgramSchema& schema) const {
+    gslib::BindingContext ctx = gslib::BindingContext::from_active(project);
+    if (auto it = options_.find(schema.program); it != options_.end()) {
+        ctx.sill_policy = it->second.sill_policy;
+        ctx.fold_error_nugget = it->second.fold_error_nugget;
+        if (it->second.seed) ctx.seed = *it->second.seed;
+    }
+    if (hook_) hook_(ctx, project);
+    return ctx;
+}
+
+void GslibBinder::setBindingOptions(const QString& program, const BindingOptions& options) {
+    if (options == BindingOptions{}) options_.erase(program);
+    else options_[program] = options;
+}
+
+BindingOptions GslibBinder::bindingOptions(const QString& program) const {
+    auto it = options_.find(program);
+    return it == options_.end() ? BindingOptions{} : it->second;
 }
 
 BoundParameters GslibBinder::convert(const gslib::BoundParameters& g) {
@@ -69,7 +93,7 @@ Result<gslib::BoundParameters> GslibBinder::bindGslib(const ProgramSchema& schem
                                                       const std::set<std::string>& overrides) {
     auto op = operation(schema);
     if (!op) return op.error();
-    return binder_.bind(*op, context(project), project, user_values, overrides);
+    return binder_.bind(*op, context(project, schema), project, user_values, overrides);
 }
 
 Result<BoundParameters> GslibBinder::bind(const ProgramSchema& schema, const Project& project,
@@ -100,10 +124,23 @@ Result<ObjectId> GslibRunner::start(Project& project, const ProgramSchema& schem
     auto g = binder_.bindGslib(schema, project, bound.values, pinned);
     if (!g) return g.error();
     auto prep = orch_.prepare(project, *op, *g, parameter_set);   // refusals → error, no RunRecord
-    if (!prep) return prep.error();
+    if (!prep) {
+        Error e = prep.error();
+        if (auto hint = gslib::refusal_hint(detail_code(e), false); !hint.empty()) e.message += " — " + hint;
+        return e;
+    }
+    return startPrepared(project, std::move(*prep));
+}
 
+Result<ObjectId> GslibRunner::startPrepared(Project& project, gslib::PreparedRun prep) {
+    last_error_.clear();
+    if (running_) {
+        // The record was begun by prepare(); never leave it Running.
+        (void)project.finish_run(prep.run, RunRecord::State::Cancelled, {}, "another run of this program is in progress");
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.ui.toolbox.busy", "a run is already in progress");
+    }
     project_ = &project;
-    prepared_ = std::make_unique<gslib::PreparedRun>(std::move(*prep));
+    prepared_ = std::make_unique<gslib::PreparedRun>(std::move(prep));
     job_ = std::make_shared<JobContext>();
     outcome_ = std::make_shared<gslib::ProcessOutcome>();
     running_ = true;

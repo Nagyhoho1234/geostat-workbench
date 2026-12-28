@@ -14,6 +14,16 @@
 //       the orchestrator's importers — are listed under "Results"; double-click
 //       (or openResult) opens a chart view of the object. resultsReady()
 //       carries their ids, so the shell can select them in the project tree.
+//
+//  Binding options (E41, WS8-4), above the form when the binder is the GSLIB
+//  binder and the program has a variogram or seed binding:
+//    Sill policy          Require (default) / Rescale / As is — normal-score
+//                         programs (variogram.normalize_sill) only
+//    Fold error nugget    fold VariogramModel::nugget_error into c0
+//    Seed                 project seed sequence (default) / fixed value
+//  A change is stored per program (GslibBinder::setBindingOptions) and the
+//  form is re-bound; non-default options are written to the run notes
+//  ("binding option: …"), so a re-run repeats them.
 // =============================================================================
 
 #include "toolbox/bound_form_widget.hpp"
@@ -24,9 +34,13 @@
 
 #include <optional>
 
+class QCheckBox;
+class QComboBox;
+class QGroupBox;
 class QLabel;
 class QListWidget;
 class QPushButton;
+class QSpinBox;
 
 namespace gw::ui {
 
@@ -41,6 +55,12 @@ public:
     [[nodiscard]] RunConsoleWidget* console() const noexcept { return console_; }
     [[nodiscard]] QPushButton* runButton() const noexcept { return run_; }
     [[nodiscard]] QListWidget* resultsList() const noexcept { return results_; }
+    // Binding options (nullptr / hidden when they do not apply to the program).
+    [[nodiscard]] QGroupBox* bindingOptionsBox() const noexcept { return options_box_; }
+    [[nodiscard]] QComboBox* sillPolicyBox() const noexcept { return sill_box_; }
+    [[nodiscard]] QCheckBox* foldNuggetCheck() const noexcept { return fold_check_; }
+    [[nodiscard]] QComboBox* seedModeBox() const noexcept { return seed_mode_; }
+    [[nodiscard]] QSpinBox* seedSpin() const noexcept { return seed_spin_; }
 
     void setParameterSet(std::optional<ObjectId> id) { form_->setParameterSet(id); }
     [[nodiscard]] std::optional<ObjectId> parameterSet() const { return form_->parameterSet(); }
@@ -63,6 +83,8 @@ signals:
 
 private:
     void onFinished(ObjectId run, RunRecord::State state);
+    void buildBindingOptions(IBinder& binder);
+    void applyBindingOptions();
     void updateRunButton();
     Result<ObjectId> syncParameterSet();
 
@@ -74,6 +96,12 @@ private:
     QPushButton* run_ = nullptr;
     QListWidget* results_ = nullptr;
     QLabel* results_label_ = nullptr;
+    class GslibBinder* gslib_binder_ = nullptr;
+    QGroupBox* options_box_ = nullptr;
+    QComboBox* sill_box_ = nullptr;
+    QCheckBox* fold_check_ = nullptr;
+    QComboBox* seed_mode_ = nullptr;
+    QSpinBox* seed_spin_ = nullptr;
     std::optional<ObjectId> run_id_;
     QVector<ObjectId> last_results_;
     QString last_error_;

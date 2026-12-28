@@ -1,8 +1,14 @@
 #include "toolbox/toolbox_panel.hpp"
 
 #include "charts/session_chart_view.hpp"
+#include "toolbox/gslib_toolbox_services.hpp"
 
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFormLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
+#include <QSpinBox>
 #include <QLabel>
 #include <QListWidget>
 #include <QMetaMethod>
@@ -23,6 +29,8 @@ ToolboxPanel::ToolboxPanel(const ProgramSchema& schema, Project& project, IBinde
                            QWidget* parent)
     : QWidget(parent), schema_(schema), project_(project), runner_(runner) {
     auto* layout = new QVBoxLayout(this);
+    buildBindingOptions(binder);
+    if (options_box_) layout->addWidget(options_box_);
     auto* split = new QSplitter(Qt::Vertical, this);
     form_ = new BoundFormWidget(schema_, project_, binder, split);
     split->addWidget(form_);
@@ -52,6 +60,68 @@ ToolboxPanel::ToolboxPanel(const ProgramSchema& schema, Project& project, IBinde
     connect(results_, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
         if (auto id = ObjectId::parse(item->data(Qt::UserRole).toString().toStdString())) openResult(*id);
     });
+    updateRunButton();
+}
+
+void ToolboxPanel::buildBindingOptions(IBinder& binder) {
+    gslib_binder_ = dynamic_cast<GslibBinder*>(&binder);
+    if (!gslib_binder_) return;
+    auto op = gslib_binder_->operation(schema_);
+    if (!op) return;
+    const auto& b = op->bindings;
+    const bool sill = b.variogram && b.variogram->normalize_sill;
+    const bool fold = b.variogram.has_value();
+    const bool seed = !b.seed.empty();
+    if (!sill && !fold && !seed) return;
+    const BindingOptions cur = gslib_binder_->bindingOptions(schema_.program);
+    options_box_ = new QGroupBox(tr("Binding options"), this);
+    auto* fl = new QFormLayout(options_box_);
+    if (sill) {
+        sill_box_ = new QComboBox(options_box_);
+        sill_box_->addItem(tr("Require a total sill of 1 (refuse otherwise)"), static_cast<int>(gslib::SillPolicy::Require));
+        sill_box_->addItem(tr("Rescale the sills to 1 (recorded approximation)"), static_cast<int>(gslib::SillPolicy::Rescale));
+        sill_box_->addItem(tr("As is (write the sills unchanged)"), static_cast<int>(gslib::SillPolicy::AsIs));
+        sill_box_->setCurrentIndex(sill_box_->findData(static_cast<int>(cur.sill_policy)));
+        sill_box_->setToolTip(tr("Normal-score programs need a model with total sill 1 (WS8-4)"));
+        fl->addRow(tr("Sill policy"), sill_box_);
+        connect(sill_box_, &QComboBox::currentIndexChanged, this, [this] { applyBindingOptions(); });
+    }
+    if (fold) {
+        fold_check_ = new QCheckBox(tr("Fold the error nugget into c0 (kriging becomes exact at data points)"),
+                                    options_box_);
+        fold_check_->setChecked(cur.fold_error_nugget);
+        fl->addRow(tr("Fold error nugget"), fold_check_);
+        connect(fold_check_, &QCheckBox::toggled, this, [this] { applyBindingOptions(); });
+    }
+    if (seed) {
+        auto* row = new QHBoxLayout();
+        seed_mode_ = new QComboBox(options_box_);
+        seed_mode_->addItem(tr("Project seed sequence"));
+        seed_mode_->addItem(tr("Fixed"));
+        seed_spin_ = new QSpinBox(options_box_);
+        seed_spin_->setRange(1, 2147483647);
+        seed_spin_->setValue(cur.seed ? static_cast<int>(*cur.seed) : 69069);
+        seed_mode_->setCurrentIndex(cur.seed ? 1 : 0);
+        seed_spin_->setEnabled(cur.seed.has_value());
+        row->addWidget(seed_mode_);
+        row->addWidget(seed_spin_, 1);
+        fl->addRow(tr("Seed"), row);
+        connect(seed_mode_, &QComboBox::currentIndexChanged, this, [this] { applyBindingOptions(); });
+        connect(seed_spin_, &QSpinBox::valueChanged, this, [this] { applyBindingOptions(); });
+    }
+}
+
+void ToolboxPanel::applyBindingOptions() {
+    if (!gslib_binder_) return;
+    BindingOptions o;
+    if (sill_box_) o.sill_policy = static_cast<gslib::SillPolicy>(sill_box_->currentData().toInt());
+    if (fold_check_) o.fold_error_nugget = fold_check_->isChecked();
+    if (seed_mode_) {
+        seed_spin_->setEnabled(seed_mode_->currentIndex() == 1);
+        if (seed_mode_->currentIndex() == 1) o.seed = seed_spin_->value();
+    }
+    gslib_binder_->setBindingOptions(schema_.program, o);
+    form_->rebind();
     updateRunButton();
 }
 

@@ -45,6 +45,8 @@ public:
     ~ToolboxPage() override;
 
     [[nodiscard]] GslibBinder& binder() noexcept { return *binder_; }
+    // The GSLIB environment the page's runners use (bin directory, …).
+    [[nodiscard]] const gslib::GslibEnvironment& environment() const noexcept { return env_; }
     // The runner of a program (created with its panel); nullptr before.
     [[nodiscard]] GslibRunner* runner(const QString& program) const;
     // Cancels every running process and completes the runs.
