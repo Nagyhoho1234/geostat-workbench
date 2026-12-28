@@ -1,0 +1,28 @@
+# Contract files (docs/dev/architecture.md, "Contracts C1–C7"). Changes need
+# the lead's review and a contract change request (docs/plan.md §8.4);
+# additive changes get a new contracts-vN tag.
+#
+# Owner: the lead (the repository owner account, Nagyhoho1234). Replace the
+# handle if the repository moves.
+
+# C1 / C2 / C3 / C6: model headers (ids, dataset, grid, results, project,
+# persistence, variogram, conventions)
+/libs/gw_model/include/gw/model/*.hpp                @Nagyhoho1234
+/libs/gw_model/include/gw/model/convention/*.hpp     @Nagyhoho1234
+# C1 frozen core
+/libs/imported/gs_core/include/                      @Nagyhoho1234
+# C4 service interfaces
+/libs/gw_engines/include/gw/engines/services.hpp     @Nagyhoho1234
+# C5 schema grammar and roles
+/libs/gw_gslib/include/gw/gslib/roles.hpp            @Nagyhoho1234
+/docs/schema-grammar.md                              @Nagyhoho1234
+/schemas/README.md                                   @Nagyhoho1234
+/schemas/bindings.schema.json                        @Nagyhoho1234
+# C6 project format
+/docs/gwproj-v1.md                                   @Nagyhoho1234
+# C7 build conventions
+/cmake/gw_helpers.cmake                              @Nagyhoho1234
+/CMakeLists.txt                                      @Nagyhoho1234
+/tests/CMakeLists.txt                                @Nagyhoho1234
+# This file
+/.github/CODEOWNERS                                  @Nagyhoho1234

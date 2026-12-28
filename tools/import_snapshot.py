@@ -11,7 +11,7 @@ snapshot is exactly the committed content, independent of the working tree.
 
 Every imported file gets an entry in PROVENANCE.json with its SHA-256 at import
 and status "verbatim". Later adaptations change the status (see
-tools/check_provenance.py and docs/provenance.md). Re-running an import for the
+tools/check_provenance.py and docs/dev/provenance.md). Re-running an import for the
 same source replaces that source's previous "verbatim" entries whose files are
 unchanged; adapted files are never overwritten (the script stops instead).
 """
