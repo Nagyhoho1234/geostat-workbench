@@ -226,6 +226,8 @@ private:
     [[nodiscard]] std::vector<double> dataValues() const;
     Session* session_;
     std::optional<ObjectId> edited_;
+    // Review UI M7: the models of the edited set; rows start on "(stored model k)".
+    std::vector<VariogramModel> stored_models_;
     QComboBox* dataset_box_ = nullptr;
     QComboBox* variable_box_ = nullptr;
     QComboBox* model_box_ = nullptr;

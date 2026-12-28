@@ -985,6 +985,7 @@ Result<IndicatorModelSet> IndicatorModelsDialog::buildSet() const {
     auto bad = [](QString text) { return make_gw_error(ErrorCode::InvalidArgument, "gw.ui.bad_indicator_set", stdstr(text)); };
     const Project& p = session_->project();
     IndicatorModelSet set;
+    std::vector<bool> stored;   // per model: kept from the edited set (already rescaled)
     set.median_ik = median_check_->isChecked();
     if (table_->rowCount() == 0) return bad(tr("Add at least one cutoff"));
     for (int r = 0; r < table_->rowCount(); ++r) {
@@ -994,15 +995,26 @@ Result<IndicatorModelSet> IndicatorModelsDialog::buildSet() const {
         if (!set.cutoffs.empty() && c <= set.cutoffs.back()) return bad(tr("Cutoffs must increase"));
         set.cutoffs.push_back(c);
         if (set.median_ik && r > 0) continue;
-        const auto mid = current_id(qobject_cast<QComboBox*>(table_->cellWidget(r, 1)));
+        const auto* box = qobject_cast<QComboBox*>(table_->cellWidget(r, 1));
+        // Review UI M7: a row left on "(stored model k)" keeps the stored model as it is.
+        if (const QString row_data = box ? box->currentData().toString() : QString(); row_data.startsWith(QLatin1String("stored:"))) {
+            const auto k = static_cast<std::size_t>(row_data.mid(7).toInt());
+            if (k >= stored_models_.size()) return bad(tr("Choose a variogram model for cutoff %1").arg(r + 1));
+            set.models.push_back(stored_models_[k]);
+            stored.push_back(true);
+            continue;
+        }
+        const auto mid = current_id(box);
         const VariogramModel* m = mid ? p.get(Ref<VariogramModel>{*mid}) : nullptr;
         if (!m) return bad(tr("Choose a variogram model for cutoff %1").arg(r + 1));
         set.models.push_back(*m);
+        stored.push_back(false);
     }
     if (scale_check_->isChecked()) {
         const auto v = dataValues();
         if (v.empty()) return bad(tr("Rescaling the sills needs a dataset and a variable"));
         for (std::size_t i = 0; i < set.models.size(); ++i) {
+            if (i < stored.size() && stored[i]) continue;
             // Median IK: the model at the median cutoff.
             const double cut = set.median_ik ? set.cutoffs[set.cutoffs.size() / 2] : set.cutoffs[i];
             const double F = static_cast<double>(std::upper_bound(v.begin(), v.end(), cut) - v.begin()) /
@@ -1024,16 +1036,26 @@ Result<IndicatorModelSet> IndicatorModelsDialog::buildSet() const {
 bool IndicatorModelsDialog::editSet(std::optional<ObjectId> id) {
     if (!id) {
         edited_.reset();
+        stored_models_.clear();
         return true;
     }
     const IndicatorModelSet* s = session_->project().get(Ref<IndicatorModelSet>{*id});
     if (!s) return false;
     edited_ = *id;
-    // The stored models are values, not references: each row gets a copy added
-    // as a VariogramModel only when the user picks one, so rows start on the
-    // model box's choice; cutoffs and the median flag are restored.
+    // Review UI M7: the stored models are values, not references. Each row
+    // starts on "(stored model k)", which keeps the stored model unchanged;
+    // picking a project model replaces it. Cutoffs and the median flag are restored.
+    stored_models_ = s->models;
     table_->setRowCount(0);
-    for (double c : s->cutoffs) addRow(c, current_id(model_box_));
+    for (std::size_t i = 0; i < s->cutoffs.size(); ++i) {
+        addRow(s->cutoffs[i], current_id(model_box_));
+        const std::size_t k = s->median_ik ? 0 : i;
+        if (k < stored_models_.size())
+            if (auto* box = qobject_cast<QComboBox*>(table_->cellWidget(static_cast<int>(i), 1))) {
+                box->insertItem(0, tr("(stored model %1)").arg(k + 1), QStringLiteral("stored:%1").arg(k));
+                box->setCurrentIndex(0);
+            }
+    }
     median_check_->setChecked(s->median_ik);
     name_edit_->setText(qstr(session_->project().name_of(*id)));
     return true;
@@ -1048,11 +1070,19 @@ std::optional<ObjectId> IndicatorModelsDialog::accept_set() {
     Project& p = session_->project();
     const QString name = name_edit_->text().trimmed().isEmpty() ? QStringLiteral("indicator models") : name_edit_->text().trimmed();
     std::vector<Dependency> deps;
-    for (int r = 0; r < table_->rowCount(); ++r)
-        if (auto mid = current_id(qobject_cast<QComboBox*>(table_->cellWidget(r, 1)))) {
+    bool kept_stored = false;
+    for (int r = 0; r < table_->rowCount(); ++r) {
+        const auto* box = qobject_cast<QComboBox*>(table_->cellWidget(r, 1));
+        if (box && box->currentData().toString().startsWith(QLatin1String("stored:"))) kept_stored = true;
+        if (auto mid = current_id(box)) {
             const Dependency d = session_->dependencyOn(*mid);
             if (std::find(deps.begin(), deps.end(), d) == deps.end()) deps.push_back(d);
         }
+    }
+    if (kept_stored && edited_)   // stored rows keep what they were built from
+        for (const Dependency& d : p.dependencies_of(*edited_))
+            if (std::find_if(deps.begin(), deps.end(), [&](const Dependency& x) { return x.id == d.id; }) == deps.end())
+                deps.push_back(d);
     std::optional<ObjectId> id;
     if (edited_ && p.get(Ref<IndicatorModelSet>{*edited_})) {
         std::vector<std::unique_ptr<gs::core::ICommand>> cmds;

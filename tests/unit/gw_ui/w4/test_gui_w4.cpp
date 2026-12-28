@@ -309,6 +309,30 @@ private slots:
         QVERIFY2(iid, qPrintable(dlg.statusText()));
         QCOMPARE(s.project().active().indicator_models->id, *iid);
         QVERIFY(!s.project().dependencies_of(*iid).empty());
+        // Review UI M7: opening the set for editing and pressing OK keeps every
+        // per-cutoff model; picking a model for one row replaces only that row.
+        {
+            const IndicatorModelSet before = *s.project().get(Ref<IndicatorModelSet>{*iid});
+            VariogramModel other = *s.project().get(Ref<VariogramModel>{*mid});
+            for (auto& st : other.structures) st.length *= 3.0;
+            auto oid = s.addObject(ObjectValue{other}, QStringLiteral("other"));
+            QVERIFY(oid);
+            data::IndicatorModelsDialog ed(&s);
+            QVERIFY(ed.setModelForAll(*oid));   // the model box's choice must not leak into the rows
+            QVERIFY(ed.editSet(*iid));
+            QVERIFY2(ed.accept_set(), qPrintable(ed.statusText()));
+            const IndicatorModelSet* after = s.project().get(Ref<IndicatorModelSet>{*iid});
+            QCOMPARE(after->models.size(), before.models.size());
+            for (std::size_t i = 0; i < before.models.size(); ++i) QVERIFY(after->models[i] == before.models[i]);
+            QVERIFY(ed.editSet(*iid));
+            ed.setScaleSills(false);
+            QVERIFY(ed.setRowModel(1, *oid));
+            QVERIFY(ed.accept_set());
+            after = s.project().get(Ref<IndicatorModelSet>{*iid});
+            QVERIFY(after->models[0] == before.models[0]);
+            QVERIFY(after->models[2] == before.models[2]);
+            QVERIFY(after->models[1] == other);
+        }
         // Decreasing cutoffs are refused.
         dlg.setCutoffs({2.0, 1.0});
         QVERIFY(!dlg.buildSet());
