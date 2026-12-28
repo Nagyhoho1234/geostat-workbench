@@ -66,7 +66,18 @@ public:
     // buildSequenceInto's private RowScope traversal.
     QWidget *fieldWidget(const QString &name) const;
 
+signals:
+    // GW-ADAPT: emitted after the user changed any value of the form (a field
+    // widget, the browse button, or Add/Remove of a list/group row). Not
+    // emitted for setValues() or construction. The Workbench's
+    // BoundFormWidget uses it to mark bound fields as overridden.
+    void valuesEdited();
+
 private:
+    // GW-ADAPT: emits valuesEdited() unless a programmatic update is running.
+    void notifyEdited();
+    int m_suppressEdits = 0;   // GW-ADAPT: > 0 inside setValues()/count sync
+
     // Creates (but does not place) the appropriate input widget for a single
     // field, per its FieldType (QLineEdit for FilePath/String, QSpinBox for
     // Int, QDoubleSpinBox for Float -- except an Int field with a non-empty

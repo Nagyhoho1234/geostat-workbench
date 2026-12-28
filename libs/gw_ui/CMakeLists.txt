@@ -21,6 +21,8 @@ gw_add_library(gw_ui
     HEADERS ${GW_UI_HEADERS}
     DEPS gw_model gw_engines Qt6::Widgets)
 set_target_properties(gw_ui PROPERTIES AUTOMOC ON)
+# WS10 code (and its tests) include "toolbox/..." and "charts/..." from src/.
+target_include_directories(gw_ui PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>)
 if(TARGET Qt6::Charts)
     target_link_libraries(gw_ui PUBLIC Qt6::Charts)
 endif()

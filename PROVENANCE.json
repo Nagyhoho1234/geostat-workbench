@@ -2040,16 +2040,18 @@
       "source": "wingslib",
       "source_path": "src/gui/ParameterFormWidget.cpp",
       "sha256_at_import": "7fdce32a5f7c62e500fb56e842907a92d5bb7598222a63acbe409fcf707ceca3",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: field widgets, browse button and Add/Remove report user edits through valuesEdited(); setValues() and syncCountFieldWidget() suppress it."
     },
     {
       "path": "libs/imported/wg_gui/src/ParameterFormWidget.h",
       "source": "wingslib",
       "source_path": "src/gui/ParameterFormWidget.h",
       "sha256_at_import": "d15c49a32b2d1d4b54efa1df1496486d70bb01ac160db7f81bd5a49d247cc87b",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: valuesEdited() signal (user edits only; suppressed in setValues() and count-field sync) for the Workbench BoundFormWidget's override detection."
     },
     {
       "path": "libs/imported/wg_gui/src/charts/BivariatePlotChartView.cpp",
@@ -2120,8 +2122,9 @@
       "source": "wingslib",
       "source_path": "src/gui/charts/PixelMapChartView.cpp",
       "sha256_at_import": "81495d5a1d4f4a9a4194304f6f7117e4daaf00e87e36529e09065822cef9f255",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: NaN (no data) cells are left out of the gray-ramp range and painted light pink."
     },
     {
       "path": "libs/imported/wg_gui/src/charts/PixelMapChartView.h",
@@ -2184,16 +2187,18 @@
       "source": "wingslib",
       "source_path": "src/gui/charts/VariogramChartView.cpp",
       "sha256_at_import": "aea760c49b760f4f305ca4438534255b4b16ee9b43305408e4b1b4655ac1bd12",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: setVariogramSeries() implementation; loadVariogramFile() resets the model-series count."
     },
     {
       "path": "libs/imported/wg_gui/src/charts/VariogramChartView.h",
       "source": "wingslib",
       "source_path": "src/gui/charts/VariogramChartView.h",
       "sha256_at_import": "30030be52014b6188e4752cb3a5039a0e5a6dc2a427c7d7cc71a17f9dd70dea0",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: setVariogramSeries()/modelSeriesCount(): in-memory experimental curves and dashed model overlays (session ExperimentalVariogram) besides loadVariogramFile()."
     },
     {
       "path": "schemas/gslib/_fragments/variogram_structure_blockavg15.json",
@@ -3594,7 +3599,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_bivariateplotchartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_bivariateplotchartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_bivariateplotchartview.cpp",
       "sha256_at_import": "7ebab0e19e5ce91e722810be6fdd0e6f8f9275f11e3201971ab40de8ea26b19c",
@@ -3610,7 +3615,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_datapreviewwidget.cpp",
+      "path": "tests/imported/wingslib/gui/test_datapreviewwidget.cpp",
       "source": "wingslib",
       "source_path": "tests/test_datapreviewwidget.cpp",
       "sha256_at_import": "a20fe7e19352a8155857e930f36a120e073a53082dba60bc81234479114f1912",
@@ -3634,7 +3639,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_histogramchartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_histogramchartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_histogramchartview.cpp",
       "sha256_at_import": "cd454b66074e912afa04ad718e1ffd7d5958942ef63f72821840e62f70c62429",
@@ -3642,7 +3647,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_locationmapchartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_locationmapchartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_locationmapchartview.cpp",
       "sha256_at_import": "9ed5de2110ad3e052b0d4ae321118fc6a803dc011d9b29abd6d18f5cdee55424",
@@ -3650,7 +3655,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_mainwindow_appconfig.cpp",
+      "path": "tests/imported/wingslib/gui/test_mainwindow_appconfig.cpp",
       "source": "wingslib",
       "source_path": "tests/test_mainwindow_appconfig.cpp",
       "sha256_at_import": "a1e6f3d7ef40e312f537ff736aee1aed5d0e9258b760617f9dc9186c4e79cbf4",
@@ -3658,7 +3663,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_mainwindow_chart_integration.cpp",
+      "path": "tests/imported/wingslib/gui/test_mainwindow_chart_integration.cpp",
       "source": "wingslib",
       "source_path": "tests/test_mainwindow_chart_integration.cpp",
       "sha256_at_import": "6a514e08a38c140539da7123542a863c7f9a8b716b56f946eac96a93c56d9bf4",
@@ -3666,7 +3671,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_parameterformwidget.cpp",
+      "path": "tests/imported/wingslib/gui/test_parameterformwidget.cpp",
       "source": "wingslib",
       "source_path": "tests/test_parameterformwidget.cpp",
       "sha256_at_import": "254a87276a3daaac6160c3b783f1854e7a083604831ed199209aef5b0318f8bc",
@@ -3674,7 +3679,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_parameterformwidget_sequence.cpp",
+      "path": "tests/imported/wingslib/gui/test_parameterformwidget_sequence.cpp",
       "source": "wingslib",
       "source_path": "tests/test_parameterformwidget_sequence.cpp",
       "sha256_at_import": "10b5f6f71547cc9a027f1dbbdad3ba60edef000d6ed68d50751f0ec4adecdc03",
@@ -3706,7 +3711,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_pixelmapchartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_pixelmapchartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_pixelmapchartview.cpp",
       "sha256_at_import": "15bfd983a53354453fac8523beb04dff432524a1ac9f82edd4816932cc396096",
@@ -3714,7 +3719,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_probabilitychartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_probabilitychartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_probabilitychartview.cpp",
       "sha256_at_import": "56edbe04844e2ea1341bc608489aec5022b903b7f3181871a7c83f0defe34a80",
@@ -3765,7 +3770,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_quantilechartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_quantilechartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_quantilechartview.cpp",
       "sha256_at_import": "9cca4f84888a9b4e64b11f9fedf9499b7fc7dc4c555a04c7e8e8500a3683c076",
@@ -3773,7 +3778,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_scatterchartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_scatterchartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_scatterchartview.cpp",
       "sha256_at_import": "9801dcaa38f47810e054d2e3429ea63347fdc8f2ac6ac5ffa1d613c4f2b5629a",
@@ -4205,7 +4210,7 @@
       "note": "GW-ADAPT: reference .par files and inputs come from third_party/gslib (smoke_test/, data/) through the WINGSLIB_GSLIB_SMOKE_DIR / WINGSLIB_GSLIB_ROOT macros instead of the developer tree C:/Codename_EpicFury/gslib2_opt. Expected counts follow smoke_test/vmodel.par (1 direction, 1 structure)."
     },
     {
-      "path": "tests/imported/wingslib/test_settingsdialog.cpp",
+      "path": "tests/imported/wingslib/gui/test_settingsdialog.cpp",
       "source": "wingslib",
       "source_path": "tests/test_settingsdialog.cpp",
       "sha256_at_import": "e7c1a6eb4c1c875fb92c946bb1d3b20a3076431458bb908bce21be16d05de722",
@@ -4213,7 +4218,7 @@
       "notices": []
     },
     {
-      "path": "tests/imported/wingslib/test_variogramchartview.cpp",
+      "path": "tests/imported/wingslib/gui/test_variogramchartview.cpp",
       "source": "wingslib",
       "source_path": "tests/test_variogramchartview.cpp",
       "sha256_at_import": "c5eb002917319ba7824d64e1bc998f7f5773bed07e23f26beda980e438f26d61",

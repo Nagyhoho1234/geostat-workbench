@@ -70,8 +70,17 @@ void PixelMapChartView::setData(const GeoEasData &data, int column, int nx, int 
         values << (column < row.size() ? row[column] : 0.0);
     }
 
-    double minVal = *std::min_element(values.begin(), values.end());
-    double maxVal = *std::max_element(values.begin(), values.end());
+    // GW-ADAPT: NaN = no data (Workbench grids, UNEST mapped on import):
+    // excluded from the gray-ramp range and painted light pink.
+    double minVal = 0.0, maxVal = 0.0;
+    bool haveFinite = false;
+    for (double v : values) {
+        if (!std::isfinite(v))
+            continue;
+        if (!haveFinite) { minVal = maxVal = v; haveFinite = true; }
+        minVal = std::min(minVal, v);
+        maxVal = std::max(maxVal, v);
+    }
 
     QImage image(nx, ny, QImage::Format_RGB32);
     for (int i = 0; i < cellCount; ++i) {
@@ -80,7 +89,9 @@ void PixelMapChartView::setData(const GeoEasData &data, int column, int nx, int 
         int py = ny - 1 - gy; // flip: grid row 0 ("bottom") paints at image bottom
 
         QColor color;
-        if (categorical) {
+        if (!std::isfinite(values[i])) {   // GW-ADAPT: no-data cell
+            color = QColor(255, 200, 200);
+        } else if (categorical) {
             color = Qt::lightGray;
             int code = int(std::lround(values[i]));
             for (const auto &cat : categories) {

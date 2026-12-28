@@ -99,6 +99,5 @@ endif()
 
 # ---- GUI tests (WS10) -------------------------------------------------------------
 if(GW_BUILD_GUI)
-    # WS10 registers test_parameterformwidget*, test_*chartview,
-    # test_datapreviewwidget, test_settingsdialog, test_mainwindow_* here.
+    gw_add_optional_subdirectory(gui)   # WS10: ParameterFormWidget, charts, DataPreviewWidget
 endif()

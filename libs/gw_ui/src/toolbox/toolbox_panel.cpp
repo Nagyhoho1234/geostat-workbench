@@ -1,0 +1,175 @@
+#include "toolbox/toolbox_panel.hpp"
+
+#include "charts/session_chart_view.hpp"
+
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QMetaMethod>
+#include <QPushButton>
+#include <QSplitter>
+#include <QVBoxLayout>
+
+namespace gw::ui {
+
+namespace {
+QString kind_label(ObjectKind k) {
+    const auto n = object_kind_name(k);
+    return QString::fromUtf8(n.data(), static_cast<qsizetype>(n.size()));
+}
+}  // namespace
+
+ToolboxPanel::ToolboxPanel(const ProgramSchema& schema, Project& project, IBinder& binder, IRunner& runner,
+                           QWidget* parent)
+    : QWidget(parent), schema_(schema), project_(project), runner_(runner) {
+    auto* layout = new QVBoxLayout(this);
+    auto* split = new QSplitter(Qt::Vertical, this);
+    form_ = new BoundFormWidget(schema_, project_, binder, split);
+    split->addWidget(form_);
+
+    auto* lower = new QWidget(split);
+    auto* lowerLayout = new QVBoxLayout(lower);
+    lowerLayout->setContentsMargins(0, 0, 0, 0);
+    auto* bar = new QHBoxLayout();
+    run_ = new QPushButton(tr("Run %1").arg(schema_.title.isEmpty() ? schema_.program : schema_.title), lower);
+    bar->addWidget(run_);
+    bar->addStretch();
+    lowerLayout->addLayout(bar);
+    console_ = new RunConsoleWidget(lower);
+    console_->attach(&runner_, /*follow_finished=*/false);
+    lowerLayout->addWidget(console_, 1);
+    results_label_ = new QLabel(tr("Results"), lower);
+    lowerLayout->addWidget(results_label_);
+    results_ = new QListWidget(lower);
+    results_->setMaximumHeight(120);
+    lowerLayout->addWidget(results_);
+    split->addWidget(lower);
+    layout->addWidget(split);
+
+    connect(run_, &QPushButton::clicked, this, [this] { run(); });
+    connect(form_, &BoundFormWidget::runnableChanged, this, &ToolboxPanel::updateRunButton);
+    connect(&runner_, &IRunner::finished, this, &ToolboxPanel::onFinished);
+    connect(results_, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
+        if (auto id = ObjectId::parse(item->data(Qt::UserRole).toString().toStdString())) openResult(*id);
+    });
+    updateRunButton();
+}
+
+void ToolboxPanel::updateRunButton() {
+    const bool running = runner_.isRunning();
+    run_->setEnabled(!running && form_->canRun());
+    QStringList why = form_->blockingRefusals();
+    if (!form_->bindError().isEmpty()) why.prepend(form_->bindError());
+    run_->setToolTip(why.isEmpty() ? QString() : tr("Blocked: %1").arg(why.join(QStringLiteral("; "))));
+}
+
+Result<ObjectId> ToolboxPanel::syncParameterSet() {
+    const nlohmann::json values = to_json(form_->values());
+    std::map<std::string, nlohmann::json> overrides;
+    for (const auto& [k, v] : form_->overrides()) overrides[k.toStdString()] = to_json(v);
+
+    if (auto id = form_->parameterSet(); id && project_.get(Ref<ParameterSet>{*id})) {
+        ParameterSet ps = *project_.get(Ref<ParameterSet>{*id});
+        if (ps.values == values && ps.overrides == overrides) return *id;
+        ps.values = values;
+        ps.overrides = std::move(overrides);
+        auto r = project_.execute(replace_object(project_, *id, ps));
+        if (!r) return r.error();
+        return *id;
+    }
+    ParameterSet ps;
+    ps.operation = (schema_.backend == QStringLiteral("native") ? "native." : "gslib.") + schema_.program.toStdString();
+    ps.values = values;
+    ps.overrides = std::move(overrides);
+    const ObjectId id = ObjectId::generate();
+    const QString name = tr("%1 parameters").arg(schema_.title.isEmpty() ? schema_.program : schema_.title);
+    auto r = project_.execute(add_object(project_, id, std::move(ps), name.toStdString()));
+    if (!r) return r.error();
+    form_->setParameterSet(id);
+    return id;
+}
+
+bool ToolboxPanel::run() {
+    last_error_.clear();
+    if (runner_.isRunning()) {
+        last_error_ = tr("A run is already in progress");
+        return false;
+    }
+    form_->rebind();   // bind against the current session state
+    if (!form_->canRun()) {
+        QStringList why = form_->blockingRefusals();
+        if (!form_->bindError().isEmpty()) why.prepend(form_->bindError());
+        last_error_ = tr("Blocked: %1").arg(why.join(QStringLiteral("; ")));
+        return false;
+    }
+    auto ps = syncParameterSet();
+    if (!ps) {
+        last_error_ = QString::fromStdString(ps.error().message);
+        return false;
+    }
+    const BoundParameters bound = form_->boundParametersForRun();
+    console_->begin(tr("Running %1").arg(schema_.title.isEmpty() ? schema_.program : schema_.title));
+    auto started = runner_.start(project_, schema_, bound, *ps);
+    if (!started) {
+        last_error_ = QString::fromStdString(started.error().message);
+        console_->appendLine(last_error_, true);
+        console_->finish(RunRecord::State::Failed);
+        updateRunButton();
+        return false;
+    }
+    run_id_ = started.value();
+    // Remember the run on the parameter set (merges with the edit above).
+    if (const auto* cur = project_.get(Ref<ParameterSet>{*ps})) {
+        ParameterSet next = *cur;
+        next.last_run = *run_id_;
+        (void)project_.execute(replace_object(project_, *ps, next));
+    }
+    results_->clear();
+    last_results_.clear();
+    updateRunButton();
+    emit runStarted(*run_id_);
+    return true;
+}
+
+void ToolboxPanel::cancel() {
+    if (runner_.isRunning()) runner_.cancel();
+}
+
+void ToolboxPanel::onFinished(ObjectId run, RunRecord::State state) {
+    if (run_id_ && run != *run_id_) return;
+    last_results_.clear();
+    results_->clear();
+    QString summary;
+    if (const auto* rec = project_.get(Ref<RunRecord>{run})) {
+        for (const ObjectId& out : rec->outputs) {
+            const auto info = project_.info(out);
+            if (!info) continue;   // removed since (e.g. undone)
+            last_results_ << out;
+            auto* item = new QListWidgetItem(QStringLiteral("%1  [%2]").arg(QString::fromStdString(info->name),
+                                                                           kind_label(info->kind)),
+                                             results_);
+            item->setData(Qt::UserRole, QString::fromStdString(out.to_string()));
+        }
+        if (state != RunRecord::State::Succeeded && !rec->log_tail.empty())
+            summary = QString::fromStdString(rec->log_tail).section(QLatin1Char('\n'), -1).trimmed();
+    }
+    if (state == RunRecord::State::Succeeded)
+        summary = tr("%n result(s)", nullptr, static_cast<int>(last_results_.size()));
+    console_->finish(state, summary);
+    updateRunButton();
+    emit resultsReady(last_results_);
+}
+
+void ToolboxPanel::openResult(ObjectId id) {
+    if (isSignalConnected(QMetaMethod::fromSignal(&ToolboxPanel::openRequested))) {
+        emit openRequested(id);
+        return;
+    }
+    if (QWidget* view = charts::create_view_for(project_, id, nullptr)) {
+        view->setAttribute(Qt::WA_DeleteOnClose);
+        view->resize(640, 480);
+        view->show();
+    }
+}
+
+}  // namespace gw::ui

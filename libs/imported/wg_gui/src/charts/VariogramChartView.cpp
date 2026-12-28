@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QTextStream>
 #include <QRegularExpression>
+#include <QPen>   // GW-ADAPT
 
 VariogramChartView::VariogramChartView(QWidget *parent) : ChartView(parent) {}
 
@@ -69,6 +70,7 @@ void VariogramChartView::loadVariogramFile(const QString &path) {
 
     m_chart->removeAllSeries();
     m_seriesCount = 0;
+    m_modelSeriesCount = 0;   // GW-ADAPT
     for (QLineSeries *series : parsedSeries) {
         if (series->count() == 0) {
             delete series;
@@ -89,4 +91,39 @@ void VariogramChartView::loadVariogramFile(const QString &path) {
 
 int VariogramChartView::seriesCount() const {
     return m_seriesCount;
+}
+
+// GW-ADAPT: see the header.
+void VariogramChartView::setVariogramSeries(const QString &title, const QVector<Series> &series) {
+    m_chart->removeAllSeries();
+    m_seriesCount = 0;
+    m_modelSeriesCount = 0;
+    for (const Series &s : series) {
+        if (s.points.isEmpty())
+            continue;
+        auto *line = new QLineSeries();
+        line->setName(s.name);
+        line->append(QList<QPointF>(s.points.cbegin(), s.points.cend()));
+        if (s.model) {
+            QPen pen = line->pen();
+            pen.setStyle(Qt::DashLine);
+            line->setPen(pen);
+            ++m_modelSeriesCount;
+        } else {
+            line->setPointsVisible(true);
+        }
+        m_chart->addSeries(line);
+        ++m_seriesCount;
+    }
+    if (m_seriesCount == 0) {
+        showError("No variogram series to show");
+        return;
+    }
+    m_chart->setTitle(title);
+    m_chart->createDefaultAxes();
+}
+
+// GW-ADAPT
+int VariogramChartView::modelSeriesCount() const {
+    return m_modelSeriesCount;
 }
