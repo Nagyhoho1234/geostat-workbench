@@ -1,7 +1,17 @@
 # test_gw_link_retry (E45): cmake/gw_link_retry.cmake retries LNK1235 only.
 #   cmake -DRETRY_SCRIPT=... -DFAKE=... -DWORK=... -P check_link_retry.cmake
 file(MAKE_DIRECTORY "${WORK}")
+# The exact MSVC codes (1235, 1120) come through only with CMake >= 3.29
+# (cmake_language(EXIT)) and on Windows; POSIX exit statuses are 8 bits, and an
+# older CMake exits with 1. Elsewhere a failing case must just fail.
 function(run_case name fail_times fail_code expect_rc expect_count expect_re)
+    if(NOT expect_rc EQUAL 0)
+        if(CMAKE_VERSION VERSION_LESS 3.29)
+            set(expect_rc 1)
+        elseif(NOT CMAKE_HOST_WIN32)
+            math(EXPR expect_rc "${expect_rc} % 256")
+        endif()
+    endif()
     set(counter "${WORK}/${name}.count")
     file(REMOVE "${counter}")
     execute_process(

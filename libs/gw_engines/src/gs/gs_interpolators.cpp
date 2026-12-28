@@ -151,7 +151,7 @@ public:
         std::size_t blank = 0;
         for (std::size_t k = 0; k < e.size(); ++k) {
             e[k] = nodata_to_nan(g->z[k]);
-            blank += std::isnan(e[k]) ? 1 : 0;
+            blank += std::isnan(e[k]) ? 1u : 0u;
         }
         if (blank > 0)
             notes_.push_back(std::string(m_.id) + ": " + std::to_string(blank) + " of " + std::to_string(e.size()) +

@@ -99,11 +99,19 @@ TEST_CASE("live: cokb3d MM1 fixture round trip and project grid input match the 
                                  geoeas::ReadOptions{{-999.0}});
     REQUIRE(out.has_value());
     REQUIRE(out->bands.size() == oracle->bands.size());
+    // 1e-4 = the last printed digit with ifx; cross-compiler tolerance otherwise.
+    std::vector<double> margin(oracle->bands.size(), 1e-4);
+    for (std::size_t k = 0; k < oracle->bands.size(); ++k) {
+        double big = 0.0;
+        for (double o : oracle->bands[k])
+            if (std::isfinite(o)) big = std::max(big, std::abs(o));
+        margin[k] = gwtest::oracle_margin(1e-4, big);
+    }
     for (std::size_t k = 0; k < out->bands.size(); ++k)
         for (std::size_t i = 0; i < out->bands[k].size(); ++i) {
             const double a = out->bands[k][i], o = oracle->bands[k][i];
             if (std::isnan(o)) CHECK(std::isnan(a));
-            else CHECK(a == Approx(o).margin(1e-4));
+            else CHECK(a == Approx(o).margin(margin[k]));
         }
 
     // 2. The same run from the project: secfl is a project Grid band, staged by the binder.
@@ -126,7 +134,7 @@ TEST_CASE("live: cokb3d MM1 fixture round trip and project grid input match the 
         for (std::size_t i = 0; i < est->bands[k].size(); ++i) {
             const double a = est->bands[k][i], o = oracle->bands[k][i];
             if (std::isnan(o)) CHECK(std::isnan(a));
-            else CHECK(a == Approx(o).margin(1e-4));
+            else CHECK(a == Approx(o).margin(margin[k]));
         }
 }
 
@@ -218,7 +226,7 @@ TEST_CASE("live: pfsim on a project GridStack and ccdf grid imports its realizat
     Project p;
     const GridDef g = small_grid();
     const ObjectId sid = add_stack(p, g, 2, dir / "p.gwgrid", "p-fields",
-                                   [](std::int64_t i, std::int64_t r) { return (static_cast<double>(i) - 5.5) / 4.0 + 0.25 * r; });
+                                   [](std::int64_t i, std::int64_t r) { return (static_cast<double>(i) - 5.5) / 4.0 + 0.25 * static_cast<double>(r); });
     Grid ms;
     ms.def = g;
     ms.band_names = {"estimate", "variance"};

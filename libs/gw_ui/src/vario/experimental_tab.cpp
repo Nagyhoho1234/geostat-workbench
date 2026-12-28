@@ -420,13 +420,13 @@ bool ExperimentalTab::startCompute() {
                 statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(out.run.message)));
                 return;
             }
-            const ObjectId target = out.run.outputs.front();
-            const auto* ev = s->project().get(Ref<ExperimentalVariogram>{target});
+            const ObjectId result = out.run.outputs.front();
+            const auto* ev = s->project().get(Ref<ExperimentalVariogram>{result});
             const std::size_t ncurves = ev ? ev->curves.size() : 0;
             const std::size_t nlags = ncurves ? ev->curves.front().lags.size() : 0;
             if (!replacing) {
                 loadedId_.reset();
-                setCurrentObject(target);
+                setCurrentObject(result);
             }
             QString text = QStringLiteral("Computed %1 direction(s), %2 lags.").arg(ncurves).arg(nlags);
             for (const auto& n : out.notes) text += QStringLiteral(" [%1]").arg(qstr(n));

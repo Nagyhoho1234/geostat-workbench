@@ -16,6 +16,12 @@ std::filesystem::path schemas_dir();          // the repository schemas/
 std::filesystem::path oracle_dir();           // tests/oracle/v1
 std::filesystem::path gslib_bin();            // "" when the GSLIB executables are absent
 bool gslib_available(const char* program = "kt3d");
+// The oracle fixtures were made with ifx (IntelLLVM). A live run with another
+// compiler (gslib_build.json in gslib_bin()) compares with the cross-compiler
+// tolerance of tools/generate_gslib_oracle.py: 1e-3 of the largest |value|
+// (CROSS_COMPILER_LINE_RTOL). With ifx the margin stays as given.
+bool gslib_is_oracle_compiler();
+double oracle_margin(double same_compiler_margin, double largest_abs_value);
 // Empty work directory <build>/work/<name>.
 std::filesystem::path work_dir(const std::string& name);
 

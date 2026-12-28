@@ -23,11 +23,11 @@ reason and are collected under [Still open](#still-open).
 | E12 | Merge PR #1 and push quick-wins PR #2 of gridding-software | still open: outside this repo (Gridding Studio side), waiting for the user | gridding |
 | E13 | gamv dip sign: positive dip = up (+z) along azimuth (settled by oracle) | decided (D26): positive dip = up, as settled by the oracle | WS2 |
 | E14 | GSLIB cova3 power model γ = cmax − cc·h^aa (omits nugget/other sills, can go negative) — kept in fixtures; native code follows the method, not this quirk | decided (D26): fixture kept as-is, documented | WS2 |
-| E15 | sisim_lm and macOS gfortran build untested (no gfortran here) | still open: waits for CI (D25) | WS2 |
+| E15 | sisim_lm and macOS gfortran build untested (no gfortran here) | still open: waits for CI (D25). Linux part closed (m10): all 49 programs, sisim_lm included, build with gfortran 13 on Ubuntu 24.04 (docs/dev/linux.md) and the oracle passes with the cross-compiler tolerance; sisim_lm has no oracle case. Still open: macOS | WS2 |
 | E16 | Oracle fixture tolerance: 1 unit in last printed digit, 1e-4 rel for summaries | decided (D26): accepted | WS2 |
 | E17 | GSLIB Toolbox config at <GenericConfigLocation>/GeostatWorkbench/gslib-toolbox.json; empty path = bundled <app>/gslib | decided (D26): accepted | WS3 |
 | E18 | Unbound outputs: dual3d (no header), fluvsim (Z axis), nx/ny/nz-only grids; iksim binds lower limit only | decided (D26): accepted. postsim is now bound (grid geometry from the input stack, E-G-10); dual3d, the fluvsim Z axis and the iksim lower limit remain as before. Leftovers round 2 (D38): trans and pfsim realizations and postik results are imported via the grid_inputs role; dual3d (no GeoEAS header), fluvsim (stratigraphic Z, zsiz = 1/nz) and anneal (snapshot count varies) stay unimported | WS3 |
-| E19 | Process-tree cancel on Linux/macOS untested | still open: waits for CI (D25) | WS3 |
+| E19 | Process-tree cancel on Linux/macOS untested | still open: waits for CI (D25). Linux part closed (m10): the process-group kill runs in the Linux ctest (orchestrator cancellation, live sgsim cancel). Still open: macOS | WS3 |
 | E20 | test_golden_par_roundtrip needs proprietary Statios/ tree — skipped | decided (D26): keep skipped | WS3 |
 | E21 | C3 CCRs from WS5: promote par_variogram.hpp to public include; split normalize_sill_to_one into require_unit_sill / rescale_to_unit_sill; document LMC layout | decided (D26): applied in contracts-v2 (I1); normalize_sill_to_one kept as deprecated alias of rescale_to_unit_sill until contracts-v3; require_unit_sill tolerance 1e-6 | WS5 |
 | E22 | VarioWin: anisotropic Power/Linear refused; VarioWin Nugget-type structure dropped with warning | decided (D26): accepted | WS5 |
@@ -41,7 +41,7 @@ reason and are collected under [Still open](#still-open).
 | E30 | Rename emits Modified without bumping revision; revisions never reused after undo; saves keep removed realization files for undo | decided (D26): accepted | WS6 |
 | E31 | .vwproj import: vector datasets skipped; settings stored as ParameterSets, not recomputed | decided (D26): accepted | WS6 |
 | E32 | C2 CCRs from WS6: public gw/model/geoeas.hpp; BecameStale → StalenessChanged (or add BecameFresh); document rename/revision rule; unsaved-project runs directory | decided (D26): applied in contracts-v2 (I1): StalenessChanged (both directions, same enumerator slot); Project::runs_root() = <temp>/geostat-workbench/unsaved-<session uuid>/runs until the first save_as moves it into the project; begin_run of an unsaved project still writes no run.json (written at save) | WS6 |
-| E33 | Linux/macOS mmap code of GridStack never compiled here | still open: waits for CI (D25) | WS6 |
+| E33 | Linux/macOS mmap code of GridStack never compiled here | still open: waits for CI (D25). Linux part closed (m10): the POSIX mmap path is built with GCC 13 -Werror and the GridStack tests pass on Linux, also under ASan/UBSan. Still open: macOS | WS6 |
 | E34 | Directional engine: nlags+1 bins, zero-distance pairs dropped, distinct-pair counts (GSLIB doubles omni); exact normal CDF instead of GSLIB approximation; single-precision direction cosines to match gamv | decided (D26): accepted | WS4 |
 | E35 | vw.lm in 2D fits angle even with fix_angles (note added); cell declus + nscore registered as defaults; polygon declus 2D only; indicator value < cutoff → 0 | decided (D26): accepted | WS4 |
 | E36 | C4 CCRs from WS4: DeclusParams iminmax comment reversed vs GSLIB; define LagBin.pairs counting for omni curves | decided (D26): applied in contracts-v2 (I1): comment fixed (adapter already followed GSLIB, minimize_mean ↔ iminmax 0); LagBin.pairs = distinct pairs for every engine; gamv importer (WS8, not written yet) must halve omni counts | WS4 |
@@ -146,11 +146,10 @@ reason and are collected under [Still open](#still-open).
 
 ## Still open
 
-- CI-dependent tests and CI itself: E9 (parked by D25), E10, E15, E19, E33.
+- CI itself: E9 (parked by D25), E10. macOS only (the Linux parts were verified locally on WSL Ubuntu 24.04 at m10): E15, E19, E33.
 - Gridding Studio side, outside this repo: PRs of gridding-software (E12); QA of minimum curvature, RBF and natural-neighbour hull edges (E11); V-F3/V-F4/V-F5 (E-V-7).
 - Windows installer tool, chosen at release (E-P-4).
 - Removing the normalize_sill_to_one alias and the unused IOperation/IPreparedRun types at the first breaking contract change (E40, E46, D28; no item of round 2 needed IOperation).
 - Indicator kriging as a service (D44): needs an additive `indicator_models` input and multi-band output; available through ik3d/postik and SISIM + postsim meanwhile. CRS on datasets (D34).
 - Unimported GSLIB outputs: dual3d, fluvsim, anneal (E18, D38).
 - LNK1235 root cause (E45, E-P-9): unproven; mitigated by the retry launcher (D45).
-- The shared GSLIB executables (C:\gw\build\leftovers\gslib\bin, built from the m9 source) predate the kt3d ktype 2/3 fix (D40): rebuild them from the merged source. port/linux's cokb3d nsec fix (f9bdf26) arrives with that merge.

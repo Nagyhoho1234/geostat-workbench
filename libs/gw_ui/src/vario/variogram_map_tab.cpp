@@ -186,9 +186,9 @@ bool VariogramMapTab::startCompute() {
                 statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(out.run.message)));
                 return;
             }
-            const ObjectId target = out.run.outputs.front();
-            if (!replacing) setCurrentObject(target);
-            const auto* map = s->project().get(Ref<VariogramMap>{target});
+            const ObjectId result = out.run.outputs.front();
+            if (!replacing) setCurrentObject(result);
+            const auto* map = s->project().get(Ref<VariogramMap>{result});
             QString text = QStringLiteral("Computed %1 x %2 lag cells.")
                                .arg(map ? map->lag_grid.nx : 0)
                                .arg(map ? map->lag_grid.ny : 0);

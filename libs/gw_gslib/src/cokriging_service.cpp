@@ -296,7 +296,7 @@ Result<Grid> GslibCokb3dCokriger::run(const engines::CokrigeInputs& in, const Co
         sg.def = def;
         sg.band_names = {"secondary"};
         sg.bands = {*sband};
-        for (double v : *sband) nosec += std::isfinite(v) ? 0 : 1;
+        for (double v : *sband) nosec += std::isfinite(v) ? 0u : 1u;
         if (auto w = geoeas::write_grid(*dir / "sec.dat", sg); !w) return w.error();
     }
     {

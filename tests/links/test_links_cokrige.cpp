@@ -103,11 +103,13 @@ TEST_CASE("gwb cokrige: full and collocated cokriging from the command line", "[
         const Grid* g = q->get(Ref<Grid>{id});
         REQUIRE(g);
         std::size_t finite = 0;
-        for (double v : g->bands[0]) finite += std::isfinite(v) ? 1 : 0;
+        for (double v : g->bands[0]) finite += std::isfinite(v) ? 1u : 0u;
         CHECK(finite > 2000);
         if (n == "cok") {
             bool dep = false;
-            for (const auto& d : q->info(id)->dependencies) dep = dep || d.id == lid;
+            const auto info = q->info(id);   // keep the optional alive for the loop
+            REQUIRE(info);
+            for (const auto& d : info->dependencies) dep = dep || d.id == lid;
             CHECK(dep);   // the LMC is an input of the result
         }
     }

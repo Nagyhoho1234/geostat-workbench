@@ -185,7 +185,7 @@ Result<NativeResult> finish_cokrige(Project& p, const CokrigeSnapshot& s, Cokrig
     Grid g = std::move(*out.value);
     std::size_t finite = 0;
     if (!g.bands.empty())
-        for (double v : g.bands.front()) finite += std::isfinite(v) ? 1 : 0;
+        for (double v : g.bands.front()) finite += std::isfinite(v) ? 1u : 0u;
     const std::string method = std::string(engines::cokrige_type_name(job.params.type)) + " " +
                                mode_name(job.params.mode) + " cokriging (" + model_name(job.params.model) + ")";
     for (std::size_t i = 1; i < g.band_names.size(); ++i) g.band_notes[g.band_names[i]] = method + ", " + job.service;

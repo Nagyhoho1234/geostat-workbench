@@ -106,7 +106,7 @@ void require_same(const Grid& g, const gs::core::Grid2D& ref) {
         const double got = g.bands.front()[k];
         if (std::isnan(want)) {
             ++nan;
-            diff += std::isnan(got) ? 0 : 1;
+            diff += std::isnan(got) ? 0u : 1u;
         } else {
             diff += got == want ? 0 : 1;
         }
@@ -283,7 +283,7 @@ TEST_CASE("gs.natural_neighbour and gs.triangulation equal their gs_gridding fun
     require_same(t, *reft);
     // Outside the convex hull both leave nodes blank: NaN in the Workbench grid.
     std::size_t nan = 0;
-    for (double v : t.bands.front()) nan += std::isnan(v) ? 1 : 0;
+    for (double v : t.bands.front()) nan += std::isnan(v) ? 1u : 0u;
     CHECK(nan > 0);
 }
 

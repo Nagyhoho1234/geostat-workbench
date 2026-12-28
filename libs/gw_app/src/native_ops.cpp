@@ -722,7 +722,7 @@ Result<NativeResult> finish_krige(Project& p, const KrigeSnapshot& s, KrigeOutpu
     r.backend = out.backend;
     std::size_t finite = 0;
     if (!grid->bands.empty())
-        for (double v : grid->bands.front()) finite += std::isfinite(v) ? 1 : 0;
+        for (double v : grid->bands.front()) finite += std::isfinite(v) ? 1u : 0u;
     r.summary = job.service + ": " + std::to_string(finite) + " of " + std::to_string(s.grid->cell_count()) +
                 " nodes estimated";
     const std::string name = job.output_name.empty() ? job.variable + " kriged (" + job.service + ")" : job.output_name;

@@ -74,7 +74,7 @@ LOCPATH=~/gw/locale ctest -j$(nproc)                       # C locale; the N-18 
 LOCPATH=~/gw/locale LC_ALL=de_DE.UTF-8 ctest -j$(nproc)    # the whole suite under de_DE
 ```
 
-(`sudo locale-gen de_DE.UTF-8` works too.) The Linux build registers 1212 tests (Windows: 1216). Five gs_io test cases exist only on Windows because they test Windows file locking and sharing (a file open or locked in another program, read-only destinations), and one exists only on POSIX (a replaced file keeps its permission bits).
+(`sudo locale-gen de_DE.UTF-8` works too.) The Linux build registers 1326 tests (Windows: 1330). Five gs_io test cases exist only on Windows because they test Windows file locking and sharing (a file open or locked in another program, read-only destinations), and one exists only on POSIX (a replaced file keeps its permission bits).
 
 ## 6. Platform and version differences in the tests
 
@@ -91,7 +91,7 @@ cmake --preset asan -DGW_GSLIB_BIN_DIR=$HOME/gw/build/linux-gcc/gslib/bin && nin
 cd ~/gw/build/asan && ASAN_OPTIONS=detect_leaks=0 LOCPATH=~/gw/locale ctest -j32 --timeout 1500
 ```
 
-The `asan` preset is a Debug build with `-fsanitize=address,undefined` that does not build GSLIB itself. `GW_GSLIB_BIN_DIR` points it at the gfortran programs of the `linux-gcc` build, so that the live GSLIB tests run too. ASan and UBSan report no findings across all 1212 tests. The only failures are the two timing benchmarks, T-011 (Grid Math on 10M cells in under 200 ms) and T-019 (1M-point reprojection in under 100 ms), which an instrumented Debug build cannot meet.
+The `asan` preset is a Debug build with `-fsanitize=address,undefined` that does not build GSLIB itself. `GW_GSLIB_BIN_DIR` points it at the gfortran programs of the `linux-gcc` build, so that the live GSLIB tests run too. ASan and UBSan report no findings across all 1326 tests. The only failures are the two timing benchmarks, T-011 (Grid Math on 10M cells in under 200 ms) and T-019 (1M-point reprojection in under 100 ms), which an instrumented Debug build cannot meet.
 
 ## 8. Package (`.tar.gz`)
 

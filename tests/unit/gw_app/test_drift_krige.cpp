@@ -28,7 +28,11 @@ namespace {
 const bool kGslibEnv = [] {
 #if defined(GW_GSLIB_BIN_TEST)
     if (const char* e = std::getenv("GW_GSLIB_BIN_DIR"); (!e || !*e) && std::string(GW_GSLIB_BIN_TEST).size() > 0)
+#if defined(_WIN32)
         _putenv_s("GW_GSLIB_BIN_DIR", GW_GSLIB_BIN_TEST);
+#else
+        setenv("GW_GSLIB_BIN_DIR", GW_GSLIB_BIN_TEST, 1);
+#endif
 #endif
     return true;
 }();
@@ -168,7 +172,8 @@ double max_abs_diff(const std::vector<double>& a, const std::vector<double>& b) 
 
 std::vector<double> linear_in_drift() {
     std::vector<double> want;
-    for (double d : drift_grid().bands[1]) want.push_back(4.0 + 1.5 * d);
+    const Grid g = drift_grid();   // a named grid: the range must not dangle
+    for (double d : g.bands[1]) want.push_back(4.0 + 1.5 * d);
     return want;
 }
 

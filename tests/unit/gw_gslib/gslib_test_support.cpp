@@ -3,6 +3,11 @@
 #include "gw/model/geoeas.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
 
 namespace fs = std::filesystem;
 using namespace gw;
@@ -23,6 +28,19 @@ bool gslib_available(const char* program) {
 #else
     return fs::is_regular_file(b / program, ec);
 #endif
+}
+
+bool gslib_is_oracle_compiler() {
+    std::ifstream in(gslib_bin() / "gslib_build.json", std::ios::binary);
+    if (!in) return true;   // no build record: keep the strict margin
+    const auto j = nlohmann::json::parse(in, nullptr, false);
+    if (j.is_discarded()) return true;
+    return j.value(nlohmann::json::json_pointer("/compiler/id"), std::string("IntelLLVM")) == "IntelLLVM";
+}
+
+double oracle_margin(double same_compiler_margin, double largest_abs_value) {
+    if (gslib_is_oracle_compiler()) return same_compiler_margin;
+    return std::max(same_compiler_margin, 1e-3 * std::abs(largest_abs_value));
 }
 
 fs::path work_dir(const std::string& name) {

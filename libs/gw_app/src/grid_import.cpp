@@ -51,7 +51,7 @@ Result<GridImport> import_grid(const std::filesystem::path& path, const GridImpo
         if (!g) return g.error();
         out.grid = std::move(*g);
         for (const auto& b : out.grid.bands)
-            for (double v : b) out.blank_cells += std::isfinite(v) ? 0 : 1;
+            for (double v : b) out.blank_cells += std::isfinite(v) ? 0u : 1u;
         for (const auto& n : out.grid.band_names) out.grid.band_notes[n] = note;
         return out;
     }

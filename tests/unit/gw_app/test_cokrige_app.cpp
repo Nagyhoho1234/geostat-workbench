@@ -98,7 +98,7 @@ TEST_CASE("cokrige request: run record, dependencies and staleness", "[gw_app][c
     REQUIRE(g);
     CHECK(g->band_names == std::vector<std::string>{"estimate", "variance"});
     std::size_t finite = 0;
-    for (double v : g->bands[0]) finite += std::isfinite(v) ? 1 : 0;
+    for (double v : g->bands[0]) finite += std::isfinite(v) ? 1u : 0u;
     CHECK(finite == 100);
     const RunRecord* rec = p.get(Ref<RunRecord>{*run.run});
     REQUIRE(rec);

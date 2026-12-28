@@ -13,6 +13,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -37,6 +38,13 @@ CoregionalizationModel cluster_lmc() {
     c.variables = {"Primary", "Secondary"};
     c.models = {{sph(15, 30), sph(5, 12)}, {sph(6, 14)}};
     return c;
+}
+
+double largest_abs(const std::vector<double>& v) {
+    double m = 0.0;
+    for (double x : v)
+        if (std::isfinite(x)) m = std::max(m, std::abs(x));
+    return m;
 }
 
 std::vector<double> oracle_estimates(const std::string& id) {
@@ -143,7 +151,7 @@ TEST_CASE("live: gslib.cokb3d behind the cokriging request reproduces the oracle
         worst = std::max(worst, std::abs(r->bands[0][i] - oracle[i]));
     }
     std::cout << "gslib.cokb3d vs oracle cokb3d_lmc_ok: max |diff| " << worst << "\n";
-    CHECK(worst <= 1e-4);
+    CHECK(worst <= gwtest::oracle_margin(1e-4, largest_abs(oracle)));
 
     // native.cokrige3d (GSLIB tie order) on the same request.
     estim::Cokrige3DOptions opt;
@@ -184,7 +192,7 @@ TEST_CASE("live: gslib.cokb3d behind the cokriging request reproduces the oracle
     for (std::size_t i = 0; i < oc.size(); ++i)
         if (std::isfinite(oc[i])) wc = std::max(wc, std::abs(rc->bands[0][i] - oc[i]));
     std::cout << "gslib.cokb3d collocated MM1 vs oracle cokb3d_coloc_mm1: max |diff| " << wc << "\n";
-    CHECK(wc <= 1e-4);
+    CHECK(wc <= gwtest::oracle_margin(1e-4, largest_abs(oc)));
 }
 
 TEST_CASE("live: gslib.cokb3d refuses an LMC that cokb3d's own check rejects", "[gslib][live][cokriging]") {

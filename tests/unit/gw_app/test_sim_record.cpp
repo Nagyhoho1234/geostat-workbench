@@ -27,7 +27,11 @@ namespace {
 const bool kGslibEnv = [] {
 #if defined(GW_GSLIB_BIN_TEST)
     if (const char* e = std::getenv("GW_GSLIB_BIN_DIR"); (!e || !*e) && std::string(GW_GSLIB_BIN_TEST).size() > 0)
+#if defined(_WIN32)
         _putenv_s("GW_GSLIB_BIN_DIR", GW_GSLIB_BIN_TEST);
+#else
+        setenv("GW_GSLIB_BIN_DIR", GW_GSLIB_BIN_TEST, 1);
+#endif
 #endif
     return true;
 }();
@@ -191,7 +195,9 @@ TEST_CASE("a successful simulation is recorded with its run directory", "[leftov
 TEST_CASE("a cancelled simulation leaves no record and no directory", "[leftovers][sim_record]") {
     Fixture f;
     SECTION("cancelled mid-run") {
-        JobContext ctx;
+        // One worker: with one per core, the other workers can take all 20
+        // realizations before worker 0 (the only progress reporter) starts.
+        JobContext ctx(1);
         int reports = 0;
         ctx.set_progress_callback([&](double, std::string_view) {
             if (++reports == 2) ctx.request_cancel();

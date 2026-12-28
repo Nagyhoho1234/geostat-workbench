@@ -18,6 +18,7 @@
 
 #include <QCoreApplication>
 
+#include <charconv>
 #include <cmath>
 #include <fstream>
 #include <limits>
@@ -30,6 +31,20 @@ using nlohmann::json;
 namespace fs = std::filesystem;
 
 namespace {
+
+// Locale-independent number parsing: the suite also runs under de_DE, where
+// std::stod / std::strtod stop at the decimal point.
+bool parse_c(const std::string& s, double& v) {
+    const char* b = s.data();
+    const char* e = s.data() + s.size();
+    if (b != e && *b == '+') ++b;
+    const auto res = std::from_chars(b, e, v);
+    return res.ec == std::errc{} && res.ptr == e;
+}
+double num(const std::string& s) {
+    double v = std::numeric_limits<double>::quiet_NaN();
+    return parse_c(s, v) ? v : std::numeric_limits<double>::quiet_NaN();
+}
 
 GridDef grid_3x2() {
     GridDef g;
@@ -321,7 +336,7 @@ TEST_CASE("grid input staging: file, record, staleness and re-run", "[gslib][M5]
     CHECK(staged[0] == "drift");
     CHECK(staged[1].find('1') == 0);
     CHECK(staged[2] == "estimate");
-    for (int i = 0; i < 6; ++i) CHECK(std::stod(staged[static_cast<std::size_t>(3 + i)]) == 100.0 + i + 0.125);
+    for (int i = 0; i < 6; ++i) CHECK(num(staged[static_cast<std::size_t>(3 + i)]) == 100.0 + i + 0.125);
 
     // The RunRecord names the source; it is a dependency of the output.
     const RunRecord* rec = p.get(Ref<RunRecord>{r->run});
@@ -349,7 +364,7 @@ TEST_CASE("grid input staging: file, record, staleness and re-run", "[gslib][M5]
     REQUIRE(prep.has_value());
     const auto restaged = lines_of(prep->stage / "drift.dat");
     REQUIRE(restaged.size() == 9);
-    CHECK(std::stod(restaged[3]) == 1100.125);
+    CHECK(num(restaged[3]) == 1100.125);
     auto outcome = orch.execute(*prep, job);
     auto r2 = orch.complete(p, std::move(*prep), std::move(outcome));
     REQUIRE(r2.has_value());
@@ -403,10 +418,8 @@ TEST_CASE("cokb3d MM1: the fixture reads and writes back without the residual bl
             INFO("line " << i + 1 << ": '" << wl[i] << "' vs '" << fl[i] << "'");
             REQUIRE(f.size() == w.size());
             for (std::size_t j = 0; j < w.size(); ++j) {
-                char* e1 = nullptr;
-                char* e2 = nullptr;
-                const double a = std::strtod(w[j].c_str(), &e1), c = std::strtod(f[j].c_str(), &e2);
-                if (*e1 == '\0' && *e2 == '\0') CHECK(a == Approx(c));
+                double a = 0.0, c = 0.0;
+                if (parse_c(w[j], a) && parse_c(f[j], c)) CHECK(a == Approx(c));
                 else CHECK(w[j] == f[j]);
             }
         }
