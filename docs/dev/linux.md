@@ -87,11 +87,11 @@ LOCPATH=~/gw/locale LC_ALL=de_DE.UTF-8 ctest -j$(nproc)    # the whole suite und
 ## 7. Sanitizers
 
 ```sh
-cmake --preset asan && ninja -C ~/gw/build/asan -j$(nproc)
+cmake --preset asan -DGW_GSLIB_BIN_DIR=$HOME/gw/build/linux-gcc/gslib/bin && ninja -C ~/gw/build/asan -j$(nproc)
 cd ~/gw/build/asan && ASAN_OPTIONS=detect_leaks=0 LOCPATH=~/gw/locale ctest -j32 --timeout 1500
 ```
 
-The `asan` preset is a Debug build with `-fsanitize=address,undefined` and no GSLIB. With it, ASan and UBSan report no findings. The only failures are the two timing benchmarks, T-011 (Grid Math on 10M cells in under 200 ms) and T-019 (1M-point reprojection in under 100 ms), which cannot meet their limits in an instrumented Debug build.
+The `asan` preset is a Debug build with `-fsanitize=address,undefined` that does not build GSLIB itself. `GW_GSLIB_BIN_DIR` points it at the gfortran programs of the `linux-gcc` build, so that the live GSLIB tests run too. ASan and UBSan report no findings across all 1212 tests. The only failures are the two timing benchmarks, T-011 (Grid Math on 10M cells in under 200 ms) and T-019 (1M-point reprojection in under 100 ms), which an instrumented Debug build cannot meet.
 
 ## 8. Package (`.tar.gz`)
 
