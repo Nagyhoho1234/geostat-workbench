@@ -115,6 +115,7 @@ private:
     QTabWidget* pages_ = nullptr;
     ToolboxPage* toolbox_ = nullptr;
     QList<QWidget*> charts_;
+    [[nodiscard]] QString objectDetailsText(ObjectId id) const;   // review UI L5
     QTextBrowser* properties_ = nullptr;
     QPlainTextEdit* log_ = nullptr;
     QDockWidget* treeDock_ = nullptr;

@@ -19,6 +19,7 @@
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
@@ -436,6 +437,16 @@ private slots:
         QVERIFY(!p.is_stale(*ev));
         QVERIFY(!p.is_stale(*model));
         QCOMPARE(app::producing_record(p, *model)->operation, std::string("gs.powell"));
+
+        // Review UI L5: a run record opens as a details page (it has no chart).
+        const auto fit_run = app::producing_run(p, *model);
+        QVERIFY(fit_run);
+        w.showObject(*fit_run);
+        auto* details = qobject_cast<QPlainTextEdit*>(w.pages()->currentWidget());
+        QVERIFY(details);
+        QCOMPARE(details->objectName(), QStringLiteral("detailsView"));
+        QVERIFY(details->toPlainText().contains(QStringLiteral("gs.powell")));
+        QVERIFY(details->toPlainText().contains(QStringLiteral("fix_angles")));
     }
 
     void angleConventionToggle() {

@@ -562,7 +562,27 @@ QWidget* MainWindow::openChartView(ObjectId id) {
             return w;
         }
     QWidget* view = charts::create_view_for(session_->project(), id, pages_);
-    if (!view) return nullptr;
+    if (!view) {
+        // Review UI L5: kinds without a chart (run records, parameter sets,
+        // transform tables, declustering summaries, indicator model sets, ...)
+        // open as a read-only details page instead of doing nothing.
+        for (QWidget* w : charts_)
+            if (w->property("gwDetailsOf").toString() == idString(id)) {
+                if (auto* text = qobject_cast<QPlainTextEdit*>(w)) text->setPlainText(objectDetailsText(id));
+                pages_->setCurrentWidget(w);
+                return w;
+            }
+        auto* text = new QPlainTextEdit(pages_);
+        text->setReadOnly(true);
+        text->setObjectName(QStringLiteral("detailsView"));
+        text->setProperty("gwDetailsOf", idString(id));
+        text->setLineWrapMode(QPlainTextEdit::NoWrap);
+        text->setPlainText(objectDetailsText(id));
+        charts_.append(text);
+        const int index = addPage(text, QStringLiteral("Details: %1").arg(qstr(session_->project().name_of(id))));
+        pages_->setCurrentIndex(index);
+        return text;
+    }
     view->setObjectName(QStringLiteral("chartView"));
     charts_.append(view);
     const int index = addPage(view, QStringLiteral("Chart: %1").arg(qstr(session_->project().name_of(id))));
@@ -571,5 +591,27 @@ QWidget* MainWindow::openChartView(ObjectId id) {
 }
 
 QList<QWidget*> MainWindow::chartViews() const { return charts_; }
+
+QString MainWindow::objectDetailsText(ObjectId id) const {
+    const Project& p = session_->project();
+    const auto info = p.info(id);
+    const ObjectValue* v = p.find(id);
+    if (!info || !v) return {};
+    QString out = QStringLiteral("%1 (%2), revision %3%4\n")
+                      .arg(qstr(info->name), qstr(std::string(object_kind_name(info->kind))))
+                      .arg(info->rev)
+                      .arg(info->stale ? QStringLiteral(", stale") : QString());
+    if (const auto* rec = std::get_if<RunRecord>(v)) {
+        out += QStringLiteral("operation %1 (%2), state %3\n")
+                   .arg(qstr(rec->operation), qstr(std::string(backend_name(rec->backend))),
+                        qstr(std::string(run_state_name(rec->state))));
+        for (const auto& n : rec->notes) out += QStringLiteral("note: %1\n").arg(qstr(n));
+        if (!rec->par_text.empty()) out += QStringLiteral("\n.par file:\n%1\n").arg(qstr(rec->par_text));
+        if (!rec->log_tail.empty()) out += QStringLiteral("\nlog:\n%1\n").arg(qstr(rec->log_tail));
+    }
+    out += QStringLiteral("\n");
+    out += qstr(persistence::encode_object(*info, *v).value("payload", nlohmann::json::object()).dump(2));
+    return out;
+}
 
 }  // namespace gw::ui
