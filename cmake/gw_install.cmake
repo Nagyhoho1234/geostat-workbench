@@ -107,7 +107,8 @@ endif()
 # ---- PROJ and GDAL data -------------------------------------------------------------------
 # AUTO: share/proj and share/gdal are installed when the package contains the
 # library that reads them (proj_*.dll / gdal*.dll in bin/, found at install
-# time). The current applications link neither (E-P-2), so AUTO ships none.
+# time). Since gw_app links gs_io (E-G-8), both applications load gdal.dll and
+# proj_9.dll, so AUTO ships both data directories.
 set(GW_INSTALL_GEODATA "AUTO" CACHE STRING "Install PROJ/GDAL data: ON, OFF or AUTO (only with the DLL)")
 set_property(CACHE GW_INSTALL_GEODATA PROPERTY STRINGS ON OFF AUTO)
 if(GW_VCPKG_TRIPLET_DIR AND NOT GW_INSTALL_GEODATA STREQUAL "OFF")
