@@ -60,7 +60,20 @@ ToolboxPanel::ToolboxPanel(const ProgramSchema& schema, Project& project, IBinde
     connect(results_, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
         if (auto id = ObjectId::parse(item->data(Qt::UserRole).toString().toStdString())) openResult(*id);
     });
+    if (options_box_) {
+        settings_token_ = project_.subscribe([this](std::span<const ChangeEvent> evs) {
+            for (const auto& e : evs)
+                if (e.change == ChangeKind::SettingsChanged) {
+                    syncBindingOptions();
+                    break;
+                }
+        });
+    }
     updateRunButton();
+}
+
+ToolboxPanel::~ToolboxPanel() {
+    if (settings_token_ >= 0) project_.unsubscribe(settings_token_);
 }
 
 void ToolboxPanel::buildBindingOptions(IBinder& binder) {
@@ -73,7 +86,7 @@ void ToolboxPanel::buildBindingOptions(IBinder& binder) {
     const bool fold = b.variogram.has_value();
     const bool seed = !b.seed.empty();
     if (!sill && !fold && !seed) return;
-    const BindingOptions cur = gslib_binder_->bindingOptions(schema_.program);
+    const ModellingSettings cur = project_.settings();
     options_box_ = new QGroupBox(tr("Binding options"), this);
     auto* fl = new QFormLayout(options_box_);
     if (sill) {
@@ -82,7 +95,8 @@ void ToolboxPanel::buildBindingOptions(IBinder& binder) {
         sill_box_->addItem(tr("Rescale the sills to 1 (recorded approximation)"), static_cast<int>(gslib::SillPolicy::Rescale));
         sill_box_->addItem(tr("As is (write the sills unchanged)"), static_cast<int>(gslib::SillPolicy::AsIs));
         sill_box_->setCurrentIndex(sill_box_->findData(static_cast<int>(cur.sill_policy)));
-        sill_box_->setToolTip(tr("Normal-score programs need a model with total sill 1 (WS8-4)"));
+        sill_box_->setToolTip(tr("Normal-score programs need a model with total sill 1 (WS8-4). A project "
+                                 "setting: native.sgsim and the Simulate dialog use the same value."));
         fl->addRow(tr("Sill policy"), sill_box_);
         connect(sill_box_, &QComboBox::currentIndexChanged, this, [this] { applyBindingOptions(); });
     }
@@ -100,9 +114,9 @@ void ToolboxPanel::buildBindingOptions(IBinder& binder) {
         seed_mode_->addItem(tr("Fixed"));
         seed_spin_ = new QSpinBox(options_box_);
         seed_spin_->setRange(1, 2147483647);
-        seed_spin_->setValue(cur.seed ? static_cast<int>(*cur.seed) : 69069);
-        seed_mode_->setCurrentIndex(cur.seed ? 1 : 0);
-        seed_spin_->setEnabled(cur.seed.has_value());
+        seed_spin_->setValue(cur.fixed_seed ? static_cast<int>(*cur.fixed_seed) : 69069);
+        seed_mode_->setCurrentIndex(cur.fixed_seed ? 1 : 0);
+        seed_spin_->setEnabled(cur.fixed_seed.has_value());
         row->addWidget(seed_mode_);
         row->addWidget(seed_spin_, 1);
         fl->addRow(tr("Seed"), row);
@@ -112,17 +126,33 @@ void ToolboxPanel::buildBindingOptions(IBinder& binder) {
 }
 
 void ToolboxPanel::applyBindingOptions() {
-    if (!gslib_binder_) return;
-    BindingOptions o;
-    if (sill_box_) o.sill_policy = static_cast<gslib::SillPolicy>(sill_box_->currentData().toInt());
+    if (!gslib_binder_ || syncing_options_) return;
+    // Fix round B: the options are Project settings (one value for every form and dialog).
+    ModellingSettings o = project_.settings();
+    if (sill_box_) o.sill_policy = static_cast<SillPolicy>(sill_box_->currentData().toInt());
     if (fold_check_) o.fold_error_nugget = fold_check_->isChecked();
     if (seed_mode_) {
         seed_spin_->setEnabled(seed_mode_->currentIndex() == 1);
-        if (seed_mode_->currentIndex() == 1) o.seed = seed_spin_->value();
+        if (seed_mode_->currentIndex() == 1) o.fixed_seed = seed_spin_->value();
+        else o.fixed_seed.reset();
     }
-    gslib_binder_->setBindingOptions(schema_.program, o);
+    project_.set_settings(o);   // SettingsChanged: every bound form re-binds
     form_->rebind();
     updateRunButton();
+}
+
+void ToolboxPanel::syncBindingOptions() {
+    if (!options_box_) return;
+    syncing_options_ = true;
+    const ModellingSettings& cur = project_.settings();
+    if (sill_box_) sill_box_->setCurrentIndex(sill_box_->findData(static_cast<int>(cur.sill_policy)));
+    if (fold_check_) fold_check_->setChecked(cur.fold_error_nugget);
+    if (seed_mode_) {
+        seed_mode_->setCurrentIndex(cur.fixed_seed ? 1 : 0);
+        if (cur.fixed_seed) seed_spin_->setValue(static_cast<int>(*cur.fixed_seed));
+        seed_spin_->setEnabled(cur.fixed_seed.has_value());
+    }
+    syncing_options_ = false;
 }
 
 void ToolboxPanel::updateRunButton() {

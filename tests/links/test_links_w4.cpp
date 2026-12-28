@@ -219,6 +219,87 @@ TEST_CASE("ed4_override_cli", "[links][gwb][live][e-d-4]") {
 #endif
 }
 
+// Fix round B: gwb builds the same request as the dialogs for every engine;
+// the modelling settings live in the project (gwb project settings).
+TEST_CASE("gwb_fix_b_settings_and_simulate", "[links][gwb][w4][fix_b]") {
+#ifndef GW_GWB_EXE
+    SKIP("gwb not built");
+#else
+    ensure_qt_application();
+    const fs::path dir = make_project("w4_fix_b");
+    const QString P = qpath(dir);
+    auto c = gwb({"project", "settings", "--project", P});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    CHECK(c.out.find("require") != std::string::npos);
+    CHECK(gwb({"project", "settings", "--project", P, "--sill-policy", "sometimes"}).code == 2);
+    c = gwb({"project", "settings", "--project", P, "--sill-policy", "rescale", "--seed", "777", "--angles", "azimuth",
+             "--stddev-convention", "noise-free"});
+    REQUIRE(c.code == 0);
+    {
+        auto q = Project::open(dir);
+        REQUIRE(q.has_value());
+        CHECK(q->settings().sill_policy == SillPolicy::Rescale);
+        CHECK(q->settings().fixed_seed == std::optional<std::int64_t>(777));
+        CHECK(q->settings().azimuth_angles);
+        CHECK_FALSE(q->settings().variance_includes_error_nugget);
+    }
+    // gwb simulate: the project's seed and sill policy, the typed radius.
+    c = gwb({"simulate", "--project", P, "--variable", "Primary", "--realizations", "2", "--radii", "20"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    // gwb krige: partial radii (the rest from the model) and kept search angles.
+    c = gwb({"krige", "--project", P, "--variable", "Primary", "--radii", "25", "--search-angles", "15,0,0", "--name",
+             "k"});
+    REQUIRE(c.code == 0);
+    auto q = Project::open(dir);
+    REQUIRE(q.has_value());
+    bool sim = false, krige = false;
+    for (auto r : q->runs()) {
+        const RunRecord* rec = q->get(Ref<RunRecord>{r});
+        if (rec->operation == "native.sgsim") {
+            sim = true;
+            CHECK(rec->seeds == std::vector<std::int64_t>{777});
+            CHECK(rec->parameters.at("sill_policy") == "rescale");
+            CHECK(rec->parameters.at("search").at("radii")[0].get<double>() == Approx(20.0));
+        }
+        if (rec->operation == "native.krige3d") {
+            krige = true;
+            const auto& s = rec->parameters.at("search");
+            CHECK(s.at("radii")[0].get<double>() == Approx(25.0));
+            CHECK(s.at("radii")[1].get<double>() > 0.0);   // from the model
+            CHECK(s.at("angles")[0].get<double>() == Approx(15.0));
+            CHECK(rec->parameters.at("variance_includes_error_nugget") == false);   // project setting
+        }
+    }
+    CHECK(sim);
+    CHECK(krige);
+
+    // gwb krige --service gslib.kt3d: the same request through the GSLIB estimator.
+    if (gwtest::gslib_available("kt3d")) {
+        qputenv("GW_GSLIB_BIN_DIR", QByteArray::fromStdString(gwtest::gslib_bin().string()));
+        c = gwb({"krige", "--project", P, "--variable", "Primary", "--service", "gslib.kt3d", "--radii", "30,20",
+                 "--ndmax", "10", "--name", "kt"});
+        INFO(c.out);
+        REQUIRE(c.code == 0);
+        auto q2 = Project::open(dir);
+        REQUIRE(q2.has_value());
+        bool kt = false;
+        for (auto r : q2->runs()) {
+            const RunRecord* rec = q2->get(Ref<RunRecord>{r});
+            if (rec->operation != "gslib.kt3d") continue;
+            kt = true;
+            CHECK(rec->backend == RunRecord::Backend::Gslib);
+            CHECK(rec->parameters.at("gslib").at("radius").get<double>() == Approx(30.0));
+            CHECK(rec->parameters.at("gslib").at("radius1").get<double>() == Approx(20.0));
+            CHECK(rec->parameters.at("gslib").at("ndmax").get<int>() == 10);
+            CHECK_FALSE(rec->par_text.empty());
+        }
+        CHECK(kt);
+    }
+#endif
+}
+
 TEST_CASE("ed4_override_pins", "[links][live][e-d-4]") {
     if (!gwtest::gslib_available("kt3d")) SKIP("GSLIB executables not available");
     ensure_qt_application();

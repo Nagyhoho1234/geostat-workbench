@@ -78,6 +78,8 @@ struct ProjectHeader {
     std::vector<ObjectId> objects;           // in insertion order
     ActiveSelection active;
     std::int64_t next_seed = 0;              // seed sequence state
+    // Fix round B (additive key "settings"; absent in older files = defaults).
+    ModellingSettings settings;
 };
 [[nodiscard]] nlohmann::json encode_header(const ProjectHeader&);
 [[nodiscard]] Result<ProjectHeader> decode_header(const nlohmann::json&);

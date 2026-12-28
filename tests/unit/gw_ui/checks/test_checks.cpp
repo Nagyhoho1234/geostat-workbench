@@ -6,6 +6,7 @@
 #include "checks/analysis_tools.hpp"
 #include "checks/reproduction_panel.hpp"
 #include "krige/krige_dialog.hpp"
+#include "gw/app/native_ops.hpp"
 #include "krige/krige_runner.hpp"
 #include "view3d/volume_view.hpp"
 
@@ -18,6 +19,7 @@
 #include "toolbox/toolbox_page.hpp"
 
 #include <QAction>
+#include <QSpinBox>
 #include <QComboBox>
 #include <QMenu>
 #include <QMenuBar>
@@ -243,9 +245,24 @@ private slots:
         QVERIFY(dlg.setModel(*mid));
         QVERIFY(dlg.setGrid(*gid));
         QVERIFY(dlg.engineAvailable(krige::KrigeEngine::Native3D));
-        QVERIFY(!dlg.engineAvailable(krige::KrigeEngine::GslibKt3d));   // no toolbox
-        QVERIFY(!dlg.setEngine(krige::KrigeEngine::GslibKt3d));
+        // Fix round B: gslib.kt3d is a registry estimator (no Toolbox needed),
+        // available when its program exists.
+        const bool kt3d = app::service_runnable(s.services(), engines::ids::kGslibKt3d);
+        QCOMPARE(dlg.engineAvailable(krige::KrigeEngine::GslibKt3d), kt3d);
+        QCOMPARE(dlg.setEngine(krige::KrigeEngine::GslibKt3d), kt3d);
+        QCOMPARE(dlg.service(), kt3d ? QStringLiteral("gslib.kt3d") : QStringLiteral("native.krige3d"));
         QVERIFY(dlg.setEngine(krige::KrigeEngine::Native3D));
+        {   // Fix round B (UI M3): the std-dev convention is one Project setting.
+            dlg.setVarianceIncludesErrorNugget(false);
+            QVERIFY(!s.project().settings().variance_includes_error_nugget);
+            krige::KrigeDialog other(&s, nullptr);
+            QVERIFY(!other.varianceIncludesErrorNugget());
+            auto st = s.project().settings();
+            st.variance_includes_error_nugget = true;
+            s.project().set_settings(st);
+            QVERIFY(dlg.varianceIncludesErrorNugget() && other.varianceIncludesErrorNugget());
+            QVERIFY(!dlg.findChild<QSpinBox*>(QStringLiteral("maxPerOctantSpin"))->toolTip().isEmpty());   // D-08
+        }
         dlg.setBlockDiscretization(2, 2, 1);   // block kriging: run note about the error nugget
         dlg.setSearch(0, 0, 0, 2, 12);
         const auto req = dlg.request();
@@ -333,8 +350,9 @@ private slots:
         QCOMPARE(tools->pages().size(), 2);
         auto* krigeDlg = tools->openKrigeDialog();
         QVERIFY(krigeDlg);
-        QVERIFY(krigeDlg->engineAvailable(krige::KrigeEngine::GslibKt3d) ==
-                w.toolbox()->programs().contains(QStringLiteral("kt3d")));
+        // Fix round B: the GSLIB estimator is a registry service (the Toolbox is not needed).
+        QCOMPARE(krigeDlg->engineAvailable(krige::KrigeEngine::GslibKt3d),
+                 app::service_runnable(w.session()->services(), engines::ids::kGslibKt3d));
         // Closing a tab drops the page; a new project drops the rest.
         const int idx = w.pages()->indexOf(view);
         emit w.pages()->tabCloseRequested(idx);

@@ -69,13 +69,7 @@ struct RerunPlan {
 // Kriging / cross-validation (parameters of gw_app and of the GUI's NativeKrigeRunner).
 [[nodiscard]] Result<KrigeJob> krige_job_from_run(const RunRecord&);
 
-struct SimJob {
-    ObjectId dataset, grid;
-    std::optional<ObjectId> model, indicator_models, transform;
-    std::string variable;
-    std::string service;
-    engines::SimParams params;   // seed = the recorded seed
-};
+// SimJob: gw/app/native_ops.hpp (seed = the recorded seed).
 [[nodiscard]] Result<SimJob> sim_job_from_run(const RunRecord&);
 
 struct PostsimJob {

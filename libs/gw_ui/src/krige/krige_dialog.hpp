@@ -8,15 +8,21 @@
 //    native.krige3d   NativeKrigeRunner (worker thread, RunRecord with the
 //                     estimator's run notes)
 //    gs.kriging2d     the same, 2D grids only (Gridding Studio's kriging)
-//    GSLIB kt3d       through the GSLIB Toolbox: the choices become the active
-//                     selection (so the kt3d form binds them, link 1), the
-//                     kriging type / search counts / block discretisation are
-//                     written into the form, and the Toolbox panel runs kt3d
+//    gslib.kt3d       the same runner and the SAME request (fix round B,
+//                     services H3): the GSLIB estimator service maps every
+//                     KrigeParams field to kt3d (search radii and angles,
+//                     counts, octants, discretisation, std-dev) or refuses /
+//                     notes what kt3d cannot do; the notes are shown in the
+//                     status line and stored in the RunRecord with the .par
 //
-//  Wave 4: "Variance / std-dev convention" sets
-//  KrigeParams::variance_includes_error_nugget (Surfer default, noise-free
-//  optional; disabled for kt3d, which is always noise-free); the runner writes
-//  the convention as the first run note.
+//  The Method list is the registry's estimators. "Variance / std-dev
+//  convention" is the Project setting ModellingSettings::
+//  variance_includes_error_nugget (Surfer default; UI M3), as is "fold error
+//  nugget" (Toolbox binding options / Simulate dialog); the runner writes the
+//  convention as the first run note. Search radii 0 come from the model's
+//  longest bounded structure (gw/engines/search.hpp, the rule of gwb krige and
+//  of the GSLIB binder). "per octant" has a tooltip on the two sector rules
+//  (E-V-5, docs/conventions.md §4).
 //
 //  "Block rule" (findings V-F8) sets KrigeParams::block_rule for block kriging
 //  with gs.kriging2d: Gauss-Legendre 3x3 (default) or Surfer-compatible. It is
@@ -57,7 +63,7 @@ enum class KrigeEngine { Native3D, Gs2D, GslibKt3d };
 class KrigeDialog : public QDialog {
     Q_OBJECT
 public:
-    // toolbox may be null (the GSLIB choice is then disabled).
+    // toolbox: kept for the callers; the GSLIB estimator no longer needs it (fix round B).
     KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent = nullptr);
     ~KrigeDialog() override;
 
@@ -69,11 +75,16 @@ public:
     bool setModel(ObjectId id);
     bool setGrid(ObjectId id);
     bool setEngine(KrigeEngine engine);   // false when unavailable
+    // The estimator's service id (registry); false when unknown or unavailable.
+    bool setService(const QString& id);
+    [[nodiscard]] QString service() const;
+    [[nodiscard]] bool serviceAvailable(const QString& id) const;
     void setKrigingType(engines::KrigeParams::Type type);
     void setSimpleMean(double mean);
     void setSearch(double radius_major, double radius_minor, double radius_vertical, int min_data, int max_data);
     void setBlockDiscretization(int nx, int ny, int nz);
     // Wave 4 (E-D-2): true = Surfer convention (default), false = noise-free surface.
+    // Fix round B: writes the Project setting.
     void setVarianceIncludesErrorNugget(bool surfer);
     [[nodiscard]] bool varianceIncludesErrorNugget() const;
     void setBlockRule(engines::KrigeParams::BlockRule rule);
@@ -110,14 +121,14 @@ private:
     void onGridChanged();
     void updateState();
     void setStatus(const QString& text);
-    bool runGslib();
+    void syncSettings();   // controls ← Project settings
 
     Session* session_;
     ToolboxPage* toolbox_;
     NativeKrigeRunner* runner_ = nullptr;
     std::optional<ObjectId> last_run_, last_output_;
-    bool gslib_running_ = false;
     bool reloading_ = false;
+    bool syncing_ = false;
 
     QComboBox* dataset_box_ = nullptr;
     QComboBox* variable_box_ = nullptr;

@@ -28,6 +28,7 @@ void ProjectEvents::deliver(std::span<const ChangeEvent> events) {
                 break;
             case ChangeKind::RunStateChanged: emit runStateChanged(e.id); break;
             case ChangeKind::ActiveChanged: emit activeChanged(); break;
+            case ChangeKind::SettingsChanged: emit settingsChanged(); break;
         }
     }
 }

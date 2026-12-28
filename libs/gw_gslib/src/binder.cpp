@@ -1,6 +1,7 @@
 // gw/gslib/binder.hpp — role binding (docs/plan.md §2.4).
 #include "gw/gslib/binder.hpp"
 
+#include "gw/engines/search.hpp"
 #include "gw/model/convention/par_variogram.hpp"
 
 #include <algorithm>
@@ -443,9 +444,8 @@ private:
         }
     }
 
-    void remember_structures(const conv::GslibModel& m) {
-        for (const auto& s : m.structures) structures_.push_back(s);
-    }
+    // Unified models whose structures give the default search (gw/engines/search.hpp).
+    void remember_model(const VariogramModel& m) { search_models_.push_back(m); }
 
     void bind_variogram(const VariogramBinding& vb) {
         switch (vb.shape) {
@@ -484,7 +484,7 @@ private:
             refuse(RoleGroup::Variogram, fields, block.error());
             return;
         }
-        remember_structures(g->value);
+        remember_model(*m);
         put_block(*block, f, Role::VariogramStructures, ctx_.model->id, p_.revision_of(ctx_.model->id), notes);
     }
 
@@ -492,6 +492,7 @@ private:
         const std::vector<std::string> fields{vb.per_cutoff};
         std::vector<conv::GslibModel> models;
         std::vector<std::string> notes;
+        std::vector<VariogramModel> unified;
         ObjectId src;
         const auto opts = to_gslib_options(vb, false);
         if (ctx_.indicator_models) {
@@ -507,6 +508,7 @@ private:
             }
             for (const auto& n : g->notes) notes.push_back(note_text(n));
             models = std::move(g->value);
+            unified = s->models;
             src = ctx_.indicator_models->id;
             const std::size_t want = ncut_ ? ncut_ : s->cutoffs.size();
             if (models.size() == 1 && want > 1) {   // median IK: one model for every cutoff
@@ -531,6 +533,7 @@ private:
                     ncut = static_cast<std::size_t>(*n);
             if (!ncut) ncut = 1;
             models.assign(ncut, g->value);
+            unified = {*m};
             notes.emplace_back("warning: no indicator model set; the active model is used for every cutoff");
             src = ctx_.model->id;
         } else {
@@ -546,7 +549,7 @@ private:
             values_[op_.bindings.cutoffs->count] = static_cast<std::int64_t>(models.size());
         const auto f = names_for(vb, vb.nst, vb.nugget, vb.structures, false);
         json block = par::to_values(models, f, vb.per_cutoff);
-        for (const auto& m : models) remember_structures(m);
+        for (const auto& m : unified) remember_model(m);
         const Revision rev = p_.revision_of(src);
         values_[vb.per_cutoff] = block.at(vb.per_cutoff);
         out_.bindings.push_back(FieldBinding{vb.per_cutoff, Role::VariogramStructures, src, rev, false, notes});
@@ -620,8 +623,8 @@ private:
             refuse(RoleGroup::Variogram, fields, bs ? br.error() : bs.error());
             return;
         }
-        remember_structures(gs->value);
-        remember_structures(gr->value);
+        remember_model(*sec);
+        remember_model(*res);
         const Revision rev = p_.revision_of(src);
         put_block(*bs, fs, Role::VariogramStructures, src, rev, notes);
         put_block(*br, fr, Role::VariogramStructures, src, rev, notes);
@@ -633,27 +636,27 @@ private:
         ObjectId src;
         Revision rev = 0;
         std::string note;
-        if (sb.from == SearchSource::SessionEllipsoid) {
-            if (!ctx_.session_search) {
-                out_.warnings.push_back("no session search ellipsoid: search fields keep their form values");
-                return;
-            }
+        if (ctx_.session_search) {
+            // Fix round B: an explicit request ellipsoid wins over the schema's rule.
             radii = ctx_.session_search->radii;
             angles = ctx_.session_search->angles;
-            note = "session search ellipsoid";
+            note = "search ellipsoid of the request";
+        } else if (sb.from == SearchSource::SessionEllipsoid) {
+            out_.warnings.push_back("no session search ellipsoid: search fields keep their form values");
+            return;
         } else {
-            const conv::GslibStructure* best = nullptr;
-            for (const auto& s : structures_) {
-                if (s.it == 4) continue;   // power: aa is an exponent
-                if (!best || s.aa_hmax > best->aa_hmax) best = &s;
-            }
-            if (!best) {
-                if (!structures_.empty())
-                    out_.warnings.push_back("variogram has no bounded structure: search fields keep their form values");
+            // One rule for every caller (gw/engines/search.hpp): the longest
+            // bounded structure of the bound model(s).
+            if (search_models_.empty()) return;
+            std::vector<const VariogramModel*> ptrs;
+            for (const auto& m : search_models_) ptrs.push_back(&m);
+            const engines::ModelSearch ms = engines::search_from_models(ptrs);
+            if (!ms.bounded) {
+                out_.warnings.push_back("variogram has no bounded structure: search fields keep their form values");
                 return;
             }
-            radii = {best->aa_hmax, best->aa_hmin, best->aa_vert};
-            angles = {best->ang1, best->ang2, best->ang3};
+            radii = ms.radii;
+            angles = ms.angles;
             note = "ranges and angles of the longest structure";
             if (ctx_.indicator_models) src = ctx_.indicator_models->id;
             else if (ctx_.coregionalization && op_.bindings.variogram &&
@@ -782,27 +785,11 @@ private:
     std::optional<std::size_t> primary_;
     std::array<double, 3> shift_{0.0, 0.0, 0.0};
     std::size_t ncut_ = 0;
-    std::vector<conv::GslibStructure> structures_;
+    std::vector<VariogramModel> search_models_;
     bool stack_count_ = false;
 };
 
 }  // namespace
-
-std::string_view sill_policy_name(SillPolicy s) noexcept {
-    switch (s) {
-        case SillPolicy::Require: return "require";
-        case SillPolicy::Rescale: return "rescale";
-        case SillPolicy::AsIs: return "as-is";
-    }
-    return "require";
-}
-
-std::optional<SillPolicy> sill_policy_from_name(std::string_view n) noexcept {
-    if (n == "require") return SillPolicy::Require;
-    if (n == "rescale") return SillPolicy::Rescale;
-    if (n == "as-is" || n == "asis" || n == "as_is") return SillPolicy::AsIs;
-    return std::nullopt;
-}
 
 std::string refusal_hint(std::string_view code, bool command_line) {
     if (code == conv::kSillNotNormalized)
@@ -825,6 +812,10 @@ BindingContext BindingContext::from_active(const Project& p) {
     c.coregionalization = a.coregionalization;
     c.grid = a.grid;
     c.transform = a.transform;
+    const ModellingSettings& st = p.settings();
+    c.sill_policy = st.sill_policy;
+    c.fold_error_nugget = st.fold_error_nugget;
+    if (st.fixed_seed) c.seed = *st.fixed_seed;
     if (const auto stacks = p.list(ObjectKind::GridStack); !stacks.empty())
         c.realizations_input = Ref<GridStack>{stacks.back()};
     return c;

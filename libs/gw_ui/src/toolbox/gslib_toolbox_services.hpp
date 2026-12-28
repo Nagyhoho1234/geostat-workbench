@@ -5,8 +5,8 @@
 //  RunOrchestrator (integration I2)
 // =============================================================================
 //  GslibBinder
-//    * the BindingContext comes from project.active() (BindingContext::
-//      from_active), then an optional context hook (sill policy, seed, …);
+//    * the BindingContext comes from project.active() and project.settings()
+//      (BindingContext::from_active), then an optional context hook;
 //    * the schema's Operation (bindings block) is loaded once per program
 //      from the schemas directory;
 //    * gw::gslib::BoundParameters is copied field by field; each refusal
@@ -45,15 +45,10 @@ class QThread;
 
 namespace gw::ui {
 
-// E41 / WS8-4: per-program binding options set on the toolbox form
-// (ToolboxPanel "Binding options"); applied after BindingContext::from_active
-// and before the context hook.
-struct BindingOptions {
-    gslib::SillPolicy sill_policy = gslib::SillPolicy::Require;
-    bool fold_error_nugget = false;
-    std::optional<std::int64_t> seed;   // nullopt = the project seed sequence (drawn at run time)
-    friend bool operator==(const BindingOptions&, const BindingOptions&) = default;
-};
+// E41 / WS8-4 binding options (sill policy, fold error nugget, seed mode) are
+// Project settings since fix round B (gw/model/settings.hpp): BindingContext::
+// from_active reads them, so every form, the Simulate dialog and gwb use one
+// value, it is saved with the project and a new project starts from the defaults.
 
 class GslibBinder final : public IBinder {
 public:
@@ -73,11 +68,8 @@ public:
     // The operation (schema + bindings) of a program schema; cached.
     [[nodiscard]] Result<gslib::Operation> operation(const ProgramSchema& schema);
     [[nodiscard]] gslib::BindingContext context(const Project& project) const;
-    // The context for one program: from_active, then its BindingOptions, then the hook.
+    // The context for one program: from_active (selection + project settings), then the hook.
     [[nodiscard]] gslib::BindingContext context(const Project& project, const ProgramSchema& schema) const;
-
-    void setBindingOptions(const QString& program, const BindingOptions& options);
-    [[nodiscard]] BindingOptions bindingOptions(const QString& program) const;
 
     void setContextHook(ContextHook hook) { hook_ = std::move(hook); }
     [[nodiscard]] const std::filesystem::path& schemasDir() const noexcept { return schemas_dir_; }
@@ -88,7 +80,6 @@ public:
 private:
     std::filesystem::path schemas_dir_;
     std::map<std::string, gslib::Operation> ops_;
-    std::map<QString, BindingOptions> options_;
     gslib::Binder binder_;
     ContextHook hook_;
 };

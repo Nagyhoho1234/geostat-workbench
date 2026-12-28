@@ -11,7 +11,6 @@
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QSettings>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -19,7 +18,8 @@ namespace gw::ui {
 
 VariogramStudio::VariogramStudio(Session* session, QWidget* parent) : QWidget(parent), session_(session) {
     setObjectName(QStringLiteral("variogramStudio"));
-    useAzimuth_ = QSettings().value(QStringLiteral("vario/azimuthAngles"), false).toBool();
+    // Fix round B (UI L4): the angle display is a Project setting, not a per-window QSettings key.
+    useAzimuth_ = session_->project().settings().azimuth_angles;
 
     datasetCombo_ = new QComboBox(this);
     datasetCombo_->setObjectName(QStringLiteral("datasetCombo"));
@@ -76,7 +76,9 @@ VariogramStudio::VariogramStudio(Session* session, QWidget* parent) : QWidget(pa
     });
     connect(azimuthCheck_, &QCheckBox::toggled, this, &VariogramStudio::setUseAzimuth);
     connect(session_->events(), &ProjectEvents::changed, this, &VariogramStudio::onProjectChanged);
+    connect(session_->events(), &ProjectEvents::settingsChanged, this, [this] { syncAngleConvention(); });
     connect(session_, &Session::projectReplaced, this, [this] {
+        syncAngleConvention();
         reloadDatasets();
         emit contextChanged();
         // Show the most recent object of each kind (the active model for the Model tab).
@@ -247,7 +249,20 @@ void VariogramStudio::setUseAzimuth(bool on) {
         const QSignalBlocker block(azimuthCheck_);
         azimuthCheck_->setChecked(on);
     }
-    QSettings().setValue(QStringLiteral("vario/azimuthAngles"), on);
+    ModellingSettings st = session_->project().settings();
+    st.azimuth_angles = on;
+    session_->project().set_settings(st);
+    emit angleConventionChanged();
+}
+
+void VariogramStudio::syncAngleConvention() {
+    const bool on = session_->project().settings().azimuth_angles;
+    if (on == useAzimuth_) return;
+    useAzimuth_ = on;
+    {
+        const QSignalBlocker block(azimuthCheck_);
+        azimuthCheck_->setChecked(on);
+    }
     emit angleConventionChanged();
 }
 

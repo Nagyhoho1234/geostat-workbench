@@ -30,6 +30,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <memory>
 #include <optional>
@@ -90,6 +91,8 @@ public:
     [[nodiscard]] std::optional<ObjectId> lastRun() const noexcept { return last_run_; }
     [[nodiscard]] std::optional<ObjectId> lastOutput() const noexcept { return last_output_; }
     [[nodiscard]] QString lastError() const { return last_error_; }
+    // Fix round B: the simulator's run notes of the last run (shown by the dialog).
+    [[nodiscard]] QStringList lastServiceNotes() const { return last_notes_; }
 
 signals:
     void started(gw::ObjectId run);
@@ -107,6 +110,7 @@ private:
     std::unique_ptr<Job> job_;
     std::optional<ObjectId> last_run_, last_output_;
     QString last_error_;
+    QStringList last_notes_;
 };
 
 }  // namespace gw::ui::sim

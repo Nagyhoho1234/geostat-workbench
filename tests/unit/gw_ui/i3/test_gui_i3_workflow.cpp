@@ -134,6 +134,15 @@ private slots:
             dlg->setRealizations(20);
             dlg->setSearch(0, 0, 0, 0, 16);
             dlg->setMaxPreviousNodes(12);
+            {   // Fix round B (UI H5): the default policy refuses a total sill != 1, visibly.
+                QSignalSpy refused(dlg, &sim::SimulateDialog::runFinished);
+                QVERIFY(dlg->run());
+                QVERIFY(dlg->waitForFinished(300000));
+                QCOMPARE(refused.count(), 1);
+                QVERIFY(!refused.at(0).at(1).toBool());
+                QVERIFY2(dlg->statusText().contains(QStringLiteral("sill_not_normalized")), qPrintable(dlg->statusText()));
+            }
+            dlg->setSillPolicy(SillPolicy::AsIs);   // the fitted normal-score model, as given
             QSignalSpy fin(dlg, &sim::SimulateDialog::runFinished);
             QVERIFY2(dlg->run(), qPrintable(dlg->statusText()));
             QVERIFY(dlg->isRunning() || fin.count() == 1);   // off the UI thread
@@ -206,7 +215,7 @@ private slots:
 
             // 10. save
             runs = p.list(ObjectKind::RunRecord).size();
-            QCOMPARE(runs, std::size_t{2});   // native.sgsim, native.postsim
+            QCOMPARE(runs, std::size_t{3});   // refused native.sgsim (sill policy), native.sgsim, native.postsim
             QVERIFY2(w.saveProjectAs(dir), qPrintable(s->lastError()));
             QVERIFY(!s->isDirty());
         }

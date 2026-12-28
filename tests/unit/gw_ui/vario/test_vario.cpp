@@ -325,7 +325,17 @@ private slots:
         QCOMPARE(studio->fromDisplayAngle(0.0), 90.0);  // east = azimuth 90
         studio->setUseAzimuth(true);
         QCOMPARE(studio->toDisplayAngle(30.0), 30.0);
+        // Fix round B (UI L4): a Project setting, saved with it; a new project
+        // starts from the default, a project write is followed by the Studio.
+        QVERIFY(w.session()->project().settings().azimuth_angles);
+        QVERIFY(w.newProject());
+        QVERIFY(!studio->useAzimuth());
+        auto st = w.session()->project().settings();
+        st.azimuth_angles = true;
+        w.session()->project().set_settings(st);
+        QVERIFY(studio->useAzimuth());
         studio->setUseAzimuth(false);
+        QVERIFY(!w.session()->project().settings().azimuth_angles);
     }
 };
 

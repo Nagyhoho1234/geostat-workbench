@@ -6,8 +6,10 @@
 #include "gw/app/native_ops.hpp"
 #include "gw/app/rerun.hpp"
 #include "gw/app/services.hpp"
+#include "gw/engines/search.hpp"
 #include "gw/model/project.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -286,9 +288,13 @@ static void krige_help() {
         "inputs (default: the active selection):\n"
         "  --dataset NAME|ID  --variable COLUMN  --model NAME|ID  --grid NAME|ID\n"
         "options:\n"
-        "  --service ID                 native.krige3d (default) or gs.kriging2d\n"
+        "  --service ID                 native.krige3d (default), gs.kriging2d or gslib.kt3d: one request,\n"
+        "                               only the engine differs (options an engine cannot honour are\n"
+        "                               refused or listed as run notes)\n"
         "  --type ok|sk  --mean M       ordinary (default) or simple kriging with mean M\n"
-        "  --radii A[,B[,C]]            search radii (default: the model's longest structure)\n"
+        "  --radii A[,B[,C]]            search radii; radii not given come from the model's longest\n"
+        "                               bounded structure (as in the Krige dialog)\n"
+        "  --search-angles A,B,C        search angles (GSLIB sang1..3; default: that structure's angles)\n"
         "  --ndmin N  --ndmax N  --noct N   data per estimate (1, 16, 0)\n"
         "  --disc NX,NY,NZ              block discretisation (1,1,1 = points)\n"
         "  --block-rule gauss-legendre|surfer\n"
@@ -297,8 +303,11 @@ static void krige_help() {
         "                               ignores it\n"
         "  --stddev                     band \"stddev\" instead of \"variance\"\n"
         "  --stddev-convention surfer|noise-free\n"
-        "                               surfer (default): the error nugget is added to point variances;\n"
+        "                               surfer: the error nugget is added to point variances;\n"
         "                               noise-free: Gridding Studio / GSLIB convention\n"
+        "                               (default: the project setting, gwb project settings)\n"
+        "  --fold-error-nugget          GSLIB engines: write the error nugget into c0 (default: the\n"
+        "                               project setting)\n"
         "  --xvalid                     leave-one-out cross-validation instead of a grid\n"
         "  --name NAME  --no-save");
 }
@@ -311,9 +320,9 @@ int krige_main(const std::vector<std::string>& args) {
     std::string err;
     auto a = parse_args(args, 0,
                         {"--project", "--dataset", "--variable", "--model", "--grid", "--service", "--type", "--mean",
-                         "--radii", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule", "--stddev-convention",
-                         "--name"},
-                        {"--stddev", "--xvalid", "--no-save"}, err);
+                         "--radii", "--search-angles", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule",
+                         "--stddev-convention", "--name"},
+                        {"--stddev", "--xvalid", "--no-save", "--fold-error-nugget"}, err);
     if (!a) {
         std::fprintf(stderr, "gwb krige: %s\n", err.c_str());
         return kUsage;
@@ -346,6 +355,7 @@ int krige_main(const std::vector<std::string>& args) {
     }
     if (auto it = a->values.find("--service"); it != a->values.end()) job.service = it->second;
     auto& kp = job.params;
+    app::apply_project_settings(*p, kp);   // the Project is the single source (fix round B)
     if (auto it = a->values.find("--type"); it != a->values.end()) {
         if (it->second == "sk") kp.type = engines::KrigeParams::Type::Simple;
         else if (it->second == "ok") kp.type = engines::KrigeParams::Type::Ordinary;
@@ -362,8 +372,19 @@ int krige_main(const std::vector<std::string>& args) {
             std::fprintf(stderr, "gwb krige: --radii expects 1 to 3 numbers\n");
             return kUsage;
         }
-        for (std::size_t i = 0; i < 3; ++i) kp.search.radii[i] = i < v->size() ? (*v)[i] : v->front();
+        for (std::size_t i = 0; i < 3; ++i) kp.search.radii[i] = i < v->size() ? (*v)[i] : 0.0;
     }
+    bool keep_angles = false;
+    if (auto it = a->values.find("--search-angles"); it != a->values.end()) {
+        auto v = numbers(it->second, 3, 3);
+        if (!v) {
+            std::fprintf(stderr, "gwb krige: --search-angles expects 3 numbers\n");
+            return kUsage;
+        }
+        for (std::size_t i = 0; i < 3; ++i) kp.search.angles[i] = (*v)[i];
+        keep_angles = true;
+    }
+    if (a->flags.contains("--fold-error-nugget")) kp.fold_error_nugget = true;
     kp.search.min_data = 1;
     kp.search.max_data = 16;
     if (auto it = a->values.find("--ndmin"); it != a->values.end()) kp.search.min_data = std::atoi(it->second.c_str());
@@ -395,7 +416,7 @@ int krige_main(const std::vector<std::string>& args) {
             return kUsage;
         }
     }
-    if (const auto* vm = p->get(Ref<VariogramModel>{job.model})) app::fill_search_from_model(kp.search, *vm);
+    if (const auto* vm = p->get(Ref<VariogramModel>{job.model})) app::fill_search_from_model(kp.search, *vm, keep_angles);
     if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
 
     JobContext ctx;
@@ -562,12 +583,224 @@ int export_main(const std::vector<std::string>& args) {
 }
 
 // ---- project stale / rerun-stale ----------------------------------------------------------------
+// ---- project settings (fix round B) ---------------------------------------------------------------
+static void print_settings(const ModellingSettings& st) {
+    std::printf("sill policy: %s\n", std::string(sill_policy_name(st.sill_policy)).c_str());
+    std::printf("fold error nugget: %s\n", st.fold_error_nugget ? "on" : "off");
+    if (st.fixed_seed) std::printf("seed: fixed %lld\n", static_cast<long long>(*st.fixed_seed));
+    else std::puts("seed: project sequence");
+    std::printf("std-dev convention: %s\n", st.variance_includes_error_nugget ? "surfer" : "noise-free");
+    std::printf("angles shown as: %s\n", st.azimuth_angles ? "azimuth" : "variowin");
+}
+
+int project_settings_main(const std::vector<std::string>& args) {
+    std::string err;
+    auto a = parse_args(args, 1,
+                        {"--project", "--sill-policy", "--fold-error-nugget", "--seed", "--stddev-convention", "--angles"},
+                        {"--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb project settings: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    ModellingSettings st = p->settings();
+    auto bad = [](const char* what) {
+        std::fprintf(stderr, "gwb project settings: %s\n", what);
+        return kUsage;
+    };
+    if (auto it = a->values.find("--sill-policy"); it != a->values.end()) {
+        auto v = sill_policy_from_name(it->second);
+        if (!v) return bad("--sill-policy is require, rescale or as-is");
+        st.sill_policy = *v;
+    }
+    if (auto it = a->values.find("--fold-error-nugget"); it != a->values.end()) {
+        if (it->second != "on" && it->second != "off") return bad("--fold-error-nugget is on or off");
+        st.fold_error_nugget = it->second == "on";
+    }
+    if (auto it = a->values.find("--seed"); it != a->values.end()) {
+        if (it->second == "sequence") st.fixed_seed.reset();
+        else {
+            char* end = nullptr;
+            const long long v = std::strtoll(it->second.c_str(), &end, 10);
+            if (!end || *end != '\0' || v <= 0) return bad("--seed is a positive integer or 'sequence'");
+            st.fixed_seed = v;
+        }
+    }
+    if (auto it = a->values.find("--stddev-convention"); it != a->values.end()) {
+        if (it->second == "surfer") st.variance_includes_error_nugget = true;
+        else if (it->second == "noise-free") st.variance_includes_error_nugget = false;
+        else return bad("--stddev-convention is surfer or noise-free");
+    }
+    if (auto it = a->values.find("--angles"); it != a->values.end()) {
+        if (it->second == "azimuth") st.azimuth_angles = true;
+        else if (it->second == "variowin") st.azimuth_angles = false;
+        else return bad("--angles is variowin or azimuth");
+    }
+    const bool changed = !(st == p->settings());
+    p->set_settings(st);
+    print_settings(p->settings());
+    if (changed && !a->flags.contains("--no-save"))
+        if (auto r = p->save(); !r) {
+            std::fprintf(stderr, "gwb: cannot save the project: %s\n", r.error().message.c_str());
+            return kRunFailed;
+        }
+    return kOk;
+}
+
+// ---- simulate (fix round B: one request for native.* and gslib.*) ------------------------------
+static void simulate_help() {
+    std::puts(
+        "usage: gwb simulate --project DIR [inputs] [options]\n"
+        "inputs (default: the active selection):\n"
+        "  --dataset NAME|ID  --variable COLUMN  --grid NAME|ID  --weights NAME\n"
+        "  --model NAME|ID (SGSIM)  --indicator-models NAME|ID (SISIM)  --transform NAME|ID (SGSIM)\n"
+        "options:\n"
+        "  --service ID                 native.sgsim (default), native.sisim, gslib.sgsim or gslib.sisim\n"
+        "  --realizations N  --seed S   (default 1; seed: the project setting / seed sequence)\n"
+        "  --type sk|ok  --mean M       simple (default) or ordinary kriging\n"
+        "  --radii A[,B[,C]]  --search-angles A,B,C   as gwb krige (from the model when not given)\n"
+        "  --ndmin N  --ndmax N  --noct N  --nodmax N  --mgrid N\n"
+        "  --no-assign                  do not assign data to nodes\n"
+        "  --no-back-transform          SGSIM: keep normal scores\n"
+        "  --categorical                SISIM: categorical variable\n"
+        "  --sill-policy require|rescale|as-is  --fold-error-nugget   (default: the project settings)\n"
+        "  --name NAME  --no-save");
+}
+
+int simulate_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        simulate_help();
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--dataset", "--variable", "--grid", "--weights", "--model", "--indicator-models",
+                         "--transform", "--service", "--realizations", "--seed", "--type", "--mean", "--radii",
+                         "--search-angles", "--ndmin", "--ndmax", "--noct", "--nodmax", "--mgrid", "--sill-policy",
+                         "--name"},
+                        {"--no-assign", "--no-back-transform", "--categorical", "--fold-error-nugget", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb simulate: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    app::SimJob job;
+    if (auto it = a->values.find("--service"); it != a->values.end()) job.service = it->second;
+    const bool sgs = job.service == engines::ids::kSgsim || job.service == engines::ids::kGslibSgsim;
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    auto g = pick(*p, *a, "--grid", ObjectKind::GridDef, act.grid ? std::optional(act.grid->id) : std::nullopt, err);
+    std::optional<ObjectId> m, ims, tr;
+    if (sgs) m = pick(*p, *a, "--model", ObjectKind::VariogramModel, act.model ? std::optional(act.model->id) : std::nullopt, err);
+    else
+        ims = pick(*p, *a, "--indicator-models", ObjectKind::IndicatorModelSet,
+                   act.indicator_models ? std::optional(act.indicator_models->id) : std::nullopt, err);
+    if (!ds || !g || (sgs ? !m : !ims)) {
+        std::fprintf(stderr, "gwb simulate: %s\n", err.c_str());
+        return kBindError;
+    }
+    if (sgs && a->values.contains("--transform")) {
+        tr = pick(*p, *a, "--transform", ObjectKind::TransformTable, std::nullopt, err);
+        if (!tr) {
+            std::fprintf(stderr, "gwb simulate: %s\n", err.c_str());
+            return kBindError;
+        }
+    }
+    job.dataset = *ds;
+    job.grid = *g;
+    job.model = m;
+    job.indicator_models = ims;
+    job.transform = tr;
+    if (auto it = a->values.find("--variable"); it != a->values.end()) job.variable = it->second;
+    else if (!act.variables.empty()) job.variable = act.variables.front();
+    if (job.variable.empty()) {
+        std::fprintf(stderr, "gwb simulate: give --variable\n");
+        return kBindError;
+    }
+    auto& sp = job.params;
+    app::apply_project_settings(*p, sp);
+    sp.method = sgs ? engines::SimParams::Method::SequentialGaussian : engines::SimParams::Method::SequentialIndicator;
+    sp.kriging.type = engines::KrigeParams::Type::Simple;
+    if (auto it = a->values.find("--type"); it != a->values.end()) {
+        if (it->second == "ok") sp.kriging.type = engines::KrigeParams::Type::Ordinary;
+        else if (it->second != "sk") {
+            std::fprintf(stderr, "gwb simulate: --type is sk or ok\n");
+            return kUsage;
+        }
+    }
+    if (auto it = a->values.find("--mean"); it != a->values.end()) sp.kriging.simple_mean = std::atof(it->second.c_str());
+    auto& se = sp.kriging.search;
+    se.radii = {0.0, 0.0, 0.0};
+    if (auto it = a->values.find("--radii"); it != a->values.end()) {
+        auto v = numbers(it->second, 1, 3);
+        if (!v) {
+            std::fprintf(stderr, "gwb simulate: --radii expects 1 to 3 numbers\n");
+            return kUsage;
+        }
+        for (std::size_t i = 0; i < 3; ++i) se.radii[i] = i < v->size() ? (*v)[i] : 0.0;
+    }
+    bool keep_angles = false;
+    if (auto it = a->values.find("--search-angles"); it != a->values.end()) {
+        auto v = numbers(it->second, 3, 3);
+        if (!v) {
+            std::fprintf(stderr, "gwb simulate: --search-angles expects 3 numbers\n");
+            return kUsage;
+        }
+        for (std::size_t i = 0; i < 3; ++i) se.angles[i] = (*v)[i];
+        keep_angles = true;
+    }
+    se.min_data = 0;
+    se.max_data = 16;
+    if (auto it = a->values.find("--ndmin"); it != a->values.end()) se.min_data = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--ndmax"); it != a->values.end()) se.max_data = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--noct"); it != a->values.end()) se.max_per_octant = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--nodmax"); it != a->values.end()) sp.max_previous_nodes = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--mgrid"); it != a->values.end()) sp.multiple_grid_levels = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--realizations"); it != a->values.end())
+        sp.realizations = std::max<std::int64_t>(1, std::atoll(it->second.c_str()));
+    if (auto it = a->values.find("--weights"); it != a->values.end()) sp.weight_set = it->second;
+    sp.assign_data_to_nodes = !a->flags.contains("--no-assign");
+    sp.back_transform = !a->flags.contains("--no-back-transform");
+    sp.categorical = !sgs && a->flags.contains("--categorical");
+    if (auto it = a->values.find("--sill-policy"); it != a->values.end()) {
+        auto v = sill_policy_from_name(it->second);
+        if (!v) {
+            std::fprintf(stderr, "gwb simulate: --sill-policy is require, rescale or as-is\n");
+            return kUsage;
+        }
+        sp.sill_policy = *v;
+    }
+    if (a->flags.contains("--fold-error-nugget")) sp.kriging.fold_error_nugget = true;
+    // Search from the model(s): one rule (gw/engines/search.hpp).
+    std::vector<const VariogramModel*> models;
+    if (m) models.push_back(p->get(Ref<VariogramModel>{*m}));
+    if (ims)
+        if (const auto* set = p->get(Ref<IndicatorModelSet>{*ims}))
+            for (const auto& mm : set->models) models.push_back(&mm);
+    (void)engines::fill_search_from_models(se, models, keep_angles);
+    if (auto it = a->values.find("--seed"); it != a->values.end()) sp.seed = std::atoll(it->second.c_str());
+    else sp.seed = p->draw_seed();
+    if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
+    JobContext ctx;
+    auto run = app::run_simulation(*p, registry(), job, project_executor(*p), ctx);
+    return finish(*p, *a, run);
+}
+
 int project_main(const std::vector<std::string>& args) {
     if (args.empty() || args[0] == "--help" || args[0] == "-h") {
         std::puts(
-            "usage: gwb project stale --project DIR\n"
+            "usage: gwb project settings --project DIR [--sill-policy require|rescale|as-is]\n"
+            "                              [--fold-error-nugget on|off] [--seed N|sequence]\n"
+            "                              [--stddev-convention surfer|noise-free] [--angles variowin|azimuth]\n"
+            "       gwb project stale --project DIR\n"
             "       gwb project rerun-stale --project DIR [--object NAME|ID] [--gslib-bin DIR] [--schemas DIR]\n"
             "                              [--no-save] [--quiet]\n"
+            "  settings     shows (and with options changes) the project's modelling settings, used by\n"
+            "               every engine, form and dialog (saved in project.json)\n"
             "  stale        lists the stale objects, the run that produced each and whether it can be re-run\n"
             "  rerun-stale  repeats those runs (upstream first) with their recorded parameters on the current\n"
             "               inputs and updates the stale results in place; --object re-runs one object's run\n"
@@ -575,6 +808,7 @@ int project_main(const std::vector<std::string>& args) {
         return args.empty() ? kUsage : kOk;
     }
     const std::string verb = args[0];
+    if (verb == "settings") return project_settings_main(args);
     if (verb != "stale" && verb != "rerun-stale") {
         std::fprintf(stderr, "gwb project: unknown subcommand '%s'\n", verb.c_str());
         return kUsage;

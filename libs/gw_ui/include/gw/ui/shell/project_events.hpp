@@ -45,6 +45,8 @@ signals:
     void stalenessChanged(gw::ObjectId id, bool stale);
     void runStateChanged(gw::ObjectId id);
     void activeChanged();
+    // Fix round B: Project::settings() changed (sill policy, std-dev convention, …).
+    void settingsChanged();
 
 private:
     void deliver(std::span<const ChangeEvent> events);

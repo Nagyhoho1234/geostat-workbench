@@ -9,6 +9,8 @@
 #include "checks/reproduction_panel.hpp"
 #include "krige/krige_dialog.hpp"
 #include "sim/sim_runner.hpp"
+
+#include "gw/app/native_ops.hpp"
 #include "sim/simulate_dialog.hpp"
 #include "view3d/volume_view.hpp"
 
@@ -103,7 +105,10 @@ private slots:
         QVERIFY(dlg.setTransform(std::nullopt));
         QVERIFY(dlg.setWeightSet(QStringLiteral("declus")));
         QVERIFY(dlg.engineAvailable(sim::SimEngine::NativeSgsim));
-        QVERIFY(!dlg.engineAvailable(sim::SimEngine::GslibSgsim));   // no toolbox
+        // Fix round B: the GSLIB simulator is a registry service, available
+        // without a Toolbox whenever its program exists.
+        QCOMPARE(dlg.engineAvailable(sim::SimEngine::GslibSgsim),
+                 app::service_runnable(s.services(), engines::ids::kGslibSgsim));
         QVERIFY(dlg.setEngine(sim::SimEngine::NativeSgsim));
         dlg.setRealizations(5);
         dlg.setSearch(0, 0, 0, 0, 12);
@@ -304,7 +309,61 @@ private slots:
         QCOMPARE(st->realizations(), std::int64_t{3});
         const RunRecord* rec = s->project().get(Ref<RunRecord>{*dlg->lastRun()});
         QCOMPARE(rec->operation, std::string("gslib.sgsim"));
-        QCOMPARE(rec->parameters["nsim"].get<int>(), 3);
+        // Fix round B: the same request as native.sgsim, plus the program values.
+        QCOMPARE(rec->parameters.at("service").get<std::string>(), std::string("gslib.sgsim"));
+        QCOMPARE(rec->parameters.at("realizations").get<int>(), 3);
+        QCOMPARE(rec->parameters.at("gslib").at("nsim").get<int>(), 3);
+        QVERIFY(!rec->par_text.empty());
+        QCOMPARE(rec->backend, RunRecord::Backend::Gslib);
+    }
+
+    // Fix round B (services H3): the search radii of the dialog reach sgsim, and
+    // both engines apply the project sill policy (UI H5).
+    void gslibSgsimHonoursRadiiAndSillPolicy() {
+        if (!i2::gslibAvailable("sgsim")) QSKIP("GSLIB executables not available");
+        MainWindow w;
+        w.setInteractive(false);
+        auto* tools = checks::AnalysisTools::install(&w);
+        auto ds = i2::importCluster(w);
+        QVERIFY(ds);
+        Session* s = w.session();
+        auto mid = s->addObject(ObjectValue{sph(1.6, 15.0, 0.4)}, QStringLiteral("sill 2"));
+        auto gid = i2::addClusterGrid(w);
+        QVERIFY(mid && gid);
+        sim::SimulateDialog* dlg = tools->openSimulateDialog(*ds);
+        QVERIFY(dlg->setVariable(QStringLiteral("Primary")));
+        QVERIFY(dlg->setModel(*mid));
+        QVERIFY(dlg->setGrid(*gid));
+        dlg->setRealizations(1);
+        dlg->setSearch(7.0, 5.0, 0, 0, 12);
+        for (auto e : {sim::SimEngine::NativeSgsim, sim::SimEngine::GslibSgsim}) {
+            QVERIFY(dlg->setEngine(e));
+            QSignalSpy fin(dlg, &sim::SimulateDialog::runFinished);
+            QVERIFY2(dlg->run(), qPrintable(dlg->statusText()));
+            QVERIFY(dlg->waitForFinished(120000));
+            QCOMPARE(fin.count(), 1);
+            QVERIFY(!fin.at(0).at(1).toBool());   // Require (default) refuses a sill of 2
+            QVERIFY2(dlg->statusText().contains(QStringLiteral("sill")), qPrintable(dlg->statusText()));
+        }
+        dlg->setSillPolicy(SillPolicy::Rescale);
+        QCOMPARE(s->project().settings().sill_policy, SillPolicy::Rescale);
+        for (auto e : {sim::SimEngine::NativeSgsim, sim::SimEngine::GslibSgsim}) {
+            QVERIFY(dlg->setEngine(e));
+            QSignalSpy fin(dlg, &sim::SimulateDialog::runFinished);
+            QVERIFY2(dlg->run(), qPrintable(dlg->statusText()));
+            QVERIFY(dlg->waitForFinished(120000));
+            QVERIFY2(fin.count() == 1 && fin.at(0).at(1).toBool(), qPrintable(dlg->statusText()));
+            const RunRecord* rec = s->project().get(Ref<RunRecord>{*dlg->lastRun()});
+            QCOMPARE(rec->parameters.at("sill_policy").get<std::string>(), std::string("rescale"));
+            bool approx = false;
+            for (const auto& n : rec->notes) approx = approx || n.find("approximation") != std::string::npos;
+            QVERIFY(approx);
+            if (e == sim::SimEngine::GslibSgsim) {
+                const auto& g = rec->parameters.at("gslib");
+                QCOMPARE(g.at("radius").get<double>(), 7.0);
+                QCOMPARE(g.at("radius1").get<double>(), 5.0);
+            }
+        }
     }
 };
 

@@ -209,6 +209,26 @@ void register_gslib_services(engines::ServiceRegistry& reg, GslibEnvironment env
     (void)reg.add(vm, [env, schemas_dir]() -> std::unique_ptr<engines::IService> {
         return std::make_unique<GslibVarmapEngine>(env, schemas_dir);
     });
+    // Fix round B: kriging and simulation programs behind the native request types.
+    auto add = [&](std::string_view id, engines::ServiceKind kind, const char* title, auto make) {
+        engines::ServiceInfo si;
+        si.id = std::string(id);
+        si.kind = kind;
+        si.title = title;
+        (void)reg.add(si, [env, schemas_dir, make]() -> std::unique_ptr<engines::IService> { return make(env, schemas_dir); });
+    };
+    add(engines::ids::kGslibKt3d, engines::ServiceKind::Estimator, "GSLIB kt3d",
+        [](const GslibEnvironment& e, const fs::path& d) -> std::unique_ptr<engines::IService> {
+            return std::make_unique<GslibKt3dEstimator>(e, d);
+        });
+    add(engines::ids::kGslibSgsim, engines::ServiceKind::Simulator, "GSLIB sgsim",
+        [](const GslibEnvironment& e, const fs::path& d) -> std::unique_ptr<engines::IService> {
+            return std::make_unique<GslibSgsimSimulator>(e, d);
+        });
+    add(engines::ids::kGslibSisim, engines::ServiceKind::Simulator, "GSLIB sisim",
+        [](const GslibEnvironment& e, const fs::path& d) -> std::unique_ptr<engines::IService> {
+            return std::make_unique<GslibSisimSimulator>(e, d);
+        });
 }
 
 }  // namespace gw::gslib

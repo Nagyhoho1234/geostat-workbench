@@ -197,6 +197,36 @@ std::int64_t Project::next_seed() {
     return s;
 }
 
+std::int64_t Project::draw_seed() {
+    if (impl_->settings.fixed_seed) return *impl_->settings.fixed_seed;
+    return next_seed();
+}
+
+const ModellingSettings& Project::settings() const noexcept { return impl_->settings; }
+
+void Project::set_settings(ModellingSettings s) {
+    if (s == impl_->settings) return;
+    impl_->settings = std::move(s);
+    impl_->dirty = true;
+    ProjectAccess::emit(*this, ChangeEvent{ObjectId{}, ObjectKind::Dataset, ChangeKind::SettingsChanged, 0});
+}
+
+std::string_view sill_policy_name(SillPolicy s) noexcept {
+    switch (s) {
+        case SillPolicy::Require: return "require";
+        case SillPolicy::Rescale: return "rescale";
+        case SillPolicy::AsIs: return "as-is";
+    }
+    return "require";
+}
+
+std::optional<SillPolicy> sill_policy_from_name(std::string_view n) noexcept {
+    if (n == "require") return SillPolicy::Require;
+    if (n == "rescale") return SillPolicy::Rescale;
+    if (n == "as-is" || n == "asis" || n == "as_is") return SillPolicy::AsIs;
+    return std::nullopt;
+}
+
 // ---- commands, undo ---------------------------------------------------------------------------
 namespace {
 
@@ -362,6 +392,12 @@ Result<void> Project::finish_run(ObjectId run, RunCompletion completion) {
     if (!completion.log_tail.empty()) rec.log_tail = std::move(completion.log_tail);
     if (completion.exit_code) rec.exit_code = *completion.exit_code;
     for (auto& n : completion.notes) rec.notes.push_back(std::move(n));
+    if (completion.par_text) rec.par_text = std::move(*completion.par_text);
+    if (!completion.backend_values.is_null()) {
+        if (!rec.parameters.is_object()) rec.parameters = nlohmann::json::object();
+        rec.parameters["gslib"] = std::move(completion.backend_values);
+    }
+    if (completion.backend_version) rec.backend_version = std::move(*completion.backend_version);
     Entry ne = *e;
     ne.rev = ProjectAccess::next_revision(*this, run);
     ne.value = std::make_shared<const ObjectValue>(std::in_place_type<RunRecord>, std::move(rec));

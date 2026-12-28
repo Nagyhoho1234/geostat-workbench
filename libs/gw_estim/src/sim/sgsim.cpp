@@ -3,6 +3,8 @@
 // §8.2); no GSLIB code is translated. See gw/estim/sim.hpp.
 #include "sim_common.hpp"
 
+#include "gw/engines/search.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -17,11 +19,6 @@ using engines::KrigeParams;
 using engines::SimInputs;
 using engines::SimParams;
 
-std::string fmt(double v) {
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.6g", v);
-    return buf;
-}
 
 }  // namespace
 
@@ -77,13 +74,24 @@ Result<GridStack> sgsim(const SimInputs& in, const SimParams& p, const GridDef& 
     for (std::size_t i = 0; i < s.v.size(); ++i) yv[i] = forward ? forward_transform(*table, s.v[i]) : s.v[i];
 
     // ---- model ----
-    auto cov = CovarianceModel::create(*in.model);
+    // Fix round B (UI H5): the Project's sill policy and "fold error nugget"
+    // (SimParams::sill_policy, KrigeParams::fold_error_nugget) are applied
+    // exactly as gslib.sgsim / the sgsim form apply them, so both engines
+    // refuse, rescale or accept the same model. The sill policy applies in
+    // normal-score space only (raw-value simulation keeps the model's sills).
+    std::vector<std::string> policy_notes;
+    auto policed = engines::apply_normal_score_policy(*in.model, gaussian ? p.sill_policy : SillPolicy::AsIs,
+                                                      kp.fold_error_nugget, policy_notes);
+    if (!policed) {
+        Error e = policed.error();
+        e.message = "sgsim: " + e.message;
+        return e;
+    }
+    for (auto& n : policy_notes)
+        if (gaussian || n.rfind("warning: total sill", 0) != 0) notes.push_back("sgsim: " + n);
+    auto cov = CovarianceModel::create(*policed);
     if (!cov) return cov.error();
     if (!cov->bounded()) return bad("sgsim: the variogram model must have a sill (bounded structures only)");
-    if (gaussian && std::abs(cov->c0() - 1.0) > 1e-3)
-        notes.push_back("sgsim: total sill " + fmt(cov->c0()) + " is not 1 in normal-score space; used as given");
-    if (cov->nugget_error() > 0.0)
-        notes.push_back("sgsim: the error nugget is simulated as part of the nugget effect (white noise)");
     const bool ordinary = kp.type == KrigeParams::Type::Ordinary;
     const double mean = gaussian ? 0.0 : (ordinary ? 0.0 : kp.simple_mean);
     double ok_fallback_mean = mean;

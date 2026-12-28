@@ -337,8 +337,19 @@ private slots:
         QVERIFY(rec);
         QCOMPARE(rec->operation, std::string("gslib.kt3d"));
         QVERIFY(rec->backend == RunRecord::Backend::Gslib);
-        // The kt3d form was bound to the dialog's choices (active selection, link 1).
-        QCOMPARE(rec->parameters.value("ndmax", 0), 16);
+        // Fix round B (services H3): one request; the kt3d values come from it,
+        // search radii and angles included (they used to come from the model only).
+        QCOMPARE(rec->parameters.at("service").get<std::string>(), std::string("gslib.kt3d"));
+        const auto& g = rec->parameters.at("gslib");
+        QCOMPARE(g.value("ndmax", 0), 16);
+        QCOMPARE(g.value("ndmin", -1), 4);
+        {
+            const auto rq = dlg->request();
+            QVERIFY(rq);
+            QCOMPARE(g.at("radius").get<double>(), rq->params.search.radii[0]);
+            QCOMPARE(g.at("radius1").get<double>(), rq->params.search.radii[1]);
+        }
+        QVERIFY(rec->par_text.find("kt3d") != std::string::npos);
         const Grid* a = p.get(Ref<Grid>{*native});
         const Grid* b = p.get(Ref<Grid>{*kt});
         QVERIFY(a && b);
@@ -377,6 +388,15 @@ private slots:
                  qPrintable(QStringLiteral("native order: %1 equal, mean |diff| %2").arg(near).arg(mdiff)));
         // Opens like any grid (chart view through the shell).
         QVERIFY(w.openChartView(*kt));
+
+        // Radii typed in the dialog reach kt3d (they were ignored: services H3).
+        dlg->setSearch(6.0, 4.0, 0, 0, 12);
+        auto kt2 = krigeWith(dlg, krige::KrigeEngine::GslibKt3d, &why);
+        QVERIFY2(kt2, qPrintable(why));
+        const RunRecord* rec2 = p.get(Ref<RunRecord>{*dlg->lastRun()});
+        QCOMPARE(rec2->parameters.at("gslib").at("radius").get<double>(), 6.0);
+        QCOMPARE(rec2->parameters.at("gslib").at("radius1").get<double>(), 4.0);
+        QCOMPARE(rec2->parameters.at("gslib").at("ndmax").get<int>(), 12);
     }
 
     void openGslibGrid() {

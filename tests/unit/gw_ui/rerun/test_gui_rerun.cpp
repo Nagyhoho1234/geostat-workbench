@@ -17,8 +17,10 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QSpinBox>
+#include <QTemporaryDir>
 
 #include <cmath>
+#include <filesystem>
 
 using namespace gw;
 using namespace gw::ui;
@@ -280,7 +282,8 @@ private slots:
         QVERIFY2(blocked.contains(QStringLiteral("Sill policy")), qPrintable(blocked));   // points to the switch
 
         sg->sillPolicyBox()->setCurrentIndex(sg->sillPolicyBox()->findData(static_cast<int>(gslib::SillPolicy::Rescale)));
-        QCOMPARE(x.w.toolbox()->binder().bindingOptions(QStringLiteral("sgsim")).sill_policy, gslib::SillPolicy::Rescale);
+        // Fix round B (UI H5): the options are Project settings.
+        QCOMPARE(x.p().settings().sill_policy, gslib::SillPolicy::Rescale);
         QVERIFY(!sg->boundForm()->blockingRefusals().join(';').contains(QStringLiteral("sill_not_normalized")));
 
         auto op = gslib::find_operation(gslib::default_schemas_dir(), "sgsim");
@@ -291,9 +294,9 @@ private slots:
         QVERIFY(sg->seedSpin()->isEnabled());
         sg->seedSpin()->setValue(12345);
         QCOMPARE(sg->boundForm()->values().value(seedField).toLongLong(), 12345LL);
-        QCOMPARE(*x.w.toolbox()->binder().bindingOptions(QStringLiteral("sgsim")).seed, std::int64_t{12345});
+        QCOMPARE(*x.p().settings().fixed_seed, std::int64_t{12345});
         sg->seedModeBox()->setCurrentIndex(0);
-        QVERIFY(!x.w.toolbox()->binder().bindingOptions(QStringLiteral("sgsim")).seed);
+        QVERIFY(!x.p().settings().fixed_seed);
 
         // kt3d: no normal scores → no sill policy; the error nugget switch applies.
         ToolboxPanel* kt = x.w.toolbox()->openProgram(QStringLiteral("kt3d"));
@@ -308,8 +311,34 @@ private slots:
         QVERIFY(kt->boundForm()->blockingRefusals().join(';').contains(QStringLiteral("Fold error nugget")));
         kt->foldNuggetCheck()->setChecked(true);
         QVERIFY(!kt->boundForm()->blockingRefusals().join(';').contains(QStringLiteral("error_nugget")));
-        // Options are per program.
-        QVERIFY(!x.w.toolbox()->binder().bindingOptions(QStringLiteral("sgsim")).fold_error_nugget);
+        // Fix round B: one value for every form (project-wide, not per program).
+        QVERIFY(x.p().settings().fold_error_nugget);
+        QVERIFY(sg->foldNuggetCheck()->isChecked());
+    }
+
+    // Fix round B (UI H5): the options are saved with the project and a new
+    // project starts from the defaults (they used to leak across projects).
+    void bindingOptionsArePerProject() {
+        Win x;
+        ToolboxPanel* sg = x.w.toolbox()->openProgram(QStringLiteral("sgsim"));
+        QVERIFY(sg && sg->sillPolicyBox());
+        sg->sillPolicyBox()->setCurrentIndex(sg->sillPolicyBox()->findData(static_cast<int>(gslib::SillPolicy::Rescale)));
+        sg->foldNuggetCheck()->setChecked(true);
+        QCOMPARE(x.p().settings().sill_policy, gslib::SillPolicy::Rescale);
+        QTemporaryDir dir;
+        const auto path = std::filesystem::path(dir.path().toStdWString()) / "opts.gwproj";
+        QVERIFY(x.p().save_as(path).has_value());
+        QVERIFY(x.w.newProject());
+        QCOMPARE(x.p().settings().sill_policy, gslib::SillPolicy::Require);
+        QVERIFY(!x.p().settings().fold_error_nugget);
+        ToolboxPanel* again = x.w.toolbox()->openProgram(QStringLiteral("sgsim"));
+        QVERIFY(again && again->sillPolicyBox());
+        QCOMPARE(again->sillPolicyBox()->currentData().toInt(), static_cast<int>(gslib::SillPolicy::Require));
+        QVERIFY(!again->foldNuggetCheck()->isChecked());
+        auto reopened = Project::open(path);
+        QVERIFY(reopened.has_value());
+        QCOMPARE(reopened->settings().sill_policy, gslib::SillPolicy::Rescale);
+        QVERIFY(reopened->settings().fold_error_nugget);
     }
 };
 

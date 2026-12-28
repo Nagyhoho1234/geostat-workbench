@@ -7,6 +7,9 @@
 namespace gwb {
 int grid_main(const std::vector<std::string>& args);
 int krige_main(const std::vector<std::string>& args);
+// gwb simulate: native.sgsim / native.sisim / gslib.sgsim / gslib.sisim from one request (fix round B).
+int simulate_main(const std::vector<std::string>& args);
+int project_settings_main(const std::vector<std::string>& args);
 int declus_main(const std::vector<std::string>& args);
 int nscore_main(const std::vector<std::string>& args);
 int export_main(const std::vector<std::string>& args);
