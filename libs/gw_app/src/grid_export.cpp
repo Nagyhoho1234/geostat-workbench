@@ -32,7 +32,8 @@ bool export_format_available(GridExportFormat f) noexcept {
 #if defined(GW_APP_HAVE_GDAL)
     return true;
 #else
-    return f != GridExportFormat::GeoTiff;
+    // N-52: Esri ASCII is written through GDAL (AAIGrid) as well.
+    return f != GridExportFormat::GeoTiff && f != GridExportFormat::EsriAscii;
 #endif
 #else
     return false;
@@ -67,7 +68,12 @@ Result<void> export_grid(const Grid& grid, const std::filesystem::path& path, co
     g.recompute_extents();
     JobContext job;
     if (format == GridExportFormat::SurferGrd)
-        return gs::io::save_surfer_grd(g, path.string(), gs::io::SurferGrdFormat::Surfer7Binary, job);
+    {
+        // N-53: save_surfer_grd decodes its path as UTF-8; path.string() is the ANSI code page on Windows.
+        const auto u8 = path.u8string();
+        return gs::io::save_surfer_grd(g, std::string(u8.begin(), u8.end()), gs::io::SurferGrdFormat::Surfer7Binary,
+                                       job);
+    }
     gs::io::GridFormat f = gs::io::GridFormat::GeoTiff;
     if (format == GridExportFormat::EsriAscii) f = gs::io::GridFormat::EsriAscii;
     if (format == GridExportFormat::Vtk) f = gs::io::GridFormat::Vtk;

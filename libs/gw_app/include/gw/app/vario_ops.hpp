@@ -39,6 +39,10 @@ namespace gw::app {
 [[nodiscard]] bool is_experimental_operation(std::string_view operation);
 [[nodiscard]] bool is_variogram_map_operation(std::string_view operation);
 [[nodiscard]] bool is_fit_operation(std::string_view operation);
+// N-22: a Variogram Studio run record (experimental variogram or map) holds the
+// ExpVarParams JSON ("variables" + "lag_spacing"), whatever its backend; a
+// Toolbox gslib.gamv/varmap run holds the program's form values instead.
+[[nodiscard]] bool is_studio_vario_record(const RunRecord&);
 
 // The parameters of the run that produced `object` (an experimental variogram,
 // map or model), when it has one.

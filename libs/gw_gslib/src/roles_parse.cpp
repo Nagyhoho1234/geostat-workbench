@@ -213,12 +213,13 @@ Result<TransformBinding> parse_transform(const json& o) {
 }
 
 Result<CutoffBinding> parse_cutoffs(const json& o) {
-    if (auto r = check_keys(o, "cutoffs", {"count", "thresholds", "cdf"}); !r) return r.error();
+    if (auto r = check_keys(o, "cutoffs", {"count", "thresholds", "cdf", "categorical"}); !r) return r.error();
     CutoffBinding c;
     if (!o.contains("thresholds")) return bad("cutoffs.thresholds is required");
     if (auto r = opt_field(o, "cutoffs", "thresholds", c.thresholds); !r) return r.error();
     if (auto r = opt_field(o, "cutoffs", "count", c.count); !r) return r.error();
     if (auto r = opt_field(o, "cutoffs", "cdf", c.cdf); !r) return r.error();
+    if (auto r = opt_field(o, "cutoffs", "categorical", c.categorical); !r) return r.error();
     return c;
 }
 
@@ -409,6 +410,7 @@ nlohmann::json encode_bindings(const OperationBindings& b) {
         if (!b.cutoffs->count.empty()) c["count"] = b.cutoffs->count;
         c["thresholds"] = b.cutoffs->thresholds;
         if (!b.cutoffs->cdf.empty()) c["cdf"] = b.cutoffs->cdf;
+        if (!b.cutoffs->categorical.empty()) c["categorical"] = b.cutoffs->categorical;
         j["cutoffs"] = std::move(c);
     }
     if (b.realizations) {

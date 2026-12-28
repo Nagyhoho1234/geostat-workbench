@@ -1,6 +1,8 @@
 // gwb gslib — list / show / bind / run.
 #include "gslib_command.hpp"
 
+#include "cli_parse.hpp"
+
 #include "gw/gslib/binder.hpp"
 #include "gw/gslib/operation.hpp"
 #include "gw/gslib/orchestrator.hpp"
@@ -81,7 +83,8 @@ struct Options {
     fs::path project, schemas, gslib_bin;
     std::map<std::string, std::string> ctx;   // context option -> value
     std::vector<std::pair<std::string, std::string>> sets;
-    bool rescale = false, as_is = false, require = false, fold = false, keep_stage = false, no_save = false, quiet = false;
+    std::optional<SillPolicy> sill;   // N-75: one policy, the last option given wins
+    bool fold = false, keep_stage = false, no_save = false, quiet = false;
     double timeout_s = 0;
     int threads = 1;
 };
@@ -129,11 +132,21 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
         } else if (k == "--timeout") {
             auto v = next();
             if (!v) return std::nullopt;
-            o.timeout_s = std::atof(v->c_str());
+            auto t = parse_double(*v);   // N-58: no silent 0 for junk
+            if (!t || *t < 0.0 || *t > 1e6) {
+                err = "--timeout expects seconds (a number from 0 to 1000000)";
+                return std::nullopt;
+            }
+            o.timeout_s = *t;
         } else if (k == "--threads") {
             auto v = next();
             if (!v) return std::nullopt;
-            o.threads = std::max(1, std::atoi(v->c_str()));
+            auto t = parse_int<int>(*v, 1, 1024);
+            if (!t) {
+                err = "--threads expects an integer from 1 to 1024";
+                return std::nullopt;
+            }
+            o.threads = *t;
         } else if (k == "--sill-policy") {
             auto v = next();
             if (!v) return std::nullopt;
@@ -142,9 +155,7 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
                 err = "--sill-policy is require, rescale or as-is";
                 return std::nullopt;
             }
-            o.rescale = *sp == SillPolicy::Rescale;
-            o.as_is = *sp == SillPolicy::AsIs;
-            o.require = *sp == SillPolicy::Require;
+            o.sill = *sp;
         } else if (k == "--set") {
             auto v = next();
             if (!v) return std::nullopt;
@@ -158,8 +169,8 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
             auto v = next();
             if (!v) return std::nullopt;
             o.ctx[k] = *v;
-        } else if (k == "--rescale-sill") o.rescale = true;
-        else if (k == "--sill-as-is") o.as_is = true;
+        } else if (k == "--rescale-sill") o.sill = SillPolicy::Rescale;
+        else if (k == "--sill-as-is") o.sill = SillPolicy::AsIs;
         else if (k == "--fold-error-nugget") o.fold = true;
         else if (k == "--keep-stage") o.keep_stage = true;
         else if (k == "--no-save") o.no_save = true;
@@ -174,7 +185,11 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
 
 // NAME or UUID of an object of 'kind' (last object with that name wins).
 std::optional<ObjectId> resolve(const Project& p, ObjectKind kind, const std::string& key) {
-    if (auto id = ObjectId::parse(key); id && p.contains(*id)) return id;
+    // N-23: an id of another kind is not a match.
+    if (auto id = ObjectId::parse(key); id && p.contains(*id)) {
+        if (auto info = p.info(*id); info && info->kind == kind) return id;
+        return std::nullopt;
+    }
     std::optional<ObjectId> found;
     for (auto id : p.list(kind))
         if (p.name_of(id) == key) found = id;
@@ -309,11 +324,23 @@ int gslib_main(const std::vector<std::string>& args) {
     }
     if (auto it = o.ctx.find("--weights"); it != o.ctx.end()) ctx.weight_set = it->second;
     if (auto it = o.ctx.find("--secondary"); it != o.ctx.end()) ctx.secondary = it->second;
-    if (auto it = o.ctx.find("--seed"); it != o.ctx.end()) ctx.seed = std::atoll(it->second.c_str());
-    if (auto it = o.ctx.find("--nsim"); it != o.ctx.end()) ctx.realizations = std::atoll(it->second.c_str());
-    if (o.rescale) ctx.sill_policy = SillPolicy::Rescale;
-    if (o.as_is) ctx.sill_policy = SillPolicy::AsIs;
-    if (o.require) ctx.sill_policy = SillPolicy::Require;
+    if (auto it = o.ctx.find("--seed"); it != o.ctx.end()) {
+        auto v = parse_int<std::int64_t>(it->second, 1);
+        if (!v) {
+            std::fprintf(stderr, "gwb: --seed expects a positive integer\n");
+            return kUsage;
+        }
+        ctx.seed = *v;
+    }
+    if (auto it = o.ctx.find("--nsim"); it != o.ctx.end()) {
+        auto v = parse_int<std::int64_t>(it->second, 1, 100000);
+        if (!v) {
+            std::fprintf(stderr, "gwb: --nsim expects an integer from 1 to 100000\n");
+            return kUsage;
+        }
+        ctx.realizations = *v;
+    }
+    if (o.sill) ctx.sill_policy = *o.sill;
     if (o.fold) ctx.fold_error_nugget = true;   // else the project setting (from_active, fix round B)
 
     // ---- values + pins -------------------------------------------------------------------------

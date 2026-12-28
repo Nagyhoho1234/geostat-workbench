@@ -46,6 +46,11 @@ public:
     // process runs in.
     void runViaStdin(const QString &exePath, const QString &parFileName, const QString &cwd);
 
+    // GW-ADAPT: (N-13) environment of the next run() / runViaStdin(), so a
+    // caller can set e.g. OMP_NUM_THREADS per process instead of changing
+    // the shared process environment around start().
+    void setProcessEnvironment(const QProcessEnvironment &env) { m_process.setProcessEnvironment(env); }
+
 signals:
     void outputLine(const QString &line);
     void finished(int exitCode);

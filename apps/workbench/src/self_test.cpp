@@ -160,9 +160,7 @@ int run_self_test(gw::ui::MainWindow& window, const QString& project, Watchdog& 
     // 4. GSLIB executables (reported; a build tree may have none)
     const std::filesystem::path gslib = gw::gslib::default_gslib_bin_dir();
     if (!gslib.empty() && std::filesystem::is_directory(gslib, ec)) {
-        const int n = static_cast<int>(QDir(QString::fromStdWString(gslib.wstring()))
-                                           .entryList({QStringLiteral("*.exe")}, QDir::Files)
-                                           .size());
+        const int n = static_cast<int>(gw::gslib::count_gslib_programs(gslib));   // N-76: not only *.exe
         ok << QStringLiteral("GSLIB %1 programs").arg(n);
     } else {
         ok << QStringLiteral("no GSLIB directory");

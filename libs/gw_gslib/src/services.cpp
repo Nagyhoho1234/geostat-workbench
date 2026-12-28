@@ -81,8 +81,9 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
     v["izl"] = role1(ColumnRole::Z);
     v["nvar"] = 1;
     v["column"] = static_cast<std::int64_t>(*col + 1);
-    v["tmin"] = p.tmin;
-    v["tmax"] = p.tmax;
+    // N-42: clamp like trim_values so the 1e30 missing-value sentinel stays trimmed.
+    v["tmin"] = std::max(p.tmin, -exchange::kTrimLimit);
+    v["tmax"] = std::min(p.tmax, exchange::kTrimLimit);
     v["outfile"] = "gamv.out";
     v["nlag"] = p.nlags;
     v["xlag"] = p.lag_spacing;
@@ -147,8 +148,9 @@ Result<VariogramMap> GslibVarmapEngine::compute(const Dataset& ds, const engines
     v["datafl"] = "data.dat";
     v["nvar"] = 1;
     v["column"] = static_cast<std::int64_t>(*col + 1);
-    v["tmin"] = p.tmin;
-    v["tmax"] = p.tmax;
+    // N-42: clamp like trim_values so the 1e30 missing-value sentinel stays trimmed.
+    v["tmin"] = std::max(p.tmin, -exchange::kTrimLimit);
+    v["tmax"] = std::min(p.tmax, exchange::kTrimLimit);
     v["igrid"] = 0;
     v["icolx"] = role1(ColumnRole::X);
     v["icoly"] = role1(ColumnRole::Y);

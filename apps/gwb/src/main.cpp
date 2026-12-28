@@ -9,6 +9,7 @@
 #include <QCoreApplication>
 
 #include <cstdio>
+#include <exception>
 #include <filesystem>
 #include <system_error>
 #include <string>
@@ -106,9 +107,7 @@ int self_test_main(const std::vector<std::string>& args) {
 
     if (gslib.empty()) gslib = gw::gslib::default_gslib_bin_dir();
     if (!gslib.empty() && fs::is_directory(gslib, ec)) {
-        int n = 0;
-        for (const auto& e : fs::directory_iterator(gslib, ec))
-            if (e.is_regular_file() && e.path().extension() == ".exe") ++n;
+        const std::size_t n = gw::gslib::count_gslib_programs(gslib);   // N-76: not only *.exe
         ok.push_back("GSLIB " + std::to_string(n) + " programs in " + gslib.string());
     } else {
         ok.push_back("no GSLIB directory");
@@ -127,7 +126,23 @@ int self_test_main(const std::vector<std::string>& args) {
 }
 }  // namespace
 
+int run_command(int argc, char** argv);
+
 int main(int argc, char** argv) {
+    // N-20: an exception escaping a command (std::stoul, bad_alloc, ...) aborted
+    // gwb with 0xC0000409; report it and fail instead.
+    try {
+        return run_command(argc, argv);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "gwb: internal error: %s\n", e.what());
+        return 1;
+    } catch (...) {
+        std::fprintf(stderr, "gwb: internal error\n");
+        return 1;
+    }
+}
+
+int run_command(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     std::vector<std::string> args(argv + 1, argv + argc);
     if (args.empty() || args[0] == "--help" || args[0] == "-h") {

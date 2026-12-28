@@ -1,6 +1,8 @@
 // gwb grid / krige / declus / nscore — native operations (wave 4).
 #include "native_command.hpp"
 
+#include "cli_parse.hpp"
+
 #include "gw/app/grid_builder.hpp"
 #include "gw/app/grid_export.hpp"
 #include "gw/app/native_ops.hpp"
@@ -10,6 +12,7 @@
 #include "gw/model/project.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -53,25 +56,62 @@ std::optional<Args> parse_args(const std::vector<std::string>& a, std::size_t st
     return out;
 }
 
+// N-58: finite numbers only, parsed independently of LC_NUMERIC.
 std::optional<std::vector<double>> numbers(const std::string& s, std::size_t min_count, std::size_t max_count) {
-    std::vector<double> v;
-    std::size_t pos = 0;
-    while (pos <= s.size()) {
-        auto c = s.find(',', pos);
-        if (c == std::string::npos) c = s.size();
-        const std::string part = s.substr(pos, c - pos);
-        char* end = nullptr;
-        const double d = std::strtod(part.c_str(), &end);
-        if (part.empty() || end == part.c_str() || *end != '\0') return std::nullopt;
-        v.push_back(d);
-        pos = c + 1;
+    return parse_numbers(s, min_count, max_count);
+}
+
+// --KEY VALUE as a finite number / an integer in range; false (with err) when
+// the option is given but malformed (N-58: atof/atoi accepted junk as 0).
+bool opt_num(const Args& a, const char* key, double& out, std::string& err) {
+    auto it = a.values.find(key);
+    if (it == a.values.end()) return true;
+    auto d = parse_double(it->second);
+    if (!d) {
+        err = std::string(key) + " expects a number, not '" + it->second + "'";
+        return false;
     }
-    if (v.size() < min_count || v.size() > max_count) return std::nullopt;
-    return v;
+    out = *d;
+    return true;
+}
+template <class T>
+bool opt_int(const Args& a, const char* key, T& out, std::string& err) {
+    auto it = a.values.find(key);
+    if (it == a.values.end()) return true;
+    auto v = parse_int<T>(it->second);
+    if (!v) {
+        err = std::string(key) + " expects an integer, not '" + it->second + "'";
+        return false;
+    }
+    out = *v;
+    return true;
+}
+template <class T>
+bool opt_int(const Args& a, const char* key, std::optional<T>& out, std::string& err) {
+    T v{};
+    const bool had = a.values.contains(key);
+    if (!opt_int(a, key, v, err)) return false;
+    if (had) out = v;
+    return true;
+}
+bool opt_num(const Args& a, const char* key, std::optional<double>& out, std::string& err) {
+    double v = 0.0;
+    const bool had = a.values.contains(key);
+    if (!opt_num(a, key, v, err)) return false;
+    if (had) out = v;
+    return true;
+}
+int bad_option(const char* cmd, const std::string& err) {
+    std::fprintf(stderr, "%s: %s\n", cmd, err.c_str());
+    return kUsage;
 }
 
 std::optional<ObjectId> resolve(const Project& p, ObjectKind kind, const std::string& key) {
-    if (auto id = ObjectId::parse(key); id && p.contains(*id)) return id;
+    // N-23: an id of another kind is not a match (callers dereference p.get<kind>).
+    if (auto id = ObjectId::parse(key); id && p.contains(*id)) {
+        if (auto info = p.info(*id); info && info->kind == kind) return id;
+        return std::nullopt;
+    }
     std::optional<ObjectId> found;
     for (auto id : p.list(kind))
         if (p.name_of(id) == key) found = id;
@@ -128,11 +168,19 @@ int finish(Project& p, const Args& a, const app::NativeRun& run) {
     return run.ok ? kOk : kRunFailed;
 }
 
-engines::ServiceRegistry& registry() {
+// N-56: --gslib-bin / --schemas reach the gslib.* services too (one command per
+// process, so the first call's options are the command's).
+app::ServiceOptions service_options(const Args& a) {
+    app::ServiceOptions o;
+    if (auto it = a.values.find("--gslib-bin"); it != a.values.end()) o.gslib_bin_dir = fs::path(it->second);
+    if (auto it = a.values.find("--schemas"); it != a.values.end()) o.schemas_dir = fs::path(it->second);
+    return o;
+}
+engines::ServiceRegistry& registry(const app::ServiceOptions& opts = {}) {
     static engines::ServiceRegistry reg;
     static bool done = false;
     if (!done) {
-        app::register_all_services(reg);
+        app::register_all_services(reg, opts);
         done = true;
     }
     return reg;
@@ -192,6 +240,12 @@ int grid_main(const std::vector<std::string>& args) {
             std::fprintf(stderr, "gwb grid: --def expects 9 numbers\n");
             return kUsage;
         }
+        // N-58: node counts must be whole numbers in range before the cast.
+        for (std::size_t i = 0; i < 3; ++i)
+            if ((*v)[i] != std::floor((*v)[i]) || std::abs((*v)[i]) > 1e15) {
+                std::fprintf(stderr, "gwb grid: --def node counts must be whole numbers\n");
+                return kUsage;
+            }
         g.nx = static_cast<std::int64_t>((*v)[0]);
         g.ny = static_cast<std::int64_t>((*v)[1]);
         g.nz = static_cast<std::int64_t>((*v)[2]);
@@ -209,6 +263,10 @@ int grid_main(const std::vector<std::string>& args) {
             return kBindError;
         }
         const Dataset* ds = p->get(Ref<Dataset>{*ds_id});
+        if (!ds) {   // N-23
+            std::fprintf(stderr, "gwb grid: --dataset does not name a dataset\n");
+            return kBindError;
+        }
         auto ext = app::dataset_extent(*ds);
         if (!ext) {
             std::fprintf(stderr, "gwb grid: %s\n", ext.error().message.c_str());
@@ -216,7 +274,7 @@ int grid_main(const std::vector<std::string>& args) {
         }
         app::GridSpec spec;
         spec.three_d = a->flags.contains("--3d");
-        if (auto it = a->values.find("--margin"); it != a->values.end()) spec.margin = std::atof(it->second.c_str());
+        if (!opt_num(*a, "--margin", spec.margin, err)) return bad_option("gwb grid", err);
         const bool cs = a->values.contains("--cell-size"), cn = a->values.contains("--counts");
         if (cs == cn) {
             std::fprintf(stderr, "gwb grid: give exactly one of --cell-size, --counts (or --def)\n");
@@ -231,13 +289,13 @@ int grid_main(const std::vector<std::string>& args) {
             spec.mode = app::GridSpec::Mode::CellSize;
             for (std::size_t i = 0; i < 3; ++i) spec.cell_size[i] = i < v->size() ? (*v)[i] : v->back();
         } else {
-            auto v = numbers(a->values["--counts"], 2, 3);
+            auto v = parse_integers(a->values["--counts"], 2, 3);
             if (!v) {
-                std::fprintf(stderr, "gwb grid: --counts expects 2 or 3 numbers\n");
+                std::fprintf(stderr, "gwb grid: --counts expects 2 or 3 integers\n");
                 return kUsage;
             }
             spec.mode = app::GridSpec::Mode::Counts;
-            for (std::size_t i = 0; i < v->size(); ++i) spec.counts[i] = static_cast<std::int64_t>((*v)[i]);
+            for (std::size_t i = 0; i < v->size(); ++i) spec.counts[i] = (*v)[i];
             if (v->size() == 3) spec.three_d = true;
         }
         auto made = app::grid_from_extent(*ext, spec);
@@ -309,6 +367,7 @@ static void krige_help() {
         "  --fold-error-nugget          GSLIB engines: write the error nugget into c0 (default: the\n"
         "                               project setting)\n"
         "  --xvalid                     leave-one-out cross-validation instead of a grid\n"
+        "  --gslib-bin DIR  --schemas DIR   GSLIB executables / schemas of gslib.kt3d\n"
         "  --name NAME  --no-save");
 }
 
@@ -321,7 +380,7 @@ int krige_main(const std::vector<std::string>& args) {
     auto a = parse_args(args, 0,
                         {"--project", "--dataset", "--variable", "--model", "--grid", "--service", "--type", "--mean",
                          "--radii", "--search-angles", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule",
-                         "--stddev-convention", "--name"},
+                         "--stddev-convention", "--name", "--gslib-bin", "--schemas"},
                         {"--stddev", "--xvalid", "--no-save", "--fold-error-nugget"}, err);
     if (!a) {
         std::fprintf(stderr, "gwb krige: %s\n", err.c_str());
@@ -340,7 +399,9 @@ int krige_main(const std::vector<std::string>& args) {
         g = pick(*p, *a, "--grid", ObjectKind::GridDef, act.grid ? std::optional(act.grid->id) : std::nullopt, err);
     else if (act.grid)
         g = act.grid->id;
-    if (!ds || !m || (!xvalid && !g)) {
+    // N-57: an explicit --grid must resolve, also with --xvalid.
+    const bool need_grid = !xvalid || a->values.contains("--grid");
+    if (!ds || !m || (need_grid && !g)) {
         std::fprintf(stderr, "gwb krige: %s\n", err.c_str());
         return kBindError;
     }
@@ -364,7 +425,7 @@ int krige_main(const std::vector<std::string>& args) {
             return kUsage;
         }
     }
-    if (auto it = a->values.find("--mean"); it != a->values.end()) kp.simple_mean = std::atof(it->second.c_str());
+    if (!opt_num(*a, "--mean", kp.simple_mean, err)) return bad_option("gwb krige", err);
     kp.search.radii = {0.0, 0.0, 0.0};
     if (auto it = a->values.find("--radii"); it != a->values.end()) {
         auto v = numbers(it->second, 1, 3);
@@ -387,13 +448,13 @@ int krige_main(const std::vector<std::string>& args) {
     if (a->flags.contains("--fold-error-nugget")) kp.fold_error_nugget = true;
     kp.search.min_data = 1;
     kp.search.max_data = 16;
-    if (auto it = a->values.find("--ndmin"); it != a->values.end()) kp.search.min_data = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--ndmax"); it != a->values.end()) kp.search.max_data = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--noct"); it != a->values.end()) kp.search.max_per_octant = std::atoi(it->second.c_str());
+    if (!opt_int(*a, "--ndmin", kp.search.min_data, err)) return bad_option("gwb krige", err);
+    if (!opt_int(*a, "--ndmax", kp.search.max_data, err)) return bad_option("gwb krige", err);
+    if (!opt_int(*a, "--noct", kp.search.max_per_octant, err)) return bad_option("gwb krige", err);
     if (auto it = a->values.find("--disc"); it != a->values.end()) {
-        auto v = numbers(it->second, 3, 3);
-        if (!v) {
-            std::fprintf(stderr, "gwb krige: --disc expects 3 numbers\n");
+        auto v = parse_integers(it->second, 3, 3);
+        if (!v || (*v)[0] < 1 || (*v)[1] < 1 || (*v)[2] < 1 || (*v)[0] > 1000 || (*v)[1] > 1000 || (*v)[2] > 1000) {
+            std::fprintf(stderr, "gwb krige: --disc expects 3 integers from 1 to 1000\n");
             return kUsage;
         }
         for (std::size_t i = 0; i < 3; ++i) kp.block_discretization[i] = static_cast<int>((*v)[i]);
@@ -420,7 +481,7 @@ int krige_main(const std::vector<std::string>& args) {
     if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
 
     JobContext ctx;
-    auto& reg = registry();
+    auto& reg = registry(service_options(*a));
     auto prepared = xvalid ? app::prepare_cross_validation(*p, reg, job, ctx) : app::prepare_krige(*p, reg, job, ctx);
     auto run = app::commit_native(*p, job.service, std::move(prepared), project_executor(*p),
                                   app::krige_parameters_json(job));
@@ -474,13 +535,13 @@ int declus_main(const std::vector<std::string>& args) {
         }
     }
     if (auto it = a->values.find("--name"); it != a->values.end()) dp.weight_set_name = it->second;
-    if (auto it = a->values.find("--ncell"); it != a->values.end()) dp.ncell = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--cmin"); it != a->values.end()) dp.cmin = std::atof(it->second.c_str());
-    if (auto it = a->values.find("--cmax"); it != a->values.end()) dp.cmax = std::atof(it->second.c_str());
-    if (auto it = a->values.find("--noff"); it != a->values.end()) dp.noff = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--anis-y"); it != a->values.end()) dp.anis_y = std::atof(it->second.c_str());
-    if (auto it = a->values.find("--anis-z"); it != a->values.end()) dp.anis_z = std::atof(it->second.c_str());
-    if (auto it = a->values.find("--cell-size"); it != a->values.end()) dp.fixed_cell_size = std::atof(it->second.c_str());
+    if (!opt_int(*a, "--ncell", dp.ncell, err)) return bad_option("gwb declus", err);
+    if (!opt_num(*a, "--cmin", dp.cmin, err)) return bad_option("gwb declus", err);
+    if (!opt_num(*a, "--cmax", dp.cmax, err)) return bad_option("gwb declus", err);
+    if (!opt_int(*a, "--noff", dp.noff, err)) return bad_option("gwb declus", err);
+    if (!opt_num(*a, "--anis-y", dp.anis_y, err)) return bad_option("gwb declus", err);
+    if (!opt_num(*a, "--anis-z", dp.anis_z, err)) return bad_option("gwb declus", err);
+    if (!opt_num(*a, "--cell-size", dp.fixed_cell_size, err)) return bad_option("gwb declus", err);
     dp.minimize_mean = !a->flags.contains("--maximize");
     JobContext ctx;
     auto prepared = app::prepare_declustering(*p, registry(), service, *ds, dp, ctx);
@@ -530,12 +591,12 @@ int nscore_main(const std::vector<std::string>& args) {
     else if (!a->flags.contains("--unweighted") && act.weight_set && act.dataset && act.dataset->id == *ds)
         np.weight_set = act.weight_set;
     if (auto it = a->values.find("--column"); it != a->values.end()) np.output_column = it->second;
-    if (auto it = a->values.find("--zmin"); it != a->values.end()) np.zmin = std::atof(it->second.c_str());
-    if (auto it = a->values.find("--zmax"); it != a->values.end()) np.zmax = std::atof(it->second.c_str());
-    if (auto it = a->values.find("--ltail"); it != a->values.end()) np.lower.option = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--ltpar"); it != a->values.end()) np.lower.param = std::atof(it->second.c_str());
-    if (auto it = a->values.find("--utail"); it != a->values.end()) np.upper.option = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--utpar"); it != a->values.end()) np.upper.param = std::atof(it->second.c_str());
+    if (!opt_num(*a, "--zmin", np.zmin, err)) return bad_option("gwb nscore", err);
+    if (!opt_num(*a, "--zmax", np.zmax, err)) return bad_option("gwb nscore", err);
+    if (!opt_int(*a, "--ltail", np.lower.option, err)) return bad_option("gwb nscore", err);
+    if (!opt_num(*a, "--ltpar", np.lower.param, err)) return bad_option("gwb nscore", err);
+    if (!opt_int(*a, "--utail", np.upper.option, err)) return bad_option("gwb nscore", err);
+    if (!opt_num(*a, "--utpar", np.upper.param, err)) return bad_option("gwb nscore", err);
     JobContext ctx;
     const std::string service(engines::ids::kNormalScore);
     auto prepared = app::prepare_normal_score(*p, registry(), service, *ds, np, ctx);
@@ -666,6 +727,7 @@ static void simulate_help() {
         "  --no-back-transform          SGSIM: keep normal scores\n"
         "  --categorical                SISIM: categorical variable\n"
         "  --sill-policy require|rescale|as-is  --fold-error-nugget   (default: the project settings)\n"
+        "  --gslib-bin DIR  --schemas DIR   GSLIB executables / schemas of gslib.sgsim / gslib.sisim\n"
         "  --name NAME  --no-save");
 }
 
@@ -679,7 +741,7 @@ int simulate_main(const std::vector<std::string>& args) {
                         {"--project", "--dataset", "--variable", "--grid", "--weights", "--model", "--indicator-models",
                          "--transform", "--service", "--realizations", "--seed", "--type", "--mean", "--radii",
                          "--search-angles", "--ndmin", "--ndmax", "--noct", "--nodmax", "--mgrid", "--sill-policy",
-                         "--name"},
+                         "--name", "--gslib-bin", "--schemas"},
                         {"--no-assign", "--no-back-transform", "--categorical", "--fold-error-nugget", "--no-save"}, err);
     if (!a) {
         std::fprintf(stderr, "gwb simulate: %s\n", err.c_str());
@@ -732,7 +794,7 @@ int simulate_main(const std::vector<std::string>& args) {
             return kUsage;
         }
     }
-    if (auto it = a->values.find("--mean"); it != a->values.end()) sp.kriging.simple_mean = std::atof(it->second.c_str());
+    if (!opt_num(*a, "--mean", sp.kriging.simple_mean, err)) return bad_option("gwb simulate", err);
     auto& se = sp.kriging.search;
     se.radii = {0.0, 0.0, 0.0};
     if (auto it = a->values.find("--radii"); it != a->values.end()) {
@@ -755,13 +817,16 @@ int simulate_main(const std::vector<std::string>& args) {
     }
     se.min_data = 0;
     se.max_data = 16;
-    if (auto it = a->values.find("--ndmin"); it != a->values.end()) se.min_data = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--ndmax"); it != a->values.end()) se.max_data = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--noct"); it != a->values.end()) se.max_per_octant = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--nodmax"); it != a->values.end()) sp.max_previous_nodes = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--mgrid"); it != a->values.end()) sp.multiple_grid_levels = std::atoi(it->second.c_str());
-    if (auto it = a->values.find("--realizations"); it != a->values.end())
-        sp.realizations = std::max<std::int64_t>(1, std::atoll(it->second.c_str()));
+    if (!opt_int(*a, "--ndmin", se.min_data, err)) return bad_option("gwb simulate", err);
+    if (!opt_int(*a, "--ndmax", se.max_data, err)) return bad_option("gwb simulate", err);
+    if (!opt_int(*a, "--noct", se.max_per_octant, err)) return bad_option("gwb simulate", err);
+    if (!opt_int(*a, "--nodmax", sp.max_previous_nodes, err)) return bad_option("gwb simulate", err);
+    if (!opt_int(*a, "--mgrid", sp.multiple_grid_levels, err)) return bad_option("gwb simulate", err);
+    if (auto it = a->values.find("--realizations"); it != a->values.end()) {
+        auto n = parse_int<std::int64_t>(it->second, 1, 100000);
+        if (!n) return bad_option("gwb simulate", "--realizations expects an integer from 1 to 100000");
+        sp.realizations = *n;
+    }
     if (auto it = a->values.find("--weights"); it != a->values.end()) sp.weight_set = it->second;
     sp.assign_data_to_nodes = !a->flags.contains("--no-assign");
     sp.back_transform = !a->flags.contains("--no-back-transform");
@@ -782,11 +847,16 @@ int simulate_main(const std::vector<std::string>& args) {
         if (const auto* set = p->get(Ref<IndicatorModelSet>{*ims}))
             for (const auto& mm : set->models) models.push_back(&mm);
     (void)engines::fill_search_from_models(se, models, keep_angles);
-    if (auto it = a->values.find("--seed"); it != a->values.end()) sp.seed = std::atoll(it->second.c_str());
-    else sp.seed = p->draw_seed();
+    if (auto it = a->values.find("--seed"); it != a->values.end()) {
+        auto v = parse_int<std::int64_t>(it->second, 1);
+        if (!v) return bad_option("gwb simulate", "--seed expects a positive integer");
+        sp.seed = *v;
+    } else {
+        sp.seed = p->draw_seed();
+    }
     if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
     JobContext ctx;
-    auto run = app::run_simulation(*p, registry(), job, project_executor(*p), ctx);
+    auto run = app::run_simulation(*p, registry(service_options(*a)), job, project_executor(*p), ctx);
     return finish(*p, *a, run);
 }
 
@@ -822,7 +892,7 @@ int project_main(const std::vector<std::string>& args) {
     int code = kOk;
     auto p = open_project(*a, code);
     if (!p) return code;
-    auto& reg = registry();
+    auto& reg = registry(service_options(*a));
     if (verb == "stale") {
         int n = 0;
         for (ObjectId id : p->list_all()) {

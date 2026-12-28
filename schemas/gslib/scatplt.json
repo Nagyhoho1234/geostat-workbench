@@ -1,6 +1,7 @@
 {
     "program": "scatplt",
     "executable": "scatplt",
+    "invocation": "stdin",
     "title": "SCATPLT",
     "fields": [
         {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},

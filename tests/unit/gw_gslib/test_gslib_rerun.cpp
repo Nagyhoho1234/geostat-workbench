@@ -7,6 +7,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QCoreApplication>
+
 using namespace gw;
 using namespace gw::gslib;
 using nlohmann::json;
@@ -33,7 +35,9 @@ struct Fixture {
         g.ymn = 20.5;
         grid = gwtest::add(p, g, "grid 3x2");
         env.bin_dir = fs::path(GW_FAKE_BIN_DIR);
-        env.stage_root = gwtest::work_dir("rerun_stage_" + std::to_string(reinterpret_cast<std::uintptr_t>(this) & 0xffff));
+        env.stage_root = gwtest::work_dir("rerun_stage_" + std::to_string(QCoreApplication::applicationPid()) + "_" +
+                                        std::to_string(reinterpret_cast<std::uintptr_t>(this) & 0xffff));
+        // The pid keeps concurrent ctest processes (one per test case) out of each other's stage.
     }
     RunResult run(const Operation& op, const BindingContext& ctx, json user) {
         auto b = Binder{}.bind(op, ctx, p, user, {});

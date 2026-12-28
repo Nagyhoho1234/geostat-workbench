@@ -172,6 +172,10 @@ bool is_experimental_operation(std::string_view op) {
 bool is_variogram_map_operation(std::string_view op) {
     return op == engines::ids::kPolarGridMap || op == engines::ids::kGslibVarmap;
 }
+bool is_studio_vario_record(const RunRecord& rec) {
+    return (is_experimental_operation(rec.operation) || is_variogram_map_operation(rec.operation)) &&
+           rec.parameters.is_object() && rec.parameters.contains("variables") && rec.parameters.contains("lag_spacing");
+}
 bool is_fit_operation(std::string_view op) {
     return op == engines::ids::kPowell || op == engines::ids::kLevenbergMarquardt;
 }
@@ -182,9 +186,7 @@ const RunRecord* producing_record(const Project& p, ObjectId object) {
 }
 
 bool same_experimental_inputs(const Project& p, ObjectId object, ObjectId dataset, const engines::ExpVarParams& params) {
-    if (const RunRecord* rec = producing_record(p, object); rec && rec->backend == RunRecord::Backend::Native &&
-                                                            (is_experimental_operation(rec->operation) ||
-                                                             is_variogram_map_operation(rec->operation))) {
+    if (const RunRecord* rec = producing_record(p, object); rec && is_studio_vario_record(*rec)) {
         const auto b = rec->bindings.find("data");
         if (b == rec->bindings.end() || !b->is_object() || b->value("source", std::string()) != dataset.to_string())
             return false;

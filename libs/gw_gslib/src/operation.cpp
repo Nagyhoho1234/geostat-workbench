@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cwctype>
 #include <map>
 #include <set>
 
@@ -145,10 +146,12 @@ json default_item(const QVector<ParameterField>& fields, const QVector<SequenceE
 }
 
 // ---- .par text -----------------------------------------------------------------------------
+// N-18: std::to_chars ignores LC_NUMERIC (snprintf would write "0,5" under a
+// comma-decimal C locale, which GSLIB cannot read).
 std::string fmt_float(double v) {
     char buf[48];
-    std::snprintf(buf, sizeof buf, "%.9g", v);
-    return buf;
+    const auto r = std::to_chars(buf, buf + sizeof buf, v, std::chars_format::general, 9);
+    return std::string(buf, r.ptr);
 }
 
 std::string format_value(FieldType t, const json& v) {
@@ -273,6 +276,7 @@ void collect_names(const OperationBindings& b, std::vector<std::pair<std::string
         add(b.cutoffs->count, NameKind::Scalar);
         add(b.cutoffs->thresholds, NameKind::List);
         add(b.cutoffs->cdf, NameKind::List);
+        add(b.cutoffs->categorical, NameKind::Scalar);
     }
     for (const auto& o : b.outputs) {
         add(o.field, NameKind::Scalar);
@@ -400,6 +404,23 @@ fs::path default_gslib_bin_dir() {
     if (const char* env = std::getenv("GW_GSLIB_BIN_DIR"); env && *env) return fs::path(env);
     ConfigManager cfg;
     return fs::path(ConfigManager::resolvedGslibPath(cfg.load()).toStdWString());
+}
+
+std::size_t count_gslib_programs(const fs::path& dir) {
+    std::error_code ec;
+    std::size_t n = 0;
+    for (const auto& e : fs::directory_iterator(dir, ec)) {
+        if (!e.is_regular_file(ec)) continue;
+#ifdef _WIN32
+        auto ext = e.path().extension().wstring();
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+        if (ext == L".exe") ++n;
+#else
+        constexpr auto exec = fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec;
+        if ((e.status(ec).permissions() & exec) != fs::perms::none) ++n;
+#endif
+    }
+    return n;
 }
 
 json default_values(const Operation& op) {

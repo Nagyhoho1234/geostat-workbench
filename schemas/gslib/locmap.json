@@ -1,6 +1,7 @@
 {
     "program": "locmap",
     "executable": "locmap",
+    "invocation": "stdin",
     "title": "LOCMAP",
     "fields": [
         {"name": "datafl", "type": "FilePath", "label": "file with data", "default": "cluster.dat"},
