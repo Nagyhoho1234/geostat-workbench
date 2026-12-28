@@ -18,3 +18,41 @@ if(TARGET test_links_i1)
         GW_REPO_ROOT="${_gw_repo_root}"
         GW_TEST_WORK_DIR="${CMAKE_CURRENT_BINARY_DIR}/work")
 endif()
+
+# WS8 (I2): links 1 and 3 through the GSLIB binding layer.
+#   test_links_ws8        link1_model_to_all_forms, link3_weights_and_trn
+#                         (binder level, no executables)
+#   test_links_ws8_live   the same links with GSLIB runs (label gslib_live)
+if(NOT TARGET gw_gslib OR NOT TARGET wg_core)
+    return()
+endif()
+if(NOT DEFINED GW_GSLIB_RUNTIME_DIR)
+    set(GW_GSLIB_RUNTIME_DIR "")
+endif()
+set(_ws8_support "${_gw_repo_root}/tests/unit/gw_gslib")
+set(_ws8_defs
+    GW_REPO_ROOT="${_gw_repo_root}"
+    GW_SCHEMAS_DIR_TEST="${_gw_repo_root}/schemas"
+    GW_FAKE_SCHEMAS_DIR="${_ws8_support}/schemas"
+    GW_FAKE_BIN_DIR=""
+    GW_ORACLE_DIR_TEST="${_gw_repo_root}/tests/oracle/v1"
+    GW_GSLIB_BIN_TEST="${GW_GSLIB_RUNTIME_DIR}"
+    GW_TEST_WORK_DIR="${CMAKE_CURRENT_BINARY_DIR}/work")
+gw_add_catch2_test(test_links_ws8
+    SOURCES test_links_ws8.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model
+    LABELS links)
+gw_add_catch2_test(test_links_ws8_live
+    SOURCES test_links_ws8_live.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model
+    LABELS "links;gslib_live")
+foreach(_t test_links_ws8 test_links_ws8_live)
+    if(TARGET ${_t})
+        target_compile_definitions(${_t} PRIVATE ${_ws8_defs})
+        target_include_directories(${_t} PRIVATE "${_ws8_support}")
+    endif()
+endforeach()
+if(TARGET test_links_ws8_live AND TARGET gwb)
+    add_dependencies(test_links_ws8_live gwb)
+    target_compile_definitions(test_links_ws8_live PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+endif()

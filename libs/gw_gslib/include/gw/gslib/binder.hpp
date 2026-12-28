@@ -1,0 +1,160 @@
+#pragma once
+// =============================================================================
+//  gw/gslib/binder.hpp — session objects → operation form values, per the
+//  schema's "bindings" roles (docs/plan.md §2.4, links 1 and 3 of §2.5)
+// =============================================================================
+//  The binder is a pure function of (operation, context, project, current
+//  form values, pinned fields). It never mutates the project; anything that
+//  needs a project write (drawing a seed, exporting files) is planned here and
+//  carried out by the RunOrchestrator:
+//
+//    data        → GeoEAS export plan (all dataset columns in order, then the
+//                  selected weight set); column fields get 1-based indices
+//                  into THAT file; coordinates shifted by origin_shift;
+//                  missing values written as 1e21 and trimmed by tmax = 1e21
+//    grid        → GridDef triples, shifted by origin_shift
+//    variogram   → unified model converted to GSLIB units (convert.hpp) and
+//                  written in the schema's shape (par_variogram.hpp).
+//                  Conversion REFUSALS are returned in BoundParameters::
+//                  refusals, never as an error of bind(): the other fields
+//                  are still bound, and the run is blocked until resolved
+//    search      → longest structure's ranges/angles, or the session ellipsoid
+//    transform   → TransformTable written as .trn (input fields) or named as
+//                  an output; flag = 1; tails from the table
+//    seed/count  → explicit context values, else the seed is drawn by the
+//                  orchestrator from Project::next_seed() at run time
+//    cutoffs     → indicator set cutoffs, else declustered quantiles
+//    outputs     → short bare file names in the run directory
+//
+//  A field in 'overrides' (pinned by the user) keeps its user value. Pinning
+//  any field of a variogram block keeps the whole block.
+// =============================================================================
+
+#include "gw/gslib/operation.hpp"
+#include "gw/model/convention/convert.hpp"
+#include "gw/model/project.hpp"
+
+#include <QVariantMap>
+
+#include <nlohmann/json.hpp>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace gw::gslib {
+
+// Detail codes.
+inline constexpr std::string_view kMissingSource = "gw.gslib.missing_source";   // role needs an object that is absent
+inline constexpr std::string_view kRefused = "gw.gslib.refused";               // run blocked by a refusal
+
+// What a normal-score program (variogram.normalize_sill) does with a model whose
+// total sill is not 1.
+enum class SillPolicy : std::uint8_t {
+    Require,   // refuse (gw.convert.sill_not_normalized) — default
+    Rescale,   // rescale c0 and every cc by 1/total sill; recorded as an approximation
+    AsIs,      // write the sills unchanged (the user knows better); recorded as a warning
+};
+
+struct SessionSearch {
+    std::array<double, 3> radii{1e21, 1e21, 1e21};
+    std::array<double, 3> angles{0.0, 0.0, 0.0};
+};
+
+// What the user has "active" — set by the UI or the CLI (docs/plan.md §2.4).
+struct BindingContext {
+    std::optional<Ref<Dataset>> data;
+    std::vector<std::string> variables;          // column names; empty = the dataset's Variable roles
+    std::optional<std::string> weight_set;
+    std::optional<std::string> secondary;        // column name; empty = the Secondary role
+    std::optional<Ref<VariogramModel>> model;
+    std::optional<Ref<IndicatorModelSet>> indicator_models;
+    std::optional<Ref<CoregionalizationModel>> coregionalization;
+    std::optional<Ref<GridDef>> grid;
+    std::optional<Ref<TransformTable>> transform;
+    std::optional<std::int64_t> seed;            // explicit seed; else drawn at run time
+    std::optional<std::int64_t> realizations;    // count role
+    std::optional<SessionSearch> session_search; // search.from == "session"
+    SillPolicy sill_policy = SillPolicy::Require;
+    bool fold_error_nugget = false;              // accept the documented approximation
+    // Origin shift for the export; nullopt = Dataset::origin_shift, else automatic
+    // (multiples of 1000 below the data minimum when |coordinates| > 1e5).
+    std::optional<std::array<double, 3>> origin_shift;
+
+    // From Project::active().
+    [[nodiscard]] static BindingContext from_active(const Project&);
+};
+
+struct FieldBinding {
+    std::string field;
+    Role role = Role::DataFile;
+    ObjectId source;                  // null for run-directory names (outputs)
+    Revision rev = 0;
+    bool overridden = false;
+    std::vector<std::string> notes;   // conversions, approximations
+};
+
+// A conversion refusal (or missing source) that blocks the run.
+struct Refusal {
+    RoleGroup group = RoleGroup::Variogram;
+    std::vector<std::string> fields;  // affected fields
+    Error error;                      // detail code: gw.convert.* or gw.gslib.missing_source
+};
+
+// The data file the orchestrator must write.
+struct DataExport {
+    ObjectId dataset;
+    std::string field;                // FilePath field (data.file)
+    std::string file_name;            // bare name in the run directory
+    std::vector<std::size_t> columns;     // dataset columns, in file order
+    std::vector<std::string> weight_sets; // appended after the columns
+    std::array<double, 3> origin_shift{0.0, 0.0, 0.0};
+};
+// A transform table the orchestrator must write as .trn.
+struct TransformExport {
+    ObjectId table;
+    std::string field;
+    std::string file_name;
+};
+
+struct BoundParameters {
+    QVariantMap values;                     // completed form values (WinGslib QVariantMap image)
+    nlohmann::json values_json;             // the same, as JSON
+    std::vector<FieldBinding> bindings;
+    std::vector<std::string> warnings;
+    std::vector<Refusal> refusals;          // non-empty: Run is blocked
+    std::optional<DataExport> data_export;
+    std::optional<TransformExport> transform_export;
+    std::optional<GridDef> grid;            // unshifted grid (importers)
+    std::array<double, 3> origin_shift{0.0, 0.0, 0.0};
+    bool seed_deferred = false;             // seed field bound; orchestrator draws it
+    std::vector<std::string> output_files;  // bare names chosen for outputs[] fields
+
+    [[nodiscard]] bool runnable() const noexcept { return refusals.empty(); }
+    [[nodiscard]] const FieldBinding* binding(std::string_view field) const noexcept;
+    // RunRecord::bindings image: field -> {"role","source","rev","overridden","notes"}.
+    [[nodiscard]] nlohmann::json bindings_json() const;
+    // Every note of every binding plus the warnings (RunRecord::notes).
+    [[nodiscard]] std::vector<std::string> all_notes() const;
+};
+
+class Binder {
+public:
+    // user_values: current form content (JSON image of the QVariantMap); missing
+    // fields take schema defaults. overrides: fields pinned by the user.
+    [[nodiscard]] Result<BoundParameters> bind(const Operation&, const BindingContext&, const Project&,
+                                               const nlohmann::json& user_values,
+                                               const std::set<std::string>& overrides = {}) const;
+    // QVariantMap form of the same call (plan §2.4 signature).
+    [[nodiscard]] Result<BoundParameters> bind(const Operation&, const BindingContext&, const Project&,
+                                               const QVariantMap& user_values,
+                                               const std::set<std::string>& overrides) const;
+};
+
+// GSLIB name limit for file names in .par files (character*40 reads).
+inline constexpr std::size_t kMaxParPath = 40;
+
+}  // namespace gw::gslib

@@ -1,0 +1,97 @@
+#pragma once
+// =============================================================================
+//  gw/gslib/importers.hpp — GSLIB output files → session value types
+// =============================================================================
+//  Pure parsers (no Project): the RunOrchestrator calls them for each declared
+//  output (schema outputs[].kind) and commits the results as project objects.
+//  They are also usable on their own (tests, "open GSLIB file").
+//
+//    grid           GeoEAS grid → Grid (UNEST → NaN, GridDef = the unshifted grid)
+//    realizations   GeoEAS grid × nreal → GridStack (float32 file at 'storage')
+//    gamv           gamv output → ExperimentalVariogram (engine GslibGamv);
+//                   omnidirectional pair counts are halved (LagBin.pairs =
+//                   distinct pairs, contracts-v2 E36)
+//    varmap         varmap output → one VariogramMap per variogram
+//    points         GeoEAS points → the columns a program appended to the data
+//    trn            .trn (z, y) table → TransformTable
+//    declus         declus summary → DeclusterResult (weights come via points)
+//    vmodel         vmodel output → model curves (one per direction)
+// =============================================================================
+
+#include "gw/model/dataset.hpp"
+#include "gw/model/experimental.hpp"
+#include "gw/model/geoeas.hpp"
+#include "gw/model/grid.hpp"
+#include "gw/model/results.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace gw::gslib::importers {
+
+inline constexpr std::string_view kBadOutput = "gw.gslib.bad_output";   // output file malformed
+
+// ---- grids ------------------------------------------------------------------------------
+[[nodiscard]] Result<Grid> grid(const std::filesystem::path&, const GridDef&, std::optional<double> unest);
+[[nodiscard]] Result<GridStack> realizations(const std::filesystem::path&, const GridDef&, std::int64_t nreal,
+                                             std::optional<double> unest, const std::filesystem::path& storage);
+
+// ---- experimental variograms ------------------------------------------------------------
+struct VariogramSpec {
+    int tail = 1, head = 1;      // 1-based variable numbers (order of the data columns line)
+    int ivtype = 1;              // GSLIB variogram type
+    double cutoff = 0.0;         // indicator types
+};
+struct GamvSetup {
+    std::vector<Direction3> directions;
+    double xlag = 1.0, xltol = 0.5;
+    int nlag = 10;
+    std::vector<VariogramSpec> variograms;
+    std::vector<std::string> variable_names;   // per variable number (1-based → index 0), may be empty
+};
+// Reads ndir/directions/nlag/xlag/xltol/variograms from gamv form values. The
+// variogram items carry tailVar/headVar/variogramType (+ optional "cutoff").
+[[nodiscard]] Result<GamvSetup> gamv_setup(const nlohmann::json& values);
+[[nodiscard]] Result<Estimator> estimator_of(int ivtype);
+[[nodiscard]] Result<ExperimentalVariogram> gamv(const std::filesystem::path&, const GamvSetup&);
+[[nodiscard]] Result<ExperimentalVariogram> gamv_text(std::string_view text, const GamvSetup&);
+
+struct VarmapSetup {
+    int nxlag = 1, nylag = 1, nzlag = 0;
+    double dxlag = 1.0, dylag = 1.0, dzlag = 1.0;
+    std::vector<VariogramSpec> variograms;
+    std::vector<std::string> variable_names;
+};
+[[nodiscard]] Result<VarmapSetup> varmap_setup(const nlohmann::json& values);
+[[nodiscard]] Result<std::vector<VariogramMap>> varmap(const std::filesystem::path&, const VarmapSetup&);
+
+// ---- points --------------------------------------------------------------------------------
+// Columns of a GSLIB points output that are new relative to the exported input:
+// when the output starts with the exported column names, the columns after
+// them; otherwise every column. rows must equal 'expected_rows'. Values at
+// 'unest' or >= 1e21 become NaN.
+struct AppendedColumns {
+    std::vector<Column> columns;
+    bool prefix_matched = false;
+};
+[[nodiscard]] Result<AppendedColumns> points(const std::filesystem::path&, const std::vector<std::string>& exported_names,
+                                             std::size_t expected_rows, std::optional<double> unest);
+
+// ---- transform tables ------------------------------------------------------------------------
+// (z, y) pairs, one per line (GSLIB .trn); the tails/zmin/zmax are filled by the caller.
+[[nodiscard]] Result<TransformTable> trn(const std::filesystem::path&);
+// Writes a .trn file (z y per line, %.9g).
+[[nodiscard]] Result<void> write_trn(const std::filesystem::path&, const TransformTable&);
+
+// ---- declus summary -----------------------------------------------------------------------------
+[[nodiscard]] Result<DeclusterResult> declus_summary(const std::filesystem::path&);
+
+// ---- vmodel ---------------------------------------------------------------------------------------
+// One curve per direction: LagBin.mean_distance = lag distance, value = γ, pairs = 0.
+[[nodiscard]] Result<std::vector<DirectionalCurve>> vmodel(const std::filesystem::path&);
+
+}  // namespace gw::gslib::importers

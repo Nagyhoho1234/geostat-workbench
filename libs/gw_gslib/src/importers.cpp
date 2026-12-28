@@ -1,0 +1,477 @@
+// gw/gslib/importers.hpp — GSLIB output parsers.
+#include "gw/gslib/importers.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+
+namespace gw::gslib::importers {
+namespace {
+
+using nlohmann::json;
+namespace fs = std::filesystem;
+
+Error bad(const fs::path& p, std::string msg) {
+    return make_gw_error(ErrorCode::ParseError, kBadOutput, p.filename().generic_string() + ": " + std::move(msg));
+}
+
+Result<std::string> slurp(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    if (!in)
+        return make_gw_error(ErrorCode::FileNotFound, kBadOutput, p.generic_string() + ": output file not found");
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+std::vector<std::string_view> split_lines(std::string_view text) {
+    std::vector<std::string_view> out;
+    std::size_t pos = 0;
+    while (pos <= text.size()) {
+        auto nl = text.find('\n', pos);
+        if (nl == std::string_view::npos) nl = text.size();
+        auto line = text.substr(pos, nl - pos);
+        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+        out.push_back(line);
+        pos = nl + 1;
+    }
+    while (!out.empty() && out.back().find_first_not_of(" \t") == std::string_view::npos) out.pop_back();
+    return out;
+}
+
+std::optional<double> parse_number(std::string_view tok) {
+    std::string t(tok);
+    for (auto& c : t)
+        if (c == 'D' || c == 'd') c = 'E';
+    if (!t.empty() && t.back() == '.') t.push_back('0');   // "31." (Fortran F format)
+    if (!t.empty() && t.front() == '.') t.insert(t.begin(), '0');
+    if (t.size() > 1 && t[0] == '-' && t[1] == '.') t.insert(1, "0");
+    double v = 0;
+    const char* b = t.data();
+    if (*b == '+') ++b;
+    auto r = std::from_chars(b, t.data() + t.size(), v);
+    if (r.ec != std::errc{} || r.ptr != t.data() + t.size()) return std::nullopt;
+    return v;
+}
+
+// All whitespace-separated numbers of a line; nullopt if any token is not a number.
+std::optional<std::vector<double>> numbers(std::string_view line) {
+    std::vector<double> out;
+    std::size_t i = 0;
+    while (i < line.size()) {
+        while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == ',')) ++i;
+        if (i >= line.size()) break;
+        std::size_t j = i;
+        while (j < line.size() && line[j] != ' ' && line[j] != '\t' && line[j] != ',') ++j;
+        auto v = parse_number(line.substr(i, j - i));
+        if (!v) return std::nullopt;
+        out.push_back(*v);
+        i = j;
+    }
+    return out;
+}
+
+std::string trim(std::string_view s) {
+    const auto b = s.find_first_not_of(" \t");
+    if (b == std::string_view::npos) return {};
+    const auto e = s.find_last_not_of(" \t");
+    return std::string(s.substr(b, e - b + 1));
+}
+
+// "tail:Primary      head:Secondary     direction  1" → names and direction number.
+void parse_title(std::string_view t, std::string& tail, std::string& head, int& dir) {
+    auto grab = [&](std::string_view key, std::string_view stop) -> std::string {
+        auto p = t.find(key);
+        if (p == std::string_view::npos) return {};
+        p += key.size();
+        auto e = t.find(stop, p);
+        return trim(t.substr(p, e == std::string_view::npos ? std::string_view::npos : e - p));
+    };
+    tail = grab("tail:", "head:");
+    head = grab("head:", "direction");
+    dir = 0;
+    if (auto p = t.find("direction"); p != std::string_view::npos) {
+        auto v = numbers(t.substr(p + 9));
+        if (v && !v->empty()) dir = static_cast<int>(std::lround(v->front()));
+    }
+}
+
+Result<std::vector<VariogramSpec>> specs_from(const json& values) {
+    std::vector<VariogramSpec> out;
+    if (!values.contains("variograms") || !values.at("variograms").is_array())
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.bad_values", "missing repeat group 'variograms'");
+    for (const auto& it : values.at("variograms")) {
+        auto num = [&](const char* k, double d) {
+            if (!it.contains(k)) return d;
+            const auto& v = it.at(k);
+            if (v.is_number()) return v.get<double>();
+            if (v.is_string()) {
+                auto p = parse_number(v.get<std::string>());
+                return p ? *p : d;
+            }
+            return d;
+        };
+        VariogramSpec s;
+        s.tail = static_cast<int>(num("tailVar", 1));
+        s.head = static_cast<int>(num("headVar", 1));
+        s.ivtype = static_cast<int>(num("variogramType", 1));
+        s.cutoff = num("cutoff", 0.0);
+        out.push_back(s);
+    }
+    return out;
+}
+
+double jnum(const json& v, const char* k, double d) {
+    if (!v.contains(k)) return d;
+    const auto& x = v.at(k);
+    return x.is_number() ? x.get<double>() : d;
+}
+
+}  // namespace
+
+// ---- grids ------------------------------------------------------------------------------
+Result<Grid> grid(const fs::path& p, const GridDef& def, std::optional<double> unest) {
+    geoeas::ReadOptions o;
+    if (unest) o.unest.push_back(*unest);
+    o.tmax = 1.0e21;
+    auto g = geoeas::read_grid(p, def, o);
+    if (!g) {
+        Error e = g.error();
+        if (e.code != ErrorCode::FileNotFound) e.detail = std::string(kBadOutput) + ": " + e.detail;
+        return e;
+    }
+    return g;
+}
+
+Result<GridStack> realizations(const fs::path& p, const GridDef& def, std::int64_t nreal, std::optional<double> unest,
+                               const fs::path& storage) {
+    geoeas::ReadOptions o;
+    if (unest) o.unest.push_back(*unest);
+    o.tmax = 1.0e21;
+    std::error_code ec;
+    if (!fs::exists(p, ec))
+        return make_gw_error(ErrorCode::FileNotFound, kBadOutput, p.generic_string() + ": output file not found");
+    auto s = geoeas::read_realizations(p, def, nreal, 0, storage, o);
+    if (!s) {
+        Error e = s.error();
+        e.detail = std::string(kBadOutput) + ": " + e.detail;
+        return e;
+    }
+    return s;
+}
+
+// ---- gamv ---------------------------------------------------------------------------------
+Result<Estimator> estimator_of(int ivtype) {
+    switch (std::abs(ivtype)) {
+        case 1: return Estimator::Semivariogram;
+        case 2: return Estimator::CrossSemivariogram;
+        case 3: return Estimator::Covariance;
+        case 4: return Estimator::Correlogram;
+        case 5: return Estimator::GeneralRelative;
+        case 6: return Estimator::PairwiseRelative;
+        case 7: return Estimator::Logarithmic;
+        case 8: return Estimator::Madogram;
+        case 9:
+        case 10: return Estimator::Indicator;
+        default: break;
+    }
+    return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.bad_values", "unknown GSLIB variogram type " + std::to_string(ivtype));
+}
+
+Result<GamvSetup> gamv_setup(const json& values) {
+    GamvSetup s;
+    s.nlag = static_cast<int>(jnum(values, "nlag", 10));
+    s.xlag = jnum(values, "xlag", 1.0);
+    s.xltol = jnum(values, "xltol", 0.5 * s.xlag);
+    if (!values.contains("directions") || !values.at("directions").is_array())
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.bad_values", "missing repeat group 'directions'");
+    for (const auto& d : values.at("directions")) {
+        Direction3 dir;
+        dir.azimuth = jnum(d, "azm", 0.0);
+        dir.az_tol = jnum(d, "atol", 90.0);
+        dir.bandh = jnum(d, "bandwh", 1e21);
+        dir.dip = jnum(d, "dip", 0.0);
+        dir.dip_tol = jnum(d, "dtol", 90.0);
+        dir.bandv = jnum(d, "bandwd", 1e21);
+        s.directions.push_back(dir);
+    }
+    auto v = specs_from(values);
+    if (!v) return v.error();
+    s.variograms = std::move(*v);
+    return s;
+}
+
+Result<ExperimentalVariogram> gamv_text(std::string_view text, const GamvSetup& setup) {
+    const fs::path name("gamv output");
+    const auto lines = split_lines(text);
+    struct Block {
+        std::string title;
+        std::vector<std::vector<double>> rows;
+    };
+    std::vector<Block> blocks;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const auto line = lines[i];
+        if (line.find_first_not_of(" \t") == std::string_view::npos) continue;
+        auto nums = numbers(line);
+        if (!nums) {
+            blocks.push_back(Block{std::string(line), {}});
+            continue;
+        }
+        if (blocks.empty()) return bad(name, "data before the first title line");
+        if (nums->size() < 6) return bad(name, "line " + std::to_string(i + 1) + ": expected at least 6 numbers");
+        blocks.back().rows.push_back(std::move(*nums));
+    }
+    const std::size_t ndir = setup.directions.size();
+    const std::size_t nvarg = setup.variograms.size();
+    if (ndir == 0 || nvarg == 0) return bad(name, "no directions or variograms in the run parameters");
+    if (blocks.size() != ndir * nvarg)
+        return bad(name, std::to_string(blocks.size()) + " variogram blocks, expected " + std::to_string(ndir * nvarg));
+    ExperimentalVariogram ev;
+    ev.engine = ExperimentalVariogram::Engine::GslibGamv;
+    ev.lag_spacing = setup.xlag;
+    ev.lag_tol = setup.xltol;
+    ev.nlags = setup.nlag;
+    for (std::size_t k = 0; k < blocks.size(); ++k) {
+        const std::size_t iv = k / ndir, id = k % ndir;
+        const auto& spec = setup.variograms[iv];
+        auto est = estimator_of(spec.ivtype);
+        if (!est) return est.error();
+        DirectionalCurve c;
+        c.dir = setup.directions[id];
+        c.est = *est;
+        c.cutoff = spec.cutoff;
+        int dir_no = 0;
+        parse_title(blocks[k].title, c.tail, c.head, dir_no);
+        if (dir_no != 0 && dir_no != static_cast<int>(id) + 1)
+            return bad(name, "block " + std::to_string(k + 1) + " is direction " + std::to_string(dir_no) +
+                                 ", expected " + std::to_string(id + 1));
+        auto name_of = [&](int var, const std::string& parsed) {
+            if (var >= 1 && static_cast<std::size_t>(var) <= setup.variable_names.size())
+                return setup.variable_names[static_cast<std::size_t>(var - 1)];
+            return parsed;
+        };
+        if (c.est != Estimator::Indicator) {
+            c.tail = name_of(spec.tail, c.tail);
+            c.head = name_of(spec.head, c.head);
+        }
+        // gamv counts an omnidirectional pair twice (head/tail swapped) for every
+        // type but the traditional cross semivariogram (gamv.f).
+        const bool omni = c.dir.az_tol >= 90.0;
+        const bool halve = omni && std::abs(spec.ivtype) != 2;
+        for (const auto& r : blocks[k].rows) {
+            LagBin b;
+            b.mean_distance = r[1];
+            b.value = r[2];
+            auto np = static_cast<std::int64_t>(std::llround(r[3]));
+            if (halve) np = (np + 1) / 2;
+            b.pairs = np;
+            b.weight_sum = static_cast<double>(np);
+            b.tail_mean = r[4];
+            b.head_mean = r[5];
+            b.tail_var = r.size() >= 8 ? r[6] : std::nan("");
+            b.head_var = r.size() >= 8 ? r[7] : std::nan("");
+            const double lag_index = r[0] - 1.0;   // GSLIB lag 1 is h = 0
+            b.lag_center = lag_index * setup.xlag;
+            // Drop empty bins and GSLIB's h = 0 bin (self pairs / coincident data).
+            if (b.pairs <= 0 || b.mean_distance <= 0.0) continue;
+            c.lags.push_back(b);
+        }
+        ev.curves.push_back(std::move(c));
+    }
+    return ev;
+}
+
+Result<ExperimentalVariogram> gamv(const fs::path& p, const GamvSetup& setup) {
+    auto t = slurp(p);
+    if (!t) return t.error();
+    auto r = gamv_text(*t, setup);
+    if (!r) {
+        Error e = r.error();
+        e.message = p.filename().generic_string() + ": " + e.message;
+        return e;
+    }
+    return r;
+}
+
+// ---- varmap ---------------------------------------------------------------------------------
+Result<VarmapSetup> varmap_setup(const json& values) {
+    VarmapSetup s;
+    s.nxlag = static_cast<int>(jnum(values, "nxlag", 1));
+    s.nylag = static_cast<int>(jnum(values, "nylag", 1));
+    s.nzlag = static_cast<int>(jnum(values, "nzlag", 0));
+    s.dxlag = jnum(values, "dxlag", 1.0);
+    s.dylag = jnum(values, "dylag", 1.0);
+    s.dzlag = jnum(values, "dzlag", 1.0);
+    auto v = specs_from(values);
+    if (!v) return v.error();
+    s.variograms = std::move(*v);
+    return s;
+}
+
+Result<std::vector<VariogramMap>> varmap(const fs::path& p, const VarmapSetup& s) {
+    geoeas::ReadOptions o;
+    o.unest = {-999.0};
+    auto t = geoeas::read(p, o);
+    if (!t) {
+        Error e = t.error();
+        if (e.code != ErrorCode::FileNotFound) e.detail = std::string(kBadOutput) + ": " + e.detail;
+        return e;
+    }
+    if (t->columns.size() < 2) return bad(p, "expected at least 2 columns (value, pairs)");
+    GridDef g;
+    g.nx = 2 * s.nxlag + 1;
+    g.ny = 2 * s.nylag + 1;
+    g.nz = 2 * s.nzlag + 1;
+    g.xsiz = s.dxlag;
+    g.ysiz = s.dylag;
+    g.zsiz = s.dzlag > 0 ? s.dzlag : 1.0;
+    g.xmn = -s.nxlag * s.dxlag;
+    g.ymn = -s.nylag * s.dylag;
+    g.zmn = -s.nzlag * g.zsiz;
+    const auto cells = static_cast<std::size_t>(g.cell_count());
+    const std::size_t nv = s.variograms.size();
+    if (nv == 0 || t->rows() != cells * nv)
+        return bad(p, std::to_string(t->rows()) + " rows, expected " + std::to_string(cells) + " x " + std::to_string(nv));
+    std::vector<VariogramMap> out;
+    for (std::size_t iv = 0; iv < nv; ++iv) {
+        VariogramMap m;
+        m.lag_grid = g;
+        auto est = estimator_of(s.variograms[iv].ivtype);
+        if (!est) return est.error();
+        m.est = *est;
+        auto nm = [&](int var) {
+            return var >= 1 && static_cast<std::size_t>(var) <= s.variable_names.size()
+                       ? s.variable_names[static_cast<std::size_t>(var - 1)]
+                       : "variable " + std::to_string(var);
+        };
+        m.tail = nm(s.variograms[iv].tail);
+        m.head = nm(s.variograms[iv].head);
+        m.values.assign(t->columns[0].begin() + static_cast<std::ptrdiff_t>(iv * cells),
+                        t->columns[0].begin() + static_cast<std::ptrdiff_t>((iv + 1) * cells));
+        m.pairs.reserve(cells);
+        for (std::size_t c = 0; c < cells; ++c) {
+            const double np = t->columns[1][iv * cells + c];
+            m.pairs.push_back(std::isfinite(np) ? static_cast<std::int64_t>(std::llround(np)) : 0);
+            if (m.pairs.back() <= 0) m.values[c] = std::nan("");
+        }
+        out.push_back(std::move(m));
+    }
+    return out;
+}
+
+// ---- points -----------------------------------------------------------------------------------
+Result<AppendedColumns> points(const fs::path& p, const std::vector<std::string>& exported, std::size_t expected_rows,
+                               std::optional<double> unest) {
+    geoeas::ReadOptions o;
+    if (unest) o.unest.push_back(*unest);
+    o.tmax = 1.0e21;
+    auto t = geoeas::read(p, o);
+    if (!t) {
+        Error e = t.error();
+        if (e.code != ErrorCode::FileNotFound) e.detail = std::string(kBadOutput) + ": " + e.detail;
+        return e;
+    }
+    if (t->rows() != expected_rows)
+        return bad(p, std::to_string(t->rows()) + " rows, the dataset has " + std::to_string(expected_rows));
+    AppendedColumns out;
+    std::size_t first = 0;
+    if (t->names.size() > exported.size()) {
+        bool match = true;
+        for (std::size_t i = 0; i < exported.size() && match; ++i) match = trim(t->names[i]) == trim(exported[i]);
+        if (match) {
+            first = exported.size();
+            out.prefix_matched = true;
+        }
+    }
+    for (std::size_t c = first; c < t->names.size(); ++c)
+        out.columns.push_back(Column{trim(t->names[c]), t->columns[c]});
+    if (out.columns.empty()) return bad(p, "no new columns");
+    return out;
+}
+
+// ---- transform tables ------------------------------------------------------------------------------
+Result<TransformTable> trn(const fs::path& p) {
+    auto text = slurp(p);
+    if (!text) return text.error();
+    TransformTable t;
+    t.kind = TransformTable::Kind::NormalScore;
+    const auto lines = split_lines(*text);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].find_first_not_of(" \t") == std::string_view::npos) continue;
+        auto v = numbers(lines[i]);
+        if (!v || v->size() < 2) return bad(p, "line " + std::to_string(i + 1) + ": expected two numbers");
+        t.table.emplace_back((*v)[0], (*v)[1]);
+    }
+    if (t.table.size() < 2) return bad(p, "a transformation table needs at least two entries");
+    std::stable_sort(t.table.begin(), t.table.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    t.zmin = t.table.front().first;
+    t.zmax = t.table.back().first;
+    return t;
+}
+
+Result<void> write_trn(const fs::path& p, const TransformTable& t) {
+    std::ofstream out(p, std::ios::binary | std::ios::trunc);
+    if (!out) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.stage", p.generic_string() + ": cannot write");
+    char buf[96];
+    for (const auto& [z, y] : t.table) {
+        std::snprintf(buf, sizeof buf, "%16.9g %16.9g\n", z, y);
+        out << buf;
+    }
+    if (!out) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.stage", p.generic_string() + ": write failed");
+    return {};
+}
+
+// ---- declus summary ---------------------------------------------------------------------------------
+Result<DeclusterResult> declus_summary(const fs::path& p) {
+    auto t = geoeas::read(p);
+    if (!t) {
+        Error e = t.error();
+        if (e.code != ErrorCode::FileNotFound) e.detail = std::string(kBadOutput) + ": " + e.detail;
+        return e;
+    }
+    if (t->columns.size() < 2 || t->rows() < 2) return bad(p, "expected cell size and declustered mean columns");
+    DeclusterResult r;
+    r.method = DeclusterResult::Method::GslibDeclus;
+    r.naive_mean = t->columns[1][0];
+    for (std::size_t i = 1; i < t->rows(); ++i) {
+        r.cell_sizes.push_back(t->columns[0][i]);
+        r.declustered_means.push_back(t->columns[1][i]);
+    }
+    return r;
+}
+
+// ---- vmodel -------------------------------------------------------------------------------------------
+Result<std::vector<DirectionalCurve>> vmodel(const fs::path& p) {
+    auto text = slurp(p);
+    if (!text) return text.error();
+    std::vector<DirectionalCurve> out;
+    const auto lines = split_lines(*text);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].find_first_not_of(" \t") == std::string_view::npos) continue;
+        auto v = numbers(lines[i]);
+        if (!v) {
+            out.emplace_back();
+            continue;
+        }
+        if (out.empty()) return bad(p, "data before the first title line");
+        if (v->size() < 3) return bad(p, "line " + std::to_string(i + 1) + ": expected at least 3 numbers");
+        LagBin b;
+        b.lag_center = (*v)[1];
+        b.mean_distance = (*v)[1];
+        b.value = (*v)[2];
+        b.pairs = 0;
+        b.head_var = b.tail_var = std::nan("");
+        out.back().lags.push_back(b);
+    }
+    if (out.empty()) return bad(p, "no model curves");
+    for (const auto& c : out)
+        if (c.lags.empty()) return bad(p, "a direction without lags");
+    return out;
+}
+
+}  // namespace gw::gslib::importers

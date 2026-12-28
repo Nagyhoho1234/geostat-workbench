@@ -1,0 +1,137 @@
+// gw/gslib/services.hpp — GslibGamv engine and registration.
+#include "gw/gslib/services.hpp"
+
+#include "gw/gslib/importers.hpp"
+#include "gw/model/geoeas.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+
+namespace gw::gslib {
+namespace {
+
+using nlohmann::json;
+namespace fs = std::filesystem;
+
+int ivtype_of(Estimator e) {
+    switch (e) {
+        case Estimator::Semivariogram: return 1;
+        case Estimator::CrossSemivariogram: return 2;
+        case Estimator::Covariance: return 3;
+        case Estimator::Correlogram: return 4;
+        case Estimator::GeneralRelative: return 5;
+        case Estimator::PairwiseRelative: return 6;
+        case Estimator::Logarithmic: return 7;
+        case Estimator::Madogram: return 8;
+        default: return 0;
+    }
+}
+
+}  // namespace
+
+GslibGamvEngine::GslibGamvEngine(GslibEnvironment env, fs::path schemas_dir)
+    : env_(std::move(env)), schemas_dir_(std::move(schemas_dir)) {}
+
+Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const engines::ExpVarParams& p,
+                                                       JobContext& ctx) {
+    if (p.variables.empty())
+        return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no variable pair requested");
+    if (p.weight_set) return not_implemented("declustering weights in GSLIB gamv");
+    const std::string var = p.variables.front().head;
+    for (const auto& vp : p.variables) {
+        if (vp.head != var || vp.tail != var) return not_implemented("more than one variable in the gamv schema");
+        if (ivtype_of(vp.est) == 0) return not_implemented("this estimator in GSLIB gamv");
+    }
+    auto col = ds.column_index(var);
+    if (!col) return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no column '" + var + "'");
+    auto op = find_operation(schemas_dir_.empty() ? default_schemas_dir() : schemas_dir_, "gamv");
+    if (!op) return op.error();
+
+    json v = default_values(*op);
+    v["datafl"] = "data.dat";
+    auto role1 = [&](ColumnRole r) -> std::int64_t {
+        auto it = ds.roles.find(r);
+        return it == ds.roles.end() || it->second.empty() ? 0 : static_cast<std::int64_t>(it->second.front() + 1);
+    };
+    v["ixl"] = role1(ColumnRole::X);
+    v["iyl"] = role1(ColumnRole::Y);
+    v["izl"] = role1(ColumnRole::Z);
+    v["nvar"] = 1;
+    v["column"] = static_cast<std::int64_t>(*col + 1);
+    v["tmin"] = p.tmin;
+    v["tmax"] = p.tmax;
+    v["outfile"] = "gamv.out";
+    v["nlag"] = p.nlags;
+    v["xlag"] = p.lag_spacing;
+    v["xltol"] = p.lag_tol > 0 ? p.lag_tol : 0.5 * p.lag_spacing;
+    v["ndir"] = static_cast<std::int64_t>(p.directions.size());
+    json dirs = json::array();
+    for (const auto& d : p.directions)
+        dirs.push_back({{"azm", d.azimuth}, {"atol", d.az_tol}, {"bandwh", d.bandh},
+                        {"dip", d.dip}, {"dtol", d.dip_tol}, {"bandwd", d.bandv}});
+    v["directions"] = dirs;
+    v["isill"] = p.standardize_sill ? 1 : 0;
+    v["nvarg"] = static_cast<std::int64_t>(p.variables.size());
+    json vgs = json::array();
+    for (const auto& vp : p.variables) vgs.push_back({{"tailVar", 1}, {"headVar", 1}, {"variogramType", ivtype_of(vp.est)}});
+    v["variograms"] = vgs;
+
+    // Export with an automatic origin shift for large coordinates.
+    Dataset copy = ds;
+    std::array<double, 3> shift{0.0, 0.0, 0.0};
+    if (!copy.origin_shift) {
+        const ColumnRole axes[3] = {ColumnRole::X, ColumnRole::Y, ColumnRole::Z};
+        for (std::size_t a = 0; a < 3; ++a) {
+            auto it = copy.roles.find(axes[a]);
+            if (it == copy.roles.end() || it->second.empty()) continue;
+            double lo = 1e300, amax = 0;
+            for (double x : copy.columns[it->second.front()].values)
+                if (std::isfinite(x)) {
+                    lo = std::min(lo, x);
+                    amax = std::max(amax, std::abs(x));
+                }
+            if (amax > 1e5) shift[a] = std::floor(lo / 1000.0) * 1000.0;
+        }
+        if (shift != std::array<double, 3>{0.0, 0.0, 0.0}) copy.origin_shift = shift;
+    }
+    StagedFile data{"data.dat", [&copy](const fs::path& path) -> Result<void> {
+                        geoeas::WriteOptions wo;
+                        wo.unest = 1.0e21;
+                        return geoeas::write_points(path, copy, {}, wo);
+                    }};
+    auto run = run_standalone(*op, v, {data}, env_, ctx);
+    if (!run) return run.error();
+    struct Cleanup {
+        fs::path d;
+        bool keep;
+        ~Cleanup() {
+            std::error_code ec;
+            if (!keep) fs::remove_all(d, ec);
+        }
+    } cleanup{run->dir, env_.keep_stage};
+    if (run->outcome.cancelled) return make_gw_error(ErrorCode::Cancelled, "gw.gslib.cancelled", "gamv cancelled");
+    auto setup = importers::gamv_setup(run->values);
+    if (!setup) return setup.error();
+    setup->variable_names = {var};
+    const std::string out = run->values["outfile"].get<std::string>();
+    auto ev = importers::gamv(run->dir / out, *setup);
+    if (!ev) {
+        Error e = ev.error();
+        if (!run->outcome.console.empty()) e.message += " (console: " + run->outcome.console.back() + ")";
+        return e;
+    }
+    return ev;
+}
+
+void register_gslib_services(engines::ServiceRegistry& reg, GslibEnvironment env, fs::path schemas_dir) {
+    engines::ServiceInfo info;
+    info.id = std::string(engines::ids::kGslibGamv);
+    info.kind = engines::ServiceKind::ExperimentalEngine;
+    info.title = "GSLIB gamv";
+    (void)reg.add(info, [env, schemas_dir]() -> std::unique_ptr<engines::IService> {
+        return std::make_unique<GslibGamvEngine>(env, schemas_dir);
+    });
+}
+
+}  // namespace gw::gslib

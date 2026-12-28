@@ -1,4 +1,4 @@
-// gw/gslib/roles.hpp — name tables are real; parsing/evaluation are stubs (WS8).
+// gw/gslib/roles.hpp — name tables (parsing and conditions: roles_parse.cpp).
 #include "gw/gslib/roles.hpp"
 
 #include <array>
@@ -98,10 +98,6 @@ std::optional<OutputKind> output_kind_from_name(std::string_view s) noexcept { r
 std::string_view search_source_name(SearchSource k) noexcept { return name_in(kSearch, k); }
 std::optional<SearchSource> search_source_from_name(std::string_view s) noexcept { return value_in(kSearch, s); }
 
-Result<OperationBindings> parse_bindings(const nlohmann::json&) { return not_implemented("parse_bindings"); }
-nlohmann::json encode_bindings(const OperationBindings&) { return nlohmann::json::object(); }
-Result<bool> evaluate_condition(std::string_view, const nlohmann::json&) {
-    return not_implemented("evaluate_condition");
-}
+// parse_bindings / encode_bindings / evaluate_condition: roles_parse.cpp
 
 }  // namespace gw::gslib
