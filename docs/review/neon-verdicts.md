@@ -174,3 +174,43 @@ Runs: gwb.exe from the m8 build, through run_noerrbox.ps1, on a copy of tests/li
 - **N-77**: report "zmin is not a number" when non-empty text does not parse. Optionally use a C-locale `QDoubleValidator`, or accept the decimal comma.
 - **N-78**: call `updateViews()` in `setCamera()` when `exaggeration` changed.
 - **N-80**: in `loadObject`, keep the dip when the dataset is 3D (`studio_->datasetIs3D()`), not only when dip_tol < 90. The tab uses a single tolerance for azimuth and dip, so note that dip_tol 90 cannot be represented.
+
+# Resolutions, fix round n1 (branch fix/n1-gslib-cli: gw_gslib, GSLIB Fortran and schemas, gw_app, gwb / workbench CLI)
+
+Each finding was verified again on the branch before the fix. Tests: `tests/unit/gw_gslib/test_gslib_neon.cpp` (unit), `test_gslib_neon_live.cpp` (real GSLIB executables), `tests/unit/gw_app/test_neon_n1_app.cpp`, `tests/links/test_links_neon_n1.cpp` (gwb processes).
+
+- **N-10** Resolution: fixed. `CutoffBinding` gained an optional `categorical` field (sisim/ik3d: `"categorical": "ivtype"`); with ivtype 0 the binder writes the codes as thresholds and the weighted class proportions (pdf) into `cdf`/`gcdf`, from the indicator set's codes or the data's distinct codes. Test "N-10".
+- **N-11** Resolution: fixed. `rerun_binding` maps a recorded `GridStack` source to `realizations_input`, so postsim/postsim2/gam re-runs re-export `realiz.dat`. Test "N-11".
+- **N-12** Resolution: fixed. The binder writes radii ≥ 1e20 (or non-finite) as 10 × the data+grid bounding-box diagonal, with a note (float-safe `radsqd` in every srchsupr program). Unit "N-12/N-43" and live "N-12" (kt3d OK + linear drift, every node estimated).
+- **N-13** Resolution: fixed. `ProcessRunner::setProcessEnvironment` (GW-ADAPT); the orchestrator gives each child its own `OMP_NUM_THREADS` and no longer touches the shared environment. Test "N-13/N-67".
+- **N-14** Resolution: fixed. `"invocation": "stdin"` for locmap, pixelplt, probplt, qpplt, scatplt, bivplt, vargplt; `ProcessRunner::run` (Argv) now gives the null device as stdin, so a prompting program gets EOF instead of hanging. Tests "N-14" (schema check and a fake argv program that prompts).
+- **N-15** Resolution: fixed in sgsim.f, newcokb3d.f, histplt.f (`do i=1,len(str)`, `c GW-ADAPT`, PROVENANCE adapted); executables rebuilt. Test "N-15" scans every `.f` for a 512-loop on a shorter `str`.
+- **N-18** Resolution: fixed. `std::to_chars` (locale-independent) in the .par writer (`operation.cpp`), the variogram line writer (`par_variogram.cpp`), the GeoEAS writer (`geoeas.cpp`) and engine notes; gwb parses numbers with `std::from_chars` (`apps/gwb/src/cli_parse.hpp`). Test "N-18" sets a comma-decimal LC_NUMERIC.
+- **N-19** Resolution: fixed. `sniff_delimiter` takes the first consistent delimiter in Tab > Semicolon > Comma order. Test "N-19/N-20/N-50".
+- **N-20** Resolution: fixed. `csv::find_column` uses `from_chars`; gwb `main` catches `std::exception` (exit 1 with a message). Tests "N-19/N-20/N-50" and the gwb links test.
+- **N-22** Resolution: fixed. `app::is_studio_vario_record` (ExpVarParams JSON); `kind_of_run` routes such gslib.gamv/varmap records to the Studio path before the `Backend::Gslib` test, and `same_experimental_inputs` uses the same predicate. Test "N-22" (live gslib.gamv Studio run).
+- **N-23** Resolution: fixed. Both gwb `resolve()` require the object kind; `grid_main` guards a null dataset. gwb links test.
+- **N-24** Resolution: fixed. `--skip` parsed with `from_chars` (usage error for junk and negatives). gwb links test.
+- **N-38** Resolution: fixed. addcoord2.json has no `points` output binding (no dataset input); the output stays in the run directory. Test "N-38/N-39".
+- **N-39** Resolution: fixed. kt3d.json no longer binds the koption 2 (jackknife) output as points of the bound dataset. Test "N-38/N-39".
+- **N-40** Resolution: fixed. bigaus.json has no cutoffs binding: the form keeps its cumulative probabilities (no data distribution is bound to convert data-unit cutoffs). Test "N-40".
+- **N-42** Resolution: fixed. GslibGamvEngine/GslibVarmapEngine clamp tmin/tmax to ±`exchange::kTrimLimit`. Live test "N-42" (tmax 1e31 with a missing value gives the same curve as the default).
+- **N-43** Resolution: fixed on both sides. srchsupr.f pre-filter bound = sqrt(radsqd)/min row norm of rotmat = radius·max(1, anis1, anis2) (`c GW-ADAPT`); the binder also swaps major/minor (azimuth + 90) for a horizontal ellipsoid when none of the six fields is pinned. Unit "N-12/N-43" and live "N-43" (pinned radius 10 / radius1 20: the data at (±15, 0) are found).
+- **N-44** Resolution: fixed in `convention::to_gslib`: a pure-nugget model gets one spherical structure with cc = 0 and an Info note (shared by every GSLIB binding; touches gw_model's convert.cpp, `to_gslib` only). Unit "N-44" and live "N-44" (kt3d runs).
+- **N-45** Resolution: fixed. `par::numbers` maps CR, VT and FF to blanks. Test "N-45".
+- **N-50** Resolution: fixed (part 2). Missing cells are counted per column and only for the numeric columns kept. Test "N-19/N-20/N-50".
+- **N-52** Resolution: fixed. Without GDAL, `export_format_available` excludes EsriAscii too. Test "N-52/N-53" (logic check; this build has GDAL).
+- **N-53** Resolution: fixed. The Surfer path is passed as UTF-8 (`path.u8string()`). Test "N-52/N-53" writes `Müller_őα.grd`.
+- **N-54** Resolution: fixed. `grid_from_extent` refuses more than 1e7 cells per axis (both modes) before the cast. Test "N-54".
+- **N-55** Resolution: fixed (integration-services M7, 4th bullet). `krige_job_from_run` refuses "non-stationary simple" up front (the record keeps no local-mean grid), like the other drift types. Test "N-55".
+- **N-56** Resolution: fixed. gwb `project`, `krige` and `simulate` register services with `--gslib-bin`/`--schemas` (`service_options`), so stale gslib.* runs and new gslib.kt3d/sgsim/sisim runs use them. gwb links test.
+- **N-57** Resolution: fixed. An explicit `--grid` must resolve also with `--xvalid`. gwb links test.
+- **N-58** Resolution: fixed. Numeric options are parsed with `from_chars` (finite only); counts/`--disc`/`--realizations`/`--seed`/`--threads`/`--timeout` are range-checked integers; atof/atoi/strtod removed from gwb. gwb links test.
+- **N-67** Resolution: fixed. ProcessRunner's `finished` handler emits the unterminated last line first (GW-ADAPT). Test "N-13/N-67".
+- **N-68** Resolution: fixed. `stage_file_fields` applies the copy/shorten/40-character rule to FilePath items of repeat groups (trans `localfl`). Live test "N-68" (prepare stages a long absolute path).
+- **N-69** Resolution: fixed. The declus summary starts at (0, naive mean), accepts only strictly better sizes and takes the last size when ncell = 1, as declus.f does. Live test "N-69".
+- **N-75** Resolution: fixed. One `std::optional<SillPolicy>`; the last sill option given wins. gwb links test.
+- **N-76** Resolution: fixed. `gslib::count_gslib_programs` (Windows *.exe, elsewhere files with an exec bit) used by `gwb self-test` and the workbench self-test. Test "N-76".
+
+Not handled by n1 (other areas): N-21 (gw_model `.gwgrid` sizes, persistence: n3), N-26 (gw_ui RerunTools shutdown: n3), N-36 (gw_engines declusterer validation: n2), N-41 (forms widgets: n3). FALSE (skipped): N-51, N-59, N-61, N-79, N-81.
+Side fix: the orchestrator/rerun unit-test fixtures put the process id in their stage directory names; concurrent ctest processes collided on the old address-only names (seen once as a cancellation-test failure under `-j 12`).
