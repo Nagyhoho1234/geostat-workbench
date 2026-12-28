@@ -64,7 +64,23 @@ QWidget *ParameterFormWidget::createFieldWidget(const ParameterField &field) {
     }
     if (widget && !field.help.isEmpty())
         widget->setToolTip(field.help);
+    // GW-ADAPT: report user edits (connected after the default is set, so
+    // construction does not count as an edit).
+    if (auto *combo = qobject_cast<QComboBox*>(widget))
+        connect(combo, &QComboBox::currentIndexChanged, this, &ParameterFormWidget::notifyEdited);
+    else if (auto *spin = qobject_cast<QSpinBox*>(widget))
+        connect(spin, &QSpinBox::valueChanged, this, &ParameterFormWidget::notifyEdited);
+    else if (auto *dspin = qobject_cast<QDoubleSpinBox*>(widget))
+        connect(dspin, &QDoubleSpinBox::valueChanged, this, &ParameterFormWidget::notifyEdited);
+    else if (auto *edit = qobject_cast<QLineEdit*>(widget))
+        connect(edit, &QLineEdit::textChanged, this, &ParameterFormWidget::notifyEdited);
     return widget;
+}
+
+// GW-ADAPT
+void ParameterFormWidget::notifyEdited() {
+    if (m_suppressEdits == 0)
+        emit valuesEdited();
 }
 
 QVariant ParameterFormWidget::fieldWidgetValue(FieldType type, QWidget *widget) const {
@@ -371,8 +387,10 @@ void ParameterFormWidget::syncCountFieldWidget(RowScope &scope, const QString &c
     if (!scope.fieldWidgets.contains(countField))
         return;
     auto *spinBox = qobject_cast<QSpinBox*>(scope.fieldWidgets[countField]);
+    ++m_suppressEdits;   // GW-ADAPT: the row change itself is the edit
     if (spinBox)
         spinBox->setValue(rowCount);
+    --m_suppressEdits;   // GW-ADAPT
 }
 
 void ParameterFormWidget::addRowForCountField(RowScope &scope, const QString &countField) {
@@ -383,6 +401,7 @@ void ParameterFormWidget::addRowForCountField(RowScope &scope, const QString &co
         else if (scope.repeatGroups.contains(owner))
             addRepeatGroupRow(scope, owner);
     }
+    notifyEdited();   // GW-ADAPT
 }
 
 void ParameterFormWidget::removeRowForCountField(RowScope &scope, const QString &countField) {
@@ -393,6 +412,7 @@ void ParameterFormWidget::removeRowForCountField(RowScope &scope, const QString 
         else if (scope.repeatGroups.contains(owner))
             removeRepeatGroupRow(scope, owner);
     }
+    notifyEdited();   // GW-ADAPT
 }
 
 void ParameterFormWidget::addRowForCountField(const QString &countField) {
@@ -522,5 +542,7 @@ QVariantMap ParameterFormWidget::values() const {
 }
 
 void ParameterFormWidget::setValues(const QVariantMap &values) {
+    ++m_suppressEdits;   // GW-ADAPT: programmatic, not a user edit
     setScopeValues(m_schema.sequence, m_rootScope, values);
+    --m_suppressEdits;   // GW-ADAPT
 }
