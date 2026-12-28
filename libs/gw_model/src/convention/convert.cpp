@@ -1,5 +1,6 @@
-// GSLIB ↔ unified converters (docs/plan.md §3.2, §3.4.1). The VarioWin and
-// Gridding Studio converters live in libs/gw_engines/src/convention/.
+// GSLIB ↔ unified converters (docs/plan.md §3.2, §3.4.1) and the VarioWin
+// rule set over plain numbers (review D-03). The overloads on vw_core's and
+// Gridding Studio's types live in libs/gw_engines/src/convention/.
 #include "gw/model/convention/convert.hpp"
 
 #include "../variogram_detail.hpp"
@@ -238,6 +239,155 @@ Result<Converted<std::vector<GslibModel>>> to_gslib(const IndicatorModelSet& set
         }
         for (auto& n : r->notes) out.notes.push_back({n.kind, who + ": " + n.text});
         out.value.push_back(std::move(r->value));
+    }
+    return out;
+}
+
+// ---- VarioWin (plain numbers; review D-03) ---------------------------------------------------
+namespace {
+double reduce_deg(double a) {
+    double r = std::fmod(a, 360.0);
+    if (r < 0.0) r += 360.0;
+    if (r >= 360.0) r = 0.0;
+    return r;
+}
+std::string vw_where(std::size_t i) { return "structure " + std::to_string(i + 1) + ": "; }
+}  // namespace
+
+Result<Converted<VariogramModel>> from_variowin(const VarioWinModel& v) {
+    using T = VarioWinStructure::Type;
+    Converted<VariogramModel> out;
+    auto& m = out.value;
+    if (!std::isfinite(v.nugget) || v.nugget < 0.0) return refuse(kInvalidModel, "VarioWin nugget must be finite and >= 0");
+    m.nugget_micro = v.nugget;
+    m.vertical_defined = v.vertical_defined;
+    for (std::size_t i = 0; i < v.structures.size(); ++i) {
+        const auto& s = v.structures[i];
+        if (s.type == T::Nugget) {
+            out.notes.push_back({ConversionNote::Kind::Warning,
+                                 vw_where(i) + "VarioWin nugget-type structure ignored (VarioWin evaluates it as 0; "
+                                               "the model nugget is used instead)"});
+            continue;
+        }
+        if (!std::isfinite(s.range_major) || !(s.range_major > 0.0))
+            return refuse(kInvalidModel, vw_where(i) + "rangeMajor must be finite and > 0");
+        Structure u;
+        u.sill = s.sill;
+        u.aniso.azimuth = reduce_deg(90.0 - s.angle_deg);
+        u.aniso.dip = s.ang2;
+        u.aniso.plunge = s.ang3;
+        const bool power = s.type == T::Power;
+        const bool minor_ok = s.range_minor > 0.0;
+        const bool vert_ok = !v.vertical_defined || s.range_vert > 0.0;
+        if (power || !minor_ok || !vert_ok) {
+            u.aniso.anis1 = 1.0;
+            u.aniso.anis2 = 1.0;
+            const bool had = power ? (s.range_minor != s.range_major ||
+                                      (v.vertical_defined && s.range_vert != s.range_major))
+                                   : true;
+            if (had)
+                out.notes.push_back({ConversionNote::Kind::Info,
+                                     vw_where(i) + (power ? "power model is isotropic in VarioWin; minor/vertical "
+                                                            "ranges ignored"
+                                                          : "non-positive minor/vertical range: VarioWin evaluates "
+                                                            "the structure isotropically")});
+        } else {
+            u.aniso.anis1 = s.range_minor / s.range_major;
+            u.aniso.anis2 = v.vertical_defined ? s.range_vert / s.range_major : 1.0;
+        }
+        switch (s.type) {
+            case T::Spherical:
+                u.type = StructureType::Spherical;
+                u.length = s.range_major;
+                break;
+            case T::Exponential:
+                u.type = StructureType::Exponential;
+                u.length = s.range_major / 3.0;
+                break;
+            case T::Gaussian:
+                u.type = StructureType::Gaussian;
+                u.length = s.range_major / std::numbers::sqrt3;
+                break;
+            case T::Power:
+                u.type = StructureType::Power;
+                u.length = 1.0;
+                u.power = s.range_major;   // the exponent
+                break;
+            case T::Nugget: break;   // handled above
+        }
+        m.structures.push_back(u);
+    }
+    if (auto r = m.validate(); !r) return r.error();
+    return out;
+}
+
+Result<Converted<VarioWinModel>> to_variowin(const VariogramModel& m, bool fold_error_nugget) {
+    using T = VarioWinStructure::Type;
+    if (auto r = m.validate(); !r) return r.error();
+    for (std::size_t i = 0; i < m.structures.size(); ++i) {
+        const auto& s = m.structures[i];
+        const auto t = s.type;
+        const bool ok = t == StructureType::Spherical || t == StructureType::Exponential ||
+                        t == StructureType::Gaussian || t == StructureType::Power || t == StructureType::Linear;
+        if (!ok)
+            return refuse(kUnsupportedType, vw_where(i) + "VarioWin has no " + std::string(structure_type_name(t)) + " model");
+        if ((t == StructureType::Power || t == StructureType::Linear) && !s.aniso.is_isotropic())
+            return refuse(kUnsupportedType, vw_where(i) + "VarioWin's power model is isotropic; anisotropic " +
+                                                std::string(structure_type_name(t)) + " cannot be represented");
+    }
+    if (m.nugget_error > 0.0 && !fold_error_nugget)
+        return refuse(kErrorNugget, "VarioWin has no error nugget (nugget_error = " + num(m.nugget_error) +
+                                        "); fold it into the nugget explicitly");
+    Converted<VarioWinModel> out;
+    auto& v = out.value;
+    v.vertical_defined = m.vertical_defined;
+    v.nugget = m.nugget_micro + m.nugget_error;
+    if (m.nugget_error > 0.0)
+        out.notes.push_back({ConversionNote::Kind::Approximation,
+                             "error nugget " + num(m.nugget_error) +
+                                 " folded into the VarioWin nugget: kriging becomes exact at data points"});
+    for (std::size_t i = 0; i < m.structures.size(); ++i) {
+        const auto& s = m.structures[i];
+        VarioWinStructure n;
+        n.angle_deg = 90.0 - s.aniso.azimuth;
+        n.ang2 = s.aniso.dip;
+        n.ang3 = s.aniso.plunge;
+        n.sill = s.sill;
+        switch (s.type) {
+            case StructureType::Spherical:
+                n.type = T::Spherical;
+                n.range_major = s.length;
+                break;
+            case StructureType::Exponential:
+                n.type = T::Exponential;
+                n.range_major = 3.0 * s.length;
+                out.notes.push_back({ConversionNote::Kind::Info, vw_where(i) + "exponential length ×3 → practical range"});
+                break;
+            case StructureType::Gaussian:
+                n.type = T::Gaussian;
+                n.range_major = std::numbers::sqrt3 * s.length;
+                out.notes.push_back({ConversionNote::Kind::Info, vw_where(i) + "gaussian length ×√3 → practical range"});
+                break;
+            case StructureType::Power:
+                n.type = T::Power;
+                n.range_major = s.power;
+                n.sill = s.length == 1.0 ? s.sill : s.sill / std::pow(s.length, s.power);
+                if (s.length != 1.0)
+                    out.notes.push_back({ConversionNote::Kind::Info, vw_where(i) + "power C/A^p → VarioWin sill"});
+                break;
+            case StructureType::Linear:
+                n.type = T::Power;
+                n.range_major = 1.0;
+                n.sill = s.sill / s.length;
+                out.notes.push_back({ConversionNote::Kind::Info,
+                                     vw_where(i) + "linear → VarioWin power with exponent 1, sill = C/A"});
+                break;
+            default:
+                return refuse(kUnsupportedType, "unreachable");
+        }
+        n.range_minor = s.aniso.anis1 * n.range_major;
+        n.range_vert = s.aniso.anis2 * n.range_major;
+        v.structures.push_back(n);
     }
     return out;
 }
