@@ -113,13 +113,18 @@ GSLIB column numbers are **1-based**, 0 = not used. The binder writes column ind
 
 ## 6. Weights, transforms, seeds
 
-- Declustering weights are normalised to mean 1 (GSLIB convention) and live on the dataset as a `WeightSet`.
+- Declustering weights are normalised to mean 1 (GSLIB convention) and live on the dataset as a `WeightSet`. A row without a weight is NaN in every `WeightSet`, whichever engine made it (GSLIB declus writes -999 for trimmed rows; the import maps it to NaN).
+- **Indicator coding (D-05).** A continuous indicator at cutoff c is the cdf indicator of ik3d, sisim and postik: i(z; c) = 1 if z <= c, else 0 (`gw::indicator_code`). A value equal to the cutoff counts as below. `vw.directional`, `native.gridded`, `native.sisim` and the reproduction check use it. GSLIB gamv/gam code ivtype 9 as the complement with ties above (0 if z < c, else 1); the variogram is the same unless data sit exactly at the cutoff, and the head/tail means are 1 − F instead of F. `DirectionalCurve::categorical` marks a categorical indicator (ivtype 10).
+- **Missing values sent to GSLIB (D-01, amends WS8-2).** One export rule for every path (`gw/gslib/exchange.hpp`): NaN in point data is written as 1e30 and the binder binds `tmin = -1e21`, `tmax = 1e21`; a GridStack written as GSLIB input has NaN as -1e30. The sentinel lies outside the limits, so `v >= tmax`, `v > tmax` and `v < tmin` all trim it. Importers read values >= 1e21 or < -1e21 as NaN.
+- **Text precision (D-17).** GeoEAS and `.trn` files are written with the shortest text that reads back as the same double.
 - A `TransformTable` is the content of a GSLIB `.trn` file: `(z, y)` pairs sorted by z, plus tail options (`ltail/ltpar/utail/utpar`) and `zmin/zmax`.
 - Random seeds come from `Project::next_seed()`: odd, distinct per call, recorded in the RunRecord.
 
 ## 6a. Experimental variograms and declustering parameters (contracts-v2)
 
 - `LagBin::pairs` is the number of **distinct** data pairs in the bin for every engine: an unordered pair counts once, also for omnidirectional curves. GSLIB `gamv` counts each omni pair twice; the `gamv` importer (WS8, not written yet) must halve those counts. The VarioWin directional engine and the Gridding Studio polar grid already count distinct pairs. In a `VariogramMap`, a pair is counted in the cells of both h and −h.
+- **Bin layout (D-04).** `ExperimentalVariogram::bin_layout` says how the lags are laid out; every engine sets it and `.gwproj` stores it (older files: the engine's layout). `centred_on_multiples`: bin k = 0 … nlags centred on k·lag_spacing ± lag_tol, bin 0 holds the pairs closer than lag_tol (`vw.directional`, `gslib.gamv`, GSLIB gamv lag il ↔ k = il − 2). `half_open_from_zero`: [k·lag, (k+1)·lag), centre (k + ½)·lag (`gs.polar_grid`). `grid_steps`: lag k = 1 … nlags is k grid steps, centre k·|step| (`native.gridded`, GSLIB gam). `gw::is_zero_lag(bin)` finds bin 0 of the first layout; the other layouts have none.
+- **Standardised sills (M2).** `ExperimentalVariogram::standardized` / `VariogramMap::standardized` are true when the values were divided by the data variance (GSLIB `isill = 1`, `ExpVarParams::standardize_sill`). Every engine and schema defaults to unstandardised.
 - `DeclusParams::minimize_mean` maps to GSLIB `iminmax`: `true` ↔ 0 (look for the minimum declustered mean), `false` ↔ 1 (maximum), as in GSLIB's `declus.par`.
 
 ## 6b. Runs, services and curves (contracts-v3, I2)

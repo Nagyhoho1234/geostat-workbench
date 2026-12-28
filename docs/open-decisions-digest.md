@@ -30,7 +30,7 @@ What is still unresolved is listed at the end.
 
 - cova3 power model kept in the fixtures; parity skipped for >1 power structure: accepted. (E14, E25)
 - sisim_lm defects fixed as GW-ADAPT: accepted. (E6)
-- Missing values as 1e21, gamv importer rules, gamv/varmap one variable per run: accepted. (WS8-2, WS8-8, WS8-12)
+- Missing values as 1e30 above tmax = 1e21 (amended from 1e21 by review D-01), gamv importer rules, gamv/varmap one variable per run: accepted. (WS8-2, WS8-8, WS8-12)
 - cokb3d block filling and indicator forms without a model set: accepted. (WS8-6, WS8-5)
 - Unbound outputs: postsim is now bound; dual3d, the fluvsim Z axis and the iksim lower limit stay as before. (E18)
 
