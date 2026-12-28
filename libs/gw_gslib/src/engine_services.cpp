@@ -168,6 +168,9 @@ private:
     fs::path last_cleanup_root_;
 };
 
+// N-12: an unlimited (1e21) radius is passed through unchanged; the binder's
+// normalize_search (binder.cpp) writes it as 10x the data+grid diagonal for
+// every GSLIB program, session ellipsoid or not.
 SessionSearch session_of(const engines::SearchParams& s) {
     SessionSearch out;
     out.radii = s.radii;
