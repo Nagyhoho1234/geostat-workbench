@@ -76,6 +76,9 @@ private:
     QListWidget* list_ = nullptr;
     QStackedWidget* stack_ = nullptr;
     QLabel* placeholder_ = nullptr;
+    // Review UI L4: GSLIB forms show GSLIB azimuths whatever the Project's angle
+    // setting; this note says so for programs with angle fields.
+    QLabel* angleNote_ = nullptr;
     std::map<QString, ProgramSchema> schemas_;   // program -> schema
     std::map<QString, ToolboxPanel*> panels_;
 };

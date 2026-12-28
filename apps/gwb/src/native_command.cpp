@@ -1,4 +1,4 @@
-// gwb grid / krige / declus / nscore — native operations (wave 4).
+// gwb grid / krige / declus / nscore — native operations (wave 4); vario / fit (E-D-3).
 #include "native_command.hpp"
 
 #include "cli_parse.hpp"
@@ -8,6 +8,7 @@
 #include "gw/app/native_ops.hpp"
 #include "gw/app/rerun.hpp"
 #include "gw/app/services.hpp"
+#include "gw/app/vario_ops.hpp"
 #include "gw/engines/search.hpp"
 #include "gw/model/project.hpp"
 
@@ -198,7 +199,145 @@ static void grid_help() {
         "                   | --def NX,NY,NZ,XMN,YMN,ZMN,XSIZ,YSIZ,ZSIZ)\n"
         "  Without --dataset and --def the active dataset gives the extent.\n"
         "  Cell size: cells cover the extent (+ margin), grid centred on it. Counts: cells tile it exactly.\n"
-        "  2D grids (default) have nz = 1 and zmn = the middle of the data's Z range (0 without Z).");
+        "  2D grids (default) have nz = 1 and zmn = the middle of the data's Z range (0 without Z).\n"
+        "  gwb grid data ...   deterministic gridding of a variable onto a grid (gwb grid data --help)\n"
+        "  gwb grid methods    the gridding methods and their --set options");
+}
+
+// ---- grid data / grid methods (leftovers round, E-G-10: IInterpolator services) -----------------
+static void grid_data_help() {
+    std::puts(
+        "usage: gwb grid data --project DIR [--dataset NAME|ID] [--variable COLUMN] [--grid NAME|ID]\n"
+        "                     [--method ID] [--set KEY=VALUE]... [--tmin T] [--tmax T] [--name NAME] [--no-save]\n"
+        "  Grids a variable with a deterministic method (no variogram model): gs.idw (default),\n"
+        "  gs.shepard, gs.min_curvature, gs.rbf, gs.natural_neighbour, gs.nearest_neighbour,\n"
+        "  gs.moving_average, gs.polynomial, gs.local_polynomial, gs.triangulation (Gridding Studio, 2D).\n"
+        "  --set KEY=VALUE sets a method option (repeatable; `gwb grid methods` lists them with their\n"
+        "  defaults). The result is a Grid with band \"estimate\"; the RunRecord keeps every option,\n"
+        "  so `gwb project rerun-stale` repeats the run. Kriging: gwb krige.");
+}
+
+static std::string param_line(const engines::InterpolationParam& p) {
+    using T = engines::InterpolationParam::Type;
+    std::string s = "    " + p.key + " = " + (p.default_value.is_string() ? p.default_value.get<std::string>()
+                                                                          : p.default_value.dump());
+    if (p.type == T::Choice) {
+        s += "  (";
+        for (std::size_t i = 0; i < p.choices.size(); ++i) s += (i ? "|" : "") + p.choices[i];
+        s += ")";
+    } else if (p.type == T::Boolean) {
+        s += "  (true|false)";
+    }
+    return s + "  " + p.help;
+}
+
+static int grid_methods_main() {
+    auto& reg = registry();
+    for (const auto& info : reg.list(engines::ServiceKind::Interpolator)) {
+        std::printf("%c %-22s %s\n", info.is_default ? '*' : ' ', info.id.c_str(), info.title.c_str());
+        if (auto svc = reg.create<engines::IInterpolator>(info.id))
+            for (const auto& p : svc->parameters()) std::printf("%s\n", param_line(p).c_str());
+    }
+    return kOk;
+}
+
+static int grid_data_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        grid_data_help();
+        return kOk;
+    }
+    // --set may repeat: take those out before the fixed-option parser.
+    std::vector<std::string> rest, sets;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (args[i] == "--set") {
+            if (i + 1 >= args.size()) {
+                std::fprintf(stderr, "gwb grid data: --set needs KEY=VALUE\n");
+                return kUsage;
+            }
+            sets.push_back(args[++i]);
+        } else {
+            rest.push_back(args[i]);
+        }
+    }
+    std::string err;
+    auto a = parse_args(rest, 0,
+                        {"--project", "--dataset", "--variable", "--grid", "--method", "--tmin", "--tmax", "--name"},
+                        {"--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb grid data: %s\n", err.c_str());
+        return kUsage;
+    }
+    app::InterpolateJob job;
+    if (auto it = a->values.find("--method"); it != a->values.end()) job.service = it->second;
+    auto& reg = registry();
+    auto svc = reg.create<engines::IInterpolator>(job.service);
+    if (!svc) {
+        std::fprintf(stderr, "gwb grid data: no gridding method '%s' (gwb grid methods)\n", job.service.c_str());
+        return kUsage;
+    }
+    const auto params = svc->parameters();
+    for (const auto& kv : sets) {
+        const auto eq = kv.find('=');
+        const std::string key = kv.substr(0, eq), value = eq == std::string::npos ? std::string() : kv.substr(eq + 1);
+        const auto it = std::find_if(params.begin(), params.end(), [&](const auto& p) { return p.key == key; });
+        if (eq == std::string::npos || it == params.end()) {
+            std::fprintf(stderr, "gwb grid data: --set %s: %s\n", kv.c_str(),
+                         eq == std::string::npos ? "expected KEY=VALUE" : ("no option '" + key + "' for " + job.service).c_str());
+            return kUsage;
+        }
+        using T = engines::InterpolationParam::Type;
+        if (it->type == T::Choice) {
+            job.params.options[key] = value;
+        } else if (it->type == T::Boolean) {
+            if (value == "true" || value == "1" || value == "yes") job.params.options[key] = true;
+            else if (value == "false" || value == "0" || value == "no") job.params.options[key] = false;
+            else {
+                std::fprintf(stderr, "gwb grid data: --set %s expects true or false\n", key.c_str());
+                return kUsage;
+            }
+        } else {
+            auto d = parse_double(value);
+            if (!d) {
+                std::fprintf(stderr, "gwb grid data: --set %s expects a number, not '%s'\n", key.c_str(), value.c_str());
+                return kUsage;
+            }
+            if (it->type == T::Integer && *d == std::floor(*d) && std::abs(*d) < 9e15)
+                job.params.options[key] = static_cast<std::int64_t>(*d);
+            else
+                job.params.options[key] = *d;
+        }
+    }
+    if (auto r = engines::resolve_interpolation_options(params, job.params.options); !r) {
+        std::fprintf(stderr, "gwb grid data: %s\n", r.error().message.c_str());
+        return kUsage;
+    }
+    if (!opt_num(*a, "--tmin", job.params.tmin, err)) return bad_option("gwb grid data", err);
+    if (!opt_num(*a, "--tmax", job.params.tmax, err)) return bad_option("gwb grid data", err);
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    auto g = ds ? pick(*p, *a, "--grid", ObjectKind::GridDef, act.grid ? std::optional(act.grid->id) : std::nullopt, err)
+                : std::nullopt;
+    if (!ds || !g) {
+        std::fprintf(stderr, "gwb grid data: %s\n", err.c_str());
+        return kBindError;
+    }
+    job.dataset = *ds;
+    job.grid = *g;
+    if (auto it = a->values.find("--variable"); it != a->values.end()) job.variable = it->second;
+    else if (!act.variables.empty()) job.variable = act.variables.front();
+    if (job.variable.empty()) {
+        std::fprintf(stderr, "gwb grid data: give --variable\n");
+        return kBindError;
+    }
+    if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
+    JobContext ctx;
+    auto prepared = app::prepare_interpolation(*p, reg, job, ctx);
+    auto run = app::commit_native(*p, job.service, std::move(prepared), project_executor(*p),
+                                  app::interpolation_parameters_json(job));
+    return finish(*p, *a, run);
 }
 
 int grid_main(const std::vector<std::string>& args) {
@@ -208,6 +347,8 @@ int grid_main(const std::vector<std::string>& args) {
     }
     std::string err;
     const std::string verb = args[0];
+    if (verb == "data") return grid_data_main(std::vector<std::string>(args.begin() + 1, args.end()));
+    if (verb == "methods") return grid_methods_main();
     if (verb != "list" && verb != "create") {
         std::fprintf(stderr, "gwb grid: unknown subcommand '%s'\n", verb.c_str());
         return kUsage;
@@ -349,7 +490,11 @@ static void krige_help() {
         "  --service ID                 native.krige3d (default), gs.kriging2d or gslib.kt3d: one request,\n"
         "                               only the engine differs (options an engine cannot honour are\n"
         "                               refused or listed as run notes)\n"
-        "  --type ok|sk  --mean M       ordinary (default) or simple kriging with mean M\n"
+        "  --type ok|sk|kt  --mean M    ordinary (default), simple kriging with mean M, or kriging with a\n"
+        "                               trend (universal kriging; needs --drift)\n"
+        "  --drift TERMS                kt drift terms, comma-separated from x,y,z,xx,yy,zz,xy,xz,yz\n"
+        "                               (gs.kriging2d: x,y or x,y,xx,yy,xy)\n"
+        "  --tmin T  --tmax T           trimming limits: data outside are ignored\n"
         "  --radii A[,B[,C]]            search radii; radii not given come from the model's longest\n"
         "                               bounded structure (as in the Krige dialog)\n"
         "  --search-angles A,B,C        search angles (GSLIB sang1..3; default: that structure's angles)\n"
@@ -379,7 +524,7 @@ int krige_main(const std::vector<std::string>& args) {
     std::string err;
     auto a = parse_args(args, 0,
                         {"--project", "--dataset", "--variable", "--model", "--grid", "--service", "--type", "--mean",
-                         "--radii", "--search-angles", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule",
+                         "--drift", "--tmin", "--tmax", "--radii", "--search-angles", "--ndmin", "--ndmax", "--noct", "--disc", "--block-rule",
                          "--stddev-convention", "--name", "--gslib-bin", "--schemas"},
                         {"--stddev", "--xvalid", "--no-save", "--fold-error-nugget"}, err);
     if (!a) {
@@ -420,11 +565,39 @@ int krige_main(const std::vector<std::string>& args) {
     if (auto it = a->values.find("--type"); it != a->values.end()) {
         if (it->second == "sk") kp.type = engines::KrigeParams::Type::Simple;
         else if (it->second == "ok") kp.type = engines::KrigeParams::Type::Ordinary;
-        else {
-            std::fprintf(stderr, "gwb krige: --type is ok or sk\n");
+        else if (it->second == "kt") kp.type = engines::KrigeParams::Type::UniversalDrift;
+        else if (it->second == "ked" || it->second == "lvm") {
+            // Review M10: these need a drift grid at the nodes, which the request and the
+            // RunRecord cannot carry yet (re-run would lose it).
+            std::fprintf(stderr, "gwb krige: --type %s needs a drift grid, which gwb cannot pass yet; use the kt3d "
+                                 "Toolbox form\n", it->second.c_str());
+            return kUsage;
+        } else {
+            std::fprintf(stderr, "gwb krige: --type is ok, sk or kt\n");
             return kUsage;
         }
     }
+    if (auto it = a->values.find("--drift"); it != a->values.end()) {
+        if (kp.type != engines::KrigeParams::Type::UniversalDrift) return bad_option("gwb krige", "--drift needs --type kt");
+        static constexpr const char* kTerms[] = {"x", "y", "z", "xx", "yy", "zz", "xy", "xz", "yz"};
+        std::size_t pos = 0;
+        const std::string& v = it->second;
+        while (pos <= v.size()) {
+            auto c = v.find(',', pos);
+            if (c == std::string::npos) c = v.size();
+            const std::string t = v.substr(pos, c - pos);
+            bool known = false;
+            for (std::size_t i = 0; i < 9; ++i)
+                if (t == kTerms[i]) known = kp.drift_terms[i] = true;
+            if (!known) return bad_option("gwb krige", "--drift: unknown term '" + t + "' (x,y,z,xx,yy,zz,xy,xz,yz)");
+            pos = c + 1;
+        }
+    }
+    if (kp.type == engines::KrigeParams::Type::UniversalDrift &&
+        std::none_of(kp.drift_terms.begin(), kp.drift_terms.end(), [](bool b) { return b; }))
+        return bad_option("gwb krige", "--type kt needs --drift");
+    if (!opt_num(*a, "--tmin", kp.tmin, err)) return bad_option("gwb krige", err);
+    if (!opt_num(*a, "--tmax", kp.tmax, err)) return bad_option("gwb krige", err);
     if (!opt_num(*a, "--mean", kp.simple_mean, err)) return bad_option("gwb krige", err);
     kp.search.radii = {0.0, 0.0, 0.0};
     if (auto it = a->values.find("--radii"); it != a->values.end()) {
@@ -480,11 +653,16 @@ int krige_main(const std::vector<std::string>& args) {
     if (const auto* vm = p->get(Ref<VariogramModel>{job.model})) app::fill_search_from_model(kp.search, *vm, keep_angles);
     if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
 
+    // Review M7: the GUI runner's three steps (snapshot, compute, commit), here on one thread.
     JobContext ctx;
     auto& reg = registry(service_options(*a));
-    auto prepared = xvalid ? app::prepare_cross_validation(*p, reg, job, ctx) : app::prepare_krige(*p, reg, job, ctx);
-    auto run = app::commit_native(*p, job.service, std::move(prepared), project_executor(*p),
-                                  app::krige_parameters_json(job));
+    auto snap = app::snapshot_krige(*p, reg, job, xvalid);
+    if (!snap) {
+        auto run = app::commit_native(*p, job.service, snap.error(), project_executor(*p),
+                                      app::krige_parameters_json(job));
+        return finish(*p, *a, run);
+    }
+    auto run = app::commit_krige(*p, *snap, app::compute_krige(*snap, ctx), project_executor(*p));
     return finish(*p, *a, run);
 }
 
@@ -857,6 +1035,302 @@ int simulate_main(const std::vector<std::string>& args) {
     if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
     JobContext ctx;
     auto run = app::run_simulation(*p, registry(service_options(*a)), job, project_executor(*p), ctx);
+    return finish(*p, *a, run);
+}
+
+// ---- vario / fit (E-D-3: the Variogram Studio's computations as recorded runs) -------------------
+namespace {
+
+std::optional<Estimator> estimator_of(const std::string& s) {
+    if (s == "semivariogram") return Estimator::Semivariogram;
+    if (s == "cross-semivariogram") return Estimator::CrossSemivariogram;
+    if (s == "covariance") return Estimator::Covariance;
+    if (s == "correlogram") return Estimator::Correlogram;
+    if (s == "general-relative") return Estimator::GeneralRelative;
+    if (s == "pairwise-relative") return Estimator::PairwiseRelative;
+    if (s == "logarithmic") return Estimator::Logarithmic;
+    if (s == "madogram") return Estimator::Madogram;
+    if (s == "indicator") return Estimator::Indicator;
+    if (s == "standardized") return Estimator::StandardizedSemivariogram;
+    return std::nullopt;
+}
+
+// "AZ,AZTOL[,BANDH[,DIP,DIPTOL[,BANDV]]]" directions separated by ';'.
+std::optional<std::vector<Direction3>> directions_of(const std::string& s) {
+    std::vector<Direction3> out;
+    std::size_t pos = 0;
+    while (pos <= s.size()) {
+        auto c = s.find(';', pos);
+        if (c == std::string::npos) c = s.size();
+        auto v = numbers(s.substr(pos, c - pos), 2, 6);
+        if (!v || v->size() == 4) return std::nullopt;
+        Direction3 d;
+        d.azimuth = (*v)[0];
+        d.az_tol = (*v)[1];
+        if (v->size() > 2) d.bandh = (*v)[2];
+        if (v->size() > 4) {
+            d.dip = (*v)[3];
+            d.dip_tol = (*v)[4];
+        }
+        if (v->size() > 5) d.bandv = (*v)[5];
+        out.push_back(d);
+        pos = c + 1;
+    }
+    return out;
+}
+
+std::string unique_object_name(const Project& p, ObjectKind kind, const std::string& want) {
+    std::vector<std::string> taken;
+    for (ObjectId id : p.list(kind)) taken.push_back(p.name_of(id));
+    return app::unique_name(taken, want);
+}
+
+}  // namespace
+
+static void vario_help() {
+    std::puts(
+        "usage: gwb vario --project DIR [inputs] [options]\n"
+        "  Experimental variogram (or, with --map, a variogram map) of the dataset through a registered\n"
+        "  engine; the result and its RunRecord are written like the Variogram Studio's (re-runnable).\n"
+        "inputs (default: the active selection):\n"
+        "  --dataset NAME|ID  --variable COLUMN[,TAIL]   (TAIL: cross variogram)\n"
+        "options:\n"
+        "  --service ID              vw.directional (default), gs.polar_grid, native.gridded, gslib.gamv;\n"
+        "                            with --map: gs.polar_grid.map (default), gslib.varmap\n"
+        "  --lag L  --nlags N        lag spacing (default: half the data extent's diagonal / N) and count (10)\n"
+        "  --lag-tol T               lag tolerance (default L/2)\n"
+        "  --directions AZ,AZTOL[,BANDH[,DIP,DIPTOL[,BANDV]]][;...]\n"
+        "                            GSLIB directions (default: one omnidirectional curve)\n"
+        "  --estimator NAME          semivariogram (default), cross-semivariogram, covariance, correlogram,\n"
+        "                            general-relative, pairwise-relative, logarithmic, madogram, indicator,\n"
+        "                            standardized\n"
+        "  --cutoff C                indicator cutoff\n"
+        "  --weights SET             declustering weight set (default: the active one, if any)\n"
+        "  --tmin T  --tmax T        trimming limits\n"
+        "  --standardize             standardise the sill (GSLIB isill = 1)\n"
+        "  --sectors N               polar grid angular sectors (0 = engine default)\n"
+        "  --map                     a variogram map instead of curves\n"
+        "  --gslib-bin DIR  --schemas DIR   GSLIB executables / schemas (gslib.gamv, gslib.varmap)\n"
+        "  --name NAME  --no-save");
+}
+
+int vario_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        vario_help();
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--dataset", "--variable", "--service", "--lag", "--nlags", "--lag-tol",
+                         "--directions", "--estimator", "--cutoff", "--weights", "--tmin", "--tmax", "--sectors",
+                         "--name", "--gslib-bin", "--schemas"},
+                        {"--standardize", "--map", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb vario: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    if (!ds) {
+        std::fprintf(stderr, "gwb vario: %s\n", err.c_str());
+        return kBindError;
+    }
+    const bool map = a->flags.contains("--map");
+    engines::ExpVarParams ep;
+    engines::VariablePair vp;
+    if (auto it = a->values.find("--variable"); it != a->values.end()) {
+        const auto c = it->second.find(',');
+        vp.head = it->second.substr(0, c);
+        vp.tail = c == std::string::npos ? vp.head : it->second.substr(c + 1);
+    } else if (!act.variables.empty()) {
+        vp.head = vp.tail = act.variables.front();
+    }
+    if (vp.head.empty()) {
+        std::fprintf(stderr, "gwb vario: give --variable\n");
+        return kBindError;
+    }
+    if (vp.head != vp.tail) vp.est = Estimator::CrossSemivariogram;
+    if (auto it = a->values.find("--estimator"); it != a->values.end()) {
+        auto e = estimator_of(it->second);
+        if (!e) {
+            std::fprintf(stderr, "gwb vario: unknown --estimator '%s'\n", it->second.c_str());
+            return kUsage;
+        }
+        vp.est = *e;
+    }
+    if (!opt_num(*a, "--cutoff", vp.cutoff, err)) return bad_option("gwb vario", err);
+    ep.variables = {vp};
+    if (!opt_int(*a, "--nlags", ep.nlags, err)) return bad_option("gwb vario", err);
+    if (ep.nlags < 1 || ep.nlags > 10000) return bad_option("gwb vario", "--nlags must be 1 to 10000");
+    double lag = 0.0;
+    if (!opt_num(*a, "--lag", lag, err)) return bad_option("gwb vario", err);
+    if (a->values.contains("--lag") && lag <= 0.0) return bad_option("gwb vario", "--lag must be > 0");
+    if (lag <= 0.0) {   // half the extent's diagonal over the lags
+        const Dataset* d = p->get(Ref<Dataset>{*ds});
+        auto e = d ? app::dataset_extent(*d) : Result<app::Extent3>(make_error(ErrorCode::InvalidArgument, "no dataset"));
+        if (e) {
+            const double dx = e->max[0] - e->min[0], dy = e->max[1] - e->min[1], dz = e->max[2] - e->min[2];
+            lag = 0.5 * std::sqrt(dx * dx + dy * dy + dz * dz) / ep.nlags;
+        }
+        if (!(lag > 0.0)) {
+            std::fprintf(stderr, "gwb vario: give --lag (the dataset has no extent)\n");
+            return kBindError;
+        }
+    }
+    ep.lag_spacing = lag;
+    ep.lag_tol = 0.5 * lag;
+    if (!opt_num(*a, "--lag-tol", ep.lag_tol, err)) return bad_option("gwb vario", err);
+    if (auto it = a->values.find("--directions"); it != a->values.end()) {
+        auto d = directions_of(it->second);
+        if (!d) {
+            std::fprintf(stderr, "gwb vario: --directions expects AZ,AZTOL[,BANDH[,DIP,DIPTOL[,BANDV]]] per direction, "
+                                 "separated by ';'\n");
+            return kUsage;
+        }
+        ep.directions = std::move(*d);
+    } else if (!map) {
+        ep.directions = {Direction3{}};   // omnidirectional
+    }
+    if (auto it = a->values.find("--weights"); it != a->values.end()) ep.weight_set = it->second;
+    else if (act.weight_set) ep.weight_set = act.weight_set;
+    if (!opt_num(*a, "--tmin", ep.tmin, err)) return bad_option("gwb vario", err);
+    if (!opt_num(*a, "--tmax", ep.tmax, err)) return bad_option("gwb vario", err);
+    ep.standardize_sill = a->flags.contains("--standardize");
+    if (!opt_int(*a, "--sectors", ep.polar_angle_sectors, err)) return bad_option("gwb vario", err);
+
+    auto& reg = registry(service_options(*a));
+    const auto kind = map ? engines::ServiceKind::VariogramMapEngine : engines::ServiceKind::ExperimentalEngine;
+    std::string service = map ? std::string(engines::ids::kPolarGridMap) : std::string(engines::ids::kDirectional);
+    if (auto it = a->values.find("--service"); it != a->values.end()) service = it->second;
+    if (auto info = reg.info(service); !info || info->kind != kind) {
+        std::fprintf(stderr, "gwb vario: '%s' is not a registered %s (gwb services)\n", service.c_str(),
+                     map ? "variogram map engine" : "experimental variogram engine");
+        return kUsage;
+    }
+    const std::string var = vp.head == vp.tail ? vp.head : vp.head + "-" + vp.tail;
+    std::string name = map ? "Variogram map " + var : "Variogram " + var;
+    if (auto it = a->values.find("--name"); it != a->values.end()) name = it->second;
+    else name = unique_object_name(*p, map ? ObjectKind::VariogramMap : ObjectKind::ExperimentalVariogram, name);
+    JobContext ctx;
+    auto prepared = map ? app::prepare_variogram_map(*p, reg, service, *ds, ep, ctx, name)
+                        : app::prepare_experimental(*p, reg, service, *ds, ep, ctx, name);
+    auto params = app::exp_var_parameters_json(ep);
+    params["service"] = service;
+    auto run = app::commit_native(*p, service, std::move(prepared), project_executor(*p), std::move(params));
+    return finish(*p, *a, run);
+}
+
+static void fit_help() {
+    std::puts(
+        "usage: gwb fit --project DIR [--experimental NAME|ID] [options]\n"
+        "  Fits a variogram model to an experimental variogram with a registered fitter; the model and its\n"
+        "  RunRecord are written like the Variogram Studio's Auto-fit (re-runnable).\n"
+        "  --experimental NAME|ID    default: the newest experimental variogram of the project\n"
+        "  --fitter ID               gs.powell (default) or vw.lm\n"
+        "  --start NAME|ID           start model (default: the active model with --start-active, else one\n"
+        "                            spherical structure: half the largest lag, sill of the far lags)\n"
+        "  --start-active            start from the active variogram model\n"
+        "  --weighting equal|pairs|pairs-over-distance|cressie   (default pairs)\n"
+        "  --curves I,J,...          curve indices to fit (default: all)\n"
+        "  --max-lag L               fit lags up to L (default: all)\n"
+        "  --fix-nugget  --free-angles  --fix-ratios\n"
+        "  --max-iter N  --tolerance T\n"
+        "  --activate                make the fitted model the active one\n"
+        "  --name NAME  --no-save");
+}
+
+int fit_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        fit_help();
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--experimental", "--fitter", "--start", "--weighting", "--curves", "--max-lag",
+                         "--max-iter", "--tolerance", "--name"},
+                        {"--start-active", "--fix-nugget", "--free-angles", "--fix-ratios", "--activate", "--no-save"},
+                        err);
+    if (!a) {
+        std::fprintf(stderr, "gwb fit: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    std::optional<ObjectId> newest;
+    for (ObjectId id : p->list(ObjectKind::ExperimentalVariogram)) newest = id;
+    auto ev = pick(*p, *a, "--experimental", ObjectKind::ExperimentalVariogram, newest, err);
+    if (!ev) {
+        std::fprintf(stderr, "gwb fit: %s\n", err.c_str());
+        return kBindError;
+    }
+    std::optional<ObjectId> start_id;
+    if (a->values.contains("--start")) {
+        start_id = pick(*p, *a, "--start", ObjectKind::VariogramModel, std::nullopt, err);
+        if (!start_id) {
+            std::fprintf(stderr, "gwb fit: %s\n", err.c_str());
+            return kBindError;
+        }
+    } else if (a->flags.contains("--start-active")) {
+        if (!p->active().model) {
+            std::fprintf(stderr, "gwb fit: there is no active variogram model\n");
+            return kBindError;
+        }
+        start_id = p->active().model->id;
+    }
+    const auto* evp = p->get(Ref<ExperimentalVariogram>{*ev});
+    VariogramModel start = start_id ? *p->get(Ref<VariogramModel>{*start_id}) : app::default_start_model(*evp);
+    if (start.structures.empty()) start.structures.push_back(app::default_start_structure(*evp));
+
+    engines::FitSpec spec;
+    if (auto it = a->values.find("--weighting"); it != a->values.end()) {
+        using W = engines::FitSpec::Weighting;
+        const std::string& w = it->second;
+        if (w == "equal") spec.weighting = W::Equal;
+        else if (w == "pairs") spec.weighting = W::Pairs;
+        else if (w == "pairs-over-distance") spec.weighting = W::PairsOverDistance;
+        else if (w == "cressie") spec.weighting = W::Cressie;
+        else return bad_option("gwb fit", "--weighting is equal, pairs, pairs-over-distance or cressie");
+    }
+    if (auto it = a->values.find("--curves"); it != a->values.end()) {
+        auto v = parse_integers(it->second, 1, 1000);
+        if (!v) return bad_option("gwb fit", "--curves expects curve indices");
+        for (auto c : *v) {
+            if (c < 0 || static_cast<std::size_t>(c) >= evp->curves.size())
+                return bad_option("gwb fit", "--curves: no curve " + std::to_string(c));
+            spec.curves.push_back(static_cast<std::size_t>(c));
+        }
+    }
+    if (!opt_num(*a, "--max-lag", spec.max_lag, err)) return bad_option("gwb fit", err);
+    if (!opt_int(*a, "--max-iter", spec.max_iterations, err)) return bad_option("gwb fit", err);
+    if (!opt_num(*a, "--tolerance", spec.tolerance, err)) return bad_option("gwb fit", err);
+    spec.fix_nugget = a->flags.contains("--fix-nugget");
+    spec.fix_angles = !a->flags.contains("--free-angles");
+    spec.fix_anisotropy_ratios = a->flags.contains("--fix-ratios");
+
+    auto& reg = registry();
+    std::string fitter = std::string(engines::ids::kPowell);
+    if (auto it = a->values.find("--fitter"); it != a->values.end()) fitter = it->second;
+    if (auto info = reg.info(fitter); !info || info->kind != engines::ServiceKind::VariogramFitter) {
+        std::fprintf(stderr, "gwb fit: '%s' is not a registered variogram fitter (gwb services)\n", fitter.c_str());
+        return kUsage;
+    }
+    std::string name = "Model " + p->name_of(*ev);
+    if (auto it = a->values.find("--name"); it != a->values.end()) name = it->second;
+    else name = unique_object_name(*p, ObjectKind::VariogramModel, name);
+    JobContext ctx;
+    auto prepared = app::prepare_fit(*p, reg, fitter, *ev, start, spec, ctx, name, {}, start_id);
+    auto params = app::fit_spec_json(spec);
+    params["service"] = fitter;
+    auto run = app::commit_native(*p, fitter, std::move(prepared), project_executor(*p), std::move(params));
+    if (run.ok && a->flags.contains("--activate") && !run.outputs.empty()) {
+        ActiveSelection act = p->active();
+        act.model = Ref<VariogramModel>{run.outputs.front()};
+        p->set_active(act);
+    }
     return finish(*p, *a, run);
 }
 

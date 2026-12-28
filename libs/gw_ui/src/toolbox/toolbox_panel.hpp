@@ -26,6 +26,19 @@
 //  every form, the Simulate dialog and gwb, and the form is re-bound.
 //  Non-default options are written to the run notes ("binding option: …"),
 //  so a re-run repeats them.
+//
+//  Input GridStack (E-G-10, programs with a realizations binding: postsim,
+//  postsim2, gam, gtsim, pixelplt, addcoord): a combo of the project's
+//  GridStacks, newest first. Until the user picks one the newest is used (and
+//  followed when a newer stack appears); a pick is kept while the stack exists.
+//
+//  Load .par... (E-G-10, E-D-3): reads a GSLIB parameter file of this program
+//  (gw::gslib::read_par_file) into the form. Bound fields become overrides,
+//  except the project-input fields (data file and its columns, realizations
+//  file and dimensions, input transform table), which stay linked while the
+//  project binds them: the .par's columns describe the .par's own data file.
+//  Typing in such a field afterwards overrides it as usual. A file of another
+//  program, too few lines or a non-numeric value is refused with the reason.
 // =============================================================================
 
 #include "toolbox/bound_form_widget.hpp"
@@ -64,6 +77,8 @@ public:
     [[nodiscard]] QCheckBox* foldNuggetCheck() const noexcept { return fold_check_; }
     [[nodiscard]] QComboBox* seedModeBox() const noexcept { return seed_mode_; }
     [[nodiscard]] QSpinBox* seedSpin() const noexcept { return seed_spin_; }
+    [[nodiscard]] QComboBox* stackBox() const noexcept { return stack_box_; }
+    [[nodiscard]] QPushButton* loadParButton() const noexcept { return load_par_; }
 
     void setParameterSet(std::optional<ObjectId> id) { form_->setParameterSet(id); }
     [[nodiscard]] std::optional<ObjectId> parameterSet() const { return form_->parameterSet(); }
@@ -78,6 +93,13 @@ public slots:
     // Opens a chart view of a result (emits openRequested; without a
     // receiver, shows the view as a separate window).
     void openResult(gw::ObjectId id);
+    // Reads a .par file into the form (see the header comment); false with
+    // lastError() when the file is refused. The summary goes to the console.
+    bool loadParFile(const QString& path);
+    // The GridStack the realizations input binds (nullopt: none in the project).
+    [[nodiscard]] std::optional<ObjectId> inputStack() const;
+    // Picks the input GridStack (nullopt: back to "newest").
+    void setInputStack(std::optional<ObjectId> stack);
 
 signals:
     void runStarted(gw::ObjectId run);
@@ -89,6 +111,9 @@ private:
     void buildBindingOptions(IBinder& binder);
     void applyBindingOptions();
     void syncBindingOptions();   // controls ← Project settings
+    void buildStackPicker();
+    void refreshStacks();
+    void chooseParFile();
     void updateRunButton();
     Result<ObjectId> syncParameterSet();
 
@@ -106,6 +131,10 @@ private:
     QCheckBox* fold_check_ = nullptr;
     QComboBox* seed_mode_ = nullptr;
     QSpinBox* seed_spin_ = nullptr;
+    QComboBox* stack_box_ = nullptr;
+    QPushButton* load_par_ = nullptr;
+    std::optional<ObjectId> picked_stack_;   // explicit pick; nullopt = newest
+    bool refreshing_stacks_ = false;
     bool syncing_options_ = false;
     int settings_token_ = -1;
     std::optional<ObjectId> run_id_;

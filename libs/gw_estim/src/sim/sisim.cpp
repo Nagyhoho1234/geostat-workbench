@@ -230,7 +230,7 @@ Result<GridStack> sisim(const SimInputs& in, const SimParams& p, const GridDef& 
             std::vector<double> F(K), up(K), down(K), nbv;
             for (std::size_t k = 0; k < path.size(); ++k) {
                 if ((k & 255u) == 0) {
-                    if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+                    if (ctx.is_cancelled()) return gw::cancelled_error("sisim");
                     progress(static_cast<double>(k) / static_cast<double>(path.size()));
                 }
                 const std::int64_t node = path[k];

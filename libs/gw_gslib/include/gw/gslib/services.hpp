@@ -38,6 +38,10 @@ public:
     GslibVarmapEngine(GslibEnvironment env, std::filesystem::path schemas_dir);
     [[nodiscard]] std::string_view id() const override { return engines::ids::kGslibVarmap; }
     [[nodiscard]] Result<VariogramMap> compute(const Dataset&, const engines::ExpVarParams&, JobContext&) override;
+    // Leftovers round (services L1, D-06): the layout and pairs meaning of the map.
+    [[nodiscard]] std::vector<std::string> run_notes() const override {
+        return {"gslib.varmap: cells of one lag; a cell's pairs are those whose separation falls in the cell"};
+    }
 
 private:
     GslibEnvironment env_;

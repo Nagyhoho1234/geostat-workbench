@@ -584,9 +584,16 @@ json encode_payload(const ObjectId& id, const ObjectValue& v) {
             } else if constexpr (std::is_same_v<T, GridDef>) {
                 return encode_griddef(x);
             } else if constexpr (std::is_same_v<T, Grid>) {
-                return json{{"grid", encode_griddef(x.def)},
-                            {"band_names", strs(x.band_names)},
-                            {"file", "grids/" + sid + ".gwgrid"}};
+                json g{{"grid", encode_griddef(x.def)},
+                       {"band_names", strs(x.band_names)},
+                       {"file", "grids/" + sid + ".gwgrid"}};
+                // M3: informative copy; the .gwgrid header is what is read back.
+                if (!x.band_notes.empty()) {
+                    json notes = json::object();
+                    for (const auto& [band, note] : x.band_notes) notes[band] = note;
+                    g["band_notes"] = std::move(notes);
+                }
+                return g;
             } else if constexpr (std::is_same_v<T, GridStack>) {
                 return json{{"grid", encode_griddef(x.def())},
                             {"nreal", x.realizations()},

@@ -7,6 +7,7 @@
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
 #include "vario_common.hpp"
+#include "vario_runner.hpp"
 
 #include "PixelMapWidget.hpp"
 #include "vw/types/grid2d.hpp"
@@ -29,6 +30,9 @@ namespace gw::ui {
 VariogramMapTab::VariogramMapTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), studio_(studio) {
     objectCombo_ = new QComboBox(this);
     objectCombo_->setObjectName(QStringLiteral("variogramMapCombo"));
+    engineCombo_ = new QComboBox(this);
+    engineCombo_->setObjectName(QStringLiteral("mapEngineCombo"));
+    vario::fillServiceCombo(engineCombo_, studio_->session()->services(), engines::ServiceKind::VariogramMapEngine);
     lagSpacingSpin_ = new QDoubleSpinBox(this);
     lagSpacingSpin_->setObjectName(QStringLiteral("mapLagSpacingSpin"));
     lagSpacingSpin_->setRange(0.0001, 1e9);
@@ -52,22 +56,25 @@ VariogramMapTab::VariogramMapTab(VariogramStudio* studio, QWidget* parent) : QWi
 
     auto* form = new QFormLayout;
     form->addRow(QStringLiteral("Variogram map:"), objectCombo_);
+    form->addRow(QStringLiteral("Engine:"), engineCombo_);
     form->addRow(QStringLiteral("Lag spacing:"), lagSpacingSpin_);
     form->addRow(QStringLiteral("Number of lags:"), numLagsSpin_);
-    form->addRow(QStringLiteral("Angular sectors:"), sectorsSpin_);
+    form->addRow(QStringLiteral("Angular sectors (polar grid):"), sectorsSpin_);
     auto* left = new QVBoxLayout;
     left->addLayout(form);
     left->addWidget(computeButton_);
     left->addWidget(statusLabel_);
-    left->addWidget(new QLabel(QStringLiteral("Polar-grid engine (Gridding Studio), 2D data.\nBlue = low, red = high; "
-                                              "north up, lag (0,0) at the centre."),
+    left->addWidget(new QLabel(QStringLiteral("Polar grid: sectors on half-lag cells, 2D data.\nGSLIB varmap: cells of "
+                                              "one lag, no weights.\nBlue = low, red = high; north up, lag (0,0) at "
+                                              "the centre."),
                                this));
     left->addStretch(1);
     auto* layout = new QHBoxLayout(this);
     layout->addLayout(left, 0);
     layout->addWidget(pixelMap_, 1);
 
-    connect(computeButton_, &QPushButton::clicked, this, &VariogramMapTab::compute);
+    connect(computeButton_, &QPushButton::clicked, this, &VariogramMapTab::startCompute);
+    connect(studio_, &VariogramStudio::busyChanged, this, [this](bool busy) { computeButton_->setEnabled(!busy); });
     connect(objectCombo_, &QComboBox::currentIndexChanged, this, [this] {
         if (!updating_) refreshFromProject();
     });
@@ -100,8 +107,24 @@ VariogramMap VariogramMapTab::rasterize(const ExperimentalVariogram& ev, int nse
     return engines::rasterize_sector_curves(ev, nsectors);
 }
 
+QString VariogramMapTab::engineId() const { return engineCombo_->currentData().toString(); }
+
+bool VariogramMapTab::setEngineId(const QString& id) { return vario::selectService(engineCombo_, id); }
+
 bool VariogramMapTab::compute() {
+    lastOk_ = false;
+    if (!startCompute()) return false;
+    studio_->waitForIdle();
+    return lastOk_;
+}
+
+bool VariogramMapTab::startCompute() {
+    lastOk_ = false;
     Session* s = studio_->session();
+    if (studio_->isBusy()) {
+        statusLabel_->setText(QStringLiteral("A computation is running -- wait for it or cancel it."));
+        return false;
+    }
     const auto dsId = studio_->datasetId();
     const auto dataset = studio_->datasetSnapshot();
     if (!dsId || !dataset) {
@@ -120,43 +143,64 @@ bool VariogramMapTab::compute() {
     params.nlags = numLagsSpin_->value();
     params.polar_angle_sectors = nsectors;
     params.weight_set = studio_->weightSet();
-    // contracts-v3: the registry's variogram-map engine (default gs.polar_grid.map).
+    // Services M4: the engine chosen in the tab (registry IVariogramMapEngine).
     // Review services H4: recorded as a native run; the selected map is replaced
-    // only when it was computed from the same dataset, variable and weight set.
-    const auto service = s->services().default_id(engines::ServiceKind::VariogramMapEngine);
-    if (!service) {
+    // only when the same engine computed it in the Studio from the same dataset,
+    // variable and weight set (D-06).
+    const std::string service = stdstr(engineId());
+    if (service.empty()) {
         statusLabel_->setText(QStringLiteral("Compute failed: no variogram map engine is available."));
         return false;
     }
-    Project& p = s->project();
+    const Project& p = s->project();
     app::ReplaceSpec replace;
     std::optional<ObjectId> target = currentObject();
-    if (target && p.get(Ref<VariogramMap>{*target}) && app::same_experimental_inputs(p, *target, *dsId, params))
+    if (target && p.get(Ref<VariogramMap>{*target}) && app::replaceable_by_studio(p, *target, *dsId, params, service))
         replace.outputs = {*target};
     std::vector<std::string> taken;
     for (ObjectId id : p.list(ObjectKind::VariogramMap)) taken.push_back(p.name_of(id));
     const std::string name = app::unique_name(taken, "Variogram map " + stdstr(var));
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    JobContext ctx;
-    auto prepared = app::prepare_variogram_map(p, s->services(), *service, *dsId, params, ctx, name, replace);
-    QApplication::restoreOverrideCursor();
-    if (!prepared) {
-        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(prepared.error())));
-        s->reportError(QStringLiteral("Variogram map"), prepared.error());
+    auto job = app::begin_variogram_map(p, s->services(), service, *dsId, params, name, replace);
+    if (!job) {
+        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(job.error())));
+        s->reportError(QStringLiteral("Variogram map"), job.error());
         return false;
     }
-    const auto exec = [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
-        if (s->execute(std::move(c))) return {};
-        return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
-    };
-    const auto run = app::commit_native(p, *service, std::move(prepared), exec, app::exp_var_parameters_json(params));
-    if (!run.ok || run.outputs.empty()) {
-        statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(run.message)));
+    // M4 / D-06: the Studio's weight set is dropped (with a note) for an engine without weights.
+    (*job)->set_drop_refused_weights(true);
+    const bool replacing = !replace.outputs.empty();
+    const QString engine = engineId();
+    const bool started = vario::startVarioJob(
+        studio_->runner(), s, QStringLiteral("Variogram map (%1)").arg(engine), this, std::move(*job),
+        [this, s, replacing](const vario::VarioOutcome& out) {
+            if (out.cancelled) {
+                statusLabel_->setText(QStringLiteral("Cancelled; nothing was changed."));
+                return;
+            }
+            if (out.error) {
+                statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(formatError(*out.error)));
+                s->reportError(QStringLiteral("Variogram map"), *out.error);
+                return;
+            }
+            if (!out.run.ok || out.run.outputs.empty()) {
+                statusLabel_->setText(QStringLiteral("Compute failed: %1").arg(qstr(out.run.message)));
+                return;
+            }
+            const ObjectId target = out.run.outputs.front();
+            if (!replacing) setCurrentObject(target);
+            const auto* map = s->project().get(Ref<VariogramMap>{target});
+            QString text = QStringLiteral("Computed %1 x %2 lag cells.")
+                               .arg(map ? map->lag_grid.nx : 0)
+                               .arg(map ? map->lag_grid.ny : 0);
+            for (const auto& n : out.notes) text += QStringLiteral(" [%1]").arg(qstr(n));
+            statusLabel_->setText(text);
+            lastOk_ = true;
+        });
+    if (!started) {
+        statusLabel_->setText(QStringLiteral("A computation is running -- wait for it or cancel it."));
         return false;
     }
-    target = run.outputs.front();
-    if (replace.outputs.empty()) setCurrentObject(*target);
-    statusLabel_->setText(QStringLiteral("Computed %1 sectors x %2 lags.").arg(nsectors).arg(params.nlags));
+    statusLabel_->setText(QStringLiteral("Computing with %1... (Cancel in the top bar)").arg(engine));
     return true;
 }
 
@@ -186,6 +230,10 @@ void VariogramMapTab::refreshFromProject() {
         grid_.reset();
         return;
     }
+    // Services L4: the engine that made the map (its run), when it is a map engine here.
+    if (const std::string service = app::producing_service(studio_->session()->project(), *id);
+        app::is_variogram_map_operation(service))
+        setEngineId(qstr(service));
     {
         const QSignalBlocker b1(lagSpacingSpin_), b2(numLagsSpin_);
         // M4/D-06: the stored request; the polar-raster guess only for maps saved without it.

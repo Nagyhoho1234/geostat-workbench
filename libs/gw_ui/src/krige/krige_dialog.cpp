@@ -17,6 +17,8 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
+#include <QLocale>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
@@ -28,6 +30,10 @@
 namespace gw::ui::krige {
 
 namespace {
+
+// Type box entries for universal kriging (review M10); other entries hold KrigeParams::Type.
+constexpr int kLinearDrift = 100;
+constexpr int kQuadraticDrift = 101;
 
 std::optional<ObjectId> current_id(const QComboBox* box) {
     if (!box || box->currentIndex() < 0) return std::nullopt;
@@ -83,6 +89,9 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     type_box_->setObjectName(QStringLiteral("typeBox"));
     type_box_->addItem(tr("Ordinary"), static_cast<int>(engines::KrigeParams::Type::Ordinary));
     type_box_->addItem(tr("Simple"), static_cast<int>(engines::KrigeParams::Type::Simple));
+    // Review M10: kriging with a trend (every estimator; recorded as drift_terms and re-run).
+    type_box_->addItem(tr("Universal, linear drift (x, y)"), kLinearDrift);
+    type_box_->addItem(tr("Universal, quadratic drift (x, y, x², y², xy)"), kQuadraticDrift);
     mean_spin_ = new QDoubleSpinBox(method);
     mean_spin_->setObjectName(QStringLiteral("simpleMeanSpin"));
     mean_spin_->setRange(-1e12, 1e12);
@@ -143,6 +152,17 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     stddev_check_ = new QCheckBox(tr("Report standard deviation instead of variance"), method);
     stddev_check_->setObjectName(QStringLiteral("stddevCheck"));
     fm->addRow(stddev_check_);
+    // Review M10: trimming limits (KrigeParams::tmin / tmax, as gwb krige --tmin / --tmax);
+    // empty = no limit. Data outside [tmin, tmax) are ignored by every estimator.
+    auto* trim = new QHBoxLayout();
+    for (int i = 0; i < 2; ++i) {
+        trim_edit_[i] = new QLineEdit(method);
+        trim_edit_[i]->setObjectName(i == 0 ? QStringLiteral("tminEdit") : QStringLiteral("tmaxEdit"));
+        trim_edit_[i]->setPlaceholderText(tr("none"));
+        trim_edit_[i]->setToolTip(tr("Trimming limit: data below tmin or at/above tmax are ignored; empty = no limit"));
+        trim->addWidget(trim_edit_[i]);
+    }
+    fm->addRow(tr("Trimming limits (tmin, tmax)"), trim);
     // Wave 4 (E-D-2): the std-dev convention; Surfer is the default (decision "Std-dev").
     convention_box_ = new QComboBox(method);
     convention_box_->setObjectName(QStringLiteral("stddevConventionBox"));
@@ -181,7 +201,7 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     connect(type_box_, &QComboBox::currentIndexChanged, this, [this] { updateState(); });
     for (auto* spin : disc_spin_) connect(spin, &QSpinBox::valueChanged, this, [this] { updateState(); });
     connect(runner_, &NativeKrigeRunner::finished, this, [this](ObjectId run, bool ok) {
-        last_run_ = run;
+        last_run_ = run.is_null() ? std::nullopt : std::optional(run);   // review M7: written at the end
         last_output_ = runner_->lastOutput();
         // Fix round B: options the engine could not honour are shown, not only recorded.
         const QStringList notes = runner_->lastServiceNotes();
@@ -385,11 +405,31 @@ bool KrigeDialog::setGrid(ObjectId id) {
 bool KrigeDialog::setEngine(KrigeEngine e) { return setService(qstr(service_of(e))); }
 
 void KrigeDialog::setKrigingType(engines::KrigeParams::Type type) {
-    const int i = type_box_->findData(static_cast<int>(type));
+    const int i = type_box_->findData(type == engines::KrigeParams::Type::UniversalDrift ? kLinearDrift
+                                                                                       : static_cast<int>(type));
     if (i >= 0) type_box_->setCurrentIndex(i);
 }
 
 void KrigeDialog::setSimpleMean(double mean) { mean_spin_->setValue(mean); }
+
+void KrigeDialog::setTrimmingLimits(std::optional<double> tmin, std::optional<double> tmax) {
+    trim_edit_[0]->setText(tmin ? QString::number(*tmin, 'g', 17) : QString());
+    trim_edit_[1]->setText(tmax ? QString::number(*tmax, 'g', 17) : QString());
+}
+
+std::optional<std::pair<double, double>> KrigeDialog::trimmingLimits() const {
+    std::pair<double, double> out{-1e21, 1e21};
+    for (int i = 0; i < 2; ++i) {
+        const QString t = trim_edit_[i]->text().trimmed();
+        if (t.isEmpty()) continue;
+        bool ok = false;
+        const double v = QLocale::c().toDouble(t, &ok);
+        if (!ok || !std::isfinite(v)) return std::nullopt;
+        (i == 0 ? out.first : out.second) = v;
+    }
+    if (out.first >= out.second) return std::nullopt;
+    return out;
+}
 
 void KrigeDialog::setSearch(double r1, double r2, double r3, int min_data, int max_data) {
     radius_spin_[0]->setValue(r1);
@@ -427,7 +467,15 @@ std::optional<KrigeRequest> KrigeDialog::request() const {
     r.service = stdstr(service());
     auto& p = r.params;
     app::apply_project_settings(session_->project(), p);   // convention, fold error nugget
-    p.type = static_cast<engines::KrigeParams::Type>(type_box_->currentData().toInt());
+    const int type = type_box_->currentData().toInt();
+    if (type == kLinearDrift || type == kQuadraticDrift) {
+        p.type = engines::KrigeParams::Type::UniversalDrift;
+        p.drift_terms = {};   // x y z xx yy zz xy xz yz
+        p.drift_terms[0] = p.drift_terms[1] = true;
+        if (type == kQuadraticDrift) p.drift_terms[3] = p.drift_terms[4] = p.drift_terms[6] = true;
+    } else {
+        p.type = static_cast<engines::KrigeParams::Type>(type);
+    }
     p.simple_mean = mean_spin_->value();
     p.variable = r.variable;
     // Radii: 0 = from the model's longest bounded structure; one rule for every
@@ -440,6 +488,10 @@ std::optional<KrigeRequest> KrigeDialog::request() const {
     p.search.max_per_octant = octant_spin_->value();
     p.block_discretization = {disc_spin_[0]->value(), disc_spin_[1]->value(), disc_spin_[2]->value()};
     p.report_stddev = stddev_check_->isChecked();
+    const auto lim = trimmingLimits();
+    if (!lim) return std::nullopt;
+    p.tmin = lim->first;
+    p.tmax = lim->second;
     // Only gs.kriging2d uses the rule; recording the default elsewhere keeps the parameters truthful.
     p.block_rule = r.service == engines::ids::kGsKriging ? blockRule() : engines::KrigeParams::BlockRule::GaussLegendre;
     return r;
@@ -456,18 +508,22 @@ bool KrigeDialog::run() {
         setStatus(tr("This method is not available for the chosen grid, dataset or build"));
         return false;
     }
+    if (!trimmingLimits()) {
+        setStatus(tr("Trimming limits must be numbers with tmin < tmax (empty = no limit)"));
+        return false;
+    }
     // Fix round B: every estimator (native or GSLIB) runs the same request through the runner.
     auto req = request();
     if (!req) {
         setStatus(tr("Choose a dataset, a variable, a variogram model and a grid"));
         return false;
     }
-    auto run = runner_->start(*req);
-    if (!run) {
+    // Review M7: the RunRecord is written when the compute is over (finished()).
+    if (!runner_->start(*req)) {
         setStatus(runner_->lastError());
         return false;
     }
-    last_run_ = *run;
+    last_run_.reset();
     last_output_.reset();
     setStatus(tr("Running %1…").arg(qstr(req->service)));
     updateState();
@@ -482,6 +538,10 @@ bool KrigeDialog::crossValidate() {
     if (engine() == KrigeEngine::GslibKt3d) {
         setStatus(tr("gslib.kt3d has no cross-validation through this dialog; use a native estimator, or set "
                      "koption = 1 in the kt3d Toolbox form"));
+        return false;
+    }
+    if (!trimmingLimits()) {
+        setStatus(tr("Trimming limits must be numbers with tmin < tmax (empty = no limit)"));
         return false;
     }
     auto req = request();

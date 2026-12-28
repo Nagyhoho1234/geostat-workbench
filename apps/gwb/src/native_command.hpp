@@ -10,6 +10,10 @@ int krige_main(const std::vector<std::string>& args);
 // gwb simulate: native.sgsim / native.sisim / gslib.sgsim / gslib.sisim from one request (fix round B).
 int simulate_main(const std::vector<std::string>& args);
 int project_settings_main(const std::vector<std::string>& args);
+// gwb vario / fit (E-D-3): the Variogram Studio's experimental variogram, map and model fit
+// through the registered engines and fitters, recorded like the Studio's runs.
+int vario_main(const std::vector<std::string>& args);
+int fit_main(const std::vector<std::string>& args);
 int declus_main(const std::vector<std::string>& args);
 int nscore_main(const std::vector<std::string>& args);
 int export_main(const std::vector<std::string>& args);

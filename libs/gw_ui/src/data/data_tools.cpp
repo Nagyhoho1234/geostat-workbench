@@ -4,6 +4,8 @@
 #include "data/data_dialogs.hpp"
 
 #include "gw/app/grid_export.hpp"
+#include "gw/app/grid_import.hpp"
+#include "gw/app/vector_import.hpp"
 #include "gw/ui/shell/main_window.hpp"
 #include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/project_tree.hpp"
@@ -38,6 +40,14 @@ DataTools::DataTools(MainWindow* window) : QObject(window), window_(window) {
     auto* csvAct = menu_->addAction(tr("Import &CSV points…"));
     csvAct->setObjectName(QStringLiteral("importCsvAction"));
     connect(csvAct, &QAction::triggered, this, [this] { importCsvInteractive(); });
+    auto* vectorAct = menu_->addAction(tr("Import &vector points…"));
+    vectorAct->setObjectName(QStringLiteral("importVectorAction"));
+    vectorAct->setEnabled(app::vector_import_available());
+    if (!vectorAct->isEnabled()) vectorAct->setToolTip(tr("Needs GDAL, which is not in this build"));
+    connect(vectorAct, &QAction::triggered, this, [this] { importVectorInteractive(); });
+    auto* gridAct = menu_->addAction(tr("Import g&rid…"));
+    gridAct->setObjectName(QStringLiteral("importGridAction"));
+    connect(gridAct, &QAction::triggered, this, [this] { importGridInteractive(); });
     menu_->addSeparator();
     connect(menu_->addAction(tr("New &grid definition…")), &QAction::triggered, this, [this] { openGridDefDialog(); });
     menu_->addSeparator();
@@ -224,6 +234,142 @@ void DataTools::importCsvInteractive() {
     if (dlg.exec() != QDialog::Accepted || !dlg.isValid()) return;
     if (!importCsv(path, dlg.readOptions(), dlg.pointSpec()))
         QMessageBox::warning(window_, tr("Import CSV"), last_error_);
+}
+
+std::optional<ObjectId> DataTools::importVector(const QString& path, const app::VectorImportOptions& options) {
+    last_error_.clear();
+    Session* session = window_->session();
+    auto imp = app::import_vector_points(std::filesystem::path(path.toStdWString()), options);
+    if (!imp) {
+        session->reportError(tr("Import %1").arg(QFileInfo(path).fileName()), imp.error());
+        last_error_ = qstr(imp.error().message);
+        return std::nullopt;
+    }
+    const QString name = qstr(imp->dataset.name);
+    const std::size_t rows = imp->dataset.row_count();
+    auto id = session->addObject(ObjectValue{std::move(imp->dataset)}, name);
+    if (!id) {
+        last_error_ = session->lastError();
+        return std::nullopt;
+    }
+    ActiveSelection a = session->project().active();
+    a.dataset = Ref<Dataset>{*id};
+    a.variables.clear();
+    a.weight_set.reset();
+    session->setActive(std::move(a));
+    QString msg = tr("Imported %1 (%2 points, layer %3) from %4")
+                      .arg(name)
+                      .arg(rows)
+                      .arg(qstr(imp->layer), QFileInfo(path).fileName());
+    if (!imp->crs.name.empty()) msg += tr("; CRS %1 (not stored)").arg(qstr(imp->crs.name));
+    if (!imp->text_fields.empty()) msg += tr("; %1 text field(s) left out").arg(imp->text_fields.size());
+    session->reportMessage(msg);
+    window_->showObject(*id);
+    return id;
+}
+
+void DataTools::importVectorInteractive() {
+    if (!window_->isInteractive()) return;
+    const QString path = QFileDialog::getOpenFileName(
+        window_, tr("Import vector points"), AppSettings::lastDirectory(),
+        tr("Vector files (*.shp *.gpkg *.geojson *.json *.gml *.gpx *.kml *.kmz *.mif *.tab *.dxf);;All files (*)"));
+    if (path.isEmpty()) return;
+    AppSettings::setLastDirectory(QFileInfo(path).absolutePath());
+    auto info = app::inspect_vector(std::filesystem::path(path.toStdWString()));
+    if (!info) {
+        QMessageBox::warning(window_, tr("Import vector points"), qstr(info.error().message));
+        return;
+    }
+    app::VectorImportOptions options;
+    QStringList layers;
+    for (const auto& l : info->layers)
+        if (l.points > 0 && l.other == 0) layers << qstr(l.name);
+    if (layers.isEmpty()) {
+        QMessageBox::warning(window_, tr("Import vector points"),
+                             tr("The file has no point layer. Lines and polygons are not imported as data."));
+        return;
+    }
+    if (layers.size() > 1) {
+        bool ok = false;
+        const QString layer = QInputDialog::getItem(window_, tr("Import vector points"), tr("Layer"), layers, 0, false, &ok);
+        if (!ok) return;
+        options.layer = stdstr(layer);
+    } else {
+        options.layer = stdstr(layers.front());
+    }
+    if (!importVector(path, options)) QMessageBox::warning(window_, tr("Import vector points"), last_error_);
+}
+
+std::optional<ObjectId> DataTools::importGrid(const QString& path, std::optional<ObjectId> geoeasDef, bool addGridDef) {
+    last_error_.clear();
+    Session* session = window_->session();
+    app::GridImportOptions options;
+    if (geoeasDef) {
+        const GridDef* def = session->project().get(Ref<GridDef>{*geoeasDef});
+        if (!def) {
+            last_error_ = tr("Choose a grid definition");
+            return std::nullopt;
+        }
+        options.geoeas_def = *def;
+    }
+    auto imp = app::import_grid(std::filesystem::path(path.toStdWString()), options);
+    if (!imp) {
+        session->reportError(tr("Import %1").arg(QFileInfo(path).fileName()), imp.error());
+        last_error_ = qstr(imp.error().message);
+        return std::nullopt;
+    }
+    const QString name = QFileInfo(path).completeBaseName();
+    const GridDef def = imp->grid.def;
+    auto id = session->addObject(ObjectValue{std::move(imp->grid)}, name);
+    if (!id) {
+        last_error_ = session->lastError();
+        return std::nullopt;
+    }
+    if (addGridDef && !session->addObject(ObjectValue{def}, tr("%1 grid").arg(name))) {
+        last_error_ = session->lastError();
+        return std::nullopt;
+    }
+    session->reportMessage(tr("Imported grid %1 (%2 x %3, %4 blank) from %5")
+                               .arg(name)
+                               .arg(def.nx)
+                               .arg(def.ny)
+                               .arg(imp->blank_cells)
+                               .arg(QFileInfo(path).fileName()));
+    window_->showObject(*id);
+    return id;
+}
+
+void DataTools::importGridInteractive() {
+    if (!window_->isInteractive()) return;
+    const QString path = QFileDialog::getOpenFileName(
+        window_, tr("Import grid"), AppSettings::lastDirectory(),
+        tr("Grids (*.grd *.tif *.tiff *.asc *.vtk *.dat);;Surfer grid (*.grd);;GeoTIFF (*.tif *.tiff);;"
+           "ESRI ASCII (*.asc);;VTK (*.vtk);;GeoEAS (*.dat);;All files (*)"));
+    if (path.isEmpty()) return;
+    AppSettings::setLastDirectory(QFileInfo(path).absolutePath());
+    const Project& p = window_->session()->project();
+    std::optional<ObjectId> def;
+    auto format = app::export_format_for(std::filesystem::path(path.toStdWString()));
+    if (format && *format == app::GridExportFormat::GeoEas) {
+        // A GeoEAS file has no geometry: one of the project's grid definitions.
+        const auto defs = p.list(ObjectKind::GridDef);
+        if (defs.empty()) {
+            QMessageBox::warning(window_, tr("Import grid"),
+                                 tr("A GeoEAS grid file has no geometry. Create a grid definition first "
+                                    "(Data > New grid definition…)."));
+            return;
+        }
+        QStringList names;
+        for (ObjectId d : defs) names << qstr(p.name_of(d));
+        bool ok = false;
+        const QString chosen = QInputDialog::getItem(window_, tr("Import grid"), tr("Grid definition"), names, 0, false, &ok);
+        if (!ok) return;
+        def = defs[static_cast<std::size_t>(names.indexOf(chosen))];
+    }
+    const bool addDef = !def && QMessageBox::question(window_, tr("Import grid"),
+                                                      tr("Also add the grid's geometry as a grid definition?")) ==
+                                    QMessageBox::Yes;
+    if (!importGrid(path, def, addDef)) QMessageBox::warning(window_, tr("Import grid"), last_error_);
 }
 
 }  // namespace gw::ui::data

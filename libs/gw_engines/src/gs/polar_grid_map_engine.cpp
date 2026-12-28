@@ -30,10 +30,20 @@ public:
         }
         auto svc = make_polar_grid_engine();
         auto* engine = static_cast<IExperimentalEngine*>(svc.get());
+        notes_.clear();
         auto ev = engine->compute(data, p, ctx);
-        if (!ev) return ev.error();
+        if (!ev) return with_cancel_code(ev.error());   // review L2
+        for (auto& n : engine->run_notes()) notes_.push_back(std::move(n));
+        // Leftovers round (services M4 / data D-06): what `pairs` means in this layout.
+        notes_.push_back("gs.polar_grid.map: " + std::to_string(nsectors) +
+                         " sectors rasterised on half-lag cells; a cell's pairs are those of its sector/lag bin "
+                         "(repeated over the bin's cells, not additive)");
         return rasterize_sector_curves(*ev, nsectors);
     }
+    [[nodiscard]] std::vector<std::string> run_notes() const override { return notes_; }
+
+private:
+    std::vector<std::string> notes_;
 };
 
 }  // namespace

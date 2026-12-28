@@ -6,6 +6,7 @@
 #include "gw/gslib/binder.hpp"
 #include "gw/gslib/operation.hpp"
 #include "gw/gslib/orchestrator.hpp"
+#include "gw/gslib/par_import.hpp"
 #include "gw/model/project.hpp"
 
 #include <nlohmann/json.hpp>
@@ -69,8 +70,10 @@ void help() {
         "  --sill-policy require|rescale|as-is   (normal-score programs; default: the project setting)\n"
         "  --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is\n"
         "  --fold-error-nugget   fold the model's error nugget into c0 (default: the project setting)\n"
-        "  --stack NAME|ID    GridStack for a realizations input (postsim; default: the newest)\n"
+        "  --stack NAME|ID    GridStack for a realizations input (postsim, gam, gtsim, ...; default: the newest)\n"
         "  --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)\n"
+        "  --par FILE            start from a GSLIB parameter file of the program; its values are pinned,\n"
+        "                        except the data file / columns and realizations input the project binds\n"
         "  --set FIELD=VALUE     form value (JSON or text); the field is pinned\n"
         "run options:\n"
         "  --gslib-bin DIR  --schemas DIR  --timeout SECONDS  --threads N\n"
@@ -80,7 +83,7 @@ void help() {
 
 struct Options {
     std::string verb, program;
-    fs::path project, schemas, gslib_bin;
+    fs::path project, schemas, gslib_bin, par;
     std::map<std::string, std::string> ctx;   // context option -> value
     std::vector<std::pair<std::string, std::string>> sets;
     std::optional<SillPolicy> sill;   // N-75: one policy, the last option given wins
@@ -125,6 +128,10 @@ std::optional<Options> parse(const std::vector<std::string>& a, std::string& err
             auto v = next();
             if (!v) return std::nullopt;
             o.schemas = fs::path(*v);
+        } else if (k == "--par") {
+            auto v = next();
+            if (!v) return std::nullopt;
+            o.par = fs::path(*v);
         } else if (k == "--gslib-bin") {
             auto v = next();
             if (!v) return std::nullopt;
@@ -357,6 +364,23 @@ int gslib_main(const std::vector<std::string>& args) {
             values[f] = v;
             pins.insert(f);
         }
+    }
+    if (!o.par.empty()) {
+        // E-G-10: values of a .par file. Project inputs (data file and columns,
+        // realizations file and dims) are not pinned: the binder keeps them
+        // linked when it binds them, else the file's values are used.
+        auto par = read_par_file(*op, o.par);
+        if (!par) {
+            std::fprintf(stderr, "gwb: --par: %s\n", par.error().message.c_str());
+            return kBindError;
+        }
+        const auto keep = par_project_inputs(*op);
+        const auto outputs = par_output_fields(*op);   // the binder keeps their bare names
+        for (auto it = par->values.begin(); it != par->values.end(); ++it) {
+            values[it.key()] = it.value();
+            if (!keep.contains(it.key()) && !outputs.contains(it.key())) pins.insert(it.key());
+        }
+        for (const auto& n : par->notes) std::fprintf(stderr, "note: %s\n", n.c_str());
     }
     for (const auto& [f, v] : o.sets) {
         if (!op->has_name(f)) {

@@ -1,5 +1,7 @@
 #include "charts/session_data.hpp"
 
+#include "gw/ui/shell/angle_display.hpp"
+
 #include <cmath>
 #include <numbers>
 
@@ -132,23 +134,23 @@ QString estimator_name(Estimator e) {
 }
 }  // namespace
 
-QString curve_name(const DirectionalCurve& c) {
+QString curve_name(const DirectionalCurve& c, bool azimuth_angles) {
     QString vars = QString::fromStdString(c.head);
     if (c.tail != c.head) vars += QStringLiteral("–") + QString::fromStdString(c.tail);
-    QString name = QStringLiteral("%1 az %2 dip %3")
+    QString name = QStringLiteral("%1 %2 dip %3")
                        .arg(estimator_name(c.est))
-                       .arg(c.dir.azimuth, 0, 'g', 4)
+                       .arg(angleText(azimuth_angles, c.dir.azimuth))
                        .arg(c.dir.dip, 0, 'g', 4);
     if (c.est == Estimator::Indicator) name += QStringLiteral(" cutoff %1").arg(c.cutoff, 0, 'g', 6);
     if (!vars.isEmpty()) name += QStringLiteral(" (%1)").arg(vars);
     return name;
 }
 
-QVector<VariogramChartView::Series> experimental_series(const ExperimentalVariogram& ev) {
+QVector<VariogramChartView::Series> experimental_series(const ExperimentalVariogram& ev, bool azimuth_angles) {
     QVector<VariogramChartView::Series> out;
     for (const DirectionalCurve& c : ev.curves) {
         VariogramChartView::Series s;
-        s.name = curve_name(c);
+        s.name = curve_name(c, azimuth_angles);
         for (const LagBin& b : c.lags) {
             if (b.pairs <= 0 || !std::isfinite(b.value)) continue;
             const double d = b.mean_distance > 0 ? b.mean_distance : b.lag_center;

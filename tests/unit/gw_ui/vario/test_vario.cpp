@@ -61,7 +61,8 @@ std::optional<ObjectId> prepareVariogram(MainWindow& w) {
     child<QDoubleSpinBox>(tab, "lagSpacingSpin")->setValue(5.0);
     child<QSpinBox>(tab, "numLagsSpin")->setValue(8);
     child<QDoubleSpinBox>(tab, "toleranceSpin")->setValue(90.0);   // omnidirectional
-    child<QPushButton>(tab, "computeButton")->click();
+    child<QPushButton>(tab, "computeButton")->click();   // E-WS9-2: runs on the Studio's worker
+    if (!studio->waitForIdle()) return std::nullopt;
     return tab->currentObject();
 }
 
@@ -147,6 +148,7 @@ private slots:
 
         QVERIFY(tab->setFitterId(QStringLiteral("gs.powell")));
         child<QPushButton>(tab, "autoFitButton")->click();
+        QVERIFY(w.variogramStudio()->waitForIdle());
         QVERIFY2(tab->statusText().startsWith(QStringLiteral("Auto-fit (gs.powell)")), qPrintable(tab->statusText()));
 
         // The same object was updated through a command ...
@@ -388,6 +390,7 @@ private slots:
         QVERIFY(mt->addStructure());
         QVERIFY(mt->setFitterId(QStringLiteral("gs.powell")));
         child<QPushButton>(mt, "autoFitButton")->click();
+        QVERIFY(w.variogramStudio()->waitForIdle());
         const auto model = mt->currentModel();
         QVERIFY(model);
         const RunRecord* fit = app::producing_record(p, *model);

@@ -61,7 +61,8 @@
          "itemLines": [["code", "colorNum", "label"]]}
     ],
     "bindings": {
-        "_note": "datafl is a gridded file; the grid binding describes it.",
-        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]}
+        "_note": "datafl is a gridded file; the grid binding describes it. With a GridStack (realizations binding, M5) the stack is written as datafl (one column, NaN = -1e30, below tmin) and its geometry fills the grid fields; ireal picks the realization. The PostScript output stays in the run directory.",
+        "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"], "z": ["nz", "zmn", "zsiz"]},
+        "realizations": {"file": "datafl"}
     }
 }

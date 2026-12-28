@@ -27,7 +27,7 @@ namespace gw::engines::vw_adapters {
 
 // Detail codes used by the VarioWin adapters (gw::detail_code).
 inline constexpr std::string_view kBadInput = "gw.engines.bad_input";
-inline constexpr std::string_view kUnknownColumn = "gw.engines.unknown_column";
+inline constexpr std::string_view kUnknownColumn = gw::kUnknownColumn;   // review L2: shared code
 inline constexpr std::string_view kUnknownWeightSet = "gw.engines.unknown_weight_set";
 inline constexpr std::string_view kMissingCoordinates = "gw.engines.missing_coordinates";
 inline constexpr std::string_view kTooFewData = "gw.engines.too_few_data";

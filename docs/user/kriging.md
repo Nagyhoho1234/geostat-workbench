@@ -4,11 +4,13 @@
 
 ## The Krige dialog
 
+![Krige dialog, native engine, ordinary kriging of Primary](images/krige-dialog.png)
+
 | Group | Control | Meaning |
 |---|---|---|
 | Inputs | Dataset, Variable, Variogram model, Grid | The grid is a grid definition object |
 | Estimator | Method | The estimators of the service registry: Native 3D kriging (`native.krige3d`), Gridding Studio 2D kriging (`gs.kriging2d`), GSLIB kt3d (`gslib.kt3d`). Unavailable entries are disabled (`gs.kriging2d`: 3D grids and datasets with a Z column; `gslib.kt3d`: no kt3d executable) |
-| | Kriging type | Ordinary or Simple |
+| | Kriging type | Ordinary, Simple, Universal with a linear drift (x, y) or a quadratic drift (x, y, x², y², xy) |
 | | Simple kriging mean | Simple kriging only |
 | | Search radii (major, minor, vertical) | 0 ("model") = the practical ranges of the model's longest **bounded** structure, with its angles ([conventions.md §4.1](../conventions.md#41-search-neighbourhood-searchparams-fix-round-b)); every engine, GSLIB kt3d included |
 | | Data (min, max, per octant) | Neighbour limits; per octant 0 = no octants. The octants are GSLIB octants (4 on a plane) for `native.krige3d` and kt3d, eight 45° sectors for `gs.kriging2d` (decision E-V-5; tooltip) |
@@ -20,7 +22,7 @@
 
 The run happens in the background; the status line shows progress. The result is a grid named "<variable> kriged (<service>)" with bands `estimate` and `variance` (or `stddev`), built from the dataset, the model and the grid definition. A run record keeps the parameters and the estimator's notes.
 
-The dialog offers only Ordinary and Simple kriging. Universal kriging, external drift and non-stationary SK are implemented in `native.krige3d` but have no GUI; use GSLIB kt3d (`ktype`) in the Toolbox.
+The dialog offers Ordinary, Simple and Universal kriging (linear or quadratic drift; every estimator, recorded as `drift_terms` and re-run; `gwb krige --type kt --drift …` takes any term set). External drift and non-stationary SK are implemented in `native.krige3d` but need a drift grid that neither the dialog nor a run record can carry; use GSLIB kt3d (`ktype`) in the Toolbox. The run record is written when the computation ends: a cancelled or failed run appears once in the run log, finished.
 
 The status line ends with the estimator's notes ("notes: …"): what an engine did differently from the request (for example kt3d's noise-free variance, a clamped negative variance), so a switch of Method never changes the result silently.
 
@@ -69,6 +71,7 @@ The alternative, the noise-free-surface convention (Gridding Studio's own output
 - The difference exists only when the model has an error nugget (the Model tab's "Error nugget"). With `nugget_error = 0` both conventions give the same numbers.
 - **Block kriging:** nothing is added under either convention; this is also what Surfer does (its block standard deviations exclude the error nugget, [validation finding V-F8](../validation/findings.md)). The run record carries a note "block kriging: the error nugget is not added…" when the model has an error nugget.
 - GSLIB kt3d has no error nugget at all.
+- The convention is also recorded on the result: the variance (or standard deviation) band of the kriged grid carries a band note with the run note text, shown in the properties panel and saved with the grid. The panel also lists the run's parameters and notes.
 
 ### How to switch
 
@@ -106,6 +109,12 @@ estimator:
 
 `native.krige3d` is the default estimator (decision E-G-1). `gwb krige --service gslib.kt3d` runs the same request through kt3d.
 
-### Other Gridding Studio 2D methods
+### Other Gridding Studio 2D methods (Grid data…)
 
-Gridding Studio's library (`libs/imported/gs_gridding`) also has inverse distance, Shepard, minimum curvature, radial basis functions, natural neighbour, nearest neighbour, moving average, polynomial regression, triangulation with linear interpolation, cokriging and indicator kriging. None of them is registered as a service (only `gs.kriging2d` is an `IEstimator`), so neither the Krige dialog nor `gwb krige` offers them; they would first need an estimator adapter in `gw_engines`.
+Gridding Studio's deterministic 2D methods are services of the kind `interpolator` (no variogram model): `gs.idw` (inverse distance to a power, the default), `gs.shepard` (modified Shepard), `gs.min_curvature`, `gs.rbf` (five basis functions), `gs.natural_neighbour`, `gs.nearest_neighbour`, `gs.moving_average`, `gs.polynomial` (regression), `gs.local_polynomial` and `gs.triangulation` (linear interpolation). They run the copied `gs_gridding` functions unchanged on the dataset's X/Y and a 2D grid definition and give a grid with band `estimate` (NaN where a method leaves a node blank, e.g. outside the hull or the search radius).
+
+- **GUI:** Analysis > **Grid data…** (also on datasets and grid definitions in the project tree). Choose the method; the form below it shows that method's options with tooltips. Anisotropy is given as a ratio (>= 1) and an azimuth in degrees clockwise from north, as everywhere in the Workbench; the run note gives the Gridding Studio angle it became.
+- **CLI:** `gwb grid data --method gs.rbf --set kernel=thin_plate_spline`; `gwb grid methods` lists every method with its options and defaults ([CLI](cli.md#gwb-grid)).
+- **Record:** the run record keeps every option (defaults filled in), so a stale result re-runs with the same options. Minimum curvature notes whether it converged; `gs.rbf` and `gs.min_curvature` note the known differences from Surfer (findings V-F4, V-F5), which are left to Gridding Studio (E-V-7).
+
+Not offered: cokriging (it needs a primary, a secondary and a cross-variogram model, which the Workbench has no object for) and Gridding Studio's indicator kriging (cutoff models and probability / E-type / quantile outputs; the native SISIM and postsim cover the indicator workflow). Faults and breaklines are not exposed (no polyline objects).

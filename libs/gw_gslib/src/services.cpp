@@ -43,7 +43,7 @@ StagedFile data_file(const Dataset& ds) {
 // missing output file (M5).
 std::optional<Error> process_error(const ProcessOutcome& o, std::string_view program) {
     const std::string p(program);
-    if (o.cancelled) return make_gw_error(ErrorCode::Cancelled, "gw.gslib.cancelled", p + " cancelled");
+    if (o.cancelled) return cancelled_error(p);
     if (!o.start_error.empty())
         return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.start_failed", p + " failed to start: " + o.start_error);
     if (o.timed_out) return make_gw_error(ErrorCode::InvalidArgument, "gw.gslib.timeout", p + " timed out");
@@ -58,7 +58,7 @@ GslibGamvEngine::GslibGamvEngine(GslibEnvironment env, fs::path schemas_dir)
 Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const engines::ExpVarParams& p,
                                                        JobContext& ctx) {
     if (p.variables.empty())
-        return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no variable pair requested");
+        return make_gw_error(ErrorCode::InvalidArgument, kBadParams, "no variable pair requested");
     if (p.weight_set) return not_implemented("declustering weights in GSLIB gamv");
     const std::string var = p.variables.front().head;
     for (const auto& vp : p.variables) {
@@ -66,7 +66,7 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
         if (ivtype_of(vp.est) == 0) return not_implemented("this estimator in GSLIB gamv");
     }
     auto col = ds.column_index(var);
-    if (!col) return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no column '" + var + "'");
+    if (!col) return make_gw_error(ErrorCode::InvalidArgument, kBadParams, "no column '" + var + "'");
     auto op = find_operation(schemas_dir_.empty() ? default_schemas_dir() : schemas_dir_, "gamv");
     if (!op) return op.error();
 
@@ -102,6 +102,9 @@ Result<ExperimentalVariogram> GslibGamvEngine::compute(const Dataset& ds, const 
     for (const auto& vp : p.variables) vgs.push_back({{"tailVar", 1}, {"headVar", 1}, {"variogramType", ivtype_of(vp.est)}});
     v["variograms"] = vgs;
 
+    // Review L2: a job cancelled before the start is not started (a short run could
+    // otherwise finish before the runner polls the flag).
+    if (ctx.is_cancelled()) return cancelled_error(op->program());
     auto run = run_standalone(*op, v, {data_file(ds)}, env_, ctx);
     if (!run) return run.error();
     struct Cleanup {
@@ -131,13 +134,13 @@ GslibVarmapEngine::GslibVarmapEngine(GslibEnvironment env, fs::path schemas_dir)
 
 Result<VariogramMap> GslibVarmapEngine::compute(const Dataset& ds, const engines::ExpVarParams& p, JobContext& ctx) {
     if (p.variables.empty())
-        return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no variable requested");
+        return make_gw_error(ErrorCode::InvalidArgument, kBadParams, "no variable requested");
     if (p.weight_set) return not_implemented("declustering weights in GSLIB varmap");
     const auto& vp = p.variables.front();
     if (vp.head != vp.tail || p.variables.size() > 1) return not_implemented("more than one variable in GSLIB varmap");
     if (vp.est != Estimator::Semivariogram) return not_implemented("this estimator in gslib.varmap");
     auto col = ds.column_index(vp.head);
-    if (!col) return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", "no column '" + vp.head + "'");
+    if (!col) return make_gw_error(ErrorCode::InvalidArgument, kBadParams, "no column '" + vp.head + "'");
     auto op = find_operation(schemas_dir_.empty() ? default_schemas_dir() : schemas_dir_, "varmap");
     if (!op) return op.error();
     auto role1 = [&](ColumnRole r) -> std::int64_t {
@@ -166,6 +169,9 @@ Result<VariogramMap> GslibVarmapEngine::compute(const Dataset& ds, const engines
     v["isill"] = p.standardize_sill ? 1 : 0;
     v["nvarg"] = 1;
     v["variograms"] = json::array({{{"tailVar", 1}, {"headVar", 1}, {"variogramType", 1}}});
+    // Review L2: a job cancelled before the start is not started (a short run could
+    // otherwise finish before the runner polls the flag).
+    if (ctx.is_cancelled()) return cancelled_error(op->program());
     auto run = run_standalone(*op, v, {data_file(ds)}, env_, ctx);
     if (!run) return run.error();
     struct Cleanup {

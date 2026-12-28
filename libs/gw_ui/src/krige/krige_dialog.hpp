@@ -40,8 +40,10 @@
 #include <QDialog>
 
 #include <optional>
+#include <utility>
 
 class QCheckBox;
+class QLineEdit;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
@@ -79,8 +81,13 @@ public:
     bool setService(const QString& id);
     [[nodiscard]] QString service() const;
     [[nodiscard]] bool serviceAvailable(const QString& id) const;
+    // UniversalDrift selects the linear drift (x, y); the box also offers the quadratic one (review M10).
     void setKrigingType(engines::KrigeParams::Type type);
     void setSimpleMean(double mean);
+    // Review M10: KrigeParams::tmin / tmax (nullopt = no limit). trimmingLimits() is
+    // nullopt for malformed text or tmin >= tmax (run() refuses, request() is empty).
+    void setTrimmingLimits(std::optional<double> tmin, std::optional<double> tmax);
+    [[nodiscard]] std::optional<std::pair<double, double>> trimmingLimits() const;
     void setSearch(double radius_major, double radius_minor, double radius_vertical, int min_data, int max_data);
     void setBlockDiscretization(int nx, int ny, int nz);
     // Wave 4 (E-D-2): true = Surfer convention (default), false = noise-free surface.
@@ -143,6 +150,7 @@ private:
     QSpinBox* octant_spin_ = nullptr;
     QSpinBox* disc_spin_[3] = {nullptr, nullptr, nullptr};
     QCheckBox* stddev_check_ = nullptr;
+    QLineEdit* trim_edit_[2] = {nullptr, nullptr};
     QComboBox* convention_box_ = nullptr;
     QComboBox* block_rule_box_ = nullptr;
     QLabel* status_ = nullptr;

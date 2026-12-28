@@ -107,6 +107,21 @@ Result<gs::gridding::KrigingConfig> make_config(const Dataset&, const VariogramM
     if (s.max_data > 0 && static_cast<std::size_t>(s.max_data) < nsamples)
         cfg.max_neighbors = static_cast<std::size_t>(s.max_data);
     cfg.min_neighbors = static_cast<std::size_t>(std::max(1, s.min_data));
+    // Review services M8 (leftovers round): every KrigeParams field gs.kriging2d
+    // reinterprets is said in a run note.
+    if (notes) {
+        if (s.min_data < 1)
+            notes->push_back("gs.kriging2d: min data " + std::to_string(s.min_data) +
+                             " is used as 1 (Gridding Studio needs at least one neighbour; native.krige3d allows 0)");
+        if (cfg.kind == gs::gridding::KrigingKind::Block && (bd[0] != 3 || bd[1] != 3 || bd[2] != 1))
+            notes->push_back("gs.kriging2d: block discretisation " + std::to_string(bd[0]) + "x" +
+                             std::to_string(bd[1]) + "x" + std::to_string(bd[2]) +
+                             " only switches block kriging on; Gridding Studio always integrates over the cell "
+                             "with 3x3 Gauss-Legendre nodes (the counts are not used)");
+        if (p.type == T::ExternalDrift && p.external_drift_variable && !p.external_drift_variable->empty())
+            notes->push_back("gs.kriging2d: the external drift is sampled from the drift grid at the data; the "
+                             "data column '" + *p.external_drift_variable + "' is not used");
+    }
     if (cfg.max_neighbors > 0 && cfg.min_neighbors > cfg.max_neighbors) cfg.min_neighbors = cfg.max_neighbors;
     if (s.max_per_octant > 0) {
         cfg.sectors = 8;
@@ -142,25 +157,34 @@ public:
             notes_.emplace_back("block kriging: the error nugget is not added to the block variance "
                                 "(as in Surfer, docs/validation/findings.md V-F8)");
         auto solver = gs::gridding::KrigingSolver::create(smp->points, *cfg, &ctx);
-        if (!solver) return solver.error();
+        if (!solver) return with_cancel_code(solver.error());   // review L2: imported errors
 
         Grid out;
         out.def = def;
         auto est = solver->evaluate_grid(*geom, &ctx);
-        if (!est) return est.error();
+        if (!est) return with_cancel_code(est.error());
         std::vector<double> e(est->z.size());
         for (std::size_t i = 0; i < e.size(); ++i) e[i] = nodata_to_nan(est->z[i]);
         out.band_names.push_back("estimate");
         out.bands.push_back(std::move(e));
         if (p.output_variance) {
             auto sd = solver->evaluate_grid_stddev(*geom, &ctx);
-            if (!sd) return sd.error();
+            if (!sd) return with_cancel_code(sd.error());
             std::vector<double> v(sd->z.size());
+            std::size_t no_variance = 0;
             for (std::size_t i = 0; i < v.size(); ++i) {
                 const double s = nodata_to_nan(sd->z[i]);
                 const double var = std::isnan(s) ? s : reported_variance(s * s, model, p, *cfg);
                 v[i] = p.report_stddev ? std::sqrt(var) : var;
+                if (std::isnan(v[i]) && std::isfinite(out.bands.front()[i])) ++no_variance;
             }
+            // Review services M8: where Gridding Studio gives no standard deviation (a negative
+            // kriging variance) the band is NaN; native.krige3d clamps to 0.
+            if (no_variance > 0)
+                notes_.push_back("gs.kriging2d: " + std::to_string(no_variance) + " estimated node(s) have no " +
+                                 (p.report_stddev ? "standard deviation" : "variance") +
+                                 " (negative kriging variance in Gridding Studio): NaN, where native.krige3d "
+                                 "reports 0");
             out.band_names.push_back(p.report_stddev ? "stddev" : "variance");
             out.bands.push_back(std::move(v));
         }
@@ -178,6 +202,9 @@ public:
         GridDef unit;   // block size for block kriging: not meaningful at points
         auto cfg = make_config(data, model, p, unit, smp->points.size() - 1, &notes_);
         if (!cfg) return cfg.error();
+        if (cfg->kind == gs::gridding::KrigingKind::Block)   // review services M8: said, not silent
+            notes_.emplace_back("gs.kriging2d: cross-validation estimates points; the block discretisation is "
+                                "not used");
         cfg->kind = gs::gridding::KrigingKind::Point;
         cfg->solver_mode = gs::gridding::KrigingSolverMode::StdDev;
 
@@ -186,7 +213,7 @@ public:
         std::vector<gs::gridding::PipelinePoint> rest;
         rest.reserve(n);
         for (std::size_t i = 0; i < n; ++i) {
-            if (ctx.is_cancelled()) return gs::core::make_error(ErrorCode::Cancelled, "cancelled");
+            if (ctx.is_cancelled()) return cancelled_error("cross-validation");
             rest.clear();
             for (std::size_t j = 0; j < n; ++j)
                 if (j != i) rest.push_back(smp->points[j]);

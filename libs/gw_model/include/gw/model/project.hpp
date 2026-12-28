@@ -307,6 +307,13 @@ struct ProjectAccess;
     std::optional<std::vector<Dependency>> new_dependencies = std::nullopt, std::string label = {});
 // Emits Modified; the revision is unchanged, so dependents do not become stale.
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> rename_object(Project&, ObjectId, std::string new_name);
+// Review UI L6: the user accepts a stale object as it is. Every dependency
+// whose input still exists is recorded at the input's current revision, so
+// the object is no longer stale. The value and the revision are unchanged
+// (like rename_object), so objects built from it do not become stale.
+// Dependencies on removed objects are kept. Undo restores the old list.
+[[nodiscard]] std::unique_ptr<gs::core::ICommand> accept_dependencies(Project&, ObjectId,
+                                                                      std::string label = {});
 // Removes the object; dependents become stale (their dependency lists are kept).
 // Review UI L3: entries of the active selection naming it are cleared (and
 // restored by undo).

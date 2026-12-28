@@ -49,8 +49,23 @@ gslib::BindingContext GslibBinder::context(const Project& project) const {
     return ctx;
 }
 
-gslib::BindingContext GslibBinder::context(const Project& project, const ProgramSchema&) const {
-    return context(project);
+gslib::BindingContext GslibBinder::context(const Project& project, const ProgramSchema& schema) const {
+    gslib::BindingContext ctx = context(project);
+    if (auto it = stacks_.find(program_key(schema)); it != stacks_.end())
+        if (const auto info = project.info(it->second); info && info->kind == ObjectKind::GridStack)
+            ctx.realizations_input = Ref<GridStack>{it->second};
+    return ctx;
+}
+
+void GslibBinder::setRealizationsInput(const ProgramSchema& schema, std::optional<ObjectId> stack) {
+    if (stack) stacks_[program_key(schema)] = *stack;
+    else stacks_.erase(program_key(schema));
+}
+
+std::optional<ObjectId> GslibBinder::realizationsInput(const ProgramSchema& schema) const {
+    auto it = stacks_.find(program_key(schema));
+    if (it == stacks_.end()) return std::nullopt;
+    return it->second;
 }
 
 BoundParameters GslibBinder::convert(const gslib::BoundParameters& g) {

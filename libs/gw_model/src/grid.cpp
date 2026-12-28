@@ -100,6 +100,11 @@ const std::vector<double>* Grid::band(std::string_view n) const noexcept {
     return nullptr;
 }
 
+std::string_view Grid::band_note(std::string_view n) const noexcept {
+    const auto it = band_notes.find(n);
+    return it == band_notes.end() ? std::string_view{} : std::string_view{it->second};
+}
+
 // ---- GridStack: float32 realization stack in a memory-mapped .gwgrid file -------------------
 // The object is a handle (definition, count, path). Every access maps only the
 // realization it needs and unmaps it again, so no file handle stays open: on
@@ -229,7 +234,7 @@ Result<Grid> GridStack::summary(JobContext& job) const {
     std::vector<double> mean(cells, 0.0), m2(cells, 0.0);
     std::vector<std::int64_t> count(cells, 0);
     for (std::int64_t r = 0; r < nreal_; ++r) {
-        if (job.is_cancelled()) return make_gw_error(ErrorCode::Cancelled, "gw.cancelled", "summary cancelled");
+        if (job.is_cancelled()) return cancelled_error("summary");
         auto v = read(r);
         if (!v) return v.error();
         for (std::size_t i = 0; i < cells; ++i) {

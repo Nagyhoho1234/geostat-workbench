@@ -24,6 +24,7 @@
 // =============================================================================
 
 #include "gw/engines/reproduction.hpp"
+#include "gw/engines/services.hpp"
 #include "gw/model/project.hpp"
 
 #include <QList>
@@ -71,6 +72,9 @@ public:
     // Starts the check; false (statusText()) when the inputs are incomplete.
     bool run();
     [[nodiscard]] bool isRunning() const noexcept { return thread_ != nullptr; }
+    // Leftovers: cancels the running check (also its data variogram, computed on
+    // the worker); nothing is added. The Cancel button.
+    void cancel();
     bool waitForFinished(int timeout_ms);
     // Shows a stored ReproductionCheck (its model = a VariogramModel dependency).
     bool showCheck(ObjectId id);
@@ -96,7 +100,6 @@ private:
     void onCommit();
     void redraw();
     void setStatus(const QString&);
-    [[nodiscard]] Result<ExperimentalVariogram> dataVariogramAlongGrid(const Dataset& ds, const GridDef& g) const;
 
     Session* session_;
     QThread* thread_ = nullptr;
@@ -117,6 +120,7 @@ private:
     QComboBox* model_box_ = nullptr;
     QSpinBox* lags_spin_ = nullptr;
     QPushButton* run_button_ = nullptr;
+    QPushButton* cancel_button_ = nullptr;
     QLabel* status_ = nullptr;
     QComboBox* curve_box_ = nullptr;
     VariogramChartView* vario_chart_ = nullptr;

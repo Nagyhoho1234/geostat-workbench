@@ -7,18 +7,19 @@
 //  krige_parameters_json (the same as gwb krige), GSLIB services add the .par
 //  text and program values (IEstimator::backend_run).
 //
-//    start()   UI thread: resolves the dataset, model and grid definition,
-//              takes snapshots, creates the estimator from the session's
-//              registry and calls Project::begin_run (operation = service id,
-//              backend native, parameters and bindings as JSON)
-//    compute   a QThread: IEstimator::run on the snapshots (cancellable)
-//    commit    UI thread: adds the Grid ("<variable> kriged (<service>)")
-//              depending on dataset, model and grid definition (their current
-//              revisions), and finish_run(RunCompletion) with the output, the
-//              estimator's run_notes() and a summary log tail
+//  Review M7: the three steps of gw_app (gw/app/native_ops.hpp), as gwb krige:
+//    start()   UI thread: app::snapshot_krige — resolves the dataset, model and
+//              grid definition, takes snapshots, creates the estimator from the
+//              session's registry, fixes parameters, bindings and dependencies
+//    compute   a QThread: app::compute_krige (IEstimator::run, cancellable)
+//    commit    UI thread: app::commit_krige — begin_run, the Grid added (or
+//              replaced) through the session's undo stack, finish_run with the
+//              output, the notes and a summary log tail
+//  No RunRecord exists while computing: a failed or cancelled compute is
+//  recorded at commit as a finished Failed / Cancelled run.
 //
 //  A project replacement (Session::projectAboutToBeReplaced) cancels a running
-//  job and records it as Cancelled on the old project.
+//  job; nothing is recorded (no run was begun on the old project).
 // =============================================================================
 
 #include "gw/engines/services.hpp"
@@ -61,9 +62,9 @@ public:
     explicit NativeKrigeRunner(Session* session, QObject* parent = nullptr);
     ~NativeKrigeRunner() override;
 
-    // Starts a run; the RunRecord id, or nullopt (lastError()) when the inputs
-    // do not resolve or a run is in progress.
-    std::optional<ObjectId> start(const KrigeRequest& request);
+    // Starts a run; false (lastError()) when the inputs do not resolve or a run
+    // is in progress. The RunRecord is written at the end (lastRun(), finished()).
+    bool start(const KrigeRequest& request);
     void cancel();
     [[nodiscard]] bool isRunning() const noexcept { return thread_ != nullptr; }
     // Waits (processing events) until the run is committed; false on timeout.
@@ -77,9 +78,10 @@ public:
     [[nodiscard]] QStringList lastServiceNotes() const { return last_notes_; }
 
 signals:
-    void started(gw::ObjectId run);
+    void started();
     void progress(double fraction);
-    // After the commit (output added, finish_run written).
+    // After the commit (output added, finish_run written). run is null when no
+    // record was written (the project was replaced while computing).
     void finished(gw::ObjectId run, bool succeeded);
 
 private:

@@ -15,13 +15,10 @@ Conventions used by every part (angles, ranges, nuggets, grid layout) are in [..
 
 ## What is not in the GUI yet
 
-These gaps were found while writing this guide. Workarounds are given where one exists. Wave 4 closed: grid definition creation and editing, native declustering / normal-score / back-transform dialogs, the indicator model set editor, cross-validation (native), grid export, the std-dev convention switch and the GSLIB folder setting. Milestone `m7` closed: CSV point import, the cross-validation view, import of GSLIB postsim outputs as grids, `.gwpz` open/save, the Binding options of GSLIB forms (sill policy, error-nugget folding, seed) and re-running stale results.
+These gaps were found while writing this guide. Workarounds are given where one exists. Wave 4 closed: grid definition creation and editing, native declustering / normal-score / back-transform dialogs, the indicator model set editor, cross-validation (native), grid export, the std-dev convention switch and the GSLIB folder setting. Milestone `m7` closed: CSV point import, the cross-validation view, import of GSLIB postsim outputs as grids, `.gwpz` open/save, the Binding options of GSLIB forms (sill policy, error-nugget folding, seed) and re-running stale results. The leftovers round added GDAL vector point import and grid import (Data menu, `gwb data import-vector|import-grid`), **Load .par...** in the GSLIB Toolbox (`gwb gslib run --par`) and the Toolbox's Input GridStack picker.
 
 | Missing | Workaround |
 |---|---|
-| GDAL vector import (shapefile, GeoPackage, …) | Export the points to CSV or GeoEAS and import that |
-| `.par` file import into a Toolbox form | None (the library reads `.par` files; there is no menu entry) |
-| Choosing which GridStack GSLIB postsim reads | The Toolbox uses the newest GridStack; `gwb gslib run` has `--stack NAME\|ID` |
-| Gridding Studio's other 2D methods (IDW, minimum curvature, RBF, …) | None; only kriging is exposed (the service layer has no adapters for the others) |
+| Gridding Studio's cokriging and indicator kriging | None; the deterministic 2D methods (IDW, minimum curvature, RBF, …) are in Analysis > Grid data… ([kriging.md](kriging.md#other-gridding-studio-2d-methods-grid-data)) |
 
 No screenshots are included. The GUI was not captured for this version.

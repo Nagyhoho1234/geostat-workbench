@@ -24,4 +24,4 @@ function(gw_i3_gui_test name labels)
     set_tests_properties(${name} PROPERTIES TIMEOUT 600)
 endfunction()
 gw_i3_gui_test(test_gui_simulate "ui")
-gw_i3_gui_test(test_gui_i3_workflow "links;ui")
+gw_i3_gui_test(test_gui_i3_workflow "links;ui;stress")   # SGSIM x20, 3D view, save and reopen

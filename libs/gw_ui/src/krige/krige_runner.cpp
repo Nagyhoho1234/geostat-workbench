@@ -6,19 +6,17 @@
 #include "gw/ui/shell/session.hpp"
 
 #include <QCoreApplication>
-#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QThread>
 #include <QTimer>
-
-#include <cmath>
 
 namespace gw::ui::krige {
 
 namespace {
 
-// Fix round B (UI L2): the parameters of gwb krige and re-run (app::krige_parameters_json).
-nlohmann::json params_json(const KrigeRequest& r) {
+// Fix round B (UI L2) / review M7: the request as the gw_app job (gwb krige and
+// re-run build the same one).
+app::KrigeJob job_of(const KrigeRequest& r) {
     app::KrigeJob job;
     job.dataset = r.dataset;
     job.model = r.model;
@@ -26,24 +24,19 @@ nlohmann::json params_json(const KrigeRequest& r) {
     job.variable = r.variable;
     job.service = r.service;
     job.params = r.params;
-    return app::krige_parameters_json(job);
+    job.output_name = stdstr(r.output_name);
+    return job;
 }
 
 }  // namespace
 
+// Review M7: the three gw_app steps. The run is begun only in commit (after the
+// compute), so a cancelled or failed compute leaves no half-begun RunRecord.
 struct NativeKrigeRunner::Job {
-    KrigeRequest request;
-    ObjectId run;
-    std::shared_ptr<const Dataset> data;
-    std::shared_ptr<const VariogramModel> model;
-    std::shared_ptr<const GridDef> grid;
-    std::vector<Dependency> deps;
-    std::unique_ptr<engines::IEstimator> estimator;
+    app::KrigeSnapshot snapshot;   // UI thread (start)
+    std::optional<ObjectId> replace;
     JobContext ctx;
-    std::optional<Result<Grid>> result;
-    std::vector<std::string> notes;
-    std::optional<engines::BackendRun> backend;
-    double seconds = 0;
+    app::KrigeOutput output;       // worker thread (compute)
 };
 
 NativeKrigeRunner::NativeKrigeRunner(Session* session, QObject* parent) : QObject(parent), session_(session) {
@@ -59,68 +52,36 @@ NativeKrigeRunner::~NativeKrigeRunner() {
     }
 }
 
-std::optional<ObjectId> NativeKrigeRunner::start(const KrigeRequest& request) {
+bool NativeKrigeRunner::start(const KrigeRequest& request) {
     last_error_.clear();
     if (thread_) {
         last_error_ = tr("A kriging run is in progress");
-        return std::nullopt;
+        return false;
     }
-    Project& project = session_->project();
+    // Snapshot (UI thread): inputs, estimator, parameters, bindings, dependencies.
+    auto snap = app::snapshot_krige(session_->project(), session_->services(), job_of(request));
+    if (!snap) {
+        last_error_ = qstr(snap.error().message);
+        return false;
+    }
     auto job = std::make_unique<Job>();
-    job->request = request;
-    job->request.params.variable = request.variable;
-    job->data = project.snapshot(Ref<Dataset>{request.dataset});
-    job->model = project.snapshot(Ref<VariogramModel>{request.model});
-    job->grid = project.snapshot(Ref<GridDef>{request.grid});
-    if (!job->data) last_error_ = tr("Choose a dataset");
-    else if (!job->data->column(request.variable)) last_error_ = tr("The dataset has no column %1").arg(qstr(request.variable));
-    else if (!job->model) last_error_ = tr("Choose a variogram model");
-    else if (!job->grid) last_error_ = tr("Choose a grid definition");
-    if (!last_error_.isEmpty()) return std::nullopt;
-    job->estimator = session_->services().create<engines::IEstimator>(request.service);
-    if (!job->estimator) {
-        last_error_ = tr("Estimator %1 is not available in this build").arg(qstr(request.service));
-        return std::nullopt;
-    }
-    job->deps = app::krige_dataset_dependencies(session_->project(), request.dataset, request.variable,
-                                                request.params);   // review UI H1
-    job->deps.push_back(session_->dependencyOn(request.model));
-    job->deps.push_back(session_->dependencyOn(request.grid));
-
-    RunRecord rec;
-    rec.operation = request.service;
-    const bool gslib = app::is_gslib_service(request.service);
-    rec.backend = gslib ? RunRecord::Backend::Gslib : RunRecord::Backend::Native;
-    rec.backend_version = gslib ? "GSLIB (service)" : "geostat-workbench native";
-    rec.parameters = params_json(job->request);
-    auto bind = [&](const char* role, ObjectId id) {
-        return nlohmann::json{{"role", role}, {"source", id.to_string()}, {"rev", project.revision_of(id)},
-                              {"overridden", false}, {"notes", nlohmann::json::array()}};
-    };
-    rec.bindings["data"] = bind("dataset", request.dataset);
-    rec.bindings["variogram"] = bind("variogram_model", request.model);
-    rec.bindings["grid"] = bind("grid", request.grid);
-    job->run = project.begin_run(std::move(rec));
-    last_run_ = job->run;
+    job->snapshot = std::move(*snap);
+    job->replace = request.replace;
+    last_run_.reset();
     last_output_.reset();
+    last_notes_.clear();
     job_ = std::move(job);
 
     Job* j = job_.get();
     j->ctx.set_progress_callback([this](double f, std::string_view) {
         QMetaObject::invokeMethod(this, [this, f] { emit progress(f); }, Qt::QueuedConnection);
     });
-    thread_ = QThread::create([j] {
-        QElapsedTimer t;
-        t.start();
-        j->result = j->estimator->run(*j->data, *j->model, j->request.params, *j->grid, j->ctx);
-        j->notes = j->estimator->run_notes();
-        j->backend = j->estimator->backend_run();
-        j->seconds = static_cast<double>(t.elapsed()) / 1000.0;
-    });
+    // Compute (worker thread): touches no Project.
+    thread_ = QThread::create([j] { j->output = app::compute_krige(j->snapshot, j->ctx); });
     connect(thread_, &QThread::finished, this, [this] { commit(); }, Qt::QueuedConnection);
-    emit started(j->run);
+    emit started();
     thread_->start();
-    return j->run;
+    return true;
 }
 
 void NativeKrigeRunner::cancel() {
@@ -145,61 +106,22 @@ void NativeKrigeRunner::commit() {
     delete thread_;
     thread_ = nullptr;
     std::unique_ptr<Job> job = std::move(job_);
-    Project& project = session_->project();
-    Project::RunCompletion done;
-    // Wave 4 (E-D-2): the std-dev convention is always recorded first.
-    done.notes.push_back(app::stddev_convention_note(job->request.params, *job->model));
-    if (auto n = app::block_rule_note(job->request.params, job->request.service); !n.empty())
-        done.notes.push_back(std::move(n));
-    if (auto n = app::request_option_note(job->request.params, *job->model, job->request.service); !n.empty())
-        done.notes.push_back(std::move(n));
-    done.notes.insert(done.notes.end(), job->notes.begin(), job->notes.end());
-    last_notes_.clear();
-    for (const auto& n : job->notes) last_notes_ << qstr(n);
-    if (job->backend) {
-        done.par_text = job->backend->par_text;
-        done.backend_values = job->backend->values;
-        if (!job->backend->backend_version.empty()) done.backend_version = job->backend->backend_version;
-        done.exit_code = job->backend->exit_code;
-    }
-    bool ok = false;
-    if (!job->result || !*job->result) {
-        const Error e = job->result ? job->result->error() : make_error(ErrorCode::InvalidArgument, "no result");
-        done.state = e.code == ErrorCode::Cancelled ? RunRecord::State::Cancelled : RunRecord::State::Failed;
-        done.log_tail = e.message + (e.detail.empty() ? std::string{} : " (" + e.detail + ")");
-        last_error_ = qstr(done.log_tail);
-    } else {
-        Grid grid = std::move(job->result->value());
-        std::size_t finite = 0;
-        if (!grid.bands.empty())
-            for (double v : grid.bands.front()) finite += std::isfinite(v) ? 1 : 0;
-        const QString name = job->request.output_name.isEmpty()
-                                 ? QStringLiteral("%1 kriged (%2)").arg(qstr(job->request.variable), qstr(job->request.service))
-                                 : job->request.output_name;
-        std::optional<ObjectId> id;
-        if (job->request.replace && project.get(Ref<Grid>{*job->request.replace})) {
-            if (session_->execute(replace_object(project, *job->request.replace, ObjectValue{std::move(grid)}, job->deps)))
-                id = *job->request.replace;
-        } else {
-            id = session_->addObject(ObjectValue{std::move(grid)}, name, job->deps);
-        }
-        if (!id) {
-            done.state = RunRecord::State::Failed;
-            done.log_tail = "could not add the result: " + stdstr(session_->lastError());
-            last_error_ = session_->lastError();
-        } else {
-            ok = true;
-            last_output_ = *id;
-            done.outputs = {*id};
-            done.log_tail = stdstr(QStringLiteral("%1: %2 of %3 nodes estimated in %4 s")
-                                       .arg(qstr(job->request.service))
-                                       .arg(finite)
-                                       .arg(job->grid->cell_count())
-                                       .arg(job->seconds, 0, 'f', 2));
-        }
-    }
-    if (auto r = project.finish_run(job->run, std::move(done)); !r) last_error_ = qstr(r.error().message);
-    emit finished(job->run, ok);
+    for (const auto& n : job->output.service_notes) last_notes_ << qstr(n);
+    // Commit (UI thread): begin_run + add/replace + finish_run (app::commit_krige).
+    Session* s = session_;
+    app::ReplaceSpec replace;
+    if (job->replace) replace.outputs = {*job->replace};
+    const app::NativeRun r = app::commit_krige(
+        s->project(), job->snapshot, std::move(job->output),
+        [s](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
+            if (s->execute(std::move(c))) return {};
+            return make_error(ErrorCode::InvalidArgument, stdstr(s->lastError()));
+        },
+        replace);
+    last_run_ = r.run;
+    if (r.ok && !r.outputs.empty()) last_output_ = r.outputs.front();
+    else last_error_ = qstr(r.message);
+    emit finished(r.run.value_or(ObjectId{}), r.ok);
 }
 
 void NativeKrigeRunner::abandon() {
@@ -208,12 +130,10 @@ void NativeKrigeRunner::abandon() {
     thread_->wait();
     delete thread_;
     thread_ = nullptr;
-    std::unique_ptr<Job> job = std::move(job_);
-    Project::RunCompletion done;
-    done.state = RunRecord::State::Cancelled;
-    done.log_tail = "cancelled: the project was replaced";
-    (void)session_->project().finish_run(job->run, std::move(done));
-    emit finished(job->run, false);
+    // Nothing was begun on the old project: no record is written.
+    job_.reset();
+    last_error_ = tr("Cancelled: the project was replaced");
+    emit finished(ObjectId{}, false);
 }
 
 }  // namespace gw::ui::krige

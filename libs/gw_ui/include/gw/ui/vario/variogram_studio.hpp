@@ -15,7 +15,10 @@
 //                      a VariogramMap object.
 //  The top bar picks the dataset, variable and weight set; it follows and
 //  sets the project's ActiveSelection.
-//  Computation is synchronous on the UI thread (wait cursor), like VarioWin.
+//  Computations (engines, map engines, fitters) run on a worker thread, one at a
+//  time per Studio (E-WS9-2, review services M5): the top bar shows a busy bar
+//  and Cancel, Compute / Auto-fit are disabled meanwhile, and the result is
+//  committed on the UI thread (src/vario/vario_runner.hpp).
 // =============================================================================
 
 #include "gw/ui/shell/qt_types.hpp"
@@ -28,7 +31,13 @@
 
 class QCheckBox;
 class QComboBox;
+class QProgressBar;
+class QPushButton;
 class QTabWidget;
+
+namespace gw::ui::vario {
+class StudioRunner;
+}
 
 namespace gw::ui {
 
@@ -76,9 +85,19 @@ public:
     // Re-reads AppSettings (default engine and fitter).
     void reloadSettings();
 
+    // ---- background computations (E-WS9-2) ----
+    [[nodiscard]] vario::StudioRunner* runner() const noexcept { return runner_; }
+    [[nodiscard]] bool isBusy() const;
+    // Requests cancellation of the running computation (the Cancel button).
+    void cancelComputation();
+    // Processes events until no computation runs; false on timeout. For tests
+    // and the blocking compute() / runAutoFit() conveniences of the tabs.
+    bool waitForIdle(int timeout_ms = 120000);
+
 signals:
     void contextChanged();          // dataset, variable or weight set changed
     void angleConventionChanged();
+    void busyChanged(bool busy);
 
 private:
     void reloadDatasets();
@@ -95,6 +114,9 @@ private:
     ExperimentalTab* experimental_;
     ModelTab* model_;
     VariogramMapTab* map_;
+    vario::StudioRunner* runner_ = nullptr;
+    QProgressBar* busyBar_ = nullptr;
+    QPushButton* cancelButton_ = nullptr;
     bool useAzimuth_ = false;
     bool updating_ = false;
 };

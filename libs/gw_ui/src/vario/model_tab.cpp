@@ -15,6 +15,7 @@
 #include "gw/ui/shell/settings.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
 #include "vario_common.hpp"
+#include "vario_runner.hpp"
 
 #include "LineChartWidget.hpp"
 
@@ -60,27 +61,9 @@ QDoubleSpinBox* makeSpin(QWidget* parent, double lo, double hi, int decimals) {
     return s;
 }
 
+// E-D-3: the same first structure as gwb fit (app::default_start_structure).
 Structure defaultStructure(const ExperimentalVariogram* ev) {
-    Structure s;
-    s.type = StructureType::Spherical;
-    s.sill = 1.0;
-    s.length = 100.0;
-    if (ev) {
-        double maxh = 0.0, tail = 0.0;
-        int n = 0;
-        for (const auto& c : ev->curves)
-            for (const auto& b : c.lags)
-                if (b.pairs > 0 && std::isfinite(b.value)) maxh = std::max(maxh, b.mean_distance);
-        for (const auto& c : ev->curves)
-            for (const auto& b : c.lags)
-                if (b.pairs > 0 && std::isfinite(b.value) && b.mean_distance >= 0.5 * maxh) {
-                    tail += b.value;
-                    ++n;
-                }
-        if (maxh > 0.0) s.length = 0.5 * maxh;
-        if (n > 0 && tail > 0.0) s.sill = tail / n;
-    }
-    return s;
+    return app::default_start_structure(ev ? *ev : ExperimentalVariogram{});
 }
 
 }  // namespace
@@ -135,7 +118,14 @@ ModelTab::ModelTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), 
     addButton_ = new QPushButton(QStringLiteral("Add Structure"), this);
     addButton_->setObjectName(QStringLiteral("addStructureButton"));
     removeButton_ = new QPushButton(QStringLiteral("Remove Selected"), this);
-    exportButton_ = new QPushButton(QStringLiteral("Export to GSLIB..."), this);
+    // Review UI L6: the GSLIB forms and the Krige / Simulate dialogs bind the model
+    // object directly; the file is only for GSLIB runs outside the Workbench.
+    exportButton_ = new QPushButton(QStringLiteral("Export for external GSLIB..."), this);
+    exportButton_->setObjectName(QStringLiteral("exportButton"));
+    exportButton_->setToolTip(QStringLiteral(
+        "Writes the model as a GSLIB variogram block (.par lines) for GSLIB programs run outside the "
+        "Workbench.\nNot needed inside the Workbench: the GSLIB forms and the Krige / Simulate dialogs "
+        "use the model directly."));
     autoFitButton_ = new QPushButton(QStringLiteral("Auto-fit"), this);
     autoFitButton_->setObjectName(QStringLiteral("autoFitButton"));
     statusLabel_ = new QLabel(this);
@@ -146,6 +136,15 @@ ModelTab::ModelTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), 
     staleLabel_->setStyleSheet(QStringLiteral("color: #c06000"));
     staleLabel_->setWordWrap(true);
     staleLabel_->hide();
+    acceptButton_ = new QPushButton(QStringLiteral("Accept model"), this);
+    acceptButton_->setObjectName(QStringLiteral("acceptModelButton"));
+    acceptButton_->setToolTip(QStringLiteral("Keep the model as it is for the changed experimental variogram "
+                                             "(one undo step; results built from the model stay up to date)"));
+    acceptButton_->hide();
+    verticalCheck_ = new QCheckBox(QStringLiteral("3D model (vertical range, dip, plunge)"), this);
+    verticalCheck_->setObjectName(QStringLiteral("verticalCheck"));
+    verticalCheck_->setToolTip(QStringLiteral(
+        "Unchecked: a 2D model (no vertical anisotropy; krige3d notes it). New models follow the dataset."));
 
     chart_ = new LineChartWidget(this);
     chart_->setObjectName(QStringLiteral("modelChart"));
@@ -163,6 +162,7 @@ ModelTab::ModelTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), 
     nuggets->addWidget(new QLabel(QStringLiteral("Error nugget:"), this));
     nuggets->addWidget(errorNuggetSpin_);
     top->addRow(QStringLiteral("Nugget:"), nuggets);
+    top->addRow(QString(), verticalCheck_);
 
     auto* fitRow = new QHBoxLayout;
     fitRow->addWidget(new QLabel(QStringLiteral("Fitter:"), this));
@@ -191,7 +191,10 @@ ModelTab::ModelTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), 
     left->addLayout(fitRow2);
     left->addLayout(buttonRow);
     left->addWidget(statusLabel_);
-    left->addWidget(staleLabel_);
+    auto* staleRow = new QHBoxLayout;
+    staleRow->addWidget(staleLabel_, 1);
+    staleRow->addWidget(acceptButton_);
+    left->addLayout(staleRow);
     left->addWidget(fitScoreTable_);
     auto* leftPanel = new QWidget(this);
     leftPanel->setLayout(left);
@@ -208,7 +211,16 @@ ModelTab::ModelTab(VariogramStudio* studio, QWidget* parent) : QWidget(parent), 
     connect(addButton_, &QPushButton::clicked, this, &ModelTab::addStructure);
     connect(removeButton_, &QPushButton::clicked, this, &ModelTab::removeSelectedStructure);
     connect(exportButton_, &QPushButton::clicked, this, &ModelTab::browseAndExport);
-    connect(autoFitButton_, &QPushButton::clicked, this, &ModelTab::runAutoFit);
+    connect(acceptButton_, &QPushButton::clicked, this, &ModelTab::acceptModel);
+    connect(verticalCheck_, &QCheckBox::toggled, this, [this](bool on) {
+        if (updating_) return;
+        VariogramModel m = currentValue();
+        if (m.vertical_defined == on) return;
+        m.vertical_defined = on;
+        if (!commit(m, QStringLiteral("Edit 3D model flag"))) statusLabel_->setText(studio_->session()->lastError());
+    });
+    connect(autoFitButton_, &QPushButton::clicked, this, &ModelTab::startAutoFit);
+    connect(studio_, &VariogramStudio::busyChanged, this, [this](bool busy) { autoFitButton_->setEnabled(!busy); });
     connect(modelCombo_, &QComboBox::currentIndexChanged, this, [this] {
         if (updating_) return;
         if (auto id = currentModel()) {
@@ -283,7 +295,9 @@ void ModelTab::reloadCombos() {
 VariogramModel ModelTab::currentValue() const {
     if (const auto id = currentModel())
         if (const auto* m = studio_->session()->project().get(Ref<VariogramModel>{*id})) return *m;
-    return VariogramModel{};
+    VariogramModel fresh;   // review data D-19: a new model is 3D only for 3D data
+    fresh.vertical_defined = studio_->datasetIs3D();
+    return fresh;
 }
 
 bool ModelTab::commit(const VariogramModel& model, const QString& label) {
@@ -451,7 +465,19 @@ bool ModelTab::removeSelectedStructure() {
 }
 
 bool ModelTab::runAutoFit() {
+    lastFitOk_ = false;
+    if (!startAutoFit()) return false;
+    studio_->waitForIdle();
+    return lastFitOk_;
+}
+
+bool ModelTab::startAutoFit() {
+    lastFitOk_ = false;
     Session* session = studio_->session();
+    if (studio_->isBusy()) {
+        statusLabel_->setText(QStringLiteral("A computation is running -- wait for it or cancel it."));
+        return false;
+    }
     const Project& p = session->project();
     const auto target = fitTarget();
     const auto evSnap = target ? p.snapshot(Ref<ExperimentalVariogram>{*target}) : nullptr;
@@ -471,7 +497,8 @@ bool ModelTab::runAutoFit() {
     // Review services H4 / UI M2: the fit is a recorded native run (fitter,
     // FitSpec and the fitter's notes in the RunRecord). A fitter that cannot
     // honour an option refuses (gw.not_implemented); the refusal is shown.
-    Project& pw = session->project();
+    // E-WS9-2: the fitter runs on the Studio's worker; the model object is
+    // replaced (or added) on the UI thread when it finishes.
     const std::string service = stdstr(fitterId());
     const auto id = currentModel();
     app::ReplaceSpec replace;
@@ -480,38 +507,48 @@ bool ModelTab::runAutoFit() {
     for (ObjectId m : p.list(ObjectKind::VariogramModel)) taken.push_back(p.name_of(m));
     const std::string name = app::unique_name(
         taken, "Model " + (studio_->variable().isEmpty() ? p.name_of(*target) : stdstr(studio_->variable())));
-    statusLabel_->setText(QStringLiteral("Auto-fitting, please wait..."));
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    JobContext ctx;
-    auto prepared = app::prepare_fit(pw, session->services(), service, *target, start, spec, ctx, name, replace,
-                                     replace.outputs.empty() ? std::nullopt : std::optional(*id));
-    QApplication::restoreOverrideCursor();
-    if (!prepared) {
-        statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(formatError(prepared.error())));
-        session->reportError(QStringLiteral("Auto-fit"), prepared.error());
+    auto job = app::begin_fit(p, session->services(), service, *target, start, spec, name, replace,
+                              replace.outputs.empty() ? std::nullopt : std::optional(*id));
+    if (!job) {
+        statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(formatError(job.error())));
+        session->reportError(QStringLiteral("Auto-fit"), job.error());
         return false;
     }
-    const std::vector<std::string> notes = prepared->notes;
-    const auto exec = [session](std::unique_ptr<gs::core::ICommand> c) -> Result<void> {
-        if (session->execute(std::move(c))) return {};
-        return make_error(ErrorCode::InvalidArgument, stdstr(session->lastError()));
-    };
-    const auto run = app::commit_native(pw, service, std::move(prepared), exec, app::fit_spec_json(spec));
-    if (!run.ok || run.outputs.empty()) {
-        statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(qstr(run.message)));
+    const QString fitter = fitterId();
+    const bool started = vario::startVarioJob(
+        studio_->runner(), session, QStringLiteral("Auto-fit (%1)").arg(fitter), this, std::move(*job),
+        [this, session, fitter](const vario::VarioOutcome& out) {
+            if (out.cancelled) {
+                statusLabel_->setText(QStringLiteral("Auto-fit cancelled; the model was not changed."));
+                return;
+            }
+            if (out.error) {
+                statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(formatError(*out.error)));
+                session->reportError(QStringLiteral("Auto-fit"), *out.error);
+                return;
+            }
+            if (!out.run.ok || out.run.outputs.empty()) {
+                statusLabel_->setText(QStringLiteral("Auto-fit failed: %1").arg(qstr(out.run.message)));
+                return;
+            }
+            const ObjectId nid = out.run.outputs.front();
+            if (currentModel() != std::optional<ObjectId>(nid)) {
+                setCurrentModel(nid);
+                ActiveSelection a = session->project().active();
+                a.model = Ref<VariogramModel>{nid};
+                session->setActive(std::move(a));
+            }
+            QString text = QStringLiteral("Auto-fit (%1): %2").arg(fitter, qstr(out.run.message));
+            for (const auto& n : out.notes) text += QStringLiteral(" ") + qstr(n);
+            statusLabel_->setText(text);
+            session->reportMessage(text);
+            lastFitOk_ = true;
+        });
+    if (!started) {
+        statusLabel_->setText(QStringLiteral("A computation is running -- wait for it or cancel it."));
         return false;
     }
-    if (replace.outputs.empty()) {
-        const ObjectId nid = run.outputs.front();
-        setCurrentModel(nid);
-        ActiveSelection a = pw.active();
-        a.model = Ref<VariogramModel>{nid};
-        session->setActive(std::move(a));
-    }
-    QString text = QStringLiteral("Auto-fit (%1): %2").arg(fitterId(), qstr(run.message));
-    for (const auto& n : notes) text += QStringLiteral(" ") + qstr(n);
-    statusLabel_->setText(text);
-    session->reportMessage(text);
+    statusLabel_->setText(QStringLiteral("Auto-fitting with %1... (Cancel in the top bar)").arg(fitter));
     return true;
 }
 
@@ -540,8 +577,23 @@ bool ModelTab::exportToGslibFile(const QString& path) {
     return true;
 }
 
+bool ModelTab::acceptModel() {
+    Session* s = studio_->session();
+    const auto id = currentModel();
+    if (!id || !s->project().is_stale(*id)) return false;
+    if (!s->execute(accept_dependencies(s->project(), *id, "Accept model"))) {
+        statusLabel_->setText(s->lastError());
+        return false;
+    }
+    statusLabel_->setText(s->project().is_stale(*id)
+                              ? QStringLiteral("Accepted, but an input of the model was removed: fit it again.")
+                              : QStringLiteral("Model accepted as it is for the current experimental variogram."));
+    return true;
+}
+
 void ModelTab::browseAndExport() {
-    const QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Export GSLIB Parameters"));
+    const QString path = QFileDialog::getSaveFileName(
+        this, QStringLiteral("Export GSLIB variogram block (for GSLIB outside the Workbench)"));
     if (!path.isEmpty()) exportToGslibFile(path);
 }
 
@@ -562,17 +614,25 @@ void ModelTab::refreshFromProject() {
     const auto id = currentModel();
     if (id && studio_->session()->project().is_stale(*id)) {
         staleLabel_->setText(QStringLiteral("Stale: the experimental variogram changed since this model was fitted "
-                                            "-- run Auto-fit again or accept the model as it is."));
+                                            "-- run Auto-fit again, or click Accept model to keep it as it is."));
         staleLabel_->show();
+        acceptButton_->show();
     } else {
         staleLabel_->hide();
+        acceptButton_->hide();
     }
     refreshDimensionality();
     refreshChart();
 }
 
 void ModelTab::refreshDimensionality() {
-    const bool is3D = studio_->datasetIs3D();
+    // Review UI L6 / data D-19: the model's own flag, not the Studio dataset's
+    // dimensionality (a 3D model shown with a 2D dataset keeps its vertical range).
+    const bool is3D = currentValue().vertical_defined;
+    {
+        const QSignalBlocker block(verticalCheck_);
+        verticalCheck_->setChecked(is3D);
+    }
     structureTable_->setColumnHidden(ColVertRange, !is3D);
     structureTable_->setColumnHidden(ColDip, !is3D);
     structureTable_->setColumnHidden(ColPlunge, !is3D);

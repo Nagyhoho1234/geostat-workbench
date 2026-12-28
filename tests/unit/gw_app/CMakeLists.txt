@@ -41,3 +41,33 @@ gw_add_catch2_test(test_neon_n1_app
 if(TARGET test_neon_n1_app)
     target_compile_definitions(test_neon_n1_app PRIVATE GW_GSLIB_BIN_TEST="${GW_GSLIB_RUNTIME_DIR}")
 endif()
+
+# Leftovers round (import): grid import (review D-10), vector point import via
+# GDAL/OGR (E-G-10, E-D-3), band metadata on grids (review M3). The GeoPackage
+# fixture is written with the GDAL C API when GDAL is available.
+gw_add_catch2_test(test_import_exchange
+    SOURCES test_import_exchange.cpp
+    DEPS gw_app gw_engines gw_model
+    LABELS "unit;gw_app")
+if(TARGET test_import_exchange AND TARGET gs_io AND TARGET GDAL::GDAL)
+    target_link_libraries(test_import_exchange PRIVATE GDAL::GDAL)
+    target_compile_definitions(test_import_exchange PRIVATE GW_TEST_HAVE_GDAL=1)
+endif()
+
+# Leftovers round (gw_app): kriging in three steps (M7), the shared cancellation
+# code of every registered service (L2), the default fit start model (E-D-3).
+gw_add_catch2_test(test_leftovers_app
+    SOURCES test_leftovers_app.cpp
+    DEPS gw_app gw_engines gw_model
+    LABELS "unit;gw_app")
+if(TARGET test_leftovers_app)
+    target_compile_definitions(test_leftovers_app PRIVATE GW_GSLIB_BIN_TEST="${GW_GSLIB_RUNTIME_DIR}")
+endif()
+
+# Leftovers round (Variogram Studio computation): VarioJob begin/compute/finish
+# (E-WS9-2), same-service replace and dropped weight sets (services M4, data D-06),
+# engine notes and gs.polar_grid refusals (services L1, L4).
+gw_add_catch2_test(test_vario_jobs
+    SOURCES test_vario_jobs.cpp
+    DEPS gw_app gw_engines gw_model
+    LABELS "unit;gw_app")

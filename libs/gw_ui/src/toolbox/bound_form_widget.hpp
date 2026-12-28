@@ -27,6 +27,7 @@
 
 #include "gw/model/project.hpp"
 
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
@@ -86,6 +87,19 @@ public:
 
     // Label text as displayed for a top-level field / group (with marker).
     [[nodiscard]] QString displayedLabel(const QString& field) const;
+
+    // E-G-10: values read from a .par file. A bound field becomes an override
+    // (📌, or 🔒 when it equals the source), except the fields in keepLinked
+    // (project inputs: data file and columns, ...), which stay linked while
+    // they are bound. Unbound fields, and the fields in plain (output file
+    // names, which the binder reduces to bare names), simply take the value. The count field
+    // of an overridden list/group is overridden with it. With a ParameterSet
+    // attached, values and overrides are written in one undoable edit.
+    struct ImportSummary {
+        QStringList overridden, set, keptLinked;
+    };
+    ImportSummary importValues(const QVariantMap& values, const QSet<QString>& keepLinked,
+                               const QSet<QString>& plain = {});
 
 public slots:
     void rebind();

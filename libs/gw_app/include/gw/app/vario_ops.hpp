@@ -24,6 +24,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -55,6 +56,69 @@ namespace gw::app {
 [[nodiscard]] bool same_experimental_inputs(const Project&, ObjectId object, ObjectId dataset,
                                             const engines::ExpVarParams& params);
 
+// Leftovers round (services M4, data D-06): a Studio Compute with `service`
+// replaces `object` only when same_experimental_inputs holds and the object was
+// made by the same service in the Studio: its producing run is a Studio record
+// (is_studio_vario_record) of `service`, or, without a run, an experimental
+// variogram whose recorded Engine maps to `service`. Toolbox outputs (their run
+// did not use ExpVarParams) and maps without a run are never replaced.
+[[nodiscard]] bool replaceable_by_studio(const Project&, ObjectId object, ObjectId dataset,
+                                         const engines::ExpVarParams& params, std::string_view service);
+// The experimental engine id of a recorded ExperimentalVariogram::Engine; "" when
+// no IExperimentalEngine computes that layout (GSLIB gam).
+[[nodiscard]] std::string_view engine_service_id(ExperimentalVariogram::Engine) noexcept;
+// The service that made `object` (ExperimentalVariogram or VariogramMap): its
+// producing run's operation, else engine_service_id of the recorded engine; "" if unknown.
+[[nodiscard]] std::string producing_service(const Project&, ObjectId object);
+
+// ---- off-thread Studio runs (E-WS9-2, services M5) ---------------------------------------
+// begin_* (UI thread) resolve the inputs, take snapshots, create the service and
+// record the dependencies and bindings at the revisions read; compute() runs the
+// service on any thread and touches no Project; finish() (UI thread) builds the
+// one-command NativeResult for commit_native. Inputs deleted meanwhile fail
+// finish(); a replace target deleted meanwhile is added as a new object; inputs
+// edited meanwhile leave the result stale (it depends on the revisions read).
+// prepare_* below are begin + compute + finish on the calling thread.
+class VarioJob {
+public:
+    struct Impl;
+    explicit VarioJob(std::unique_ptr<Impl>);
+    ~VarioJob();
+    VarioJob(const VarioJob&) = delete;
+    VarioJob& operator=(const VarioJob&) = delete;
+
+    [[nodiscard]] const std::string& service() const noexcept;
+    // RunRecord parameters for a run that fails before finish() (commit_native fallback).
+    [[nodiscard]] nlohmann::json fallback_parameters() const;
+    // Services M4 / data D-06: a weighted request that the service refuses
+    // (gw.not_implemented) is computed again without the weight set when this is
+    // on; a note says so and the record holds no weight set. Off by default.
+    void set_drop_refused_weights(bool on) noexcept;
+    // True after compute() dropped the weight set.
+    [[nodiscard]] bool dropped_weights() const noexcept;
+    // Any thread. The service's notes are collected for the RunRecord.
+    [[nodiscard]] Result<void> compute(JobContext&);
+    // UI thread, after a successful compute().
+    [[nodiscard]] Result<NativeResult> finish(Project&);
+
+private:
+    std::unique_ptr<Impl> impl_;
+};
+
+[[nodiscard]] Result<std::unique_ptr<VarioJob>> begin_experimental(const Project&, const engines::ServiceRegistry&,
+                                                                   std::string_view service, ObjectId dataset,
+                                                                   const engines::ExpVarParams&, std::string name,
+                                                                   const ReplaceSpec& replace = {});
+[[nodiscard]] Result<std::unique_ptr<VarioJob>> begin_variogram_map(const Project&, const engines::ServiceRegistry&,
+                                                                    std::string_view service, ObjectId dataset,
+                                                                    const engines::ExpVarParams&, std::string name,
+                                                                    const ReplaceSpec& replace = {});
+[[nodiscard]] Result<std::unique_ptr<VarioJob>> begin_fit(const Project&, const engines::ServiceRegistry&,
+                                                          std::string_view fitter, ObjectId experimental,
+                                                          const VariogramModel& start, const engines::FitSpec&,
+                                                          std::string name, const ReplaceSpec& replace = {},
+                                                          std::optional<ObjectId> start_model = std::nullopt);
+
 // `name` is used when an object is added; replace.outputs names the object to
 // update in place (same id and name).
 [[nodiscard]] Result<NativeResult> prepare_experimental(Project&, const engines::ServiceRegistry&,
@@ -73,5 +137,11 @@ namespace gw::app {
                                                const engines::FitSpec&, JobContext&, std::string name,
                                                const ReplaceSpec& replace = {},
                                                std::optional<ObjectId> start_model = std::nullopt);
+
+// E-D-3 (gwb fit; the Variogram Studio's first structure): one spherical
+// structure, range = half the largest lag distance with pairs, sill = mean of
+// the values from that distance on (1 / 100 when the curves give nothing).
+[[nodiscard]] Structure default_start_structure(const ExperimentalVariogram&);
+[[nodiscard]] VariogramModel default_start_model(const ExperimentalVariogram&);
 
 }  // namespace gw::app

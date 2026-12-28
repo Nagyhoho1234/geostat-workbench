@@ -1,0 +1,15 @@
+# cmake -DDIR=<dir> -DNAMES=<a,b,...> -P check_pngs.cmake
+# Every <name>.png exists in DIR, is a PNG and is larger than 2 KB.
+string(REPLACE "," ";" NAMES "${NAMES}")
+foreach(n IN LISTS NAMES)
+    set(f "${DIR}/${n}.png")
+    if(NOT EXISTS "${f}")
+        message(FATAL_ERROR "missing ${f}")
+    endif()
+    file(SIZE "${f}" sz)
+    file(READ "${f}" magic LIMIT 8 HEX)
+    if(sz LESS 2048 OR NOT magic STREQUAL "89504e470d0a1a0a")
+        message(FATAL_ERROR "${f}: not a non-empty PNG (${sz} bytes, magic ${magic})")
+    endif()
+    message(STATUS "${n}.png: ${sz} bytes")
+endforeach()

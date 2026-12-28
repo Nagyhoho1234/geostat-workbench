@@ -18,6 +18,7 @@
 //    prepare_krige           Grid from an IEstimator (native.krige3d, gs.kriging2d);
 //                            the std-dev convention is written to the notes (E-D-2)
 //    prepare_cross_validation CrossValidation from IEstimator::cross_validate
+//    prepare_interpolation   Grid from an IInterpolator (gs.idw, gs.rbf, …; E-G-10)
 //
 //  Objects added after a dataset update depend on the dataset's NEW revision
 //  (the command builds them after the update executes; redo reuses it), so
@@ -139,12 +140,69 @@ void apply_project_settings(const Project&, engines::SimParams&);
                                                                       const std::string& variable,
                                                                       const engines::SimParams&);
 [[nodiscard]] nlohmann::json krige_parameters_json(const KrigeJob&);
+
+// ---- kriging in three steps (review M7) -----------------------------------------------
+//   snapshot_krige  UI thread: resolves the inputs, takes snapshots, creates the
+//                   estimator and fixes parameters, bindings and dependencies at
+//                   the inputs' current revisions. Writes nothing.
+//   compute_krige   any thread: IEstimator::run / cross_validate on the snapshots,
+//                   cancellable through the JobContext; never touches the Project.
+//   commit_krige    UI thread: begin_run + the add/replace command + finish_run in
+//                   one go (commit_native). A failed or cancelled compute is
+//                   recorded as a finished Failed / Cancelled run with the
+//                   service's notes and backend run; no run is begun before the
+//                   compute is over, so none is left half-begun.
+// The GUI runner (krige::NativeKrigeRunner) and gwb krige call these steps;
+// prepare_krige / prepare_cross_validation run snapshot + compute + finish_krige
+// on the calling thread (re-run).
+struct KrigeSnapshot {
+    KrigeJob job;                       // params.variable = job.variable
+    bool cross_validation = false;
+    std::shared_ptr<const Dataset> data;
+    std::shared_ptr<const VariogramModel> model;
+    std::shared_ptr<const GridDef> grid;   // null only for a cross-validation without a grid
+    std::shared_ptr<engines::IEstimator> estimator;
+    nlohmann::json parameters = nlohmann::json::object();   // RunRecord parameters / bindings
+    nlohmann::json bindings = nlohmann::json::object();
+    std::vector<Dependency> dependencies;                   // of the output
+};
+struct KrigeOutput {
+    // Grid or CrossValidation, or the service's error.
+    Result<ObjectValue> value = gs::core::make_error(ErrorCode::InvalidArgument, "not computed");
+    std::vector<std::string> service_notes;   // IEstimator::run_notes()
+    std::optional<engines::BackendRun> backend;
+    double seconds = 0.0;
+};
+[[nodiscard]] Result<KrigeSnapshot> snapshot_krige(const Project&, const engines::ServiceRegistry&, const KrigeJob&,
+                                                   bool cross_validation = false);
+[[nodiscard]] KrigeOutput compute_krige(const KrigeSnapshot&, JobContext&);
+// The NativeResult of a successful compute (the compute's error otherwise).
+[[nodiscard]] Result<NativeResult> finish_krige(Project&, const KrigeSnapshot&, KrigeOutput,
+                                                const ReplaceSpec& replace = {});
 [[nodiscard]] Result<NativeResult> prepare_krige(Project&, const engines::ServiceRegistry&, const KrigeJob&,
                                                  JobContext&, const ReplaceSpec& replace = {});
 // grid: optional, passed to IEstimator::cross_validate (search order of kt3d / native.krige3d).
 [[nodiscard]] Result<NativeResult> prepare_cross_validation(Project&, const engines::ServiceRegistry&,
                                                             const KrigeJob&, JobContext&,
                                                             const ReplaceSpec& replace = {});
+
+// ---- deterministic gridding (leftovers round, E-G-10: IInterpolator) ---------------------
+struct InterpolateJob {
+    ObjectId dataset, grid;
+    std::string variable;
+    std::string service = std::string(engines::ids::kGsIdw);
+    engines::InterpParams params;  // variable is overwritten with `variable`
+    std::string output_name;       // "" = "<variable> gridded (<service>)"
+};
+// True for the registered-or-not interpolator ids (engines::ids::kGs*: gs.idw, gs.rbf, …).
+[[nodiscard]] bool is_interpolation_service(std::string_view service) noexcept;
+// RunRecord parameters: service, variable, tmin, tmax, options (resolved: every key).
+[[nodiscard]] nlohmann::json interpolation_parameters_json(const InterpolateJob&);
+// A Grid (band "estimate") from IInterpolator::run, depending on the dataset's
+// coordinates + variable and on the grid definition; the run notes are the service's.
+[[nodiscard]] Result<NativeResult> prepare_interpolation(Project&, const engines::ServiceRegistry&,
+                                                         const InterpolateJob&, JobContext&,
+                                                         const ReplaceSpec& replace = {});
 
 // ---- simulation (fix round B: one request for native.* and gslib.*) ---------------------
 struct SimJob {
@@ -173,6 +231,9 @@ struct NativeRun {
 // preparation is recorded as a Failed run (parameters/bindings as given).
 NativeRun commit_native(Project&, std::string operation, Result<NativeResult> prepared, const Executor& exec,
                         nlohmann::json fallback_parameters = nlohmann::json::object());
+// Review M7: the commit step of the three kriging steps above (UI thread).
+NativeRun commit_krige(Project&, const KrigeSnapshot&, KrigeOutput, const Executor& exec,
+                       const ReplaceSpec& replace = {});
 
 // Synchronous simulation (gwb simulate, re-run): begin_run → ISimulator::run
 // writing runs/<id>/realizations.gwgrid → add (or replace `replace`) the

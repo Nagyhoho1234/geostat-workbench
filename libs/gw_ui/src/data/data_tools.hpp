@@ -4,6 +4,8 @@
 // =============================================================================
 //  install(window) adds a "Data" menu (before Analysis / Help) with
 //    Import CSV points…      CsvImportDialog (gw/model/csv.hpp) → Dataset
+//    Import vector points…   point layer of a Shapefile/GeoPackage/GeoJSON… → Dataset
+//    Import grid…            Surfer .grd / GeoTIFF / .asc / .vtk / GeoEAS → Grid
 //    New grid definition…    GridDefDialog (from the dataset extent or typed)
 //    Decluster…              DeclusDialog  (vw.declus.cell / vw.declus.polygon)
 //    Normal score…           NscoreDialog  (vw.nscore)
@@ -21,6 +23,7 @@
 //  application calls install() once. Installing twice returns the instance.
 // =============================================================================
 
+#include "gw/app/vector_import.hpp"
 #include "gw/model/csv.hpp"
 #include "gw/model/ids.hpp"
 
@@ -69,6 +72,16 @@ public:
     std::optional<ObjectId> importCsv(const QString& path, const csv::ReadOptions& read = {},
                                       const geoeas::PointSpec& spec = {});
     void importCsvInteractive();
+    // Point layer of a vector file (gw::app::import_vector_points) into a new
+    // active Dataset; nullopt and lastError() on failure. The interactive
+    // variant asks for the file and, with several point layers, for the layer.
+    std::optional<ObjectId> importVector(const QString& path, const app::VectorImportOptions& options = {});
+    void importVectorInteractive();
+    // A grid file (gw::app::import_grid) into a new Grid; with addGridDef also
+    // its geometry as a GridDef. GeoEAS files need `geoeasDef` (a GridDef id).
+    std::optional<ObjectId> importGrid(const QString& path, std::optional<ObjectId> geoeasDef = std::nullopt,
+                                       bool addGridDef = false);
+    void importGridInteractive();
     [[nodiscard]] QString lastError() const { return last_error_; }
 
 private:

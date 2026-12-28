@@ -143,8 +143,12 @@ struct VariogramMap {
     Estimator est = Estimator::Semivariogram;
     std::string head, tail;
     std::vector<double> values;       // lag_grid.cell_count(); NaN = no pairs
-    std::vector<std::int64_t> pairs;  // distinct pairs whose separation falls in the cell; each
-                                      // unordered pair appears in the cells of h and −h
+    std::vector<std::int64_t> pairs;  // the pairs behind the cell's value; each unordered pair
+                                      // appears in the cells of h and −h. GSLIB varmap: the pairs
+                                      // whose separation falls in the cell. Sector rasters
+                                      // (gs.polar_grid.map): the pairs of the cell's sector/lag
+                                      // bin, repeated over the bin's cells (not additive). The
+                                      // producing run's notes say which (leftovers, D-06).
     bool standardized = false;        // values divided by the data variance (GSLIB isill = 1), M2
     // Nominal request the map was computed for (M4/D-06), so viewers need not
     // guess the layout from lag_grid: the lag spacing and the lag count per half

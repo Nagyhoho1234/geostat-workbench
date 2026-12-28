@@ -20,6 +20,11 @@
 //                       native.gridded, gs.polar_grid.map, gslib.varmap,
 //                       gs.powell, vw.lm (vario_ops.hpp; a fit restarts
 //                       from the current model)
+//                       deterministic gridding (E-G-10): gs.idw, gs.shepard,
+//                       gs.min_curvature, gs.rbf, gs.natural_neighbour,
+//                       gs.nearest_neighbour, gs.moving_average,
+//                       gs.polynomial, gs.local_polynomial, gs.triangulation
+//                       (prepare_interpolation, recorded resolved options)
 //    NativeKrige        native.krige3d, gs.kriging2d        GUI: NativeKrigeRunner (thread);
 //                                                           gwb: prepare_krige
 //    NativeSimulation   native.sgsim, native.sisim          GUI: NativeSimRunner; gwb: here
@@ -73,6 +78,10 @@ struct RerunPlan {
 [[nodiscard]] bool is_cross_validation(const RunRecord&);
 // Kriging / cross-validation (parameters of gw_app and of the GUI's NativeKrigeRunner).
 [[nodiscard]] Result<KrigeJob> krige_job_from_run(const RunRecord&);
+
+// Deterministic gridding (gs.idw, gs.rbf, …; leftovers round E-G-10): the recorded
+// resolved options, dataset and grid bindings.
+[[nodiscard]] Result<InterpolateJob> interpolate_job_from_run(const RunRecord&);
 
 // SimJob: gw/app/native_ops.hpp (seed = the recorded seed).
 [[nodiscard]] Result<SimJob> sim_job_from_run(const RunRecord&);

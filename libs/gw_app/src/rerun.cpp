@@ -110,6 +110,7 @@ RerunKind kind_of_run(const RunRecord& rec) {
     // N-22: Studio runs of gslib.gamv / gslib.varmap are recorded with Backend::Gslib
     // but hold ExpVarParams; they re-run through the Studio path, not the gamv binder.
     if (is_studio_vario_record(rec)) return RerunKind::NativeOperation;
+    if (is_interpolation_service(op)) return RerunKind::NativeOperation;   // E-G-10
     if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     if (is_declus(op) || is_nscore(op) || is_backtr(op)) return RerunKind::NativeOperation;
     // Review services H4: Variogram Studio runs.
@@ -179,6 +180,10 @@ RerunPlan plan_rerun(const Project& p, const engines::ServiceRegistry& reg, Obje
         case RerunKind::NativeKrige:
             if (is_krige(rec->operation)) {
                 auto job = krige_job_from_run(*rec);
+                if (!job) return refuse(job.error().message);
+                if (!reg.info(rec->operation)) return refuse(rec->operation + " is not available in this build");
+            } else if (is_interpolation_service(rec->operation)) {
+                auto job = interpolate_job_from_run(*rec);
                 if (!job) return refuse(job.error().message);
                 if (!reg.info(rec->operation)) return refuse(rec->operation + " is not available in this build");
             } else {
@@ -280,6 +285,24 @@ std::vector<ObjectId> stale_runs(const Project& p) {
 }
 
 // ---- parsing ----------------------------------------------------------------------------------------
+Result<InterpolateJob> interpolate_job_from_run(const RunRecord& rec) {
+    const json& j = rec.parameters;
+    InterpolateJob job;
+    job.service = rec.operation;
+    job.variable = text(j, "variable");
+    if (job.variable.empty()) return bad_record("names no variable");
+    const auto ds = source_of(rec, "data");
+    const auto g = source_of(rec, "grid");
+    if (!ds || !g) return bad_record("has no dataset or grid binding");
+    if (!j.contains("options") || !j["options"].is_object()) return bad_record("has no method options");
+    job.dataset = *ds;
+    job.grid = *g;
+    job.params.tmin = num(j, "tmin", job.params.tmin);
+    job.params.tmax = num(j, "tmax", job.params.tmax);
+    job.params.options = j["options"];
+    return job;
+}
+
 bool is_cross_validation(const RunRecord& rec) { return text(rec.parameters, "mode") == "cross-validation"; }
 
 Result<KrigeJob> krige_job_from_run(const RunRecord& rec) {
@@ -456,6 +479,12 @@ NativeRun rerun_native_operation(Project& p, const engines::ServiceRegistry& reg
                 if (b.is_string()) bands.push_back(b.get<std::string>());
         const std::string svc(engines::ids::kNormalScore);
         return commit_native(p, op, prepare_back_transform(p, reg, svc, *t, *g, bands, ctx, {}, replace), exec, j);
+    }
+    if (is_interpolation_service(op)) {
+        auto job = interpolate_job_from_run(rec);
+        if (!job) return failed(job.error().message);
+        job->output_name = plan.outputs.empty() ? std::string() : p.name_of(plan.outputs.front());
+        return commit_native(p, op, prepare_interpolation(p, reg, *job, ctx, replace), exec, j);
     }
     if (is_krige(op)) {
         auto job = krige_job_from_run(rec);

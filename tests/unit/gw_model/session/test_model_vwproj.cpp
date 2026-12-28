@@ -115,18 +115,30 @@ TEST_CASE("full session: dataset, cell declustering, transform, variogram, model
     CHECK(m->structures[2].aniso.anis1 == Approx(1.0));   // rangeMinor 0 = isotropic
     CHECK(m->structures[2].aniso.azimuth == Approx(315.0));
 
-    // Recipes become parameter sets that depend on the imported dataset.
-    const auto* cell = param_set(p, "native.declus.cell");
+    // Recipes become parameter sets that depend on the imported dataset, in the
+    // Workbench vocabulary (review data D-12): service ids, run-record keys,
+    // GSLIB azimuths, nlags = VarioWin numLags - 1.
+    const std::string var = ds->columns[5].name;
+    const auto* cell = param_set(p, "vw.declus.cell");
     REQUIRE(cell);
-    CHECK(cell->values["minCellSize"] == 50.0);
+    CHECK(cell->values == json{{"method", "cell"}, {"ncell", 10}, {"cmin", 50.0}, {"cmax", 500.0}, {"noff", 4},
+                               {"anis_y", 1.0}, {"anis_z", 1.0}, {"minimize_mean", true}, {"variable", var},
+                               {"_source", "vwproj"}});
     const auto* tr = param_set(p, "native.transform.log");
     REQUIRE(tr);
-    CHECK(tr->values["logShift"] == 1.0);
-    const auto* vario = param_set(p, "native.vario.directional");
+    CHECK(tr->values["shift"] == 1.0);
+    CHECK_FALSE(tr->values.contains("logShift"));
+    const auto* vario = param_set(p, "vw.directional");
     REQUIRE(vario);
-    CHECK(vario->values["numLags"] == 12);
+    CHECK(vario->values["nlags"] == 11);
+    CHECK(vario->values["lag_spacing"] == 50.0);
+    CHECK(vario->values["lag_tol"] == 25.0);
+    CHECK(vario->values["variables"][0]["head"] == var);
     CHECK(vario->values["directions"][0]["azimuth"] == 90.0);
+    CHECK(vario->values["directions"][0]["az_tol"] == 22.5);
     CHECK(vario->values["directions"][1]["azimuth"] == 0.0);
+    CHECK_FALSE(vario->values["directions"][0].contains("directionDeg"));
+    CHECK_FALSE(vario->values.contains("numLags"));
     for (const auto& id : p.list(ObjectKind::ParameterSet)) CHECK_FALSE(p.is_stale(id));
 
     // One undo entry removes the whole import.
@@ -159,13 +171,14 @@ TEST_CASE("3D dataset with dip directions", "[vwproj]") {
     const auto* ds = p.get(Ref<Dataset>{p.list(ObjectKind::Dataset)[0]});
     CHECK(ds->is3d());
     CHECK(ds->roles.at(ColumnRole::Z) == std::vector<std::size_t>{3});
-    REQUIRE(param_set(p, "native.declus.polygon"));
-    REQUIRE(param_set(p, "native.transform.normal_score"));
-    const auto* v = param_set(p, "native.vario.directional");
+    REQUIRE(param_set(p, "vw.declus.polygon"));
+    REQUIRE(param_set(p, "vw.nscore"));
+    const auto* v = param_set(p, "vw.directional");
     REQUIRE(v);
-    CHECK(v->values["directions"][0]["dipDeg"] == -30.0);
+    CHECK(v->values["directions"][0]["dip"] == -30.0);
     CHECK(v->values["directions"][0]["azimuth"] == 45.0);
-    CHECK(v->values["lagTolerance"] == -1.0);   // VarioWin default: lagSpacing / 2 at compute time
+    CHECK(v->values["lag_tol"] == 5.0);   // VarioWin default -1: lagSpacing / 2
+    CHECK(v->values["nlags"] == 4);
 }
 
 TEST_CASE("pre-3D and pre-phase-2 files", "[vwproj]") {
@@ -269,4 +282,95 @@ TEST_CASE("data file resolution and failures", "[vwproj]") {
               "gw.import.vwproj_model");
         CHECK(p.list_all().empty());
     }
+}
+
+// Review data D-12: parameter_set schema 1 objects written by the importer of
+// earlier versions (VarioWin vocabulary) are migrated on open; other sets and
+// the notes set are unchanged; the result survives a save / open round trip.
+TEST_CASE("D-12: old .vwproj parameter sets are migrated to the Workbench vocabulary", "[vwproj][d12]") {
+    gwtest::TempDir tmp("vwproj_d12");
+    Project p;
+    const ObjectId ds = gwtest::add(p, gwtest::sample_dataset(3), "d");
+    auto old_set = [](std::string op, json values) {
+        ParameterSet ps;
+        ps.operation = std::move(op);
+        values["_source"] = "vwproj";
+        ps.values = std::move(values);
+        return ps;
+    };
+    // Exactly what the importer wrote before parameter_set schema 2.
+    const ObjectId vario = gwtest::add(
+        p,
+        old_set("native.vario.directional",
+                json{{"lagSpacing", 10.0},
+                     {"lagTolerance", -1.0},
+                     {"numLags", 6},
+                     {"directions", json::array({json{{"directionDeg", 30.0}, {"angleToleranceDeg", 15.0},
+                                                      {"azimuth", 60.0}, {"dipDeg", 5.0}}})}}),
+        "old vario", {Dependency{ds, p.revision_of(ds)}});
+    const ObjectId cell = gwtest::add(
+        p,
+        old_set("native.declus.cell", json{{"numCellSizes", 0}, {"minCellSize", 7.0}, {"maxCellSize", 70.0},
+                                           {"numOffsets", 2}, {"anisotropyY", 2.0}, {"anisotropyZ", 1.0},
+                                           {"minimize", false}}),
+        "old cell");
+    const ObjectId nscore = gwtest::add(p, old_set("native.transform.normal_score", json::object()), "old ns");
+    const ObjectId notes = gwtest::add(p, old_set("native.variowin.session", json{{"notes", json::array({"n"})}}),
+                                       "notes");
+    ParameterSet gslib;
+    gslib.operation = "gslib.gamv";
+    gslib.values = json{{"nlag", 6}};
+    const ObjectId other = gwtest::add(p, gslib, "gamv");
+    const auto dir = tmp / "old.gwproj";
+    REQUIRE(p.save_as(dir));
+    // Turn the saved files into the old format (schema_version 1).
+    const persistence::Layout L{dir};
+    for (const ObjectId& id : {vario, cell, nscore, notes, other}) {
+        json o;
+        std::ifstream(L.object_json(id)) >> o;
+        CHECK(o["schema_version"] == 2);
+        o["schema_version"] = 1;
+        std::ofstream(L.object_json(id), std::ios::trunc) << o.dump(2);
+    }
+
+    auto q = Project::open(dir);
+    REQUIRE(q);
+    const auto* v = q->get(Ref<ParameterSet>{vario});
+    REQUIRE(v);
+    CHECK(v->operation == "vw.directional");
+    CHECK(v->values == json{{"directions", json::array({json{{"azimuth", 60.0}, {"az_tol", 15.0}, {"bandh", 1e21},
+                                                             {"dip", 5.0}, {"dip_tol", 90.0}, {"bandv", 1e21}}})},
+                            {"lag_spacing", 10.0},
+                            {"lag_tol", 5.0},
+                            {"nlags", 5},
+                            {"_source", "vwproj"}});
+    CHECK_FALSE(q->is_stale(vario));   // dependencies and revisions are untouched
+    const auto* c = q->get(Ref<ParameterSet>{cell});
+    CHECK(c->operation == "vw.declus.cell");
+    CHECK(c->values["ncell"] == 1);
+    CHECK(c->values["cmin"] == 7.0);
+    CHECK(c->values["cmax"] == 7.0);
+    CHECK(c->values["noff"] == 2);
+    CHECK(c->values["anis_y"] == 2.0);
+    CHECK(c->values["minimize_mean"] == false);
+    CHECK(q->get(Ref<ParameterSet>{nscore})->operation == "vw.nscore");
+    for (const ObjectId& id : {notes, other}) {   // not VarioWin settings: unchanged
+        CHECK(q->get(Ref<ParameterSet>{id})->operation == p.get(Ref<ParameterSet>{id})->operation);
+        CHECK(q->get(Ref<ParameterSet>{id})->values == p.get(Ref<ParameterSet>{id})->values);
+    }
+
+    // Round trip of the migrated project: saved at schema 2, read back unchanged.
+    REQUIRE(q->save_as(tmp / "new.gwproj"));
+    auto r = Project::open(tmp / "new.gwproj");
+    REQUIRE(r);
+    CHECK(gwtest::project_image(*r) == gwtest::project_image(*q));
+    json o;
+    std::ifstream(persistence::Layout{tmp / "new.gwproj"}.object_json(vario)) >> o;
+    CHECK(o["schema_version"] == 2);
+    CHECK(o["payload"]["operation"] == "vw.directional");
+
+    // migrate_payload is idempotent on converted payloads.
+    auto again = persistence::migrate_payload(ObjectKind::ParameterSet, o["payload"], 1);
+    REQUIRE(again);
+    CHECK(*again == o["payload"]);
 }

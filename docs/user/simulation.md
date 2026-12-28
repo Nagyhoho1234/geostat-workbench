@@ -4,6 +4,8 @@
 
 ## The Simulate dialog
 
+![Simulate dialog, native SGSIM](images/simulate-dialog.png)
+
 | Control | Meaning |
 |---|---|
 | Dataset, Variable, Declustering weights | Conditioning data. The weights are used for the normal-score table SGSIM builds itself and for SISIM's global cdf |
@@ -71,7 +73,7 @@ The variance is the population variance. The local cdf uses (i + 0.5)/n with lin
 
 ### GSLIB postsim and postsim2
 
-In the Toolbox (and `gwb gslib run postsim`) the realizations file comes from a realization stack: the newest stack in the project, or `--stack NAME|ID` in `gwb`. The stack is written into the run directory as a GSLIB realizations file (missing → −999), and `nx`, `ny`, `nz` and `nsim` are filled from it (linked fields, like the grid fields of other programs). Pin `datafl` to use a file of your own; then nothing is taken from the stack.
+In the Toolbox (and `gwb gslib run postsim`) the realizations file comes from a realization stack: the newest stack in the project, the one picked under **Input GridStack** in the Toolbox, or `--stack NAME|ID` in `gwb`. The stack is written into the run directory as a GSLIB realizations file (missing → −999), and `nx`, `ny`, `nz` and `nsim` are filled from it (linked fields, like the grid fields of other programs). Pin `datafl` to use a file of your own; then nothing is taken from the stack.
 
 The output file is imported as a grid on the stack's grid definition, with −999 read as missing. The bands get the native names:
 

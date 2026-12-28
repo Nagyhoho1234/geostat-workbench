@@ -72,6 +72,11 @@ public:
     [[nodiscard]] gslib::BindingContext context(const Project& project, const ProgramSchema& schema) const;
 
     void setContextHook(ContextHook hook) { hook_ = std::move(hook); }
+    // E-G-10: the GridStack a program's realizations input binds (postsim,
+    // gam, ...). nullopt (default) = the newest GridStack (from_active). A
+    // choice that is no longer in the project falls back to the newest.
+    void setRealizationsInput(const ProgramSchema& schema, std::optional<ObjectId> stack);
+    [[nodiscard]] std::optional<ObjectId> realizationsInput(const ProgramSchema& schema) const;
     [[nodiscard]] const std::filesystem::path& schemasDir() const noexcept { return schemas_dir_; }
 
     // Copies a WS8 bind result into the toolbox value type.
@@ -82,6 +87,7 @@ private:
     std::map<std::string, gslib::Operation> ops_;
     gslib::Binder binder_;
     ContextHook hook_;
+    std::map<std::string, ObjectId> stacks_;   // program key -> chosen GridStack
 };
 
 class GslibRunner final : public IRunner {

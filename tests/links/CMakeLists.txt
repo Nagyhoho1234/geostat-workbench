@@ -104,6 +104,35 @@ if(TARGET test_links_dec)
     endif()
 endif()
 
+# Leftovers round (gw_app / gwb): gwb vario / fit (E-D-3), krige drift types and
+# trimming limits (M10), the three kriging steps in gwb krige (M7).
+gw_add_catch2_test(test_links_leftovers_app
+    SOURCES test_links_leftovers_app.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model gw_app
+    LABELS links)
+if(TARGET test_links_leftovers_app)
+    target_compile_definitions(test_links_leftovers_app PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_leftovers_app PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_leftovers_app gwb)
+        target_compile_definitions(test_links_leftovers_app PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()
+
+# Leftovers round (E-G-10): gwb grid data / grid methods (Gridding Studio interpolators).
+gw_add_catch2_test(test_links_grid_data
+    SOURCES test_links_grid_data.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model gw_app
+    LABELS links)
+if(TARGET test_links_grid_data)
+    target_compile_definitions(test_links_grid_data PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_grid_data PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_grid_data gwb)
+        target_compile_definitions(test_links_grid_data PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()
+
 # Neon review fix round (n1): gwb option parsing and plumbing.
 gw_add_catch2_test(test_links_neon_n1
     SOURCES test_links_neon_n1.cpp "${_ws8_support}/gslib_test_support.cpp"
@@ -115,5 +144,32 @@ if(TARGET test_links_neon_n1)
     if(TARGET gwb)
         add_dependencies(test_links_neon_n1 gwb)
         target_compile_definitions(test_links_neon_n1 PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()
+
+# Leftovers round (import): gwb data import-vector (GDAL/OGR point layers) and
+# gwb data import-grid (Surfer / GeoEAS grids), E-G-10 / E-D-3 / review D-10.
+if(TARGET gwb AND TARGET gw_gslib)
+    gw_add_catch2_test(test_links_import
+        SOURCES test_links_import.cpp
+        DEPS gw_gslib gw_engines gw_model
+        LABELS links)
+    if(TARGET test_links_import)
+        add_dependencies(test_links_import gwb)
+        target_compile_definitions(test_links_import PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()
+
+# Leftovers round (GSLIB Toolbox, E-G-10): gwb gslib bind/run --par (.par import).
+gw_add_catch2_test(test_links_leftovers_toolbox
+    SOURCES test_links_leftovers_toolbox.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model
+    LABELS links)
+if(TARGET test_links_leftovers_toolbox)
+    target_compile_definitions(test_links_leftovers_toolbox PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_leftovers_toolbox PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_leftovers_toolbox gwb)
+        target_compile_definitions(test_links_leftovers_toolbox PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
     endif()
 endif()

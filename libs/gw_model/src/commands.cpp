@@ -176,6 +176,42 @@ private:
     std::string name_, old_name_;
 };
 
+// ---- accept dependencies (review UI L6) ------------------------------------------------------------
+// Records every existing input at its current revision; value and revision stay,
+// so the object stops being stale and its own dependents are not touched.
+class AcceptDependencies final : public ICommand {
+public:
+    AcceptDependencies(Project& p, ObjectId id, std::string label) : p_(p), id_(id), label_(std::move(label)) {}
+    std::string label() const override { return label_.empty() ? "Accept " + p_.name_of(id_) : label_; }
+    Result<void> execute() override {
+        const Entry* cur = ProjectAccess::impl(p_).entry(id_);
+        if (!cur) return unknown_object(id_);
+        if (cur->kind == ObjectKind::RunRecord) return run_log_error();
+        old_deps_ = cur->deps;
+        Entry e = *cur;
+        for (Dependency& d : e.deps)
+            if (const Entry* src = ProjectAccess::impl(p_).entry(d.id)) d.rev = src->rev;
+        auto r = ProjectAccess::update(p_, std::move(e));
+        if (!r) return r.error();
+        return {};
+    }
+    Result<void> undo() override {
+        const Entry* cur = ProjectAccess::impl(p_).entry(id_);
+        if (!cur) return unknown_object(id_);
+        Entry e = *cur;
+        e.deps = old_deps_;
+        auto r = ProjectAccess::update(p_, std::move(e));
+        if (!r) return r.error();
+        return {};
+    }
+
+private:
+    Project& p_;
+    ObjectId id_;
+    std::string label_;
+    std::vector<Dependency> old_deps_;
+};
+
 // ---- remove -----------------------------------------------------------------------------------
 class RemoveObject final : public ICommand {
 public:
@@ -332,6 +368,9 @@ std::unique_ptr<gs::core::ICommand> replace_object(Project& p, ObjectId id, Obje
 }
 std::unique_ptr<gs::core::ICommand> rename_object(Project& p, ObjectId id, std::string new_name) {
     return std::make_unique<RenameObject>(p, id, std::move(new_name));
+}
+std::unique_ptr<gs::core::ICommand> accept_dependencies(Project& p, ObjectId id, std::string label) {
+    return std::make_unique<AcceptDependencies>(p, id, std::move(label));
 }
 std::unique_ptr<gs::core::ICommand> remove_object(Project& p, ObjectId id) {
     return std::make_unique<RemoveObject>(p, id);

@@ -10,8 +10,11 @@
 #
 #  Helpers for new code:
 #    gw_add_library(<name> [SOURCES ...] [HEADERS ...] [DEPS ...] [PRIVATE_DEPS ...])
-#    gw_add_catch2_test(<name> SOURCES ... [DEPS ...] [LABELS ...] [WORKING_DIRECTORY dir])
-#    gw_add_qt_test(<name> SOURCES ... [DEPS ...] [LABELS ...])
+#    gw_add_catch2_test(<name> SOURCES ... [DEPS ...] [LABELS ...] [WORKING_DIRECTORY dir] [STRESS])
+#    gw_add_qt_test(<name> SOURCES ... [DEPS ...] [LABELS ...] [STRESS])
+#  STRESS adds the CTest label "stress" (long-running tests: many runs, large
+#  grids, repeated save/load). They stay in the default ctest run and are not
+#  part of the per-PR gate (-L "unit|imported"); docs/dev/testing.md.
 #
 #  Compatibility for imported Gridding Studio CMakeLists (unchanged files):
 #    gs_add_library / gs_add_catch2_test / gs_discover_catch2_tests and the
@@ -199,7 +202,10 @@ function(gw_add_library name)
 endfunction()
 
 function(gw_add_catch2_test name)
-    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    cmake_parse_arguments(ARG "STRESS" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    if(ARG_STRESS)
+        list(APPEND ARG_LABELS stress)
+    endif()
     if(NOT TARGET Catch2::Catch2WithMain)
         message(STATUS "[gw] Catch2 not found — skipping ${name}")
         return()
@@ -213,7 +219,10 @@ function(gw_add_catch2_test name)
 endfunction()
 
 function(gw_add_qt_test name)
-    cmake_parse_arguments(ARG "" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    cmake_parse_arguments(ARG "STRESS" "WORKING_DIRECTORY" "SOURCES;DEPS;LABELS" ${ARGN})
+    if(ARG_STRESS)
+        list(APPEND ARG_LABELS stress)
+    endif()
     if(NOT TARGET Qt6::Test)
         message(STATUS "[gw] Qt6::Test not found — skipping ${name}")
         return()

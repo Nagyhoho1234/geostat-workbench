@@ -99,4 +99,14 @@ Error not_implemented(std::string_view what) {
                          std::string(what) + " is not implemented");
 }
 
+Error cancelled_error(std::string_view what) {
+    return make_gw_error(ErrorCode::Cancelled, kCancelled, std::string(what) + " cancelled");
+}
+
+Error with_cancel_code(Error e) {
+    if (e.code == ErrorCode::Cancelled && detail_code(e).empty())
+        e.detail = e.detail.empty() ? std::string(kCancelled) : std::string(kCancelled) + ": " + e.detail;
+    return e;
+}
+
 }  // namespace gw

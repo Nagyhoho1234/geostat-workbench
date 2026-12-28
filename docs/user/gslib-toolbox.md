@@ -18,6 +18,8 @@ The Windows `%LOCALAPPDATA%` location is what Qt's `GenericConfigLocation` usual
 
 ## The page
 
+![GSLIB Toolbox page with the kt3d panel](images/gslib-toolbox.png)
+
 - **Program list** (left): the GSLIB programs that have a schema. Choose one to open its panel. Each program keeps its own panel and console; different programs can run at the same time.
 - **Form**: the program's parameters, in `.par` order. Repeat groups (variogram structures, cutoffs) grow and shrink with their count field.
 - **Run / Cancel**, a status line, the **console** (stdout and stderr, live), and a **Results** list. Activating a result opens it in a chart page.
@@ -83,6 +85,17 @@ Programs with a variogram or a seed have a **Binding options** box above the for
 
 The options are kept per program for the session (not saved with the project). A change re-binds the form at once. Non-default options are written to the run notes as "binding option: sill policy rescale", "binding option: fold error nugget", so a [re-run](getting-started.md#re-running-stale-results) repeats them. `gwb gslib run` has the same switches: `--sill-policy require|rescale|as-is` (or `--rescale-sill`, `--sill-as-is`), `--fold-error-nugget`, `--seed N`.
 
+## Loading a .par file
+
+**Load .par...** (next to Run) reads a GSLIB parameter file of the program into the form:
+
+- fields that are bound become **overridden** (📌; 🔒 when the value equals the source): grid, variogram, search, cutoffs, seed, trimming limits;
+- the **data file and its columns** (and a realizations input with its `nx`, `ny`, `nz`, and an input transform table) **stay linked** while the project binds them, because the file's column numbers describe its own data file, not the exported one. Type in such a field afterwards to override it as usual; without an active dataset the file's values are used;
+- unbound fields and output file names take the file's values. A relative input file name that exists next to the `.par` file becomes that full path (it is copied into the run directory at run time);
+- the change is one undoable edit of the program's parameter set. The console lists what was overridden and what stayed linked.
+
+The file is refused, and the form left alone, when its title names another program ("Parameters for SGSIM" in the kt3d form; family titles such as SGSIM for `sgsim_fc` or VARMAP for `newvarmap` are accepted), when it ends before the program's last parameter line or a line has too few values, or when a number field holds text (the message gives the line). Lines after the last parameter are ignored with a console note, as GSLIB ignores them (gtsim's proportion-curve block). An `Int` field written as `10.0` is read as 10. A file whose program skips a block that the schema always writes (cokb3d with model type MM1 has no residual variogram block) is refused as too short; add the block or type the values. `gwb gslib bind|run <program> --par FILE` does the same: the file's values are pinned, except the project inputs above and the output names.
+
 ## Running
 
 **Run** re-binds the form with your overrides kept, writes the `.par` file, runs the executable in a short staging directory (`<temp>/gwr/<8 hex>`, because GSLIB reads file names into 40-character variables), and then copies everything into `runs/<run id>/` in the project.
@@ -103,13 +116,13 @@ Running a program is not undoable. The objects it adds are: undo removes them, t
 | `cross_validation` | a cross-validation object (same view and ME/MSE/MSSE summary as the native one); the dataset is not changed, so nothing goes stale | kt3d `koption = 1` |
 | `transform_table` | a transform table (`.trn`) | nscore, sgsim |
 | `grid` | a grid (UNEST → missing); kt3d, kb2d and cokb3d grids get the native band names `estimate`, `variance` and a run note that the variance is the noise-free kriging variance | kt3d, kb2d, ik3d, cokb3d, postsim, postsim2 (native band names, see [Simulation](simulation.md#gslib-postsim-and-postsim2)) |
-| `realizations` | a realization stack | sgsim, sisim, lusim, sasim, dssim, ellipsim |
+| `realizations` | a realization stack | sgsim, sisim, lusim, sasim, dssim, ellipsim, gtsim (categorical realizations on the geometry of its input stack) |
 | `experimental` | an experimental variogram (opens in the Variogram Studio); lag il of gamv is centred on (il − 2)·xlag, as in `vw.directional` | gamv |
 | `experimental_gridded` | an experimental variogram with one curve per grid step (azimuth and dip from `ixd, iyd, izd` and the cell sizes), lags at k·\|step\|, pairs counted once (engine `gslib_gam`). With a GridStack in the project, gam reads the newest stack and takes its geometry; `isim` picks the realization | gam |
 | `varmap` | a variogram map | varmap, newvarmap |
 | `model_curve` | validated only, not stored (a run note says so) | vmodel, bigaus |
 
-`gwb gslib list` shows the roles and outputs of each schema. Programs with no output entry (plots, `anneal`, `fluvsim`, `gtsim`, …) run and keep their files in the run directory, but nothing is imported.
+`gwb gslib list` shows the roles and outputs of each schema. Programs with no output entry (plots, `anneal`, `fluvsim`, …) run and keep their files in the run directory, but nothing is imported.
 
 A dataset change made by a run (new columns or weights) is two undo steps: the dataset update and "Import <program> results".
 
@@ -117,5 +130,6 @@ A dataset change made by a run (new columns or weights) is two undo steps: the d
 
 - `gamv` and `varmap` schemas: one variable per run (direct variograms only), no indicator cutoff field, no declustering weights.
 - Overriding grid fields (`nx`, `xmn`, …) by hand while a grid definition is bound: since wave 4 (E-D-4) the outputs are read on the **effective** grid, the one written to the `.par`; the run log has the warning "grid fields overridden: outputs are read on the effective grid …". Without an active grid definition the typed grid fields define the output grid (realizations import too).
-- `postsim` / `postsim2` read the newest realization stack of the project; the Toolbox has no picker for another stack (pin `datafl` and give a file, or use `gwb gslib run postsim --stack`).
+- Programs that read a realization stack (`postsim`, `postsim2`, `gam`, `gtsim`, `pixelplt`, `addcoord`) show an **Input GridStack** list under Binding options, newest first. Until you pick one the newest stack is used (and a newer one is followed); a pick is kept while that stack exists, then the newest is used again. Pin `datafl` (`infile`, `datafile`) to read a file of your own. `gwb gslib run` has `--stack NAME|ID`.
+- Gridded inputs that are a grid rather than a realization stack (`postik.distin` = ik3d output, `kt3d.extfl`, `sgsim.lvmfl`, `cokb3d.secfl`), the second input of `anneal` and the outputs of `postik`, `dual3d`, `trans`, `anneal`, `fluvsim`, `pfsim` and `addcoord` are not bound or imported: export the grid and pin the file field, and find the output in the run directory.
 - Process-tree cancel is tested on Windows only.

@@ -162,7 +162,8 @@ def check_names(name: str, b: dict, idx: SchemaIndex, errors: list[str]) -> None
             errors.append(f"{where}: field {out['field']!r} is not FilePath")
         if "count" in out and idx.fields.get(out["count"], {}).get("type") != "Int":
             errors.append(f"{where}: count {out['count']!r} is not an Int field")
-        if out.get("grid") == "grid" and "grid" not in b:
+        # M5: without a grid binding the realizations input's GridStack gives the geometry (gtsim).
+        if out.get("grid") == "grid" and "grid" not in b and "realizations" not in b:
             errors.append(f"{where}: uses the grid binding but the schema binds no grid")
         check_condition(out.get("when", ""), idx, where, errors)
 

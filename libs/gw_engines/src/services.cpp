@@ -2,6 +2,7 @@
 #include "gw/engines/services.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <utility>
 
@@ -17,8 +18,57 @@ std::string_view service_kind_name(ServiceKind k) noexcept {
         case ServiceKind::Estimator: return "estimator";
         case ServiceKind::Simulator: return "simulator";
         case ServiceKind::VariogramMapEngine: return "variogram_map_engine";
+        case ServiceKind::Interpolator: return "interpolator";
     }
     return {};
+}
+
+Result<nlohmann::json> resolve_interpolation_options(const std::vector<InterpolationParam>& params,
+                                                     const nlohmann::json& options) {
+    const auto bad = [](std::string msg) { return make_gw_error(ErrorCode::InvalidArgument, kBadOption, std::move(msg)); };
+    if (!options.is_null() && !options.is_object()) return bad("method options must be a JSON object");
+    if (options.is_object())
+        for (const auto& item : options.items()) {
+            const bool known =
+                std::any_of(params.begin(), params.end(), [&](const InterpolationParam& p) { return p.key == item.key(); });
+            if (!known) return bad("unknown option '" + item.key() + "'");
+        }
+    nlohmann::json out = nlohmann::json::object();
+    for (const auto& p : params) {
+        const nlohmann::json& v = options.is_object() && options.contains(p.key) ? options[p.key] : p.default_value;
+        using T = InterpolationParam::Type;
+        switch (p.type) {
+            case T::Number:
+            case T::Integer: {
+                if (!v.is_number()) return bad("option '" + p.key + "' expects a number");
+                const double d = v.get<double>();
+                if (!std::isfinite(d)) return bad("option '" + p.key + "' must be finite");
+                if (p.type == T::Integer && d != std::floor(d)) return bad("option '" + p.key + "' expects an integer");
+                if (d < p.min || d > p.max)
+                    return bad("option '" + p.key + "' = " + v.dump() + " is outside [" + nlohmann::json(p.min).dump() +
+                               ", " + nlohmann::json(p.max).dump() + "]");
+                if (p.type == T::Integer) out[p.key] = static_cast<std::int64_t>(d);
+                else out[p.key] = d;
+                break;
+            }
+            case T::Boolean:
+                if (!v.is_boolean()) return bad("option '" + p.key + "' expects true or false");
+                out[p.key] = v.get<bool>();
+                break;
+            case T::Choice: {
+                if (!v.is_string()) return bad("option '" + p.key + "' expects one of its choices");
+                const auto s = v.get<std::string>();
+                if (std::find(p.choices.begin(), p.choices.end(), s) == p.choices.end()) {
+                    std::string list;
+                    for (const auto& c : p.choices) list += (list.empty() ? "" : ", ") + c;
+                    return bad("option '" + p.key + "' is one of: " + list);
+                }
+                out[p.key] = s;
+                break;
+            }
+        }
+    }
+    return out;
 }
 
 Result<std::vector<ObjectId>> IOperation::run(Project& project, const nlohmann::json& bound_values,

@@ -13,7 +13,7 @@ Error bad_input(std::string message) {
 }
 
 Error cancelled_error(std::string_view what) {
-    return make_gw_error(ErrorCode::Cancelled, "gw.cancelled", std::string(what) + " cancelled");
+    return gw::cancelled_error(what);   // review L2: the shared code
 }
 
 double azimuth_to_math_deg(double azimuth) noexcept {

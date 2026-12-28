@@ -214,7 +214,7 @@ Result<ReproductionCheck> build_check(const CheckInputs& in, JobContext& ctx) {
     const double total = static_cast<double>(reals.size());
     std::size_t done = 0;
     for (auto r : reals) {
-        if (ctx.is_cancelled()) return make_error(ErrorCode::Cancelled, "reproduction check cancelled");
+        if (ctx.is_cancelled()) return cancelled_error("reproduction check");
         auto vals = in.stack->read(r);
         if (!vals) return vals.error();
         ExperimentalVariogram ev;

@@ -225,6 +225,7 @@ struct SimInputs {
 enum class ServiceKind : std::uint8_t {
     Operation, ExperimentalEngine, VariogramFitter, Declusterer, Transform, Estimator, Simulator,
     VariogramMapEngine,   // contracts-v3
+    Interpolator,         // leftovers round (E-G-10): deterministic 2D gridding, no variogram model
 };
 [[nodiscard]] std::string_view service_kind_name(ServiceKind) noexcept;
 
@@ -239,6 +240,10 @@ public:
     static constexpr ServiceKind kKind = ServiceKind::ExperimentalEngine;
     [[nodiscard]] virtual Result<ExperimentalVariogram> compute(const Dataset&, const ExpVarParams&,
                                                                 JobContext&) = 0;
+    // Leftovers round (review services L1; additive, as IEstimator::run_notes at
+    // contracts-v3): notes of the last compute() on this instance (conventions
+    // applied, request options not used). Callers copy them into the RunRecord.
+    [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
 };
 
 class IVariogramFitter : public IService {
@@ -314,6 +319,47 @@ public:
     [[nodiscard]] virtual std::optional<BackendRun> backend_run() const { return std::nullopt; }
 };
 
+// Leftovers round (E-G-10, E-D-3): deterministic gridding methods that need no
+// variogram model (Gridding Studio's IDW, Shepard, minimum curvature, RBF, ...).
+// Additive contract: IEstimator is a kriging request (VariogramModel +
+// KrigeParams, variance bands, cross-validation); forcing these methods into
+// it would need a dummy model and a dozen KrigeParams fields each method
+// ignores. Instead every interpolator describes its own parameters
+// (parameters()), and a request carries them as a JSON object keyed by
+// InterpolationParam::key. Dialogs build their forms from parameters(), gwb
+// takes --set KEY=VALUE, and the RunRecord stores the resolved object, so a
+// re-run repeats the run exactly.
+struct InterpolationParam {
+    enum class Type : std::uint8_t { Number, Integer, Boolean, Choice };
+    std::string key;                         // "power"
+    std::string label;                       // UI label
+    Type type = Type::Number;
+    nlohmann::json default_value;            // number / integer / bool / choice string
+    double min = -1e300, max = 1e300;        // Number / Integer: inclusive bounds
+    std::vector<std::string> choices;        // Choice: allowed values
+    std::string help;                        // tooltip: meaning, units, 0 = unlimited, ...
+};
+struct InterpParams {
+    std::string variable;
+    double tmin = -1e21, tmax = 1e21;        // GSLIB trimming (value < tmin or >= tmax dropped)
+    nlohmann::json options = nlohmann::json::object();   // key -> value; missing keys take the default
+};
+// options checked against `params` (types, bounds, choices; unknown keys are an
+// error, detail gw.engines.bad_option) and completed with the defaults.
+inline constexpr std::string_view kBadOption = "gw.engines.bad_option";
+[[nodiscard]] Result<nlohmann::json> resolve_interpolation_options(const std::vector<InterpolationParam>& params,
+                                                                  const nlohmann::json& options);
+
+class IInterpolator : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::Interpolator;
+    [[nodiscard]] virtual std::vector<InterpolationParam> parameters() const = 0;
+    // One band "estimate" (NaN where the method leaves a node blank). 2D only.
+    [[nodiscard]] virtual Result<Grid> run(const Dataset&, const InterpParams&, const GridDef&, JobContext&) = 0;
+    // As IEstimator::run_notes: notes of the last run() (conventions, diagnostics).
+    [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
+};
+
 // contracts-v3: variogram map (lag grid) of one variable. Uses from ExpVarParams:
 // variables[0], lag_spacing and nlags (lag cells per half axis; the map is
 // centred on lag 0), weight_set, tmin/tmax, standardize_sill and, for sector
@@ -323,6 +369,8 @@ class IVariogramMapEngine : public IService {
 public:
     static constexpr ServiceKind kKind = ServiceKind::VariogramMapEngine;
     [[nodiscard]] virtual Result<VariogramMap> compute(const Dataset&, const ExpVarParams&, JobContext&) = 0;
+    // Leftovers round (services L1): as IExperimentalEngine::run_notes.
+    [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
 };
 
 // Rasterises sector curves into a VariogramMap: `sectors` equal angular sectors
@@ -386,6 +434,17 @@ inline constexpr std::string_view kSisim           = "native.sisim";       // IS
 inline constexpr std::string_view kGslibKt3d       = "gslib.kt3d";         // IEstimator
 inline constexpr std::string_view kGslibSgsim      = "gslib.sgsim";        // ISimulator
 inline constexpr std::string_view kGslibSisim      = "gslib.sisim";        // ISimulator
+// Leftovers round (E-G-10): Gridding Studio's deterministic 2D methods (IInterpolator).
+inline constexpr std::string_view kGsIdw              = "gs.idw";
+inline constexpr std::string_view kGsShepard          = "gs.shepard";
+inline constexpr std::string_view kGsMinCurvature     = "gs.min_curvature";
+inline constexpr std::string_view kGsRbf              = "gs.rbf";
+inline constexpr std::string_view kGsNaturalNeighbour = "gs.natural_neighbour";
+inline constexpr std::string_view kGsNearestNeighbour = "gs.nearest_neighbour";
+inline constexpr std::string_view kGsMovingAverage    = "gs.moving_average";
+inline constexpr std::string_view kGsPolynomial       = "gs.polynomial";
+inline constexpr std::string_view kGsLocalPolynomial  = "gs.local_polynomial";
+inline constexpr std::string_view kGsTriangulation    = "gs.triangulation";
 }  // namespace ids
 
 class ServiceRegistry {

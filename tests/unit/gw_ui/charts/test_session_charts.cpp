@@ -72,6 +72,7 @@ private slots:
     void crossValidationScatter();
     void viewFollowsProject();
     void modelCurvesFollowPrincipalAxes();
+    void angleLabelsFollowProjectSetting();
 };
 
 void TestSessionCharts::datasetToGeoEasDropsMissingRows() {
@@ -358,6 +359,20 @@ void TestSessionCharts::modelCurvesFollowPrincipalAxes() {
     QVERIFY(cv);
     QStringList names;
     for (auto* series : cv->chart()->series()) names << series->name();
+    // Review UI L4: the default Project setting shows VarioWin angles (90 - azimuth).
+    QVERIFY2(names.contains(QStringLiteral("major (angle 90 CCW from E, dip 0)")), qPrintable(names.join('|')));
+    QVERIFY2(names.contains(QStringLiteral("minor (angle 180 CCW from E, dip 30)")), qPrintable(names.join('|')));
+    QVERIFY2(names.contains(QStringLiteral("third axis (angle 0 CCW from E, dip 60)")), qPrintable(names.join('|')));
+    // Switching the Project to azimuths redraws the open view.
+    ModellingSettings st = p.settings();
+    st.azimuth_angles = true;
+    p.set_settings(st);
+    vc = view.chartAs<VariogramChartView>();
+    QVERIFY(vc);
+    cv = vc->findChild<QChartView*>();
+    QVERIFY(cv);
+    names.clear();
+    for (auto* series : cv->chart()->series()) names << series->name();
     QVERIFY2(names.contains(QStringLiteral("major (az 0, dip 0)")), qPrintable(names.join('|')));
     QVERIFY2(names.contains(QStringLiteral("minor (az 270, dip 30)")), qPrintable(names.join('|')));
     QVERIFY2(names.contains(QStringLiteral("third axis (az 90, dip 60)")), qPrintable(names.join('|')));
@@ -366,6 +381,59 @@ void TestSessionCharts::modelCurvesFollowPrincipalAxes() {
     const auto minor = model_series_along(m, axes[1], 30.0, 31, "minor");
     QVERIFY(std::abs(minor.points[15].y() - 1.0) < 1e-12);
     QVERIFY(minor.points[14].y() < 1.0);
+}
+
+// Review UI L4: experimental curve names and the model overlay print angles in
+// the Project's convention (named next to the number) and follow a change.
+void TestSessionCharts::angleLabelsFollowProjectSetting() {
+    ExperimentalVariogram ev;
+    DirectionalCurve c;
+    c.dir.azimuth = 30.0;
+    c.dir.az_tol = 22.5;
+    c.head = c.tail = "cu";
+    for (int k = 1; k <= 3; ++k) {
+        LagBin b;
+        b.lag_center = b.mean_distance = k * 10.0;
+        b.pairs = 5;
+        b.value = 0.2 * k;
+        c.lags.push_back(b);
+    }
+    ev.curves.push_back(c);
+    QVERIFY(curve_name(c, true).contains(QStringLiteral("az 30 dip 0")));
+    QVERIFY(curve_name(c, false).contains(QStringLiteral("angle 60 CCW from E dip 0")));
+
+    VariogramModel m;
+    Structure s;
+    s.type = StructureType::Spherical;
+    s.sill = 1.0;
+    s.length = 30;
+    m.structures.push_back(s);
+    Project p;
+    const ObjectId evid = add(p, ev, "gamv");
+    const ObjectId mid = add(p, m, "sph");
+    ActiveSelection a;
+    a.model = Ref<VariogramModel>{mid};
+    p.set_active(a);
+    SessionChartView view(p);
+    QVERIFY(view.showObject(evid));
+    auto names = [&view] {
+        QStringList out;
+        if (auto* vc = view.chartAs<VariogramChartView>())
+            if (auto* cv = vc->findChild<QChartView*>())
+                for (auto* series : cv->chart()->series()) out << series->name();
+        return out.join('|');
+    };
+    QVERIFY(!p.settings().azimuth_angles);   // default: VarioWin angles
+    QVERIFY2(names().contains(QStringLiteral("semivariogram angle 60 CCW from E dip 0")), qPrintable(names()));
+    QVERIFY2(names().contains(QStringLiteral("model 'sph' angle 60 CCW from E dip 0")), qPrintable(names()));
+    QVERIFY2(!names().contains(QStringLiteral("az 30")), qPrintable(names()));
+
+    ModellingSettings st = p.settings();
+    st.azimuth_angles = true;
+    p.set_settings(st);
+    QVERIFY2(names().contains(QStringLiteral("semivariogram az 30 dip 0")), qPrintable(names()));
+    QVERIFY2(names().contains(QStringLiteral("model 'sph' az 30 dip 0")), qPrintable(names()));
+    QVERIFY2(!names().contains(QStringLiteral("CCW")), qPrintable(names()));
 }
 
 QTEST_MAIN(TestSessionCharts)

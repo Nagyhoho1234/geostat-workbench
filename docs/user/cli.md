@@ -13,7 +13,7 @@ The usage texts and outputs on this page were captured from `gwb.exe` built from
 
 ## What `gwb` does not do
 
-`gwb` cannot compute variograms or fit models, and it imports point data from CSV only (`gwb data import-csv`, which also creates a project; GeoEAS import is GUI-only). The plan's `gwb vario|fit|project` commands do not exist.
+`gwb vario` and `gwb fit` (leftovers round) compute experimental variograms, variogram maps and model fits like the Variogram Studio. `gwb` imports point data from CSV (`gwb data import-csv`) and from point layers of GDAL vector files (`gwb data import-vector`), and grids from Surfer, GeoTIFF, ESRI ASCII, VTK or GeoEAS files (`gwb data import-grid`); each creates the project when it does not exist. GeoEAS point import is GUI-only.
 
 ## `gwb`
 
@@ -22,9 +22,14 @@ usage: gwb <command> ...
 commands:
   gslib list|show|bind|run ...   GSLIB programs (gwb gslib --help)
   data import-csv ...            point data from a CSV/semicolon/tab file (gwb data --help)
+  data import-vector ...         point layer of a Shapefile/GeoPackage/GeoJSON/... (GDAL)
+  data import-grid ...           a grid from Surfer .grd, GeoTIFF, .asc, .vtk or GeoEAS
   grid list|create ...           grid definitions (gwb grid --help)
+  grid data|methods ...          deterministic gridding: IDW, RBF, minimum curvature, ...
   krige ...                      kriging / cross-validation, any estimator (gwb krige --help)
   simulate ...                   sequential simulation, any simulator (gwb simulate --help)
+  vario ...                      experimental variogram or map via a registered engine (gwb vario --help)
+  fit ...                        variogram model fit via a registered fitter (gwb fit --help)
   declus ...                     native declustering -> weight set (gwb declus --help)
   nscore ...                     native normal score -> transform table (gwb nscore --help)
   export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)
@@ -105,8 +110,10 @@ context (default: the project's active selection):
   --sill-policy require|rescale|as-is   (normal-score programs; default require)
   --rescale-sill | --sill-as-is   short forms of --sill-policy rescale / as-is
   --fold-error-nugget   fold the model's error nugget into c0
-  --stack NAME|ID    GridStack for a realizations input (postsim; default: the newest)
+  --stack NAME|ID    GridStack for a realizations input (postsim, gam, gtsim, ...; default: the newest)
   --param-set NAME|ID   start from a saved parameter set (its pins stay pinned)
+  --par FILE            start from a GSLIB parameter file of the program; its values are pinned,
+                        except the data file / columns and realizations input the project binds
   --set FIELD=VALUE     form value (JSON or text); the field is pinned
 run options:
   --gslib-bin DIR  --schemas DIR  --timeout SECONDS  --threads N
@@ -179,12 +186,13 @@ Without `--quiet` the program's console output is printed first. Ctrl+C cancels 
 |---|---|
 | `--set FIELD=VALUE` | Sets a form field (JSON value, else text) and pins it. Repeatable |
 | `--param-set NAME\|ID` | Starts from a saved parameter set; its pinned fields stay pinned |
+| `--par FILE` | Starts from a GSLIB parameter file of the program (after `--param-set`, before `--set`). Its values are pinned, except the data file and columns, realizations input and input transform table, which the project binds when it can, and the output names. A file of another program, too few lines or text in a number field: exit 3 with the reason ([GSLIB Toolbox](gslib-toolbox.md#loading-a-par-file)) |
 | `--dataset`, `--variables`, `--weights`, `--secondary`, `--model`, `--indicator-models`, `--coreg`, `--grid`, `--transform` | Replace parts of the active selection. A NAME matches the last object with that name |
 | `--seed N`, `--nsim N` | Seed and realization count |
 | `--sill-policy require\|rescale\|as-is` | Normal-score programs: refuse a total sill ≠ 1 (default), divide the sills by the total sill (recorded as an approximation), or write them unchanged. The GUI's Sill policy control |
 | `--rescale-sill` | Same as `--sill-policy rescale` |
 | `--sill-as-is` | Same as `--sill-policy as-is` |
-| `--stack NAME\|ID` | Realization stack written as the input of `postsim` / `postsim2` (default: the newest stack); it also sets `nx`, `ny`, `nz`, `nsim` and the output grid's geometry ([Simulation](simulation.md#gslib-postsim-and-postsim2)) |
+| `--stack NAME\|ID` | Realization stack written as the input of `postsim` / `postsim2` / `gam` / `gtsim` / `pixelplt` / `addcoord` (default: the newest stack); it also sets `nx`, `ny`, `nz`, `nsim` and the output grid's geometry ([Simulation](simulation.md#gslib-postsim-and-postsim2)) |
 | `--fold-error-nugget` | Add the error nugget to `c0` (recorded as an approximation) |
 | `--timeout SECONDS` | Stop the run after this time |
 | `--threads N` | `OMP_NUM_THREADS` for the program (default 1) |
@@ -241,6 +249,25 @@ dataset 105b1fe6-… 'wells': 3 rows, 4 columns, 3D; delimiter semicolon, decima
   text column left out: Well
 ```
 
+```text
+  gwb data import-vector --project DIR --file FILE [options]
+    --list                  list the layers (points, other geometries, fields) and exit
+    --layer NAME            the layer (required when several layers hold points)
+    --variables A,B,...     numeric fields to keep (default: all)
+    --no-z                  ignore Z of 3D points (2D dataset)
+    --name NAME             dataset name (default: the file stem, + ':layer' with several layers)
+    --activate, --no-save   as for import-csv
+
+  gwb data import-grid --project DIR --file FILE [options]
+    --band NAME             band name (default value; GeoEAS keeps its column names)
+    --griddef NAME|ID       grid definition of a GeoEAS file (required for .dat)
+    --add-griddef           also add the grid's geometry as a grid definition
+    --name NAME             grid name (default: the file stem)
+    --no-save               do not save the project
+```
+
+Rules as in the GUI ([vector point import](data.md#vector-point-import), [grid import](data.md#grid-import)): lines and polygons are refused, the CRS is printed and not stored. Exit code 3 for an unreadable file, a missing layer or field, or a GeoEAS file without `--griddef`; 2 for an unknown grid extension.
+
 ## `gwb grid`
 
 ```text
@@ -261,9 +288,22 @@ gwb grid create --project demo.gwproj --cell-size 2 --margin 1 --name g2 --activ
 grid 9c035ac6-… 'g2': 24 x 24 x 1, origin (1.5, 1.5, 0), cell (2, 2, 1)
 ```
 
+### `gwb grid data` / `gwb grid methods`
+
+```text
+usage: gwb grid data --project DIR [--dataset NAME|ID] [--variable COLUMN] [--grid NAME|ID]
+                     [--method ID] [--set KEY=VALUE]... [--tmin T] [--tmax T] [--name NAME] [--no-save]
+```
+
+Grids a variable with one of Gridding Studio's deterministic methods (`gs.idw`, the default, `gs.shepard`, `gs.min_curvature`, `gs.rbf`, `gs.natural_neighbour`, `gs.nearest_neighbour`, `gs.moving_average`, `gs.polynomial`, `gs.local_polynomial`, `gs.triangulation`; see [kriging.md](kriging.md#other-gridding-studio-2d-methods-grid-data)). `--set` gives a method option and repeats; `gwb grid methods` lists the options and defaults of every method. An unknown method or option, a value out of range or of the wrong type: exit code 2. The run record keeps every option; `gwb project rerun-stale` repeats it.
+
+```bat
+gwb grid data --project demo.gwproj --method gs.idw --set power=3 --set max_data=12
+```
+
 ## `gwb krige`
 
-Kriging of the active (or given) dataset, variable, model and grid definition with any registered estimator (`--service native.krige3d`, the default, `gs.kriging2d` or `gslib.kt3d`: the same request, only the engine differs; see [GSLIB kt3d](kriging.md#native-or-gridding-studio-or-gslib)); a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object (native estimators). Options: `--type ok|sk`, `--mean`, `--radii R1[,R2[,R3]]` (missing or 0 = from the model's longest bounded structure), `--search-angles A1,A2,A3` (default: the model's angles), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--fold-error-nugget`, `--name`,
+Kriging of the active (or given) dataset, variable, model and grid definition with any registered estimator (`--service native.krige3d`, the default, `gs.kriging2d` or `gslib.kt3d`: the same request, only the engine differs; see [GSLIB kt3d](kriging.md#native-or-gridding-studio-or-gslib)); a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object (native estimators). Options: `--type ok|sk|kt`, `--mean`, `--drift x,y[,…]` (the trend terms of `--type kt`, from `x,y,z,xx,yy,zz,xy,xz,yz`; `gs.kriging2d` takes `x,y` or `x,y,xx,yy,xy`; recorded as `drift_terms` and re-run), `--tmin`, `--tmax` (trimming limits), `--radii R1[,R2[,R3]]` (missing or 0 = from the model's longest bounded structure), `--search-angles A1,A2,A3` (default: the model's angles), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--fold-error-nugget`, `--name`,
 
 `--block-rule gauss-legendre|surfer` — the [block rule](kriging.md#block-rule) of `gs.kriging2d` block kriging (`--disc` with X or Y above 1): `gauss-legendre` (default, Gridding Studio) or `surfer` (reproduces Surfer's block grids). It is recorded as `parameters.block_rule` and as a run note "block rule: …"; `native.krige3d` ignores it. And
 
@@ -279,6 +319,23 @@ run af47e731-…: succeeded
 ## `gwb simulate`
 
 Sequential simulation with any registered simulator (`--service native.sgsim`, the default, `native.sisim`, `gslib.sgsim` or `gslib.sisim`): the same request as the Simulate dialog, a realization stack and a run record. Options: `--dataset --variable --model --indicator-models --grid --transform` (default: the active selection), `--realizations N` (default 1), `--seed S` (default: the project's seed mode), `--type ok|sk`, `--mean`, `--radii`, `--search-angles`, `--ndmin --ndmax --noct --nodmax --mgrid`, `--sill-policy require|rescale|as-is`, `--fold-error-nugget` (default: the project settings), `--name`, `--no-save`. `gwb simulate --help` lists them all.
+
+`--type ked|lvm` (external drift, locally varying mean) is refused: both need a drift grid at the nodes, which `gwb` cannot pass and a run record cannot keep; use the kt3d Toolbox form. A run that fails or is cancelled is recorded once, finished (Failed / Cancelled), with the engine's notes; the GUI writes the same record when its compute is over, so no run stays "Running".
+
+## `gwb vario`, `gwb fit`
+
+```text
+usage: gwb vario --project DIR [--dataset NAME|ID] [--variable COLUMN[,TAIL]] [--service ID]
+                 [--lag L] [--nlags N] [--lag-tol T] [--directions AZ,AZTOL[,BANDH[,DIP,DIPTOL[,BANDV]]][;...]]
+                 [--estimator NAME] [--cutoff C] [--weights SET] [--tmin T] [--tmax T] [--standardize]
+                 [--sectors N] [--map] [--gslib-bin DIR] [--schemas DIR] [--name NAME] [--no-save]
+usage: gwb fit --project DIR [--experimental NAME|ID] [--fitter gs.powell|vw.lm] [--start NAME|ID | --start-active]
+               [--weighting equal|pairs|pairs-over-distance|cressie] [--curves I,J,...] [--max-lag L]
+               [--fix-nugget] [--free-angles] [--fix-ratios] [--max-iter N] [--tolerance T]
+               [--activate] [--name NAME] [--no-save]
+```
+
+`vario` computes an experimental variogram with any registered experimental engine (`vw.directional`, the default, `gs.polar_grid`, `native.gridded`, `gslib.gamv`) or, with `--map`, a variogram map (`gs.polar_grid.map`, the default, `gslib.varmap`). Defaults: the active dataset, variable and weight set; one omnidirectional direction; 10 lags of half the data extent's diagonal / 10. `fit` fits a model to an experimental variogram (default: the newest one) with `gs.powell` (default) or `vw.lm`, starting from `--start`, the active model (`--start-active`) or one spherical structure (half the largest lag, sill of the far lags, as the Studio's first structure). Both write the result and a RunRecord exactly as the Variogram Studio does (same parameters and bindings), so `gwb project rerun-stale` and the Studio's re-run repeat them. An option a service cannot honour (e.g. `--fix-nugget` with `vw.lm`) is a failed run (exit 1) with the refusal as message.
 
 ## `gwb project settings`
 

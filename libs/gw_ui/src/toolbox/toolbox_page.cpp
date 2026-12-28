@@ -5,6 +5,8 @@
 #include "toolbox/toolbox_panel.hpp"
 
 #include <QHBoxLayout>
+#include <QRegularExpression>
+#include <QVBoxLayout>
 #include <QLabel>
 #include <QListWidget>
 #include <QSplitter>
@@ -14,6 +16,24 @@
 #include <vector>
 
 namespace gw::ui {
+
+namespace {
+// Review UI L4: a schema field holding a horizontal angle (azm, ang1, sang1, angle, ...).
+bool isAngleField(const ParameterField& f) {
+    static const QRegularExpression re(QStringLiteral("^(s?ang[0-9]?|azm|azi|angle[0-9]?)$"));
+    return re.match(f.name).hasMatch();
+}
+bool hasAngleFields(const QVector<SequenceEntry>& seq) {
+    for (const auto& e : seq) {
+        if (std::any_of(e.itemFields.begin(), e.itemFields.end(), isAngleField)) return true;
+        if (hasAngleFields(e.itemSequence)) return true;
+    }
+    return false;
+}
+bool hasAngleFields(const ProgramSchema& s) {
+    return std::any_of(s.fields.begin(), s.fields.end(), isAngleField) || hasAngleFields(s.sequence);
+}
+}  // namespace
 
 ToolboxPage::ToolboxPage(Session* session, QWidget* parent, gslib::GslibEnvironment env,
                          std::filesystem::path schemas_dir)
@@ -31,9 +51,16 @@ ToolboxPage::ToolboxPage(Session* session, QWidget* parent, gslib::GslibEnvironm
     split->setStretchFactor(0, 0);
     split->setStretchFactor(1, 1);
     split->setSizes({180, 900});
-    auto* lay = new QHBoxLayout(this);
+    angleNote_ = new QLabel(tr("Angles in GSLIB forms are GSLIB azimuths (degrees clockwise from north), as "
+                               "written to the .par file, whatever the project's angle setting."),
+                            this);
+    angleNote_->setObjectName(QStringLiteral("gslibAngleNote"));
+    angleNote_->setWordWrap(true);
+    angleNote_->hide();
+    auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(0, 0, 0, 0);
-    lay->addWidget(split);
+    lay->addWidget(angleNote_);
+    lay->addWidget(split, 1);
 
     loadSchemas();
     connect(list_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* item) {
@@ -117,6 +144,7 @@ ToolboxPanel* ToolboxPage::openProgram(const QString& program) {
         panels_.emplace(program, p);
     }
     stack_->setCurrentWidget(p);
+    angleNote_->setVisible(hasAngleFields(sit->second));
     for (int i = 0; i < list_->count(); ++i)
         if (list_->item(i)->data(Qt::UserRole).toString() == program && list_->currentRow() != i) {
             QSignalBlocker block(list_);

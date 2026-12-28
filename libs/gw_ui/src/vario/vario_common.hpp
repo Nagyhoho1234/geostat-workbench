@@ -1,12 +1,15 @@
 #pragma once
 // Helpers shared by the Variogram Studio tabs (private to gw_ui/src/vario).
 
+#include "gw/app/native_ops.hpp"
+#include "gw/engines/services.hpp"
 #include "gw/model/experimental.hpp"
 #include "gw/model/project.hpp"
 #include "gw/ui/shell/qt_types.hpp"
 
 #include <QColor>
 #include <QComboBox>
+#include <QStandardItemModel>
 #include <QString>
 #include <QVector>
 
@@ -74,6 +77,37 @@ inline void fillObjectCombo(QComboBox* combo, const Project& p, ObjectKind kind,
     }
     if (index < 0 && combo->count() > 0) index = 0;
     combo->setCurrentIndex(index);
+}
+
+// Fills a service combo from the registry (title, data = service id). Services
+// that cannot run here (a gslib.* program whose executable is missing) are
+// listed disabled with a tooltip (services M4: choice from the registry).
+inline void fillServiceCombo(QComboBox* combo, const engines::ServiceRegistry& reg, engines::ServiceKind kind) {
+    const QSignalBlocker block(combo);
+    combo->clear();
+    auto* model = qobject_cast<QStandardItemModel*>(combo->model());
+    for (const auto& info : reg.list(kind)) {
+        combo->addItem(qstr(info.title), qstr(info.id));
+        if (!app::service_runnable(reg, info.id) && model) {
+            QStandardItem* item = model->item(combo->count() - 1);
+            item->setEnabled(false);
+            item->setToolTip(QStringLiteral("%1 cannot run here (its program is not installed)").arg(qstr(info.id)));
+        }
+    }
+    if (auto d = reg.default_id(kind)) {
+        const int i = combo->findData(qstr(*d));
+        if (i >= 0) combo->setCurrentIndex(i);
+    }
+}
+
+// Selects the service `id` when the combo lists it enabled.
+inline bool selectService(QComboBox* combo, const QString& id) {
+    const int i = combo->findData(id);
+    if (i < 0) return false;
+    if (auto* model = qobject_cast<QStandardItemModel*>(combo->model()); model && !model->item(i)->isEnabled())
+        return false;
+    combo->setCurrentIndex(i);
+    return true;
 }
 
 [[nodiscard]] inline std::optional<ObjectId> comboObject(const QComboBox* combo) {

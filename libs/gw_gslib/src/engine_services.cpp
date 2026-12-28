@@ -31,7 +31,7 @@ using engines::SimParams;
 
 std::string num(double v) { return text::format_number(v, 6); }   // N-18
 
-Error bad(const std::string& msg) { return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.bad_params", msg); }
+Error bad(const std::string& msg) { return make_gw_error(ErrorCode::InvalidArgument, kBadParams, msg); }
 
 // Removes a scratch project's temporary root (runs/ of an unsaved project).
 struct ScratchCleanup {
@@ -116,6 +116,7 @@ public:
             e.message = program + ": " + refusal_message(r);
             return e;
         }
+        if (ctx.is_cancelled()) return cancelled_error(program);   // review L2: not started
         RunOrchestrator orch(env_);
         auto res = orch.run(scratch, *op, *bound, ctx);
         if (!res) return res.error();
@@ -132,7 +133,7 @@ public:
         const std::size_t tail = std::min<std::size_t>(res->console.size(), 20);
         out.backend.console_tail.assign(res->console.end() - static_cast<std::ptrdiff_t>(tail), res->console.end());
         if (res->state == RunRecord::State::Cancelled)
-            return make_gw_error(ErrorCode::Cancelled, "gw.cancelled", program + " cancelled");
+            return cancelled_error(program);
         if (res->state != RunRecord::State::Succeeded) {
             std::string msg = program + " failed: " + res->message;
             if (!res->console.empty()) msg += " (console: " + res->console.back() + ")";

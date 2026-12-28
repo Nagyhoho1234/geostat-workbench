@@ -30,8 +30,19 @@ Verified for this guide on `C:\gw\build\msvc-local`: `ctest -L links -j4` (15 te
 | `parity` | Native code against GSLIB oracle fixtures or against Gridding Studio (`tests/parity/kriging`, `tests/parity/sim`) |
 | `links` | End-to-end tests of the four links (`tests/links`, `tests/links/ws12`, some GUI tests) |
 | `ui` | Qt Widgets tests, offscreen |
+| `stress` | Long-running tests: repeated save/open cycles, large grids and data sets, many realizations (`test_gw_model_stress`, `test_gui_i3_workflow`) |
+| `docs` | The user-guide screenshots are generated and checked (`docs_screenshots`, `docs_screenshots_check`) |
 
-Finer labels mark the area: `gridding`, `gs_core`, `gs_crs`, `gs_expr`, `gs_geom`, `gs_gridding`, `gs_io`, `gs_mathtext`, `charconv`, `gw_engines`, `gw_estim`, `geostat` (statistical ensemble tests). The plan also names a `stress` label; no test uses it yet.
+Finer labels mark the area: `gridding`, `gs_core`, `gs_crs`, `gs_expr`, `gs_geom`, `gs_gridding`, `gs_io`, `gs_mathtext`, `charconv`, `gw_engines`, `gw_estim`, `geostat` (statistical ensemble tests). 
+
+### Stress tests
+
+`gw_add_catch2_test(... STRESS)` and `gw_add_qt_test(... STRESS)` add the label `stress` (plan §8.5 names it among the CTest labels). Decision: stress tests stay in the default `ctest` run, so the full run before a merge exercises them, but they carry no `unit` label and are therefore outside the per-PR gate `ctest -L "unit|imported"`. Keep each one under about a minute on a release build. `ctest -LE stress` skips them; `ctest -L stress` runs only them. `test_gw_model_stress` reads `GW_STRESS_SCALE` (an integer, default 1) and multiplies its cycle count and data sizes by it, for an occasional longer soak run:
+
+```bat
+set GW_STRESS_SCALE=10
+ctest -L stress --output-on-failure
+```
 
 ## Test directories
 
@@ -90,6 +101,19 @@ GUI tests drive the real widgets: `MainWindow` with `setInteractive(false)` (no 
 - `tests/unit/gw_ui/i3/test_gui_i3_workflow.cpp`: declus → nscore (native, through the session) → variogram → fit → native SGSIM ×20 → reproduction check → postsim E-type → 3D view → save and reopen. Needs no GSLIB executables.
 
 The 3D view uses QPainter, not OpenGL, so it renders offscreen.
+
+## User-guide screenshots
+
+The images in `docs/user/images/` are written by `gw_doc_screenshots` (`tools/doc_screenshots/`), offscreen: it builds the main window as the application does, opens a copy of the sample project `cluster-kt3d.gwproj` (or imports `cluster.dat` when no project is given), computes the Studio variogram and map (the sample model's sills are scaled to the variogram), krigs natively, runs normal scores and a 10-realization native SGSIM, and grabs each page with `QWidget::grab()` as a palette PNG (10-30 KB each, nine images, under 200 KB in all). No GSLIB executables are needed. On Windows the tool points the offscreen platform's FreeType font database at `%WINDIR%\Fonts` (`QT_QPA_FONTDIR`) and uses Segoe UI 9 pt; without that every glyph is a box. To refresh the committed images after UI changes, build the tool and the sample project and run, from the repository root:
+
+```bat
+cmake --build <build> --target gw_doc_screenshots gw_sample_project
+set QT_QPA_PLATFORM=offscreen
+set PATH=<Qt>\bin;<vcpkg_installed>\x64-windows\bin;%PATH%
+powershell -File tools\run_noerrbox.ps1 <build>\bin\gw_doc_screenshots.exe docs\user\images <build>\packaging\samples\cluster-kt3d.gwproj
+```
+
+The ctest `docs_screenshots` (labels `docs;ui`) runs the same tool into `<build>/tests/apps/work/doc_screenshots`, and `docs_screenshots_check` (label `docs`) checks that every PNG exists and is a non-empty PNG, so the tool does not rot: `ctest -L docs`. A new screenshot is a new `shots.save()` call in the tool, a name in `GW_DOC_SCREENSHOT_NAMES` in `tests/apps/CMakeLists.txt` and a reference from `docs/user/*.md`.
 
 ## Schema checks
 

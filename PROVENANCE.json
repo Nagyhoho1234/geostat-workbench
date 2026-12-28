@@ -2234,7 +2234,7 @@
       "sha256_at_import": "eec308e8043d2b475169903f2dbe63ab5349d57610386fb261b6eaa06ef06d1a",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. M5: realizations input on datafile."
     },
     {
       "path": "schemas/gslib/addcoord2.json",
@@ -2423,7 +2423,7 @@
       "sha256_at_import": "b95e34b4e3a5b6b8f51576c7133df62793dce360091b2c2017a419f6d0761f72",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. M5: realizations input (infile, nx/ny/nz, nsim) and the outfile realizations output."
     },
     {
       "path": "schemas/gslib/histplt.json",
@@ -2558,7 +2558,7 @@
       "sha256_at_import": "fba774a308a0a1475f58e6cfa41224c005585ae8a24d9b9bfebeb641bd34d705",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name)."
+      "note": "GW-ADAPT: 'bindings' block added (docs/schema-grammar.md section 5, validated by tests/imported/wingslib/check_schema_bindings.py); the rest of the file is unchanged. GW-ADAPT (N-14): \"invocation\": \"stdin\" (the program has no getarg and prompts for the .par name). M5: realizations input on datafl."
     },
     {
       "path": "schemas/gslib/plotem.json",
@@ -2769,6 +2769,22 @@
       "source": "gridding-software",
       "source_path": "tests/gs_gridding/test_review_round4_gridding.cpp",
       "sha256_at_import": "f4756cea8a0c24b765cb963cf4dabd6d77999614d7f7073700d0353cf0f55e1f",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/golden_math/data/g01_exact_interp.json",
+      "source": "gridding-software",
+      "source_path": "tests/golden_math/data/g01_exact_interp.json",
+      "sha256_at_import": "d92d1783844c8ad5a02d0ac1fb575435291352f0147bc2cffa2ff7fc774d9d4b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "tests/imported/gridding/golden_math/data/g02_polynomial_drift.json",
+      "source": "gridding-software",
+      "source_path": "tests/golden_math/data/g02_polynomial_drift.json",
+      "sha256_at_import": "0bd10dcca42f1d8cd1cdcafa50157e7dcd8bf2777bb64d1c2210f15df411ffdf",
       "status": "verbatim",
       "notices": []
     },

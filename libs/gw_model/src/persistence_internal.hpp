@@ -32,6 +32,14 @@ struct GwgridContent {
 
 // .gwgrid header for a float32 realization stack.
 [[nodiscard]] nlohmann::json stack_header(const GridDef&, std::int64_t nreal);
+// Review data D-12: a parameter set written by the .vwproj importer before
+// parameter_set schema 2 (VarioWin field names, CCW-from-east directions,
+// numLags = nlags + 1, "native.*" operation ids) → the Workbench vocabulary
+// (registered service ids, snake_case keys of the run-record images, GSLIB
+// azimuths). Sets not marked "_source": "vwproj", or already converted, are
+// left unchanged (returns false). Used by import_vwproj and by migrate_payload.
+bool upgrade_vwproj_parameter_set(std::string& operation, nlohmann::json& values);
+
 inline constexpr std::size_t kGwcolAlign = 8;
 inline constexpr std::size_t kGwgridAlign = 64;
 

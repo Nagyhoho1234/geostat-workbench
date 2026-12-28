@@ -2,6 +2,7 @@
 
 #include "charts/cross_validation_view.hpp"
 #include "charts/grid_slice_view.hpp"
+#include "gw/ui/shell/angle_display.hpp"
 
 #include "gui/charts/BivariatePlotChartView.h"
 #include "gui/charts/HistogramChartView.h"
@@ -290,7 +291,9 @@ void SessionChartView::draw() {
     }
 
     if (const auto* ev = std::get_if<ExperimentalVariogram>(value)) {
-        QVector<VariogramChartView::Series> series = experimental_series(*ev);
+        // Review UI L4: angles follow the Project setting azimuth_angles.
+        const bool az = showsAzimuths(project_);
+        QVector<VariogramChartView::Series> series = experimental_series(*ev, az);
         double max_lag = 0;
         for (const auto& s : series)
             for (const QPointF& p : s.points) max_lag = std::max(max_lag, p.x());
@@ -299,7 +302,9 @@ void SessionChartView::draw() {
                 const QString mname = QString::fromStdString(project_.name_of(project_.active().model->id));
                 for (const DirectionalCurve& c : ev->curves)
                     series << model_series(*m, c.dir.azimuth, c.dir.dip, max_lag * 1.05, 100,
-                                           tr("model '%1' az %2 dip %3").arg(mname).arg(c.dir.azimuth).arg(c.dir.dip));
+                                           tr("model '%1' %2 dip %3")
+                                               .arg(mname, angleText(az, c.dir.azimuth))
+                                               .arg(c.dir.dip));
             }
         }
         auto* v = new VariogramChartView(this);
@@ -318,14 +323,13 @@ void SessionChartView::draw() {
         // N-60: the curves follow the first structure's principal axes (setrot),
         // labelled with each axis's own azimuth and dip.
         const auto axes = principal_axes(a);
-        auto label = [this](const QString& what, const std::array<double, 3>& u) {
+        const bool az_angles = showsAzimuths(project_);   // review UI L4
+        auto label = [this, az_angles](const QString& what, const std::array<double, 3>& u) {
             constexpr double deg = 180.0 / std::numbers::pi;
-            double az = std::atan2(u[0], u[1]) * deg;
-            if (az < 0) az += 360.0;
+            const double az = std::atan2(u[0], u[1]) * deg;
             const double dip = std::asin(std::clamp(u[2], -1.0, 1.0)) * deg;
             auto r = [](double v) { return std::round(v * 100.0) / 100.0 + 0.0; };
-            const double raz = r(az) >= 360.0 ? 0.0 : r(az);
-            return tr("%1 (az %2, dip %3)").arg(what).arg(raz).arg(r(dip));
+            return tr("%1 (%2, dip %3)").arg(what, angleText(az_angles, az)).arg(r(dip));
         };
         QVector<VariogramChartView::Series> series;
         series << model_series_along(*m, axes[0], range * 1.5, 100, label(tr("major"), axes[0]));
@@ -360,6 +364,11 @@ void SessionChartView::onProjectEvents(std::span<const ChangeEvent> events) {
         if (e.id == *source_ && (e.change == ChangeKind::Modified || e.change == ChangeKind::Removed ||
                                  e.change == ChangeKind::Added))
             redraw = true;
+        // Review UI L4: angle labels follow the Project's angle convention.
+        if (e.change == ChangeKind::SettingsChanged)
+            if (const auto info = project_.info(*source_);
+                info && (info->kind == ObjectKind::ExperimentalVariogram || info->kind == ObjectKind::VariogramModel))
+                redraw = true;
         // The model overlay of a variogram plot follows the active model.
         if (kind_ == ChartKind::Variogram &&
             (e.change == ChangeKind::ActiveChanged ||
