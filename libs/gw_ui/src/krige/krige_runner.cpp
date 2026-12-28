@@ -172,7 +172,7 @@ void NativeKrigeRunner::commit() {
         Grid grid = std::move(job->result->value());
         std::size_t finite = 0;
         if (!grid.bands.empty())
-            for (double v : grid.bands.front()) finite += std::isfinite(v) ? 1 : 0;
+            for (double v : grid.bands.front()) finite += std::isfinite(v) ? 1u : 0u;
         const QString name = job->request.output_name.isEmpty()
                                  ? QStringLiteral("%1 kriged (%2)").arg(qstr(job->request.variable), qstr(job->request.service))
                                  : job->request.output_name;

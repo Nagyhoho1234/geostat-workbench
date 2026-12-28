@@ -114,7 +114,7 @@ TEST_CASE("setrot geometry: axes of the ellipsoid", "[variogram][model]") {
         const std::array<double, 3> minor0 = {-ca, sa, 0.0};
         const std::array<double, 3> vert0 = {-sa * sd, -ca * sd, cd};
         std::array<double, 3> minor{}, vert{};
-        for (int i = 0; i < 3; ++i) {
+        for (std::size_t i = 0; i < 3; ++i) {
             minor[i] = cp * minor0[i] + sp * vert0[i];
             vert[i] = -sp * minor0[i] + cp * vert0[i];
         }
@@ -126,8 +126,8 @@ TEST_CASE("setrot geometry: axes of the ellipsoid", "[variogram][model]") {
 
         // R is orthonormal.
         const auto r = detail::setrot_rotation(az, dip, plunge);
-        for (int i = 0; i < 3; ++i)
-            for (int j = 0; j < 3; ++j) {
+        for (std::size_t i = 0; i < 3; ++i)
+            for (std::size_t j = 0; j < 3; ++j) {
                 const double d = r[i][0] * r[j][0] + r[i][1] * r[j][1] + r[i][2] * r[j][2];
                 REQUIRE(std::abs(d - (i == j ? 1.0 : 0.0)) < 1e-14);
             }

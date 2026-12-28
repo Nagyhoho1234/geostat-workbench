@@ -67,7 +67,7 @@ TEST_CASE("N-12: gslib.kt3d linear drift with the unlimited default radius repro
     REQUIRE(e);
     for (std::int64_t iy = 0; iy < g.ny; ++iy)
         for (std::int64_t ix = 0; ix < g.nx; ++ix) {
-            const double xc = g.xmn + ix * g.xsiz, yc = g.ymn + iy * g.ysiz;
+            const double xc = g.xmn + static_cast<double>(ix) * g.xsiz, yc = g.ymn + static_cast<double>(iy) * g.ysiz;
             const double z = (*e)[static_cast<std::size_t>(g.index(ix, iy))];
             INFO("node " << ix << "," << iy);
             REQUIRE(std::isfinite(z));   // was -999 (unestimated) everywhere

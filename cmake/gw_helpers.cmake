@@ -62,6 +62,14 @@ else()
     target_compile_options(gw_build_flags INTERFACE
         -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion
         -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual
+        # Aggregates are initialised with their leading members only, the rest
+        # keep their defaults (Dependency{id, rev}, Structure{type, sill, range}).
+        # MSVC /W4 accepts the idiom; GCC -Wextra flags every such site.
+        -Wno-missing-field-initializers
+        # GCC's flow analysis reports std::optional<std::string> members of
+        # moved aggregates as maybe-uninitialized at -O2 (false positives);
+        # kept visible as a warning, not an error.
+        $<$<CXX_COMPILER_ID:GNU>:-Wno-error=maybe-uninitialized>
         $<$<BOOL:${GW_WARNINGS_AS_ERRORS}>:-Werror>)
 endif()
 add_library(GW::BuildFlags ALIAS gw_build_flags)

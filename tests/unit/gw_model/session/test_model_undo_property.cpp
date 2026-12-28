@@ -15,7 +15,7 @@ using nlohmann::json;
 namespace {
 
 ObjectValue random_value(std::mt19937& rng, ObjectKind kind) {
-    const unsigned s = rng() % 1000;
+    const auto s = static_cast<unsigned>(rng() % 1000);
     switch (kind) {
         case ObjectKind::Dataset: return gwtest::sample_dataset(s, 5 + s % 7);
         case ObjectKind::VariogramModel: return gwtest::sample_model(s);
@@ -68,7 +68,7 @@ TEST_CASE("random command sequences undo and redo exactly", "[project][undo][pro
 
     const int steps = 60;
     for (int step = 0; step < steps; ++step) {
-        const unsigned op = rng() % 100;
+        const auto op = static_cast<unsigned>(rng() % 100);
         std::unique_ptr<gs::core::ICommand> cmd;
         std::optional<ObjectId> replaced;
         if (op < 10 && p.can_undo()) {   // occasional undo in the middle

@@ -122,7 +122,7 @@ Section horizontal_section(const Anisotropy3& a) {
     // Orthogonal columns p' = c p − s q (horizontal direction (c, −s)) and
     // q' = s p + c q (direction (s, c)); their norms are the singular values.
     std::array<double, 3> p1{}, q1{};
-    for (int k = 0; k < 3; ++k) {
+    for (std::size_t k = 0; k < 3; ++k) {
         p1[k] = c * p[k] - s * q[k];
         q1[k] = s * p[k] + c * q[k];
     }

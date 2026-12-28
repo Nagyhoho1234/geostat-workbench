@@ -108,7 +108,7 @@ gw::Grid sample_grid(unsigned seed) {
     g.band_names = {"estimate", "variance"};
     for (int b = 0; b < 2; ++b) {
         std::vector<double> v(static_cast<std::size_t>(g.def.cell_count()));
-        for (std::size_t i = 0; i < v.size(); ++i) v[i] = static_cast<double>(i * (b + 1) + seed);
+        for (std::size_t i = 0; i < v.size(); ++i) v[i] = static_cast<double>(i * static_cast<std::size_t>(b + 1) + static_cast<std::size_t>(seed));
         v[1] = kNaN;
         g.bands.push_back(v);
     }

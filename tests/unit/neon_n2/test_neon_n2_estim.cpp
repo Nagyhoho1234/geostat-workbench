@@ -113,7 +113,7 @@ TEST_CASE("N-2: unlimited vertical radius with a finite major radius equals brut
         s->find(q, q, 20.0, nb, sc);
         std::size_t ref = 0;
         for (std::size_t i = 0; i < x.size(); ++i)
-            ref += (x[i] - q) * (x[i] - q) + (y[i] - q) * (y[i] - q) <= 50.0 * 50.0 ? 1 : 0;
+            ref += (x[i] - q) * (x[i] - q) + (y[i] - q) * (y[i] - q) <= 50.0 * 50.0 ? 1u : 0u;
         CHECK(nb.size() == ref);
     }
 }

@@ -201,7 +201,8 @@ void render_volume(QPainter& p, const QRectF& rect, const Volume& vol, Mode mode
     const GridDef& d = vol.def;
     if (static_cast<std::int64_t>(vol.values.size()) != d.cell_count() || d.cell_count() == 0) return;
     const double ez = cam.exaggeration > 0 ? cam.exaggeration : 1.0;
-    const P3 ext{d.nx * d.xsiz, d.ny * d.ysiz, d.nz * d.zsiz * ez};
+    const P3 ext{static_cast<double>(d.nx) * d.xsiz, static_cast<double>(d.ny) * d.ysiz,
+                 static_cast<double>(d.nz) * d.zsiz * ez};
     Projector pr(cam, ext * 0.5);
     // Fit the full box.
     double mnx = 1e300, mxx = -1e300, mny = 1e300, mxy = -1e300;
@@ -236,7 +237,8 @@ void render_volume(QPainter& p, const QRectF& rect, const Volume& vol, Mode mode
             QImage im = plane_image(vol, pl, idx, vmin, vmax);
             return im.scaled(im.width() * k, im.height() * k, Qt::IgnoreAspectRatio, Qt::FastTransformation);
         };
-        const double hx = cx + 0.5, hy = cy + 0.5, hz = cz + 0.5;
+        const double hx = static_cast<double>(cx) + 0.5, hy = static_cast<double>(cy) + 0.5,
+                     hz = static_cast<double>(cz) + 0.5;
         const QImage ixy = img2(Plane::XY, cz), ixz = img2(Plane::XZ, cy), iyz = img2(Plane::YZ, cx);
         const double nx = static_cast<double>(d.nx), ny = static_cast<double>(d.ny), nz = static_cast<double>(d.nz);
         for (auto [u0, u1] : {std::pair{0.0, hx}, std::pair{hx, nx}})
@@ -668,15 +670,17 @@ void VolumeView::updateViews() {
     const GridDef& d = vol_.def;
     const bool ok = !vol_.values.empty();
     if (ok) {
-        slices_[0]->setImage(planeImage(Plane::XY), d.xsiz, d.ysiz, QPointF(cursor_[0], cursor_[1]));
-        slices_[1]->setImage(planeImage(Plane::XZ), d.xsiz, d.zsiz * cam_.exaggeration, QPointF(cursor_[0], cursor_[2]));
-        slices_[2]->setImage(planeImage(Plane::YZ), d.ysiz, d.zsiz * cam_.exaggeration, QPointF(cursor_[1], cursor_[2]));
+        slices_[0]->setImage(planeImage(Plane::XY), d.xsiz, d.ysiz, QPointF(static_cast<qreal>(cursor_[0]), static_cast<qreal>(cursor_[1])));
+        slices_[1]->setImage(planeImage(Plane::XZ), d.xsiz, d.zsiz * cam_.exaggeration, QPointF(static_cast<qreal>(cursor_[0]), static_cast<qreal>(cursor_[2])));
+        slices_[2]->setImage(planeImage(Plane::YZ), d.ysiz, d.zsiz * cam_.exaggeration, QPointF(static_cast<qreal>(cursor_[1]), static_cast<qreal>(cursor_[2])));
     } else {
         for (auto* s : slices_) s->setImage({}, 1, 1, {});
     }
     canvas3d_->update();
     if (ok) {
-        const double x = d.xmn + cursor_[0] * d.xsiz, y = d.ymn + cursor_[1] * d.ysiz, z = d.zmn + cursor_[2] * d.zsiz;
+        const double x = d.xmn + static_cast<double>(cursor_[0]) * d.xsiz,
+                     y = d.ymn + static_cast<double>(cursor_[1]) * d.ysiz,
+                     z = d.zmn + static_cast<double>(cursor_[2]) * d.zsiz;
         const double v = valueAtCursor();
         value_label_->setText(QStringLiteral("cell (%1, %2, %3) at (%4, %5, %6): %7")
                                   .arg(cursor_[0] + 1)

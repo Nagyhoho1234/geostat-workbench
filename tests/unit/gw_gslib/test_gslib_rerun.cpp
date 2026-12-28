@@ -183,6 +183,6 @@ TEST_CASE("gslib import: dataset update and results are one undo step", "[gslib]
     REQUIRE(f.p.undo());
     CHECK(f.p.get(Ref<Dataset>{ds})->columns.size() == 3);
     std::size_t live = 0;
-    for (ObjectId id : f.p.list_all()) live += f.p.get(Ref<RunRecord>{id}) ? 0 : 1;
+    for (ObjectId id : f.p.list_all()) live += f.p.get(Ref<RunRecord>{id}) ? 0u : 1u;
     CHECK(live == objects_before);   // the results went with the same undo step
 }

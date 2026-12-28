@@ -49,15 +49,15 @@ Result<Extent3> dataset_extent(const Dataset& ds) {
 
 Result<GridDef> grid_from_extent(const Extent3& e, const GridSpec& s) {
     if (!(s.margin >= 0.0) || !std::isfinite(s.margin)) return bad_spec("the margin must be >= 0");
-    for (int a = 0; a < 3; ++a)
+    for (std::size_t a = 0; a < 3; ++a)
         if (!std::isfinite(e.min[a]) || !std::isfinite(e.max[a]) || e.max[a] < e.min[a])
             return bad_spec("the extent is not valid");
-    const int axes = s.three_d ? 3 : 2;
+    const std::size_t axes = s.three_d ? 3 : 2;
     GridDef g;
     std::int64_t* n[3] = {&g.nx, &g.ny, &g.nz};
     double* mn[3] = {&g.xmn, &g.ymn, &g.zmn};
     double* siz[3] = {&g.xsiz, &g.ysiz, &g.zsiz};
-    for (int a = 0; a < axes; ++a) {
+    for (std::size_t a = 0; a < axes; ++a) {
         const double lo = e.min[a] - s.margin, hi = e.max[a] + s.margin;
         const double width = hi - lo;
         if (s.mode == GridSpec::Mode::CellSize) {

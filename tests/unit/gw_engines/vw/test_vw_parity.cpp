@@ -380,7 +380,7 @@ TEST_CASE("gamv with weights: weighted engine = gamv on replicated data (live)",
 #else
     const std::string cmd = "cd \"" + work.string() + "\" && echo gamv.par | \"" + exe.string() + "\" > gamv.log 2>&1";
 #endif
-    (void)std::system(cmd.c_str());
+    [[maybe_unused]] const int rc = std::system(cmd.c_str());   // gamv.out is checked below
     REQUIRE(fs::exists(work / "gamv.out"));
 
     ExpVarParams p;

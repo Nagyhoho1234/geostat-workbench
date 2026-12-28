@@ -84,9 +84,9 @@ Dataset lattice_dataset(const GridDef& g, const std::vector<double>& v, bool wit
     for (std::int64_t iz = 0; iz < g.nz; ++iz)
         for (std::int64_t iy = 0; iy < g.ny; ++iy)
             for (std::int64_t ix = 0; ix < g.nx; ++ix) {
-                x.values.push_back(g.xmn + ix * g.xsiz);
-                y.values.push_back(g.ymn + iy * g.ysiz);
-                z.values.push_back(g.zmn + iz * g.zsiz);
+                x.values.push_back(g.xmn + static_cast<double>(ix) * g.xsiz);
+                y.values.push_back(g.ymn + static_cast<double>(iy) * g.ysiz);
+                z.values.push_back(g.zmn + static_cast<double>(iz) * g.zsiz);
                 c.values.push_back(v[static_cast<std::size_t>(g.index(ix, iy, iz))]);
             }
     if (with_z) {
@@ -327,7 +327,8 @@ TEST_CASE("native.gridded engine through the registry", "[gridded][registry]") {
         const auto& by = direct->curves[3].lags[l];
         CHECK(ev->curves[2].lags[l].pairs == bx.pairs + by.pairs);
         CHECK(ev->curves[2].lags[l].value ==
-              Approx((bx.value * bx.pairs + by.value * by.pairs) / static_cast<double>(bx.pairs + by.pairs)));
+              Approx((bx.value * static_cast<double>(bx.pairs) + by.value * static_cast<double>(by.pairs)) /
+                     static_cast<double>(bx.pairs + by.pairs)));
     }
 
     ExpVarParams w = p;
@@ -342,7 +343,7 @@ TEST_CASE("compute_stack: per-realization variograms, ensemble mean and envelope
     auto st = GridStack::create(g, 20, path);
     REQUIRE(st);
     for (std::int64_t r = 0; r < 20; ++r) {
-        const auto v = band(g, [&](double x, double, double) { return (r + 1.0) * x; });
+        const auto v = band(g, [&](double x, double, double) { return (static_cast<double>(r) + 1.0) * x; });
         std::vector<float> f = to_float(v);
         REQUIRE(st->write(r, f));
     }

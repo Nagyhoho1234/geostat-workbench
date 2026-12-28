@@ -866,7 +866,10 @@ def _ulp(tok: str) -> float:
     return 10.0 ** (e - dec)
 
 
-def compare_print_precision(a: bytes, b: bytes) -> str | None:
+def compare_print_precision(a: bytes, b: bytes, line_rtol: float = 0.0) -> str | None:
+    """Same lines, numbers within one unit in the last printed digit, or (line_rtol
+    > 0, another compiler than the oracle's) within line_rtol times the largest
+    absolute number on the oracle line."""
     la, lb = a.decode("ascii", "replace").split("\n"), b.decode("ascii", "replace").split("\n")
     if len(la) != len(lb):
         return f"line count {len(la)} vs {len(lb)}"
@@ -876,15 +879,24 @@ def compare_print_precision(a: bytes, b: bytes) -> str | None:
         tx, ty = x.split(), y.split()
         if len(tx) != len(ty):
             return f"line {n}: {x!r} vs {y!r}"
+        line_max = max((abs(float(t.replace("D", "E").replace("d", "e"))) for t in ty if _NUM.match(t)), default=0.0)
         for s, t in zip(tx, ty):
             if s == t:
                 continue
             if not (_NUM.match(s) and _NUM.match(t)):
                 return f"line {n}: {x!r} vs {y!r}"
             fs, ft = float(s.replace("D", "E").replace("d", "e")), float(t.replace("D", "E").replace("d", "e"))
-            if abs(fs - ft) > 1.0001 * max(_ulp(s), _ulp(t)):
+            if abs(fs - ft) > max(1.0001 * max(_ulp(s), _ulp(t)), line_rtol * line_max):
                 return f"line {n}: {x!r} vs {y!r}"
     return None
+
+
+# Tolerances of `live --print-precision` when the GSLIB under test was built by
+# another compiler than the oracle (gslib_build.json compiler id); see
+# tests/oracle/README.md. gfortran 13 -O2 vs ifx 2025.3 /O2: largest observed
+# 6.3e-4 (sgsim_2d_10real) and 1.6e-4 (sgsim_3d_100real summaries, 4 decimals).
+CROSS_COMPILER_LINE_RTOL = 1e-3
+CROSS_COMPILER_SUMMARY_RTOL = 1e-3
 
 
 def compare_summaries(x, y, path: str = "", rtol: float = 1e-4) -> str | None:
@@ -917,6 +929,20 @@ def cmd_live(a) -> int:
         print("oracle live: no GSLIB runtime directory, skipped")
         return SKIP
     m = load_manifest()
+    # Another compiler than the one that wrote the oracle (gfortran vs ifx):
+    # single-precision results differ in rounding, which sequential simulation
+    # and E[x^2]-E[x]^2 variances amplify (tests/oracle/README.md, "Other compilers").
+    line_rtol, summary_rtol = 0.0, 1e-4
+    if a.print_precision:
+        try:
+            built = json.loads((Path(a.bin) / "gslib_build.json").read_text(encoding="utf-8"))["compiler"]["id"]
+        except (OSError, KeyError, ValueError):
+            built = None
+        oracle = m["gslib_build"]["compiler"]["id"]
+        if built != oracle:
+            line_rtol, summary_rtol = CROSS_COMPILER_LINE_RTOL, CROSS_COMPILER_SUMMARY_RTOL
+            print(f"oracle live: GSLIB built with {built}, oracle with {oracle}: numbers may also differ by "
+                  f"{line_rtol:g} x the largest value on their line, summaries by {summary_rtol:g} relative")
     produced, summaries = run_all(Path(a.bin), None, a.runs)
     errors = []
     for c in m["cases"]:
@@ -926,10 +952,11 @@ def cmd_live(a) -> int:
                 continue
             why = "sha256 differs"
             if a.print_precision and o["stored"]:
-                why = compare_print_precision(got, (REPO / o["path"]).read_bytes())
+                why = compare_print_precision(got, (REPO / o["path"]).read_bytes(), line_rtol)
             elif a.print_precision and "summary" in c and c["id"] in summaries:
                 why = compare_summaries(json.loads(summaries[c["id"]]),
-                                        json.loads((REPO / c["summary"]["path"]).read_text(encoding="utf-8")))
+                                        json.loads((REPO / c["summary"]["path"]).read_text(encoding="utf-8")),
+                                        rtol=summary_rtol)
             if why is None:
                 continue
             errors.append(f"{c['id']} {o['name']}: {why}")

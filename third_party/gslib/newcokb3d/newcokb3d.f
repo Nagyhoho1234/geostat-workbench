@@ -900,6 +900,10 @@ c
 c
 c Set up for super block searching:
 c
+c GW-ADAPT: nsec was left undefined for co-located cokriging (icoloc=1);
+c setsupr then sorted 4+<garbage> arrays and could leave vr unsorted
+c against x,y,z (gfortran -O2). No secondary is carried with the data.
+      nsec = 0
       if(icoloc.eq.0) nsec = nvr - 1
       write(*,*) 'Setting up super block search strategy'
       call setsupr(nx,xmn,xsiz,ny,ymn,ysiz,nz,zmn,zsiz,nd,x,y,z,

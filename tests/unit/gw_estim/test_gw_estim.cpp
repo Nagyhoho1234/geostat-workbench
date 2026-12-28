@@ -480,7 +480,7 @@ TEST_CASE("krige3d: errors and unestimated nodes", "[gw_estim]") {
     auto e = estim::krige3d(d, sph_model(), p, grid2d(), ctx);
     REQUIRE(e);
     std::size_t nan = 0;
-    for (double v : e->bands[0]) nan += std::isnan(v) ? 1 : 0;
+    for (double v : e->bands[0]) nan += std::isnan(v) ? 1u : 0u;
     CHECK(nan > 0);
 }
 

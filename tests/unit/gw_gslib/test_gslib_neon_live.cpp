@@ -186,7 +186,7 @@ TEST_CASE("live N-44: a pure-nugget model runs in kt3d (nst >= 1)", "[gslib][liv
     auto r = run_live(p, ctx, "kt3d", json{{"ktype", 1}});
     const auto& est = estimate_of(p, r);
     std::size_t finite = 0;
-    for (double e : est) finite += std::isfinite(e) ? 1 : 0;
+    for (double e : est) finite += std::isfinite(e) ? 1u : 0u;
     CHECK(finite > 0);
 }
 

@@ -71,8 +71,8 @@ Result<NeighborSearch> NeighborSearch::create(std::span<const double> x, std::sp
         fac[1] = p.radii[1] >= kUnlimitedRadius ? 0.0 : rmaj / p.radii[1];
         fac[2] = p.radii[2] >= kUnlimitedRadius ? 0.0 : rmaj / p.radii[2];
     }
-    for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j) s.m_[i][j] = r[i][j] * fac[i];
+    for (std::size_t i = 0; i < 3; ++i)
+        for (std::size_t j = 0; j < 3; ++j) s.m_[i][j] = r[i][j] * fac[i];
     s.radsqd_ = rmaj * rmaj;
 
     // Few data: a linear scan (bin_start_ stays empty) is as fast as the bins.
@@ -80,9 +80,9 @@ Result<NeighborSearch> NeighborSearch::create(std::span<const double> x, std::sp
         // Axis-aligned bounding box of the ellipsoid: semi-axis k has length
         // radii[k] along row k of R (an unlimited minor/vertical radius makes
         // the box unlimited along the axes it touches).
-        for (int a = 0; a < 3; ++a) {
+        for (std::size_t a = 0; a < 3; ++a) {
             double e2 = 0.0;
-            for (int k = 0; k < 3; ++k) {
+            for (std::size_t k = 0; k < 3; ++k) {
                 const double rk = std::min(p.radii[k], 1e30);
                 e2 += (rk * r[k][a]) * (rk * r[k][a]);
             }
@@ -95,7 +95,7 @@ Result<NeighborSearch> NeighborSearch::create(std::span<const double> x, std::sp
                                  std::numeric_limits<double>::lowest()};
         for (std::size_t i = 0; i < s.x_.size(); ++i) {
             const double c[3] = {s.x_[i], s.y_[i], s.z_[i]};
-            for (int a = 0; a < 3; ++a) {
+            for (std::size_t a = 0; a < 3; ++a) {
                 lo[a] = std::min(lo[a], c[a]);
                 hi[a] = std::max(hi[a], c[a]);
             }
@@ -103,16 +103,16 @@ Result<NeighborSearch> NeighborSearch::create(std::span<const double> x, std::sp
         const double n = static_cast<double>(s.x_.size());
         std::array<double, 3> ext{};
         int dims = 0;
-        for (int a = 0; a < 3; ++a) {
+        for (std::size_t a = 0; a < 3; ++a) {
             ext[a] = hi[a] - lo[a];
             if (ext[a] > 0.0) ++dims;
         }
         const double target_bins = std::max(1.0, n / 4.0);
         double vol = 1.0;
-        for (int a = 0; a < 3; ++a)
+        for (std::size_t a = 0; a < 3; ++a)
             if (ext[a] > 0.0) vol *= ext[a];
         const double cell = dims > 0 ? std::pow(vol / target_bins, 1.0 / dims) : 1.0;
-        for (int a = 0; a < 3; ++a) {
+        for (std::size_t a = 0; a < 3; ++a) {
             std::int64_t nb = 1;
             if (ext[a] > 0.0 && cell > 0.0)
                 nb = std::clamp<std::int64_t>(static_cast<std::int64_t>(std::ceil(ext[a] / cell)), 1, 512);
@@ -126,7 +126,7 @@ Result<NeighborSearch> NeighborSearch::create(std::span<const double> x, std::sp
         for (std::size_t i = 0; i < s.x_.size(); ++i) {
             const double c[3] = {s.x_[i], s.y_[i], s.z_[i]};
             std::int64_t b[3];
-            for (int a = 0; a < 3; ++a)
+            for (std::size_t a = 0; a < 3; ++a)
                 b[a] = std::clamp<std::int64_t>(static_cast<std::int64_t>((c[a] - s.bmin_[a]) / s.bsiz_[a]), 0,
                                                 s.nb_[a] - 1);
             bin_of[i] = b[0] + s.nb_[0] * (b[1] + s.nb_[1] * b[2]);
@@ -154,7 +154,7 @@ Result<NeighborSearch> NeighborSearch::create(std::span<const double> x, std::sp
             for (auto& row : s.m_) row = {0.0, 0.0, 0.0};
             s.m_[0][0] = s.m_[1][1] = 1.0;
             s.unlimited_ = rmaj >= kUnlimitedRadius;
-            for (int a = 0; a < 3; ++a) s.half_extent_[a] = a < 2 ? rmaj : 1e30;
+            for (std::size_t a = 0; a < 3; ++a) s.half_extent_[a] = a < 2 ? rmaj : 1e30;
         }
         for (auto& e : s.half_extent_) e *= 1.001;
     }
@@ -182,7 +182,7 @@ void NeighborSearch::gather_all(double x0, double y0, double z0, Scratch& sc, do
 void NeighborSearch::gather_bins(double x0, double y0, double z0, Scratch& sc, double exclude_tol) const {
     const double c[3] = {x0, y0, z0};
     std::int64_t b0[3], b1[3];
-    for (int a = 0; a < 3; ++a) {
+    for (std::size_t a = 0; a < 3; ++a) {
         const double lo = (c[a] - half_extent_[a] - bmin_[a]) / bsiz_[a];
         const double hi = (c[a] + half_extent_[a] - bmin_[a]) / bsiz_[a];
         if (hi < 0.0 || lo > static_cast<double>(nb_[a])) return;   // the box misses the data
