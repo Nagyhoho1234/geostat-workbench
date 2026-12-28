@@ -5,6 +5,7 @@
 #include "gw/ui/shell/session.hpp"
 #include "gw/ui/shell/settings.hpp"
 #include "gw/ui/vario/variogram_studio.hpp"
+#include "charts/cross_validation_view.hpp"
 #include "charts/session_chart_view.hpp"
 #include "toolbox/toolbox_page.hpp"
 
@@ -481,7 +482,9 @@ void MainWindow::showObject(ObjectId id) {
 QWidget* MainWindow::openChartView(ObjectId id) {
     if (!session_->project().contains(id)) return nullptr;
     for (QWidget* w : charts_)
-        if (auto* v = qobject_cast<charts::SessionChartView*>(w); v && v->source() == id) {
+        if (auto* v = qobject_cast<charts::SessionChartView*>(w); (v && v->source() == id) ||
+            (qobject_cast<charts::CrossValidationView*>(w) &&
+             qobject_cast<charts::CrossValidationView*>(w)->source() == id)) {
             pages_->setCurrentWidget(w);
             return w;
         }

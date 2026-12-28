@@ -1,5 +1,6 @@
 #include "charts/session_chart_view.hpp"
 
+#include "charts/cross_validation_view.hpp"
 #include "charts/grid_slice_view.hpp"
 
 #include "gui/charts/BivariatePlotChartView.h"
@@ -362,6 +363,11 @@ void SessionChartView::onProjectEvents(std::span<const ChangeEvent> events) {
 QWidget* create_view_for(Project& project, ObjectId id, QWidget* parent) {
     const auto info = project.info(id);
     if (!info || charts_for(info->kind).isEmpty()) return nullptr;
+    if (info->kind == ObjectKind::CrossValidation) {   // E-G-9: table + statistics + charts
+        auto* cv = new CrossValidationView(project, id, parent);
+        cv->setWindowTitle(QString::fromStdString(project.name_of(id)));
+        return cv;
+    }
     auto* view = new SessionChartView(project, parent);
     view->showObject(id);
     view->setWindowTitle(QString::fromStdString(project.name_of(id)));
