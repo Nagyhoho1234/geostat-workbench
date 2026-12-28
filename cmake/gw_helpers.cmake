@@ -43,6 +43,16 @@ if(GW_LINK_JOBS GREATER 0 AND CMAKE_GENERATOR MATCHES "Ninja")
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS gw_link=${GW_LINK_JOBS})
     set(CMAKE_JOB_POOL_LINK gw_link)
 endif()
+# MSVC link.exe intermittently reports LNK1235 on a valid, unchanged static
+# library when the machine is under heavy parallel load (several -j builds at
+# once; E45). No second writer or missing ordering exists in build.ninja
+# (checked by the gw_build_graph test), so executable/shared links run through
+# a launcher that retries that one error (cmake/gw_link_retry.cmake).
+option(GW_LINK_RETRY "Retry MSVC links that fail with LNK1235 (E45)" ON)
+if(MSVC AND GW_LINK_RETRY AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
+    set(CMAKE_CXX_LINKER_LAUNCHER
+        "${CMAKE_COMMAND};-P;${CMAKE_CURRENT_LIST_DIR}/gw_link_retry.cmake;--")
+endif()
 
 # ---- flag targets ------------------------------------------------------------
 add_library(gw_common_flags INTERFACE)
