@@ -3,6 +3,7 @@
 //                           re-parse, DataTools::importCsv → active Dataset with roles
 //   cvView*                 CrossValidation objects open in a CrossValidationView
 //                           (table, statistics, scatter + error map) — E-G-9
+//   packedProject           File > Save packed copy / Open packed project (.gwpz)
 #include "charts/cross_validation_view.hpp"
 #include "data/csv_import.hpp"
 #include "data/data_tools.hpp"
@@ -263,6 +264,29 @@ private slots:
         QVERIFY(std::abs(sum.msse - cv->mean_standardized_squared_error) < 1e-9);
         QVERIFY(std::abs(sum.r - cv->correlation) < 1e-9);
         QCOMPARE(view->scatter()->pointCount(), static_cast<int>(sum.n));
+    }
+
+    void packedProject() {
+        const QString dir = workDir(QStringLiteral("gwpz"));
+        MainWindow w;
+        w.setInteractive(false);
+        auto did = w.session()->addObject(ObjectValue{points(5)}, QStringLiteral("pts"));
+        QVERIFY(did);
+        QVERIFY(!w.savePackedCopy(dir + "/early.gwpz"));   // no location, no dialog
+        QVERIFY(w.saveProjectAs(dir + "/Share.gwproj"));
+        w.session()->addObject(ObjectValue{points(7)}, QStringLiteral("more"));   // dirty: saved before packing
+        QVERIFY2(w.savePackedCopy(dir + "/share.gwpz"), qPrintable(w.session()->lastError()));
+        QVERIFY(!w.session()->isDirty());
+        QVERIFY(QFileInfo::exists(dir + "/share.gwpz"));
+
+        QVERIFY(w.newProject());
+        QVERIFY2(w.openPackedProject(dir + "/share.gwpz"), qPrintable(w.session()->lastError()));
+        QCOMPARE(QDir::fromNativeSeparators(w.session()->location()), dir + "/share/Share.gwproj");
+        QCOMPARE(w.session()->project().list(ObjectKind::Dataset).size(), std::size_t{2});
+        QVERIFY(w.session()->project().contains(*did));
+        QVERIFY(w.openPackedProject(dir + "/share.gwpz"));   // the folder exists: a new one
+        QCOMPARE(QDir::fromNativeSeparators(w.session()->location()), dir + "/share (2)/Share.gwproj");
+        QVERIFY(!w.openPackedProject(dir + "/missing.gwpz"));
     }
 };
 

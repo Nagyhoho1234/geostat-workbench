@@ -121,6 +121,14 @@ void MainWindow::createActions() {
     saveAsAct_->setShortcut(QKeySequence::SaveAs);
     connect(saveAsAct_, &QAction::triggered, this, &MainWindow::onSaveAs);
 
+    openPackedAct_ = new QAction(QStringLiteral("Open Pac&ked Project (.gwpz)…"), this);
+    openPackedAct_->setObjectName(QStringLiteral("openPackedAction"));
+    connect(openPackedAct_, &QAction::triggered, this, &MainWindow::onOpenPacked);
+
+    savePackedAct_ = new QAction(QStringLiteral("Save Packed &Copy (.gwpz)…"), this);
+    savePackedAct_->setObjectName(QStringLiteral("savePackedAction"));
+    connect(savePackedAct_, &QAction::triggered, this, &MainWindow::onSavePacked);
+
     importGeoEasAct_ = new QAction(QStringLiteral("Import &GeoEAS Points…"), this);
     importGeoEasAct_->setObjectName(QStringLiteral("importGeoEasAction"));
     connect(importGeoEasAct_, &QAction::triggered, this, &MainWindow::onImportGeoEas);
@@ -156,6 +164,9 @@ void MainWindow::createMenus() {
     recentMenu_ = file->addMenu(QStringLiteral("Open &Recent"));
     file->addAction(saveAct_);
     file->addAction(saveAsAct_);
+    file->addSeparator();
+    file->addAction(openPackedAct_);
+    file->addAction(savePackedAct_);
     file->addSeparator();
     file->addAction(importGeoEasAct_);
     file->addAction(importVwAct_);
@@ -298,6 +309,43 @@ bool MainWindow::saveProjectAs(const QString& gwprojDir) {
     return true;
 }
 
+bool MainWindow::openPackedProject(const QString& gwpzFile, const QString& targetDir) {
+    if (!maybeDiscardChanges()) return false;
+    const QFileInfo fi(gwpzFile);
+    QString target = targetDir;
+    if (target.isEmpty()) {
+        const QString base = fi.absolutePath() + QLatin1Char('/') + fi.completeBaseName();
+        target = base;
+        for (int k = 2; QFileInfo::exists(target); ++k) target = QStringLiteral("%1 (%2)").arg(base).arg(k);
+    }
+    auto dir = persistence::unpack_gwpz(std::filesystem::path(QDir::toNativeSeparators(gwpzFile).toStdWString()),
+                                        std::filesystem::path(QDir::toNativeSeparators(target).toStdWString()));
+    if (!dir) {
+        session_->reportError(QStringLiteral("Open %1").arg(fi.fileName()), dir.error());
+        if (interactive_) QMessageBox::warning(this, QStringLiteral("Open packed project"), session_->lastError());
+        return false;
+    }
+    const QString gwproj = QString::fromStdWString(dir->wstring());
+    if (!openProject(gwproj)) return false;
+    session_->reportMessage(QStringLiteral("Unpacked %1 into %2").arg(fi.fileName(), QDir::toNativeSeparators(gwproj)));
+    return true;
+}
+
+bool MainWindow::savePackedCopy(const QString& gwpzFile, bool includeRuns) {
+    if (session_->location().isEmpty() || session_->isDirty())
+        if (!saveProject()) return false;
+    auto r = persistence::pack_gwpz(std::filesystem::path(QDir::toNativeSeparators(session_->location()).toStdWString()),
+                                    std::filesystem::path(QDir::toNativeSeparators(gwpzFile).toStdWString()),
+                                    includeRuns);
+    if (!r) {
+        session_->reportError(QStringLiteral("Save %1").arg(QFileInfo(gwpzFile).fileName()), r.error());
+        if (interactive_) QMessageBox::warning(this, QStringLiteral("Save packed copy"), session_->lastError());
+        return false;
+    }
+    session_->reportMessage(QStringLiteral("Packed %1 into %2").arg(session_->displayName(), gwpzFile));
+    return true;
+}
+
 std::optional<ObjectId> MainWindow::importGeoEas(const QString& path, const GeoEasImportOptions& options) {
     auto ds = loadGeoEasDataset(path, options);
     if (!ds) {
@@ -342,6 +390,29 @@ void MainWindow::onOpen() {
 void MainWindow::onSaveAs() {
     const QString path = askDirectory(QStringLiteral("Save project as"), true);
     if (!path.isEmpty()) saveProjectAs(path);
+}
+
+void MainWindow::onOpenPacked() {
+    if (!interactive_) return;
+    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Open packed project"),
+                                                      AppSettings::lastDirectory(),
+                                                      QStringLiteral("Packed Workbench project (*.gwpz)"));
+    if (path.isEmpty()) return;
+    AppSettings::setLastDirectory(QFileInfo(path).absolutePath());
+    openPackedProject(path);
+}
+
+void MainWindow::onSavePacked() {
+    if (!interactive_) return;
+    QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Save packed copy"), AppSettings::lastDirectory(),
+                                                QStringLiteral("Packed Workbench project (*.gwpz)"));
+    if (path.isEmpty()) return;
+    if (!path.endsWith(QStringLiteral(".gwpz"), Qt::CaseInsensitive)) path += QStringLiteral(".gwpz");
+    AppSettings::setLastDirectory(QFileInfo(path).absolutePath());
+    const bool runs = QMessageBox::question(this, QStringLiteral("Save packed copy"),
+                                            QStringLiteral("Include the run directories (GSLIB inputs and outputs)?"),
+                                            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes;
+    savePackedCopy(path, runs);
 }
 
 void MainWindow::onImportGeoEas() {
