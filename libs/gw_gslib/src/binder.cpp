@@ -120,7 +120,7 @@ public:
         values_ = std::move(*v);
         const auto& b = op_.bindings;
 
-        if (b.data) bind_data(*b.data);
+        if (b.data) bind_data(*b.data, b.grid && b.grid->z);
         if (b.grid) bind_grid(*b.grid);
         if (b.cutoffs) bind_cutoffs(*b.cutoffs);
         if (b.variogram) bind_variogram(*b.variogram);
@@ -154,7 +154,7 @@ private:
     }
 
     // ---- data ------------------------------------------------------------------------
-    void bind_data(const DataBinding& db) {
+    void bind_data(const DataBinding& db, bool grid_has_z) {
         if (!ctx_.data) {
             out_.warnings.push_back("no active dataset: data fields keep their form values");
             return;
@@ -200,7 +200,21 @@ private:
         auto col1 = [&](std::optional<std::size_t> c) { return json(c ? static_cast<std::int64_t>(*c + 1) : 0); };
         set(db.x, col1(role_column(*ds, ColumnRole::X)), Role::DataX, id, rev, {});
         set(db.y, col1(role_column(*ds, ColumnRole::Y)), Role::DataY, id, rev, {});
-        set(db.z, col1(role_column(*ds, ColumnRole::Z)), Role::DataZ, id, rev, {});
+        // 2D data on a grid with zmn != 0 (conventions.md §4, I3): GSLIB reads an
+        // absent Z as 0, so the data are exported with z = the grid's zmn.
+        std::optional<double> zconst;
+        if (!role_column(*ds, ColumnRole::Z) && grid_has_z && !db.z.empty() && ctx_.grid)
+            if (const GridDef* g = p_.get(*ctx_.grid); g && g->zmn - shift_[2] != 0.0) zconst = g->zmn - shift_[2];
+        if (zconst) {
+            const auto zcol = static_cast<std::int64_t>(ds->columns.size() + ex.weight_sets.size() + 1);
+            char buf[160];
+            std::snprintf(buf, sizeof buf, "data have no Z: exported with z = %.10g (the grid's first layer, zmn)",
+                          *zconst);
+            set(db.z, json(zcol), Role::DataZ, id, rev, {buf});
+            if (out_.data_export && !pinned(db.z)) out_.data_export->constant_z = zconst;
+        } else {
+            set(db.z, col1(role_column(*ds, ColumnRole::Z)), Role::DataZ, id, rev, {});
+        }
 
         // variables
         std::vector<std::size_t> vars;

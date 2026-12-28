@@ -57,3 +57,17 @@ if(TARGET test_links_ws8_live AND TARGET gwb)
     add_dependencies(test_links_ws8_live gwb)
     target_compile_definitions(test_links_ws8_live PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
 endif()
+
+# I3 (lead): 2D data on grids with zmn != 0 (native.krige3d, native.sgsim,
+# GSLIB kt3d through the binder; the kt3d run is skipped without the
+# executables) and link 2 with native SGSIM realizations, headless.
+if(TARGET gw_app AND TARGET gw_estim)
+    gw_add_catch2_test(test_links_i3
+        SOURCES test_links_i3.cpp "${_ws8_support}/gslib_test_support.cpp"
+        DEPS gw_app gw_estim gw_gslib gw_engines gw_model
+        LABELS links)
+    if(TARGET test_links_i3)
+        target_compile_definitions(test_links_i3 PRIVATE ${_ws8_defs})
+        target_include_directories(test_links_i3 PRIVATE "${_ws8_support}")
+    endif()
+endif()

@@ -428,6 +428,11 @@ Result<PreparedRun> RunOrchestrator::prepare(Project& project, const Operation& 
         wo.unest = 1.0e21;
         auto table = geoeas::from_dataset(copy, pe);
         if (!table) return table.error();
+        if (ex.constant_z) {   // 2D data on the grid's first layer (conventions.md §4)
+            const std::size_t rows = table->rows();
+            table->names.emplace_back("z (grid zmn)");
+            table->columns.emplace_back(rows, *ex.constant_z);
+        }
         prep.exported_names = table->names;
         if (auto w = geoeas::write(stage / ex.file_name, *table, wo); !w) return w.error();
         fixed.insert(ex.field);

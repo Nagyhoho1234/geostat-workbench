@@ -112,6 +112,10 @@ struct DataExport {
     std::vector<std::size_t> columns;     // dataset columns, in file order
     std::vector<std::string> weight_sets; // appended after the columns
     std::array<double, 3> origin_shift{0.0, 0.0, 0.0};
+    // I3 (conventions.md §4): data without Z for a program with a grid Z axis
+    // get a constant column "z (grid zmn)" appended after the weight sets,
+    // holding the exported grid zmn (already origin-shifted). nullopt = none.
+    std::optional<double> constant_z;
 };
 // A transform table the orchestrator must write as .trn.
 struct TransformExport {

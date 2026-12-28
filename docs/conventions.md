@@ -102,6 +102,10 @@ Unified → GS 2D uses the horizontal section of each structure's ellipsoid, whi
 - A 2D grid has `nz = 1`. `GridDef::to_gs2d()` maps cell centres to Gridding Studio nodes one to one (`cols = nx`, `rows = ny`, `xmax = xmn + (nx−1)·xsiz`).
 - `azimuth` (rotated grids) is reserved and must be 0 in v1.
 - Bands are float64 in memory and in `.gwgrid`; realization stacks are float32.
+- **2D data on a grid (I3; settles E-WS11-6 / E-WS12-6).** Data without a Z column lie on the grid's **first layer**, `z = zmn`, for every method that pairs data with grid nodes:
+  - `native.krige3d` (estimation; cross-validation uses the `grid` argument's `zmn`, else 0 — all data share one z, so leave-one-out results do not depend on it) and the simulators `native.sgsim` / `native.sisim` place such data at `zmn` (run note in krige3d when `zmn ≠ 0`);
+  - the GSLIB binder: when a program has a data Z column field and a grid Z axis (kt3d, sgsim, sisim, ik3d, cokb3d, …), the dataset has no Z column and the active grid's exported `zmn` (after the origin shift) is not 0, the exported GeoEAS file gets an extra column `z (grid zmn)` holding `zmn`, and the Z column field is bound to it (binding note). With `zmn = 0` nothing changes (GSLIB reads absent Z as 0).
+  - `gs.kriging2d` and the 2D engines ignore z. Data that do have a Z column keep their coordinates.
 
 ## 5. Data columns in GSLIB forms
 

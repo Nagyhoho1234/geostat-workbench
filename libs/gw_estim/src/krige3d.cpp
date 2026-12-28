@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -78,7 +79,8 @@ struct Samples {
     double extent = 0.0;                   // bounding-box diagonal
 };
 
-Result<Samples> extract(const Dataset& data, const KrigeParams& p, const DriftGrid& dg) {
+// absent_z: z of data without a Z column (the grid's first layer, conventions.md §4).
+Result<Samples> extract(const Dataset& data, const KrigeParams& p, const DriftGrid& dg, double absent_z) {
     const auto col_of = [&](ColumnRole r) -> const Column* {
         const auto it = data.roles.find(r);
         if (it == data.roles.end() || it->second.empty()) return nullptr;
@@ -114,7 +116,7 @@ Result<Samples> extract(const Dataset& data, const KrigeParams& p, const DriftGr
     std::array<double, 3> hi{std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest(),
                              std::numeric_limits<double>::lowest()};
     for (std::size_t i = 0; i < n; ++i) {
-        const double x = cx->values[i], y = cy->values[i], z = cz ? cz->values[i] : 0.0, v = cv->values[i];
+        const double x = cx->values[i], y = cy->values[i], z = cz ? cz->values[i] : absent_z, v = cv->values[i];
         if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) || !std::isfinite(v)) continue;
         if (v < p.tmin || v >= p.tmax) continue;
         double e = 0.0;
@@ -402,14 +404,15 @@ Result<void> check_params(const KrigeParams& p) {
 // Engine keeps a reference to Setup::samples: Setup is heap-allocated and never moved.
 Result<std::unique_ptr<Setup>> make_setup(const Dataset& data, const VariogramModel& model, const KrigeParams& p,
                                           Offsets off, double extent_hint, const Krige3DOptions& opt,
-                                          const GridDef* superblock_grid, std::vector<std::string>& notes) {
+                                          const GridDef* superblock_grid, double absent_z,
+                                          std::vector<std::string>& notes) {
     if (auto c = check_params(p); !c) return c.error();
     auto holder = std::make_unique<Setup>();
     Setup& st = *holder;
     auto dg = drift_grid_of(p);
     if (!dg) return dg.error();
     st.drift = *dg;
-    auto smp = extract(data, p, st.drift);
+    auto smp = extract(data, p, st.drift, absent_z);
     if (!smp) return smp.error();
     st.samples = std::move(*smp);
     const double extent = std::max(st.samples.extent, extent_hint);
@@ -422,6 +425,11 @@ Result<std::unique_ptr<Setup>> make_setup(const Dataset& data, const VariogramMo
                                          superblock_grid);
     if (!search) return search.error();
 
+    if (absent_z != 0.0 && !data.roles.count(ColumnRole::Z)) {
+        char buf[128];
+        std::snprintf(buf, sizeof buf, "data without Z placed on the grid's first layer (z = zmn = %.10g)", absent_z);
+        notes.emplace_back(buf);
+    }
     if (p.type == Type::Ordinary && std::any_of(p.drift_terms.begin(), p.drift_terms.end(), [](bool b) { return b; }))
         notes.emplace_back("ordinary kriging: drift_terms ignored (use UniversalDrift for kriging with a trend)");
     if (!model.vertical_defined) {
@@ -455,7 +463,7 @@ Result<Grid> krige3d(const Dataset& data, const VariogramModel& model, const Kri
                                          std::pow(static_cast<double>(def.ny) * def.ysiz, 2) +
                                          std::pow(static_cast<double>(def.nz) * def.zsiz, 2));
     auto st = make_setup(data, model, p, block_offsets(p.block_discretization, def), grid_extent, opt,
-                         opt.superblock_grid ? &*opt.superblock_grid : &def, notes);
+                         opt.superblock_grid ? &*opt.superblock_grid : &def, def.zmn, notes);
     if (!st) return st.error();
     const Engine& eng = *(*st)->engine;
     const bool point = eng.point();
@@ -519,7 +527,8 @@ Result<CrossValidation> krige3d_cross_validate(const Dataset& data, const Variog
     Offsets point;
     point.p.push_back({0.0, 0.0, 0.0});
     auto st = make_setup(data, model, pp, std::move(point), 0.0, opt,
-                         opt.superblock_grid ? &*opt.superblock_grid : nullptr, notes);
+                         opt.superblock_grid ? &*opt.superblock_grid : nullptr,
+                         opt.superblock_grid ? opt.superblock_grid->zmn : 0.0, notes);
     if (!st) return st.error();
     const Engine& eng = *(*st)->engine;
     const Samples& s = (*st)->samples;

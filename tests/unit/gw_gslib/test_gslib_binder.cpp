@@ -57,7 +57,10 @@ TEST_CASE("binder: kt3d data, grid, variogram, search and outputs", "[gslib][bin
     CHECK(v["datafl"] == "data.dat");
     CHECK(v["ixl"] == 1);
     CHECK(v["iyl"] == 2);
-    CHECK(v["izl"] == 0);
+    // 2D data on a grid with zmn = 0.5 (conventions.md §4, I3): a constant Z
+    // column holding zmn is appended to the export and bound.
+    CHECK(v["izl"] == 6);
+    CHECK(b.data_export->constant_z == std::optional<double>(0.5));
     CHECK(v["ivrl"] == 3);
     CHECK(v["iextv"] == 4);   // Secondary role
     CHECK(v["tmin"] == -1e21);
@@ -103,6 +106,48 @@ TEST_CASE("binder: kt3d data, grid, variogram, search and outputs", "[gslib][bin
     CHECK(bj["c0"]["role"] == "variogram.nugget");
     CHECK(bj["c0"]["source"] == f.model.to_string());
     CHECK(b.values.value("nst").toInt() == 2);   // QVariantMap image
+}
+
+TEST_CASE("binder: 2D data are exported on the grid's first layer (zmn)", "[gslib][binder]") {
+    Fixture f;
+    SECTION("zmn != 0: constant Z column after the weight set") {
+        Dataset d = *f.p.get(Ref<Dataset>{f.ds});
+        WeightSet w;
+        w.name = "declus";
+        w.w.assign(d.row_count(), 1.0);
+        d.weights.push_back(w);
+        REQUIRE(f.p.execute(replace_object(f.p, f.ds, ObjectValue{d})));
+        f.ctx.weight_set = "declus";
+        const auto b = f.bind("sgsim");
+        REQUIRE(b.data_export);
+        CHECK(b.data_export->constant_z == std::optional<double>(0.5));
+        CHECK(b.values_json["izl"] == 7);   // 5 columns, weight (6), z (7)
+        const auto* fb = b.binding("izl");
+        REQUIRE(fb);
+        REQUIRE_FALSE(fb->notes.empty());
+        CHECK(fb->notes.front().find("first layer") != std::string::npos);
+    }
+    SECTION("zmn = 0: GSLIB's absent Z (column 0) already lies on the grid") {
+        GridDef g = *f.p.get(Ref<GridDef>{f.grid});
+        g.zmn = 0.0;
+        REQUIRE(f.p.execute(replace_object(f.p, f.grid, ObjectValue{g})));
+        const auto b = f.bind("kt3d");
+        CHECK(b.values_json["izl"] == 0);
+        CHECK_FALSE(b.data_export->constant_z);
+    }
+    SECTION("data with Z keep their coordinates") {
+        Dataset d = *f.p.get(Ref<Dataset>{f.ds});
+        d.columns.push_back(Column{"z", std::vector<double>(d.row_count(), 3.0)});
+        d.roles[ColumnRole::Z] = {d.columns.size() - 1};
+        REQUIRE(f.p.execute(replace_object(f.p, f.ds, ObjectValue{d})));
+        const auto b = f.bind("kt3d");
+        CHECK(b.values_json["izl"] == 6);
+        CHECK_FALSE(b.data_export->constant_z);
+    }
+    SECTION("programs without a grid are not affected") {
+        const auto b = f.bind("gamv");
+        if (b.data_export) CHECK_FALSE(b.data_export->constant_z);
+    }
 }
 
 TEST_CASE("binder: pins keep user values; pinning a variogram field keeps the block", "[gslib][binder]") {
