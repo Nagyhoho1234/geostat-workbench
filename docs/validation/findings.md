@@ -8,7 +8,7 @@ deliberate but undocumented or inconsistent between engines), **upstream** (copi
 
 | # | Status | Where | One line |
 |---|---|---|---|
-| V-F1 | bug | `gw_model` `GridDef::to_gs2d` + `gs.kriging2d` | gs.kriging2d evaluates nodes 1 ulp away from the GridDef's nodes; a datum on a node loses zero lag |
+| V-F1 | bug (fixed, wave 4) | `gw_model` `GridDef::to_gs2d` + `gs.kriging2d` | gs.kriging2d evaluates nodes 1 ulp away from the GridDef's nodes; a datum on a node loses zero lag |
 | V-F2 | gap | `native.krige3d` | zero lag = within 1e-10 × data extent, while Surfer, Gridding Studio and gs.kriging2d use bit-identical coordinates |
 | V-F3 | upstream (tie) | `gs_gridding` sector search | a datum exactly on a sector boundary falls on the other side than in Surfer (floating-point tie) |
 | V-F4 | upstream | `gs_gridding` RBF | Surfer's multiquadric interpolant has a constant term (Σw = 0); Gridding Studio's has none |
@@ -34,7 +34,12 @@ micro nugget 0.5, global ordinary kriging. Node 3: native.krige3d 10 (exact), Gr
 (`gs_krige --query`) 10, **gs.kriging2d 7.4835, σ 0.867** (should be 10, σ 0).
 
 None of the 61 stored Surfer cases hits it (their limits divide exactly), so the parity test passes.
-Suggested fix (owner gw_model / WS7a, not applied): in `to_gs2d` choose `xmax` so that
+**Fixed (wave 4, `w4/gaps`):** `to_gs2d` now searches the few ulps around `xmn + (nx−1)·xsiz` for
+an `xmax` whose step `(xmax − xmn)/(nx − 1)` equals `xsiz` bit for bit (same for y), so
+`x_at(c) == xmn + c·xsiz`. The test below is no longer hidden; `test_gw_model_session`
+"to_gs2d nodes equal the GridDef's node coordinates" checks 2000 random grids.
+
+Original suggestion (owner gw_model / WS7a): in `to_gs2d` choose `xmax` so that
 `(xmax − xmin)/(nx − 1) == xsiz` (step with `std::nextafter` from `xmn + (nx−1)·xsiz`), or keep
 the user's original `xmax` in the GridDef when it came from GS-style limits. Then add the hidden test
 to the suite (remove `[.]`).

@@ -166,7 +166,7 @@ Build `C:\gw\build\wsv\msvc-local`: **43 of 43 passed**, including the new `test
 - gs.kriging2d must reproduce Gridding Studio's grids (tolerance 0 = bit-identical when that was
   measured) wherever GS was parameter-matched.
 - 4 block cases: gs.kriging2d vs Surfer must stay inside ±10 % of the measured gap.
-- A hidden test `[known-bug]` reproduces V-F1. Remove the `[.]` once the defect is fixed.
+- The test for V-F1 (formerly hidden `[known-bug]`) runs with the suite since the wave-4 fix.
 - Mutation check: a 1e-4 change to one Surfer value in one fixture makes the tight test fail.
 
 ## 8. Provisional decisions

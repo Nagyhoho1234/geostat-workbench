@@ -85,16 +85,16 @@ Format details: [../gwproj-v1.md](../gwproj-v1.md).
 
 ## Settings
 
-**Tools → Settings…** chooses the default experimental variogram engine and the default variogram fitter. The GSLIB executable directory is not in this dialog: see [GSLIB Toolbox](gslib-toolbox.md#gslib-executables).
+**Tools → Settings…** chooses the default experimental variogram engine, the default variogram fitter and the **GSLIB executables folder**. The folder is stored as `gslibPath` in the Toolbox config file (see [GSLIB Toolbox](gslib-toolbox.md#gslib-executables)); empty = the bundled `<application folder>/gslib`. When the environment variable `GW_GSLIB_BIN_DIR` is set it wins, and the dialog says so.
 
 ## A typical workflow
 
 1. Import `cluster.dat` (X = Xlocation, Y = Ylocation, variables Primary, Secondary).
-2. GSLIB Toolbox → `declus`: declustering weights are added to the dataset as a weight set.
-3. GSLIB Toolbox → `nscore` with those weights: a normal-score column and a transform table.
+2. **Data → New grid definition…**: from the dataset extent with a cell size (for example 1) or node counts; the grid becomes active.
+3. **Data → Decluster…** (or GSLIB `declus`): a weight set on the dataset. **Data → Normal score…** with those weights (or GSLIB `nscore`): a normal-score column and a transform table.
 4. Variogram Studio: compute a variogram of the normal scores, fit a model.
-5. GSLIB Toolbox → `sgsim`: the form is already filled from the model, the data, the weights and the transform table; type the grid fields and run. The realizations appear under Realizations.
+5. **Analysis → Simulate…** (native SGSIM) or GSLIB Toolbox → `sgsim`: the form is already filled from the model, the data, the weights, the transform table and the grid definition. The realizations appear under Realizations.
 6. Right-click the realizations → Check reproduction…, Postsim…, 3D view.
 7. File → Save As…
 
-Steps 5 and 6 with the native simulator need a grid definition object, which the GUI cannot create yet (see the [gap list](README.md#what-is-not-in-the-gui-yet)).
+The [Data menu](data.md) page describes steps 2 and 3 in detail.

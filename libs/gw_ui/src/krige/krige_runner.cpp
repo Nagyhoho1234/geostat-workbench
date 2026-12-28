@@ -1,5 +1,7 @@
 #include "krige/krige_runner.hpp"
 
+#include "gw/app/native_ops.hpp"
+
 #include "gw/ui/shell/qt_types.hpp"
 #include "gw/ui/shell/session.hpp"
 
@@ -160,7 +162,9 @@ void NativeKrigeRunner::commit() {
     std::unique_ptr<Job> job = std::move(job_);
     Project& project = session_->project();
     Project::RunCompletion done;
-    done.notes = job->notes;
+    // Wave 4 (E-D-2): the std-dev convention is always recorded first.
+    done.notes.push_back(app::stddev_convention_note(job->request.params, *job->model));
+    done.notes.insert(done.notes.end(), job->notes.begin(), job->notes.end());
     bool ok = false;
     if (!job->result || !*job->result) {
         const Error e = job->result ? job->result->error() : make_error(ErrorCode::InvalidArgument, "no result");

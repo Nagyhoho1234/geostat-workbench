@@ -1,6 +1,6 @@
 # `gwb` command-line reference
 
-`gwb` is the headless command line of the Workbench. It lists the registered services and binds and runs GSLIB programs on an existing `.gwproj` project. It links Qt Core only.
+`gwb` is the headless command line of the Workbench. It lists the registered services, binds and runs GSLIB programs, and (wave 4) creates grid definitions, declusters, normal-scores, kriges natively and exports grids, on an existing `.gwproj` project. It links Qt Core only.
 
 Run it from the build's `bin` directory with Qt's `bin` directory on `PATH`:
 
@@ -9,11 +9,11 @@ set PATH=C:\Qt\6.8.3\msvc2022_64\bin;%PATH%
 gwb --help
 ```
 
-All usage texts and outputs on this page were captured from `C:\gw\build\msvc-local\bin\gwb.exe` (built from tag `i3`).
+The usage texts and outputs on this page were captured from `gwb.exe` built from tag `i3`; the wave-4 commands (`grid`, `krige`, `declus`, `nscore`, `export`) from the `w4/gaps` build.
 
 ## What `gwb` does not do
 
-`gwb` cannot create a project, import data, compute variograms, fit models, krige or simulate natively. Projects come from the GUI (or from code). The plan's `gwb data|declus|nscore|vario|fit|krige|project` commands do not exist.
+`gwb` cannot create a project, import data, compute variograms, fit models or simulate natively. Projects come from the GUI (or from code). The plan's `gwb data|vario|fit|project` commands do not exist.
 
 ## `gwb`
 
@@ -21,8 +21,15 @@ All usage texts and outputs on this page were captured from `C:\gw\build\msvc-lo
 usage: gwb <command> ...
 commands:
   gslib list|show|bind|run ...   GSLIB programs (gwb gslib --help)
+  grid list|create ...           grid definitions (gwb grid --help)
+  krige ...                      native kriging / cross-validation (gwb krige --help)
+  declus ...                     native declustering -> weight set (gwb declus --help)
+  nscore ...                     native normal score -> transform table (gwb nscore --help)
+  export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)
   services                       registered services by kind (default marked *)
 ```
+
+Exit codes of every command: 0 succeeded, 1 run failed (or the project could not be saved), 2 usage error, 3 binding or precondition error (missing object, bad grid specification). Commands that change the project save it unless `--no-save` is given. Object options take a name or a UUID; without them the project's active selection is used.
 
 `gwb --help` / `-h` prints this and exits with 0; `gwb` without arguments prints it and exits with 2. An unknown command exits with 2.
 
@@ -33,7 +40,7 @@ Lists the services registered by `gw::app::register_all_services`, the same regi
 ```text
 experimental_engine:
     gs.polar_grid          Polar grid (Gridding Studio)
-    vw.directional         Directional variogram (VarioWin, gamv semantics)
+  * vw.directional         Directional variogram (VarioWin, gamv semantics)
     native.gridded         Gridded variogram (native, grid axes and diagonals)
     gslib.gamv             GSLIB gamv
 variogram_map_engine:
@@ -49,7 +56,7 @@ transform:
   * vw.nscore              Normal score transform (VarioWin + GSLIB back-transform)
 estimator:
     gs.kriging2d           Kriging 2D (Gridding Studio)
-    native.krige3d         Kriging 3D (native)
+  * native.krige3d         Kriging 3D (native)
 simulator:
   * native.sgsim           Sequential Gaussian simulation (native)
     native.sisim           Sequential indicator simulation (native)
@@ -164,4 +171,55 @@ gwb gslib run sgsim --project demo.gwproj --gslib-bin C:/gw/build/i1-gslib/bin -
 
 The sgsim run added the realization stack, a transform table and columns on the dataset.
 
-Known problem: `--set nx=20` on sgsim with a bound 50 × 50 grid definition fails at import (`gw.gslib.bad_output: gw.geoeas.grid_size`, "5000 records, expected 2500 x 5"): the importer uses the bound grid definition, not the overridden grid fields.
+`--set nx=20` on sgsim with a bound 50 × 50 grid definition writes and imports a 20 × 50 stack (fixed in wave 4, E-D-4); `gwb` prints the warning "grid fields overridden: outputs are read on the effective grid 20 x 50 x 1 …".
+
+## `gwb grid`
+
+```text
+usage:
+  gwb grid list   --project DIR
+  gwb grid create --project DIR [--name NAME] [--activate] [--no-save]
+                  (--dataset NAME|ID (--cell-size DX[,DY[,DZ]] | --counts NX,NY[,NZ]) [--3d] [--margin M]
+                   | --def NX,NY,NZ,XMN,YMN,ZMN,XSIZ,YSIZ,ZSIZ)
+```
+
+`create` adds a grid definition from a dataset extent (same rules as the [Data menu](data.md#grid-definitions)) or from nine typed values; `--activate` makes it the active grid. One cell size applies to every axis; three counts imply `--3d`. No run record is written (it is an edit). `list` prints every grid definition and marks the active one.
+
+```bat
+gwb grid create --project demo.gwproj --cell-size 2 --margin 1 --name g2 --activate
+```
+
+```text
+grid 9c035ac6-… 'g2': 24 x 24 x 1, origin (1.5, 1.5, 0), cell (2, 2, 1)
+```
+
+## `gwb krige`
+
+Native kriging (`native.krige3d`, default, or `gs.kriging2d`) of the active (or given) dataset, variable, model and grid definition; a grid and a run record. `--xvalid` runs leave-one-out cross-validation instead and adds a `CrossValidation` object. Options: `--type ok|sk`, `--mean`, `--radii` (default: the model's longest structure), `--ndmin`, `--ndmax`, `--noct`, `--disc`, `--stddev`, `--name`, and
+
+`--stddev-convention surfer|noise-free` — the [std-dev convention](kriging.md#standard-deviation-convention); `surfer` (default) adds the error nugget to point variances. The first run note states the convention used:
+
+```text
+run af47e731-…: succeeded
+  native.krige3d: 576 of 576 nodes estimated
+  note: std-dev convention: noise-free surface (Gridding Studio / GSLIB): reported standard deviation excludes the error nugget (0)
+  output b4e546e5-… grid 'Primary kriged (native.krige3d)'
+```
+
+## `gwb declus`, `gwb nscore`
+
+`declus` runs `vw.declus.cell` (or `--method polygon`) and adds a weight set (`--name`, default `declus`) and a summary; GSLIB declus options `--ncell --cmin --cmax --noff --anis-y --anis-z --maximize --cell-size`. `nscore` runs `vw.nscore`: a score column (`--column`, default `<variable>_ns`) and a transform table; `--weights` (default: the active weight set; `--unweighted` for none), `--zmin --zmax --ltail --ltpar --utail --utpar`.
+
+```text
+run be95daef-…: succeeded
+  weight set 'declus': naive mean 4.35043, declustered mean 2.50319
+  note: chosen cell size 5
+```
+
+## `gwb export`
+
+```text
+usage: gwb export --project DIR --grid NAME|ID --out FILE [--band NAME]
+```
+
+Writes a grid object; the format follows the extension (`.dat` GeoEAS with every band, `.grd` Surfer 7, `.tif` GeoTIFF, `.asc` ESRI ASCII, `.vtk` VTK; the last four take one band of a 2D grid). See [Data menu](data.md#grid-export).

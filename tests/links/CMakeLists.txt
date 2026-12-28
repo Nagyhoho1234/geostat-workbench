@@ -71,3 +71,19 @@ if(TARGET gw_app AND TARGET gw_estim)
         target_include_directories(test_links_i3 PRIVATE "${_ws8_support}")
     endif()
 endif()
+
+# Wave 4 (gaps): gwb native commands (grid, declus, nscore, krige with the
+# std-dev convention, cross-validation) and the E-D-4 grid-override runs
+# (CLI and Toolbox pins; skipped without the executables).
+gw_add_catch2_test(test_links_w4
+    SOURCES test_links_w4.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model
+    LABELS links)
+if(TARGET test_links_w4)
+    target_compile_definitions(test_links_w4 PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_w4 PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_w4 gwb)
+        target_compile_definitions(test_links_w4 PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()

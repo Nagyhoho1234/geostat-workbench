@@ -205,10 +205,11 @@ TEST_CASE("Block kriging: the open Surfer difference stays where it was measured
 // which can differ from xsiz by one ulp. gs.kriging2d then evaluates nodes that
 // are 1 ulp away from xmn + ix·xsiz (Surfer's, Gridding Studio's and
 // native.krige3d's node), so a datum bit-identical to a node is not at zero lag
-// and a micro nugget smooths it (7.4835 instead of 10). Hidden ([.]) until the
-// adapter is fixed; run with: test_parity_surfer "[known-bug]".
+// and a micro nugget smooths it (7.4835 instead of 10). Fixed in wave 4
+// (GridDef::to_gs2d picks xmax so that the step is bit-identical to xsiz);
+// the test runs with the suite again (tag [v-f1], formerly hidden [known-bug]).
 TEST_CASE("V-F1: gs.kriging2d evaluates the nodes of the GridDef (datum on a node, micro nugget)",
-          "[.][known-bug][surfer]") {
+          "[v-f1][surfer]") {
     const double xmin = 158.756, xmax = 8262.244;
     const int n = 87;
     const double dx = (xmax - xmin) / double(n - 1);

@@ -15,8 +15,9 @@ void register_vw_services(ServiceRegistry& registry) {
     using namespace vw_adapters;
     if (!make_directional_engine()) return;   // vw_core not linked
 
+    // Wave 4 (E-G-1, provisional): the default experimental engine.
     (void)registry.add({std::string(ids::kDirectional), ServiceKind::ExperimentalEngine,
-                        "Directional variogram (VarioWin, gamv semantics)", false},
+                        "Directional variogram (VarioWin, gamv semantics)", true},
                        [] { return std::unique_ptr<IService>(make_directional_engine()); });
     (void)registry.add({std::string(ids::kLevenbergMarquardt), ServiceKind::VariogramFitter,
                         "Levenberg-Marquardt fit (VarioWin)", false},

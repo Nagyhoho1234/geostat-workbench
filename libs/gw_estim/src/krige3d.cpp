@@ -613,8 +613,9 @@ std::unique_ptr<engines::IService> make_krige3d() { return std::make_unique<Krig
 
 void register_estim_services(engines::ServiceRegistry& registry) {
     // add() only fails for a duplicate id, i.e. when registration runs twice.
+    // Wave 4 (E-G-1, provisional): the default estimator.
     (void)registry.add({std::string(engines::ids::kKrige3D), engines::ServiceKind::Estimator,
-                        "Kriging 3D (native)", false},
+                        "Kriging 3D (native)", true},
                        make_krige3d);
 }
 

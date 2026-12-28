@@ -25,7 +25,7 @@
 
 The run happens in the background. The realizations are written to `<runs>/<run id>/realizations.gwgrid` and moved into `grids/` when the project is saved. The new **Realizations** object depends on the data, grid, model and transform. The run record stores all parameters, the seed and the simulator's notes.
 
-The native simulators need a grid definition object; the GUI cannot create one yet. Native SISIM also needs an indicator model set, which the GUI cannot create either. See the [gap list](README.md#what-is-not-in-the-gui-yet).
+The native simulators need a grid definition object (**Data → New grid definition…**). Native SISIM also needs an indicator model set (**Data → Indicator models…**: cutoffs, one model per cutoff or median IK). See [Data menu](data.md).
 
 ### Normal scores in SGSIM
 

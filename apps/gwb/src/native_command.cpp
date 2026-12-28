@@ -1,0 +1,550 @@
+// gwb grid / krige / declus / nscore — native operations (wave 4).
+#include "native_command.hpp"
+
+#include "gw/app/grid_builder.hpp"
+#include "gw/app/grid_export.hpp"
+#include "gw/app/native_ops.hpp"
+#include "gw/app/services.hpp"
+#include "gw/model/project.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+
+namespace gwb {
+namespace {
+
+namespace fs = std::filesystem;
+using namespace gw;
+
+constexpr int kOk = 0, kRunFailed = 1, kUsage = 2, kBindError = 3;
+
+// --key value / --flag parsing against a fixed option list.
+struct Args {
+    std::map<std::string, std::string> values;
+    std::set<std::string> flags;
+};
+
+std::optional<Args> parse_args(const std::vector<std::string>& a, std::size_t start, const std::set<std::string>& keys,
+                               const std::set<std::string>& flags, std::string& err) {
+    Args out;
+    for (std::size_t i = start; i < a.size(); ++i) {
+        const std::string& k = a[i];
+        if (flags.contains(k)) {
+            out.flags.insert(k);
+        } else if (keys.contains(k)) {
+            if (i + 1 >= a.size()) {
+                err = k + " needs a value";
+                return std::nullopt;
+            }
+            out.values[k] = a[++i];
+        } else {
+            err = "unknown option '" + k + "'";
+            return std::nullopt;
+        }
+    }
+    return out;
+}
+
+std::optional<std::vector<double>> numbers(const std::string& s, std::size_t min_count, std::size_t max_count) {
+    std::vector<double> v;
+    std::size_t pos = 0;
+    while (pos <= s.size()) {
+        auto c = s.find(',', pos);
+        if (c == std::string::npos) c = s.size();
+        const std::string part = s.substr(pos, c - pos);
+        char* end = nullptr;
+        const double d = std::strtod(part.c_str(), &end);
+        if (part.empty() || end == part.c_str() || *end != '\0') return std::nullopt;
+        v.push_back(d);
+        pos = c + 1;
+    }
+    if (v.size() < min_count || v.size() > max_count) return std::nullopt;
+    return v;
+}
+
+std::optional<ObjectId> resolve(const Project& p, ObjectKind kind, const std::string& key) {
+    if (auto id = ObjectId::parse(key); id && p.contains(*id)) return id;
+    std::optional<ObjectId> found;
+    for (auto id : p.list(kind))
+        if (p.name_of(id) == key) found = id;
+    return found;
+}
+
+// --opt NAME|ID, else the active selection's object; error text on failure.
+std::optional<ObjectId> pick(const Project& p, const Args& a, const char* key, ObjectKind kind,
+                             std::optional<ObjectId> active, std::string& err) {
+    if (auto it = a.values.find(key); it != a.values.end()) {
+        auto id = resolve(p, kind, it->second);
+        if (!id) err = std::string(key) + ": no " + std::string(object_kind_name(kind)) + " '" + it->second + "'";
+        return id;
+    }
+    if (!active) err = std::string("no ") + std::string(object_kind_name(kind)) + ": give " + key;
+    return active;
+}
+
+std::optional<Project> open_project(const Args& a, int& code) {
+    auto it = a.values.find("--project");
+    if (it == a.values.end()) {
+        std::fprintf(stderr, "gwb: --project is required\n");
+        code = kUsage;
+        return std::nullopt;
+    }
+    auto p = Project::open(fs::path(it->second));
+    if (!p) {
+        std::fprintf(stderr, "gwb: cannot open project %s: %s\n", it->second.c_str(), p.error().message.c_str());
+        code = kBindError;
+        return std::nullopt;
+    }
+    return std::move(*p);
+}
+
+app::Executor project_executor(Project& p) {
+    return [&p](std::unique_ptr<gs::core::ICommand> c) { return p.execute(std::move(c)); };
+}
+
+int finish(Project& p, const Args& a, const app::NativeRun& run) {
+    if (run.run) std::printf("run %s: %s\n", run.run->to_string().c_str(), run.ok ? "succeeded" : "failed");
+    if (!run.message.empty()) std::printf("  %s\n", run.message.c_str());
+    if (run.run)
+        if (const auto* rec = p.get(Ref<RunRecord>{*run.run}))
+            for (const auto& n : rec->notes) std::printf("  note: %s\n", n.c_str());
+    for (auto id : run.outputs)
+        if (auto info = p.info(id))
+            std::printf("  output %s %s '%s'\n", id.to_string().c_str(), std::string(object_kind_name(info->kind)).c_str(),
+                        info->name.c_str());
+    if (!a.flags.contains("--no-save"))
+        if (auto s = p.save(); !s) {
+            std::fprintf(stderr, "gwb: cannot save the project: %s\n", s.error().message.c_str());
+            return kRunFailed;
+        }
+    return run.ok ? kOk : kRunFailed;
+}
+
+engines::ServiceRegistry& registry() {
+    static engines::ServiceRegistry reg;
+    static bool done = false;
+    if (!done) {
+        app::register_all_services(reg);
+        done = true;
+    }
+    return reg;
+}
+
+}  // namespace
+
+// ---- grid ------------------------------------------------------------------------------------------
+static void grid_help() {
+    std::puts(
+        "usage:\n"
+        "  gwb grid list   --project DIR\n"
+        "  gwb grid create --project DIR [--name NAME] [--activate] [--no-save]\n"
+        "                  (--dataset NAME|ID (--cell-size DX[,DY[,DZ]] | --counts NX,NY[,NZ]) [--3d] [--margin M]\n"
+        "                   | --def NX,NY,NZ,XMN,YMN,ZMN,XSIZ,YSIZ,ZSIZ)\n"
+        "  Without --dataset and --def the active dataset gives the extent.\n"
+        "  Cell size: cells cover the extent (+ margin), grid centred on it. Counts: cells tile it exactly.\n"
+        "  2D grids (default) have nz = 1 and zmn = the middle of the data's Z range (0 without Z).");
+}
+
+int grid_main(const std::vector<std::string>& args) {
+    if (args.empty() || args[0] == "--help" || args[0] == "-h") {
+        grid_help();
+        return args.empty() ? kUsage : kOk;
+    }
+    std::string err;
+    const std::string verb = args[0];
+    if (verb != "list" && verb != "create") {
+        std::fprintf(stderr, "gwb grid: unknown subcommand '%s'\n", verb.c_str());
+        return kUsage;
+    }
+    auto a = parse_args(args, 1, {"--project", "--name", "--dataset", "--cell-size", "--counts", "--margin", "--def"},
+                        {"--3d", "--activate", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb grid: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    if (verb == "list") {
+        for (auto id : p->list(ObjectKind::GridDef)) {
+            const GridDef* g = p->get(Ref<GridDef>{id});
+            std::printf("%s  %-24s %lld x %lld x %lld  origin (%g, %g, %g)  cell (%g, %g, %g)%s\n",
+                        id.to_string().c_str(), p->name_of(id).c_str(), static_cast<long long>(g->nx),
+                        static_cast<long long>(g->ny), static_cast<long long>(g->nz), g->xmn, g->ymn, g->zmn, g->xsiz,
+                        g->ysiz, g->zsiz,
+                        p->active().grid && p->active().grid->id == id ? "  (active)" : "");
+        }
+        return kOk;
+    }
+
+    GridDef g;
+    if (auto def = a->values.find("--def"); def != a->values.end()) {
+        auto v = numbers(def->second, 9, 9);
+        if (!v) {
+            std::fprintf(stderr, "gwb grid: --def expects 9 numbers\n");
+            return kUsage;
+        }
+        g.nx = static_cast<std::int64_t>((*v)[0]);
+        g.ny = static_cast<std::int64_t>((*v)[1]);
+        g.nz = static_cast<std::int64_t>((*v)[2]);
+        g.xmn = (*v)[3];
+        g.ymn = (*v)[4];
+        g.zmn = (*v)[5];
+        g.xsiz = (*v)[6];
+        g.ysiz = (*v)[7];
+        g.zsiz = (*v)[8];
+    } else {
+        const auto active = p->active().dataset ? std::optional(p->active().dataset->id) : std::nullopt;
+        auto ds_id = pick(*p, *a, "--dataset", ObjectKind::Dataset, active, err);
+        if (!ds_id) {
+            std::fprintf(stderr, "gwb grid: %s\n", err.c_str());
+            return kBindError;
+        }
+        const Dataset* ds = p->get(Ref<Dataset>{*ds_id});
+        auto ext = app::dataset_extent(*ds);
+        if (!ext) {
+            std::fprintf(stderr, "gwb grid: %s\n", ext.error().message.c_str());
+            return kBindError;
+        }
+        app::GridSpec spec;
+        spec.three_d = a->flags.contains("--3d");
+        if (auto it = a->values.find("--margin"); it != a->values.end()) spec.margin = std::atof(it->second.c_str());
+        const bool cs = a->values.contains("--cell-size"), cn = a->values.contains("--counts");
+        if (cs == cn) {
+            std::fprintf(stderr, "gwb grid: give exactly one of --cell-size, --counts (or --def)\n");
+            return kUsage;
+        }
+        if (cs) {
+            auto v = numbers(a->values["--cell-size"], 1, 3);
+            if (!v) {
+                std::fprintf(stderr, "gwb grid: --cell-size expects 1 to 3 numbers\n");
+                return kUsage;
+            }
+            spec.mode = app::GridSpec::Mode::CellSize;
+            for (std::size_t i = 0; i < 3; ++i) spec.cell_size[i] = i < v->size() ? (*v)[i] : v->back();
+        } else {
+            auto v = numbers(a->values["--counts"], 2, 3);
+            if (!v) {
+                std::fprintf(stderr, "gwb grid: --counts expects 2 or 3 numbers\n");
+                return kUsage;
+            }
+            spec.mode = app::GridSpec::Mode::Counts;
+            for (std::size_t i = 0; i < v->size(); ++i) spec.counts[i] = static_cast<std::int64_t>((*v)[i]);
+            if (v->size() == 3) spec.three_d = true;
+        }
+        auto made = app::grid_from_extent(*ext, spec);
+        if (!made) {
+            std::fprintf(stderr, "gwb grid: %s\n", made.error().message.c_str());
+            return kBindError;
+        }
+        g = *made;   // no dependency on the dataset (E-G-2)
+    }
+    std::string name = a->values.contains("--name") ? a->values["--name"] : std::string();
+    if (name.empty()) {
+        char buf[96];
+        std::snprintf(buf, sizeof buf, "grid %lldx%lldx%lld", static_cast<long long>(g.nx),
+                      static_cast<long long>(g.ny), static_cast<long long>(g.nz));
+        name = buf;
+    }
+    auto prepared = app::prepare_grid_def(*p, g, name);
+    if (!prepared) {
+        std::fprintf(stderr, "gwb grid: %s\n", prepared.error().message.c_str());
+        return kBindError;
+    }
+    const ObjectId id = prepared->outputs.front();
+    // A grid definition is an edit, not a computation: no run record (as in the GUI).
+    if (auto r = p->execute(std::move(prepared->command)); !r) {
+        std::fprintf(stderr, "gwb grid: %s\n", r.error().message.c_str());
+        return kBindError;
+    }
+    if (a->flags.contains("--activate")) {
+        ActiveSelection sel = p->active();
+        sel.grid = Ref<GridDef>{id};
+        p->set_active(sel);
+    }
+    std::printf("grid %s '%s': %lld x %lld x %lld, origin (%.10g, %.10g, %.10g), cell (%.10g, %.10g, %.10g)\n",
+                id.to_string().c_str(), name.c_str(), static_cast<long long>(g.nx), static_cast<long long>(g.ny),
+                static_cast<long long>(g.nz), g.xmn, g.ymn, g.zmn, g.xsiz, g.ysiz, g.zsiz);
+    if (!a->flags.contains("--no-save"))
+        if (auto s = p->save(); !s) {
+            std::fprintf(stderr, "gwb: cannot save the project: %s\n", s.error().message.c_str());
+            return kRunFailed;
+        }
+    return kOk;
+}
+
+// ---- krige -----------------------------------------------------------------------------------------
+static void krige_help() {
+    std::puts(
+        "usage: gwb krige --project DIR [inputs] [options]\n"
+        "inputs (default: the active selection):\n"
+        "  --dataset NAME|ID  --variable COLUMN  --model NAME|ID  --grid NAME|ID\n"
+        "options:\n"
+        "  --service ID                 native.krige3d (default) or gs.kriging2d\n"
+        "  --type ok|sk  --mean M       ordinary (default) or simple kriging with mean M\n"
+        "  --radii A[,B[,C]]            search radii (default: the model's longest structure)\n"
+        "  --ndmin N  --ndmax N  --noct N   data per estimate (1, 16, 0)\n"
+        "  --disc NX,NY,NZ              block discretisation (1,1,1 = points)\n"
+        "  --stddev                     band \"stddev\" instead of \"variance\"\n"
+        "  --stddev-convention surfer|noise-free\n"
+        "                               surfer (default): the error nugget is added to point variances;\n"
+        "                               noise-free: Gridding Studio / GSLIB convention\n"
+        "  --xvalid                     leave-one-out cross-validation instead of a grid\n"
+        "  --name NAME  --no-save");
+}
+
+int krige_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        krige_help();
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--dataset", "--variable", "--model", "--grid", "--service", "--type", "--mean",
+                         "--radii", "--ndmin", "--ndmax", "--noct", "--disc", "--stddev-convention", "--name"},
+                        {"--stddev", "--xvalid", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb krige: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    app::KrigeJob job;
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    auto m = pick(*p, *a, "--model", ObjectKind::VariogramModel, act.model ? std::optional(act.model->id) : std::nullopt, err);
+    std::optional<ObjectId> g;
+    const bool xvalid = a->flags.contains("--xvalid");
+    if (!xvalid || a->values.contains("--grid"))
+        g = pick(*p, *a, "--grid", ObjectKind::GridDef, act.grid ? std::optional(act.grid->id) : std::nullopt, err);
+    else if (act.grid)
+        g = act.grid->id;
+    if (!ds || !m || (!xvalid && !g)) {
+        std::fprintf(stderr, "gwb krige: %s\n", err.c_str());
+        return kBindError;
+    }
+    job.dataset = *ds;
+    job.model = *m;
+    if (g) job.grid = *g;
+    if (auto it = a->values.find("--variable"); it != a->values.end()) job.variable = it->second;
+    else if (!act.variables.empty()) job.variable = act.variables.front();
+    if (job.variable.empty()) {
+        std::fprintf(stderr, "gwb krige: give --variable\n");
+        return kBindError;
+    }
+    if (auto it = a->values.find("--service"); it != a->values.end()) job.service = it->second;
+    auto& kp = job.params;
+    if (auto it = a->values.find("--type"); it != a->values.end()) {
+        if (it->second == "sk") kp.type = engines::KrigeParams::Type::Simple;
+        else if (it->second == "ok") kp.type = engines::KrigeParams::Type::Ordinary;
+        else {
+            std::fprintf(stderr, "gwb krige: --type is ok or sk\n");
+            return kUsage;
+        }
+    }
+    if (auto it = a->values.find("--mean"); it != a->values.end()) kp.simple_mean = std::atof(it->second.c_str());
+    kp.search.radii = {0.0, 0.0, 0.0};
+    if (auto it = a->values.find("--radii"); it != a->values.end()) {
+        auto v = numbers(it->second, 1, 3);
+        if (!v) {
+            std::fprintf(stderr, "gwb krige: --radii expects 1 to 3 numbers\n");
+            return kUsage;
+        }
+        for (std::size_t i = 0; i < 3; ++i) kp.search.radii[i] = i < v->size() ? (*v)[i] : v->front();
+    }
+    kp.search.min_data = 1;
+    kp.search.max_data = 16;
+    if (auto it = a->values.find("--ndmin"); it != a->values.end()) kp.search.min_data = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--ndmax"); it != a->values.end()) kp.search.max_data = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--noct"); it != a->values.end()) kp.search.max_per_octant = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--disc"); it != a->values.end()) {
+        auto v = numbers(it->second, 3, 3);
+        if (!v) {
+            std::fprintf(stderr, "gwb krige: --disc expects 3 numbers\n");
+            return kUsage;
+        }
+        for (std::size_t i = 0; i < 3; ++i) kp.block_discretization[i] = static_cast<int>((*v)[i]);
+    }
+    kp.report_stddev = a->flags.contains("--stddev");
+    if (auto it = a->values.find("--stddev-convention"); it != a->values.end()) {
+        if (it->second == "surfer") kp.variance_includes_error_nugget = true;
+        else if (it->second == "noise-free" || it->second == "gs" || it->second == "gslib")
+            kp.variance_includes_error_nugget = false;
+        else {
+            std::fprintf(stderr, "gwb krige: --stddev-convention is surfer or noise-free\n");
+            return kUsage;
+        }
+    }
+    if (const auto* vm = p->get(Ref<VariogramModel>{job.model})) app::fill_search_from_model(kp.search, *vm);
+    if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
+
+    JobContext ctx;
+    auto& reg = registry();
+    auto prepared = xvalid ? app::prepare_cross_validation(*p, reg, job, ctx) : app::prepare_krige(*p, reg, job, ctx);
+    auto run = app::commit_native(*p, job.service, std::move(prepared), project_executor(*p),
+                                  app::krige_parameters_json(job));
+    return finish(*p, *a, run);
+}
+
+// ---- declus ----------------------------------------------------------------------------------------
+int declus_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        std::puts(
+            "usage: gwb declus --project DIR [--dataset NAME|ID] [--variable COLUMN] [--method cell|polygon]\n"
+            "                  [--name WEIGHTSET] [--ncell N] [--cmin C] [--cmax C] [--noff N]\n"
+            "                  [--anis-y R] [--anis-z R] [--maximize] [--cell-size C] [--no-save]\n"
+            "  Adds a weight set (mean 1) to the dataset and a declustering summary (vw.declus.cell /\n"
+            "  vw.declus.polygon). Cell defaults are GSLIB declus's (24 sizes from 1 to 25, 8 offsets, minimum mean).");
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--dataset", "--variable", "--method", "--name", "--ncell", "--cmin", "--cmax",
+                         "--noff", "--anis-y", "--anis-z", "--cell-size"},
+                        {"--maximize", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb declus: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    if (!ds) {
+        std::fprintf(stderr, "gwb declus: %s\n", err.c_str());
+        return kBindError;
+    }
+    engines::DeclusParams dp;
+    if (auto it = a->values.find("--variable"); it != a->values.end()) dp.variable = it->second;
+    else if (!act.variables.empty()) dp.variable = act.variables.front();
+    if (dp.variable.empty()) {
+        std::fprintf(stderr, "gwb declus: give --variable\n");
+        return kBindError;
+    }
+    std::string service(engines::ids::kCellDeclus);
+    if (auto it = a->values.find("--method"); it != a->values.end()) {
+        if (it->second == "polygon") {
+            dp.method = engines::DeclusParams::Method::Polygon;
+            service = std::string(engines::ids::kPolygonDeclus);
+        } else if (it->second != "cell") {
+            std::fprintf(stderr, "gwb declus: --method is cell or polygon\n");
+            return kUsage;
+        }
+    }
+    if (auto it = a->values.find("--name"); it != a->values.end()) dp.weight_set_name = it->second;
+    if (auto it = a->values.find("--ncell"); it != a->values.end()) dp.ncell = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--cmin"); it != a->values.end()) dp.cmin = std::atof(it->second.c_str());
+    if (auto it = a->values.find("--cmax"); it != a->values.end()) dp.cmax = std::atof(it->second.c_str());
+    if (auto it = a->values.find("--noff"); it != a->values.end()) dp.noff = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--anis-y"); it != a->values.end()) dp.anis_y = std::atof(it->second.c_str());
+    if (auto it = a->values.find("--anis-z"); it != a->values.end()) dp.anis_z = std::atof(it->second.c_str());
+    if (auto it = a->values.find("--cell-size"); it != a->values.end()) dp.fixed_cell_size = std::atof(it->second.c_str());
+    dp.minimize_mean = !a->flags.contains("--maximize");
+    JobContext ctx;
+    auto prepared = app::prepare_declustering(*p, registry(), service, *ds, dp, ctx);
+    auto run = app::commit_native(*p, service, std::move(prepared), project_executor(*p),
+                                  nlohmann::json{{"variable", dp.variable}});
+    return finish(*p, *a, run);
+}
+
+// ---- nscore ----------------------------------------------------------------------------------------
+int nscore_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        std::puts(
+            "usage: gwb nscore --project DIR [--dataset NAME|ID] [--variable COLUMN] [--weights WEIGHTSET]\n"
+            "                  [--column NAME] [--zmin Z] [--zmax Z] [--ltail 1|2] [--ltpar P]\n"
+            "                  [--utail 1|2|4] [--utpar P] [--unweighted] [--no-save]\n"
+            "  Adds a normal-score column to the dataset and a transform table (vw.nscore) that GSLIB\n"
+            "  forms and native SGSIM use for the back-transform. Default weight set: the active one\n"
+            "  (--unweighted: equal weights).");
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--dataset", "--variable", "--weights", "--column", "--zmin", "--zmax", "--ltail",
+                         "--ltpar", "--utail", "--utpar"},
+                        {"--no-save", "--unweighted"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb nscore: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    if (!ds) {
+        std::fprintf(stderr, "gwb nscore: %s\n", err.c_str());
+        return kBindError;
+    }
+    engines::NscoreParams np;
+    if (auto it = a->values.find("--variable"); it != a->values.end()) np.variable = it->second;
+    else if (!act.variables.empty()) np.variable = act.variables.front();
+    if (np.variable.empty()) {
+        std::fprintf(stderr, "gwb nscore: give --variable\n");
+        return kBindError;
+    }
+    if (auto it = a->values.find("--weights"); it != a->values.end()) np.weight_set = it->second;
+    else if (!a->flags.contains("--unweighted") && act.weight_set && act.dataset && act.dataset->id == *ds)
+        np.weight_set = act.weight_set;
+    if (auto it = a->values.find("--column"); it != a->values.end()) np.output_column = it->second;
+    if (auto it = a->values.find("--zmin"); it != a->values.end()) np.zmin = std::atof(it->second.c_str());
+    if (auto it = a->values.find("--zmax"); it != a->values.end()) np.zmax = std::atof(it->second.c_str());
+    if (auto it = a->values.find("--ltail"); it != a->values.end()) np.lower.option = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--ltpar"); it != a->values.end()) np.lower.param = std::atof(it->second.c_str());
+    if (auto it = a->values.find("--utail"); it != a->values.end()) np.upper.option = std::atoi(it->second.c_str());
+    if (auto it = a->values.find("--utpar"); it != a->values.end()) np.upper.param = std::atof(it->second.c_str());
+    JobContext ctx;
+    const std::string service(engines::ids::kNormalScore);
+    auto prepared = app::prepare_normal_score(*p, registry(), service, *ds, np, ctx);
+    auto run = app::commit_native(*p, service, std::move(prepared), project_executor(*p),
+                                  nlohmann::json{{"variable", np.variable}});
+    return finish(*p, *a, run);
+}
+
+// ---- export ---------------------------------------------------------------------------------------
+int export_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        std::puts(
+            "usage: gwb export --project DIR --grid NAME|ID --out FILE [--band NAME]\n"
+            "  Writes a Grid object. Format from the extension: .dat/.gslib/.out (GeoEAS, every band,\n"
+            "  2D or 3D), .grd (Surfer 7), .tif (GeoTIFF), .asc (ESRI ASCII), .vtk (VTK); the last four\n"
+            "  take one band (default: the first) of a 2D grid. Empty nodes are written as blanks.");
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0, {"--project", "--grid", "--out", "--band"}, {}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb export: %s\n", err.c_str());
+        return kUsage;
+    }
+    if (!a->values.contains("--grid") || !a->values.contains("--out")) {
+        std::fprintf(stderr, "gwb export: --grid and --out are required\n");
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    auto id = resolve(*p, ObjectKind::Grid, a->values["--grid"]);
+    const Grid* g = id ? p->get(Ref<Grid>{*id}) : nullptr;
+    if (!g) {
+        std::fprintf(stderr, "gwb export: no grid '%s'\n", a->values["--grid"].c_str());
+        return kBindError;
+    }
+    const std::string band = a->values.contains("--band") ? a->values["--band"] : std::string();
+    if (auto r = app::export_grid(*g, fs::path(a->values["--out"]), band); !r) {
+        std::fprintf(stderr, "gwb export: %s\n", r.error().message.c_str());
+        return kRunFailed;
+    }
+    std::printf("wrote %s\n", a->values["--out"].c_str());
+    return kOk;
+}
+
+}  // namespace gwb

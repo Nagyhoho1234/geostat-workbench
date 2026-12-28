@@ -1,0 +1,81 @@
+#pragma once
+// =============================================================================
+//  data/data_tools.hpp — wave-4 "Data" menu on the main window
+// =============================================================================
+//  install(window) adds a "Data" menu (before Analysis / Help) with
+//    New grid definition…    GridDefDialog (from the dataset extent or typed)
+//    Decluster…              DeclusDialog  (vw.declus.cell / vw.declus.polygon)
+//    Normal score…           NscoreDialog  (vw.nscore)
+//    Back-transform…         BackTransformDialog (Grid band with a TransformTable)
+//    Indicator models…       IndicatorModelsDialog (IndicatorModelSet for SISIM)
+//    Export grid…            a Grid to GeoEAS / Surfer .grd / GeoTIFF / .asc / .vtk
+//  and project-tree context-menu entries:
+//    Dataset            New grid definition…, Decluster…, Normal score…
+//    GridDef            Edit grid definition…
+//    Grid               Back-transform…, Export grid…
+//    TransformTable     Back-transform…
+//    IndicatorModelSet  Edit indicator models…
+//    VariogramModel     Indicator models…
+//  Like checks::AnalysisTools it uses only MainWindow's public API; the
+//  application calls install() once. Installing twice returns the instance.
+// =============================================================================
+
+#include "gw/model/ids.hpp"
+
+#include <QObject>
+
+#include <optional>
+
+class QAction;
+class QMenu;
+
+namespace gw::ui {
+class MainWindow;
+}
+
+namespace gw::ui::data {
+
+class GridDefDialog;
+class DeclusDialog;
+class NscoreDialog;
+class BackTransformDialog;
+class IndicatorModelsDialog;
+
+class DataTools : public QObject {
+    Q_OBJECT
+public:
+    static DataTools* install(MainWindow* window);
+    [[nodiscard]] static DataTools* of(MainWindow* window);
+
+    [[nodiscard]] QMenu* menu() const noexcept { return menu_; }
+
+    // Each creates the dialog once, reloads its choices, preselects `id` when given
+    // and shows it when the window is interactive.
+    GridDefDialog* openGridDefDialog(std::optional<ObjectId> id = std::nullopt);
+    DeclusDialog* openDeclusDialog(std::optional<ObjectId> dataset = std::nullopt);
+    NscoreDialog* openNscoreDialog(std::optional<ObjectId> dataset = std::nullopt);
+    BackTransformDialog* openBackTransformDialog(std::optional<ObjectId> id = std::nullopt);
+    IndicatorModelsDialog* openIndicatorModelsDialog(std::optional<ObjectId> id = std::nullopt);
+    // Writes a Grid (gw::app::export_grid; format from the extension). False and
+    // lastError() on failure. exportGridInteractive asks for the file (and band).
+    bool exportGrid(ObjectId grid, const QString& path, const QString& band = {});
+    void exportGridInteractive(std::optional<ObjectId> grid = std::nullopt);
+    [[nodiscard]] QString lastError() const { return last_error_; }
+
+private:
+    explicit DataTools(MainWindow* window);
+    void addTreeEntries(QMenu& menu, ObjectId id, ObjectKind kind);
+    template <class D>
+    void present(D* dialog);
+
+    MainWindow* window_;
+    QMenu* menu_ = nullptr;
+    GridDefDialog* grid_ = nullptr;
+    DeclusDialog* declus_ = nullptr;
+    NscoreDialog* nscore_ = nullptr;
+    BackTransformDialog* backtr_ = nullptr;
+    IndicatorModelsDialog* ims_ = nullptr;
+    QString last_error_;
+};
+
+}  // namespace gw::ui::data

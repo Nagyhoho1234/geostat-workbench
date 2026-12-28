@@ -14,13 +14,14 @@
 | | Data (min, max, per octant) | Neighbour limits; per octant 0 = no octants |
 | | Block discretisation | 1 1 1 = point kriging |
 | | Report standard deviation instead of variance | Second band named `stddev` instead of `variance` |
-| Buttons | Run, Open result | |
+| | Variance / std-dev convention | Surfer (default) or noise-free surface; see [below](#standard-deviation-convention). Disabled for GSLIB kt3d |
+| Buttons | Run, Cross-validate, Open result | |
 
 The run happens in the background; the status line shows progress. The result is a grid named "<variable> kriged (<service>)" with bands `estimate` and `variance` (or `stddev`), built from the dataset, the model and the grid definition. A run record keeps the parameters and the estimator's notes.
 
 The dialog offers only Ordinary and Simple kriging. Universal kriging, external drift and non-stationary SK are implemented in `native.krige3d` but have no GUI; use GSLIB kt3d (`ktype`) in the Toolbox.
 
-There is no cross-validation in the dialog. Use GSLIB kt3d with `koption` = 1 in the Toolbox; the results are added to the dataset as columns.
+**Cross-validate** (native methods) runs leave-one-out cross-validation with the dialog's settings and adds a `CrossValidation` object; the run record's log line gives the point count, ME, MSE, MSSE and the correlation. For GSLIB kt3d use `koption` = 1 in the Toolbox (results become dataset columns).
 
 ## Native or Gridding Studio or GSLIB
 
@@ -57,7 +58,11 @@ The alternative, the noise-free-surface convention (Gridding Studio's own output
 
 ### How to switch
 
-The switch is `KrigeParams::variance_includes_error_nugget` (`true` = Surfer, default; `false` = noise-free surface), in `libs/gw_engines/include/gw/engines/services.hpp`. **There is no control for it in the Krige dialog or in `gwb`**: the dialog always uses the default. To get the noise-free value from a GUI result, subtract the model's error nugget from the variance band (point kriging only). Code that calls the estimators sets the field directly; the run record stores the value used under `parameters.variance_includes_error_nugget`.
+- **Krige dialog:** "Variance / std-dev convention" (Surfer, the default, or noise-free surface).
+- **`gwb krige`:** `--stddev-convention surfer|noise-free` (default `surfer`).
+- **Code:** `KrigeParams::variance_includes_error_nugget` (`true` = Surfer, default; `false` = noise-free surface), in `libs/gw_engines/include/gw/engines/services.hpp`.
+
+Every native kriging and cross-validation run records the choice twice: under `parameters.variance_includes_error_nugget` and as the **first run note**, for example "std-dev convention: Surfer (default): reported variance includes the error nugget (0.25) at points".
 
 ## Kriging services
 

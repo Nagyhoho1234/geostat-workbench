@@ -381,3 +381,33 @@ TEST_CASE("binder: from_active builds the context from the project selection", "
     CHECK(b->values_json["ivrl"] == 4);
     CHECK(b->values_json["nst"] == 2);
 }
+
+// E-D-4 (wave 4): an overridden grid field (gwb --set nx=20, a typed value in
+// the Toolbox form = a pin) defines the grid the importers read with.
+TEST_CASE("binder: overridden grid fields give the effective grid (E-D-4)", "[gslib][binder][e-d-4]") {
+    Fixture f;
+    const auto plain = f.bind("sgsim");
+    REQUIRE(plain.grid.has_value());
+    CHECK(*plain.grid == gwtest::cluster_grid());   // unchanged without pins: exactly the bound GridDef
+
+    const auto b = f.bind("sgsim", json{{"nx", 20}, {"xsiz", 2.5}}, {"nx", "xsiz"});
+    REQUIRE(b.grid.has_value());
+    CHECK(b.values_json["nx"] == 20);
+    CHECK(b.grid->nx == 20);
+    CHECK(b.grid->xsiz == 2.5);
+    CHECK(b.grid->ny == gwtest::cluster_grid().ny);
+    CHECK(b.grid->xmn == gwtest::cluster_grid().xmn);
+    bool warned = false;
+    for (const auto& w : b.warnings) warned = warned || w.find("effective grid 20 x") != std::string::npos;
+    CHECK(warned);
+
+    // Without an active GridDef the typed grid fields define the output grid.
+    f.ctx.grid.reset();
+    const auto typed = f.bind("sgsim", json{{"nx", 7}, {"ny", 6}, {"nz", 1}, {"xmn", 1.0}, {"ymn", 2.0}, {"xsiz", 3.0},
+                                           {"ysiz", 4.0}});
+    REQUIRE(typed.grid.has_value());
+    CHECK(typed.grid->nx == 7);
+    CHECK(typed.grid->ny == 6);
+    CHECK(typed.grid->ymn == Approx(2.0));
+    CHECK(typed.grid->ysiz == 4.0);
+}
