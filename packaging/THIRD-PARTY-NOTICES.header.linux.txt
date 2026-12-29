@@ -1,7 +1,12 @@
 Geostatistics Workbench @GW_VERSION@ — third-party notices (Linux package)
 ==========================================================================
 
-Geostatistics Workbench is proprietary software (see licenses/LICENSE.txt).
+Geostatistics Workbench is free software under the GNU General Public
+License, version 3 or later (GPL-3.0-or-later; licenses/LICENSE.txt).
+Because it links Qt Charts (GPL-3.0-only), this package as a whole is
+distributed under GPL-3.0. The corresponding source code is at
+https://github.com/Nagyhoho1234/geostat-workbench.
+
 This package also contains, or dynamically links, the components listed
 below. Each is distributed under its own licence; the licence texts are in
 the licenses/ folder next to this file. This file is
@@ -10,8 +15,9 @@ files that are actually in the package. It is not legal advice.
 
 Code copied into the Workbench
 ------------------------------
-- Gridding Studio code: LessStrict Proprietary Software License
-  (licenses/GriddingStudio-LessStrict-LICENSE.txt).
+- Gridding Studio code: GPL-3.0-or-later, (c) 2026 LessStrict; this copy was
+  relicensed by its copyright holder, upstream Gridding Studio is licensed
+  separately (licenses/GriddingStudio-LICENSE.txt).
 - WinGslib code: MIT License, (c) 2026 Zsolt Zoltán Fehér
   (licenses/WinGslib-MIT-LICENSE.txt).
 - VarioWin code: MIT License, (c) 2026 Zsolt Zoltán Fehér

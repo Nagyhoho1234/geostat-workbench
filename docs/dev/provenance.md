@@ -50,7 +50,7 @@ Allowed only in the stream that owns the directory. For every change:
 
 - **Stanford (GSLIB).** Any C++ translated from GSLIB Fortran carries the Stanford notice (D20). Examples: `libs/gw_estim/src/gslib_order.cpp`, `libs/gw_engines/src/vw/back_transform.cpp`, VarioWin's `cell_declustering.*` and `variogram_model.cpp`. Files in imported areas flagged `"notices": ["stanford-gslib"]` must contain the text "Stanford Center for Reservoir Forecasting"; the checker verifies it. Code written from the method (as `native.sgsim`, `native.sisim`, `native.gridded` were) needs no notice. New Workbench files outside the imported areas are not listed in `PROVENANCE.json`, so the checker does not see their notices: add the notice by hand when you translate.
 - **Statios.** `third_party/gslib/sgsim/sgsim2.*` are kept per decision U1, never built, and excluded from installers. See `third_party/gslib/STATIOS-REFERENCE.md`.
-- **MIT** (WinGslib, VarioWin) and **LessStrict** (Gridding Studio): the license files stay in `libs/imported/wg_core/LICENSE`, `vw_core/LICENSE`, `gs_core/LICENSE`.
+- **MIT** (WinGslib, VarioWin) and **GPL-3.0-or-later** (Gridding Studio copy, relicensed by its owner, D52; upstream is separately licensed): the license files stay in `libs/imported/wg_core/LICENSE`, `vw_core/LICENSE`, `gs_core/LICENSE`.
 
 ## Licence texts in the package
 

@@ -8,6 +8,7 @@ at the end, in the same order as [open-decisions.md, Still open](open-decisions.
 
 ## Licensing
 
+- Workbench licence: decided, GPL-3.0-or-later; the Gridding Studio copy in libs/imported/gs_* is relicensed by its owner; binaries are GPL-3.0 because of Qt Charts. Supersedes the "proprietary" licence of Round 3 and D51. (D52, 2026-12-29)
 - Qt Charts: decided, used under GPL-3.0-only in the GUI chart views. (E8, D21)
 - CGAL triangulation: decided, used under GPL-3.0-or-later through gs_geom; notices list both GPL parts with source locations, no open items. (E-P-6, D22)
 - Qt licence texts: closed, licenses/Qt/ ships LGPL-3.0, GPL-3.0, the generated Qt third-party attributions and the SBOMs; package_smoke.ps1 checks them. (E-P-5, D24)

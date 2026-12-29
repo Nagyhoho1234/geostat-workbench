@@ -25,7 +25,7 @@
     "geostat-workbench": {
       "url": "https://github.com/Nagyhoho1234/geostat-workbench",
       "commit": "",
-      "license": "Proprietary"
+      "license": "GPL-3.0-or-later"
     }
   },
   "files": [
@@ -51,8 +51,9 @@
       "source": "gridding-software",
       "source_path": "LICENSE",
       "sha256_at_import": "c69cef25e153092a1351f9786ad3b7d8a70cbd318f1472a48eb23f11e15b5e5c",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: D52 (2026-12-29): the copyright holder relicensed the Gridding Studio code copied into the Workbench to GPL-3.0-or-later. The LessStrict Proprietary Software License text was replaced by a short relicensing notice and the GPL-3.0 text. Upstream gridding-software keeps its own licence."
     },
     {
       "path": "libs/imported/gs_core/include/gs/core/charconv.hpp",

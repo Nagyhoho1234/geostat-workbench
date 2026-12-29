@@ -2,6 +2,12 @@
 
 One entry per milestone tag on local `main` (nothing pushed, D25). Decisions D1–D50: [docs/decisions.md](docs/decisions.md); item numbers (E…): [docs/open-decisions.md](docs/open-decisions.md). Test counts are CTest tests, all passing.
 
+## Licence (2026-12-29, not tagged)
+
+- The Workbench is relicensed from proprietary to GPL-3.0-or-later (D52). Root `LICENSE` is the GPL-3.0 text; the component notices moved to a new `NOTICE` and the README.
+- The Gridding Studio copy (`libs/imported/gs_*`) is relicensed to GPL-3.0-or-later by its copyright holder; upstream Gridding Studio is licensed separately.
+- Binaries are GPL-3.0 because Qt Charts is GPL-3.0-only. Package notices updated; the package now ships `licenses/NOTICE.txt`, and the Gridding Studio licence is `licenses/GriddingStudio-LICENSE.txt`.
+
 ## port/macos (branch, not tagged)
 
 - macOS port (Apple Silicon, macOS 26.2): Apple clang 17, Homebrew packages and gfortran 16, Qt 6.8.3; `macos-clang` preset; AGL dropped from Qt's OpenGL link on SDKs without it; `GeostatWorkbench.app` bundle; Qt-only deployment, ad-hoc signed bundle, `.tar.gz` package; `tools/package_smoke.sh` on macOS ([docs/dev/macos.md](docs/dev/macos.md)). E15, E19, E33 closed.

@@ -1,0 +1,35 @@
+Geostatistics Workbench
+=======================
+
+Geostatistics Workbench is free software, licensed under the GNU General Public
+License, version 3 or (at your option) any later version (SPDX:
+GPL-3.0-or-later). The full text is in LICENSE.
+
+The Workbench links Qt Charts, which is licensed under GPL-3.0-only. The
+combined work, and every binary built from this repository, is therefore
+distributed under GPL-3.0 (version 3 only, in practice). The "or later" option
+applies to the Workbench's own source code.
+
+The repository also contains code copied from the sources below. Each part keeps
+its own notice:
+
+- Gridding Studio code (libs/imported/gs_*): GPL-3.0-or-later, (c) 2026
+  LessStrict. The copyright holder relicensed this copy (decision D52, 2026-12-29);
+  upstream Gridding Studio is licensed separately. Text: libs/imported/gs_core/LICENSE.
+- WinGslib code: MIT License, (c) 2026 Zsolt Zoltán Fehér.
+  Text: libs/imported/wg_core/LICENSE.
+- VarioWin code: MIT License, (c) 2026 Zsolt Zoltán Fehér.
+  Text: libs/imported/vw_core/LICENSE.
+- GSLIB: Stanford University 1996 notice, kept in third_party/gslib/NOTICE and
+  in each C++ file translated from GSLIB Fortran. The 49 GSLIB programs are
+  built and shipped as separate executables.
+
+Third-party libraries that the applications link:
+
+- Qt 6: LGPL-3.0-only for Core, Gui, Widgets, Svg and the other modules used;
+  GPL-3.0-only for Qt Charts.
+- CGAL 2D triangulation packages: GPL-3.0-or-later (the kernel and support
+  packages are LGPL-3.0-or-later).
+- GDAL, PROJ, GEOS, GMP, Eigen, nlohmann/json, Boost and others: see
+  packaging/THIRD-PARTY-NOTICES.header*.txt and the licenses/ folder of an
+  installed package.

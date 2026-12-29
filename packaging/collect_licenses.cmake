@@ -30,7 +30,8 @@ file(MAKE_DIRECTORY "${lic}")
 
 # ---- the Workbench's own and copied-code licences -------------------------------
 file(COPY_FILE "${GW_SOURCE_DIR}/LICENSE" "${lic}/LICENSE.txt")
-file(COPY_FILE "${GW_SOURCE_DIR}/libs/imported/gs_core/LICENSE" "${lic}/GriddingStudio-LessStrict-LICENSE.txt")
+file(COPY_FILE "${GW_SOURCE_DIR}/NOTICE" "${lic}/NOTICE.txt")
+file(COPY_FILE "${GW_SOURCE_DIR}/libs/imported/gs_core/LICENSE" "${lic}/GriddingStudio-LICENSE.txt")
 file(COPY_FILE "${GW_SOURCE_DIR}/libs/imported/wg_core/LICENSE" "${lic}/WinGslib-MIT-LICENSE.txt")
 file(COPY_FILE "${GW_SOURCE_DIR}/libs/imported/vw_core/LICENSE" "${lic}/VarioWin-MIT-LICENSE.txt")
 file(MAKE_DIRECTORY "${lic}/GSLIB")

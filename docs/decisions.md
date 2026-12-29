@@ -46,7 +46,7 @@ ifx 2025.3.0 (Build 20251010) is installed: Fortran compiler only, Visual Studio
 | D13 | **Approved:** copied libraries in `libs/imported/` with their own namespaces, five new `gw_*` libraries, one GUI app, one CLI. | WORKBENCH_PLAN §4 |
 | D18 | **No back-flow.** The Workbench diverges freely, and the source repositories stay as they are. | No upstream patch tagging. Provenance records are still kept for licensing. |
 | Std-dev | **Surfer convention by default:** the error variance is included in the standard deviation. The current convention (noise-free surface) is available as an option. | Matches Surfer out of the box. Block kriging gets its own investigation. |
-| Licence | **Proprietary**, with MIT notices for the WinGslib/VarioWin code, the Stanford notice for GSLIB-derived code, and a Statios reference. | |
+| Licence | **Proprietary**, with MIT notices for the WinGslib/VarioWin code, the Stanford notice for GSLIB-derived code, and a Statios reference. | Superseded by D52: GPL-3.0-or-later. |
 | Visibility | **Private GitHub repository.** The Statios files are kept with a reference and left out of installers. | |
 | CI ifx | **CI may download Intel's ifx installer** (official URLs pinned to 2025.3), cached between runs. | |
 
@@ -119,7 +119,13 @@ The owner's decisions on the open items of [dev/public-release-audit.md](dev/pub
 
 | # | Decision | Consequence |
 |---|---|---|
-| D51 | **The repository goes public with its full history as is; the licence stays proprietary; CI runs with permanent caches.** The owner rejected a history rewrite: the Statios `third_party/gslib/sgsim/sgsim2.f`/`sgsim2.inc` stay in the tree and in history (option (c) of the audit: they are never built or packaged, and the same files are already public in `gslib-reborn`). `LICENSE` is unchanged: the source is public, all rights are reserved, and the GPL/GSLIB third-party notices stay as they are. CI (`.github/workflows/ci.yml`, `cache-keep-warm.yml`) builds and tests Windows, Linux and macOS; Qt, ifx, apt, Homebrew and the vcpkg tool come from the actions cache, vcpkg binaries from the NuGet feed on GitHub Packages, so runners do not download the large packages again. | Commit and tag hashes stay valid (no force-push). Making the repository public grants no licence. The audit's licence blocker is resolved by this decision (audit §5). Ends D25 (CI parked). |
+| D51 | **The repository goes public with its full history as is; the licence stays proprietary; CI runs with permanent caches.** The owner rejected a history rewrite: the Statios `third_party/gslib/sgsim/sgsim2.f`/`sgsim2.inc` stay in the tree and in history (option (c) of the audit: they are never built or packaged, and the same files are already public in `gslib-reborn`). `LICENSE` is unchanged: the source is public, all rights are reserved, and the GPL/GSLIB third-party notices stay as they are. CI (`.github/workflows/ci.yml`, `cache-keep-warm.yml`) builds and tests Windows, Linux and macOS; Qt, ifx, apt, Homebrew and the vcpkg tool come from the actions cache, vcpkg binaries from the NuGet feed on GitHub Packages, so runners do not download the large packages again. | Commit and tag hashes stay valid (no force-push). Making the repository public grants no licence. The audit's licence blocker is resolved by this decision (audit §5). Ends D25 (CI parked). The licence part ("stays proprietary", "all rights reserved") is superseded by D52. |
+
+## Round 10 (2026-12-29), licence
+
+| # | Decision | Consequence |
+|---|---|---|
+| D52 | **The Workbench is free software under GPL-3.0-or-later.** Owner's words: "we keep it open source, I don't want to earn money". Qt Charts (GPL-3.0-only, D21) and CGAL's triangulation (GPL-3.0-or-later, D22) are linked in, so a proprietary licence made any binary distribution impossible; GPL-3.0-or-later resolves that. The owner also holds the rights to the Gridding Studio code and relicenses the copy in `libs/imported/gs_*` to GPL-3.0-or-later. | Root `LICENSE` is the unmodified GPL-3.0 text; the component list moved to `NOTICE` and the README. Because Qt Charts is GPL-3.0-only, the combined work and every binary are in practice GPL-3.0 (version 3 only). `libs/imported/gs_core/LICENSE` carries the relicensing notice and the GPL text; upstream Gridding Studio (`gridding-software`) keeps its own licence. WinGslib and VarioWin stay MIT, GSLIB keeps the Stanford notice, Statios `sgsim2.*` stays reference-only. Supersedes the Round 3 licence row, the licence part of D51 and the "final licence text still to be issued" note of the old `LICENSE`. `PROVENANCE.json`: `geostat-workbench` is `GPL-3.0-or-later`, `gs_core/LICENSE` is `adapted`. |
 
 ## Still open
 

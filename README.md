@@ -69,7 +69,7 @@ docs/               plan, decisions, conventions, formats; user/, dev/, validati
 
 - User guide: [docs/user/](docs/user/README.md)
 - Developer guide: [docs/dev/](docs/dev/README.md)
-- Plan and decisions: [docs/plan.md](docs/plan.md), [docs/decisions.md](docs/decisions.md) (D1–D50), [docs/open-decisions.md](docs/open-decisions.md) ([digest](docs/open-decisions-digest.md))
+- Plan and decisions: [docs/plan.md](docs/plan.md), [docs/decisions.md](docs/decisions.md) (D1–D52), [docs/open-decisions.md](docs/open-decisions.md) ([digest](docs/open-decisions-digest.md))
 - Validation against Surfer, Gridding Studio and GSLIB: [docs/validation/](docs/validation/README.md)
 - Review rounds: [docs/review/](docs/review/README.md)
 - Changes per milestone: [CHANGELOG.md](CHANGELOG.md)
@@ -77,13 +77,13 @@ docs/               plan, decisions, conventions, formats; user/, dev/, validati
 
 ## Licence
 
-The Workbench is **proprietary**. Its own licence text is not issued yet; until then the LessStrict Proprietary Software License applies to code not covered by a component notice. See [LICENSE](LICENSE).
+The Workbench is free software under the **GNU General Public License, version 3 or later** (GPL-3.0-or-later, D52). See [LICENSE](LICENSE) and, for the component list, [NOTICE](NOTICE).
 
-GPL parts are accepted by decision: Qt Charts under GPL-3.0-only (D21) and CGAL's 2D triangulation under GPL-3.0-or-later (D22). GPL-3.0 terms apply to any binary distribution that includes them. The package carries `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder generated at install time (`packaging/collect_licenses.cmake`, headers in `packaging/THIRD-PARTY-NOTICES.header*.txt`); the texts are committed under `LICENSES/`.
+The applications link Qt Charts (GPL-3.0-only, D21) and CGAL's 2D triangulation (GPL-3.0-or-later, D22). Because Qt Charts is GPL-3.0-only, the combined work and every binary built from this repository are in practice distributed under GPL-3.0 (version 3 only); the "or later" option applies to the Workbench's own source. The package carries `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder generated at install time (`packaging/collect_licenses.cmake`, headers in `packaging/THIRD-PARTY-NOTICES.header*.txt`); the texts are committed under `LICENSES/`.
 
 | Component | Licence | Text |
 |---|---|---|
-| Gridding Studio code | LessStrict Proprietary Software License | `libs/imported/gs_core/LICENSE` |
+| Gridding Studio code (`libs/imported/gs_*`) | GPL-3.0-or-later, relicensed by its copyright holder (upstream Gridding Studio is licensed separately) | `libs/imported/gs_core/LICENSE` |
 | WinGslib code | MIT | `libs/imported/wg_core/LICENSE` |
 | VarioWin code | MIT | `libs/imported/vw_core/LICENSE` |
 | GSLIB programs (FLUVSIM included, D23) and C++ translated from GSLIB | Stanford University notice | `third_party/gslib/NOTICE` |
