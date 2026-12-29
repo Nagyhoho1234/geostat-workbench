@@ -4,8 +4,10 @@
 #include "gw/model/number_text.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
+#include <string_view>
 #include <utility>
 
 namespace gw::engines {
@@ -130,11 +132,18 @@ Result<nlohmann::json> resolve_interpolation_options(const std::vector<Interpola
                                                      const nlohmann::json& options) {
     const auto bad = [](std::string msg) { return make_gw_error(ErrorCode::InvalidArgument, kBadOption, std::move(msg)); };
     if (!options.is_null() && !options.is_object()) return bad("method options must be a JSON object");
+    // Retired options: accepted and ignored, so that RunRecords of older
+    // projects still re-run. `use_outside_data` was gs.min_curvature's
+    // lattice extension to the data outside the grid, removed at m11 (D48: not
+    // Surfer's rule); no other method has used the key.
+    static constexpr std::array<std::string_view, 1> kRetiredOptions{"use_outside_data"};
     if (options.is_object())
         for (const auto& item : options.items()) {
             const bool known =
                 std::any_of(params.begin(), params.end(), [&](const InterpolationParam& p) { return p.key == item.key(); });
-            if (!known) return bad("unknown option '" + item.key() + "'");
+            const bool retired = std::find(kRetiredOptions.begin(), kRetiredOptions.end(), item.key()) !=
+                                 kRetiredOptions.end();
+            if (!known && !retired) return bad("unknown option '" + item.key() + "'");
         }
     nlohmann::json out = nlohmann::json::object();
     for (const auto& p : params) {

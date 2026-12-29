@@ -9,15 +9,12 @@
 // (grid_idw, grid_modified_shepard, grid_minimum_curvature, grid_rbf, …) with
 // a config built from the resolved options. Differences from Surfer
 // (docs/validation/findings.md V-F4, V-F5; decision D48) are selectable:
-// every method but gs.polynomial and gs.triangulation takes `surfer_compatible`,
-// gs.min_curvature also `use_outside_data` (default false = Gridding Studio's
-// results unchanged),
-// which switch on the GW-ADAPT behaviours of the copied code: RBF polynomial
+// every method but gs.polynomial and gs.triangulation takes `surfer_compatible`
+// (default false = Gridding Studio's results unchanged), which switches on the GW-ADAPT behaviours of the copied code: RBF polynomial
 // term and Surfer's default R^2 (reproduces Surfer); natural-neighbour
 // blanking within 0.4 grid spacings of the hull (reproduces Surfer); minimum
 // curvature residuals at the data and the edge ghost on the plane (reproduces
-// Surfer's converged grids; use_outside_data, a lattice extended to the data
-// outside the grid, is not Surfer's rule); Surfer's search boundary and
+// Surfer's converged grids); Surfer's search boundary and
 // (x, y) tie-break (IDW, nearest neighbour, moving average, local
 // polynomial), Surfer's local-polynomial weight / order and Shepard Rq
 // (Gridding Studio qa/surfer-bf; surfer-compare REPORT).
@@ -221,11 +218,6 @@ Method min_curvature() {
              boolean("multi_lattice", "Coarse-to-fine start", true, "Initialise from coarser lattices"),
              boolean("relative_tolerance", "Relative tolerance", false,
                      "Max residual is a fraction of the data range instead of an absolute value"),
-             boolean("use_outside_data", "Use data outside the grid", false,
-                     "Solve on a lattice extended to every datum (same spacing) and crop it; off = Gridding "
-                     "Studio (data beyond half a cell outside the grid act only through the trend plane). Not "
-                     "Surfer's rule: Surfer also uses them only through the plane; for Surfer's grids use "
-                     "surfer_compatible alone (docs/validation/findings.md V-F5)"),
              boolean("surfer_compatible", "Surfer-compatible", false,
                      "Surfer's formulation: a datum's residual is taken against the trend plane at its own "
                      "location, and the ghost node outside a data-holding edge node lies on the plane; off = "
@@ -244,19 +236,9 @@ Method min_curvature() {
                     notes.emplace_back("minimum curvature (Surfer-compatible): residuals at the data locations, "
                                        "ghost of a fixed edge node on the trend plane (docs/validation/findings.md "
                                        "V-F5)");
-                if (o.at("use_outside_data").get<bool>()) {
-                    std::snprintf(buf, sizeof buf,
-                                  "minimum curvature: solved on %llu x %llu nodes extended to the data outside the "
-                                  "grid; Surfer uses those data only through the trend plane, so this is not "
-                                  "Surfer's rule (docs/validation/findings.md V-F5)",
-                                  static_cast<unsigned long long>(r->extended_cols),
-                                  static_cast<unsigned long long>(r->extended_rows));
-                    notes.emplace_back(buf);
-                } else {
-                    notes.emplace_back("minimum curvature: data more than half a cell outside the grid act only "
-                                       "through the trend plane (Gridding Studio and Surfer; "
-                                       "docs/validation/findings.md V-F5)");
-                }
+                notes.emplace_back("minimum curvature: data more than half a cell outside the grid act only "
+                                   "through the trend plane (Gridding Studio and Surfer; "
+                                   "docs/validation/findings.md V-F5)");
                 return std::move(r->grid);
             }};
 }
@@ -415,7 +397,6 @@ gs::gridding::MinCurvatureConfig min_curvature_config(const nlohmann::json& o, c
     c.max_iterations = static_cast<int>(i(o, "max_iterations"));
     c.multi_lattice = o.at("multi_lattice").get<bool>();
     c.relative_tolerance = o.at("relative_tolerance").get<bool>();
-    if (o.at("use_outside_data").get<bool>()) c.outside_data = gg::MinCurvatureOutsideData::ExtendGrid;
     c.surfer_compatible = o.at("surfer_compatible").get<bool>();
     return c;
 }

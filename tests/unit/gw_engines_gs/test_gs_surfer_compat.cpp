@@ -175,83 +175,23 @@ TEST_CASE("gs.rbf surfer_compatible selects Surfer's polynomial per kernel and i
 
 // ---- minimum curvature (V-F5) -------------------------------------------------------------------
 
-TEST_CASE("Minimum curvature ExtendGrid = solving on the extended lattice and cropping", "[gs][mincurv][surfer]") {
-    // data spread over [0, 100]^2, grid window [30, 60] x [20, 50] at spacing 2.5
-    const auto pts = scattered(30, 5, wavy);
-    gg::MinCurvatureConfig c;
-    c.geom = geom(13, 13, 30.0, 60.0, 20.0, 50.0);
-    c.tolerance = 1e-9;
-    c.max_iterations = 4000;
-    c.threads = 1;
-    gs::core::JobContext job;
-    auto ign = gg::grid_minimum_curvature(pts, c, job);
-    REQUIRE(ign);
-    CHECK(ign->extended_cols == 13);
-    CHECK(ign->extended_rows == 13);
-    c.outside_data = gg::MinCurvatureOutsideData::ExtendGrid;
-    auto ext = gg::grid_minimum_curvature(pts, c, job);
-    REQUIRE(ext);
-    REQUIRE(ext->grid.z.size() == 169u);
-    CHECK(ext->grid.geom.cols == 13);
-    CHECK(ext->constrained_nodes > ign->constrained_nodes);   // the outside data are used
-    // the same lattice built by hand: columns/rows of the extreme data, rounded to nodes
-    long long c0 = 0, c1 = 12, r0 = 0, r1 = 12;
-    for (const auto& p : pts) {
-        c0 = std::min(c0, std::llround((p.x - 30.0) / 2.5));
-        c1 = std::max(c1, std::llround((p.x - 30.0) / 2.5));
-        r0 = std::min(r0, std::llround((p.y - 20.0) / 2.5));
-        r1 = std::max(r1, std::llround((p.y - 20.0) / 2.5));
+TEST_CASE("gs.min_curvature: the retired use_outside_data option is accepted and ignored", "[gs][mincurv][surfer]") {
+    // use_outside_data (a lattice extended to the data outside the grid) was
+    // removed at m11 (D48: not Surfer's rule). RunRecords of older projects
+    // may still carry it; they resolve and re-run as if it were absent.
+    ServiceRegistry reg;
+    register_gs_services(reg);
+    auto svc = reg.create<IInterpolator>(ids::kGsMinCurvature);
+    REQUIRE(svc);
+    for (const auto& p : svc->parameters()) CHECK(p.key != "use_outside_data");
+    for (const bool v : {false, true}) {
+        auto r = resolve_interpolation_options(svc->parameters(), json{{"use_outside_data", v}});
+        REQUIRE(r);
+        CHECK_FALSE(r->contains("use_outside_data"));
+        CHECK(*r == resolved(ids::kGsMinCurvature, json::object()));
     }
-    CHECK(ext->extended_cols == static_cast<std::uint64_t>(c1 - c0 + 1));
-    CHECK(ext->extended_rows == static_cast<std::uint64_t>(r1 - r0 + 1));
-    gg::MinCurvatureConfig big = c;
-    big.outside_data = gg::MinCurvatureOutsideData::Ignore;
-    big.geom = geom(static_cast<std::uint64_t>(c1 - c0 + 1), static_cast<std::uint64_t>(r1 - r0 + 1),
-                    30.0 + 2.5 * double(c0), 30.0 + 2.5 * double(c1), 20.0 + 2.5 * double(r0), 20.0 + 2.5 * double(r1));
-    auto full = gg::grid_minimum_curvature(pts, big, job);
-    REQUIRE(full);
-    double worst = 0.0;
-    for (std::uint64_t r = 0; r < 13; ++r)
-        for (std::uint64_t cc = 0; cc < 13; ++cc)
-            worst = std::max(worst, std::abs(ext->grid.z[r * 13 + cc] -
-                                             full->grid.z[(r - static_cast<std::uint64_t>(r0)) * big.geom.cols + cc -
-                                                          static_cast<std::uint64_t>(c0)]));
-    CHECK(worst <= 1e-9 * 100.0);   // same solve; the plane is evaluated at equal node coordinates
-}
-
-TEST_CASE("Minimum curvature ExtendGrid changes nothing when every datum is on the grid", "[gs][mincurv][surfer]") {
-    const auto pts = scattered(25, 9, wavy);
-    gg::MinCurvatureConfig c;
-    c.geom = geom(21, 21, 0.0, 100.0, 0.0, 100.0);
-    c.tolerance = 1e-8;
-    c.threads = 1;
-    gs::core::JobContext job;
-    auto a = gg::grid_minimum_curvature(pts, c, job);
-    c.outside_data = gg::MinCurvatureOutsideData::ExtendGrid;
-    auto b = gg::grid_minimum_curvature(pts, c, job);
-    REQUIRE(a);
-    REQUIRE(b);
-    CHECK(a->grid.z == b->grid.z);
-    CHECK(b->extended_cols == 21);
-}
-
-TEST_CASE("Minimum curvature ExtendGrid refuses an oversized lattice", "[gs][mincurv][surfer]") {
-    std::vector<gg::PipelinePoint> pts{{0.0, 0.0, 1.0}, {1.0, 1.0, 2.0}, {1e7, 1e7, 3.0}};
-    gg::MinCurvatureConfig c;
-    c.geom = geom(11, 11, 0.0, 1.0, 0.0, 1.0);
-    c.outside_data = gg::MinCurvatureOutsideData::ExtendGrid;
-    gs::core::JobContext job;
-    auto r = gg::grid_minimum_curvature(pts, c, job);
-    REQUIRE(!r);
-    CHECK(r.error().code == gs::core::ErrorCode::InvalidArgument);
-}
-
-TEST_CASE("gs.min_curvature use_outside_data maps to ExtendGrid and says so", "[gs][mincurv][surfer]") {
-    const auto g = geom(5, 5, 0.0, 1.0, 0.0, 1.0);
-    CHECK(gsadapt::min_curvature_config(resolved(ids::kGsMinCurvature, json::object()), g).outside_data ==
-          gg::MinCurvatureOutsideData::Ignore);
-    CHECK(gsadapt::min_curvature_config(resolved(ids::kGsMinCurvature, json{{"use_outside_data", true}}), g)
-              .outside_data == gg::MinCurvatureOutsideData::ExtendGrid);
+    // other unknown keys are still refused
+    CHECK_FALSE(resolve_interpolation_options(svc->parameters(), json{{"use_outside_datum", true}}));
 }
 
 TEST_CASE("Minimum curvature surfer_compatible: residual at the datum, default off", "[gs][mincurv][surfer]") {
@@ -289,15 +229,6 @@ TEST_CASE("Minimum curvature surfer_compatible: residual at the datum, default o
     }
     CHECK(sc_worst <= 1e-9);
     CHECK(gs_worst > 1e-3);
-    // combines with ExtendGrid (data outside the window)
-    c.geom = geom(11, 11, 30.0, 60.0, 30.0, 60.0);
-    c.outside_data = gg::MinCurvatureOutsideData::ExtendGrid;
-    auto both = gg::grid_minimum_curvature(pts, c, job);
-    REQUIRE(both);
-    CHECK(both->extended_cols > 11);
-    for (std::uint64_t r = 0; r < 11; ++r)
-        for (std::uint64_t col = 0; col < 11; ++col)
-            CHECK(both->grid.z[r * 11 + col] == Approx(plane(c.geom.x_at(col), c.geom.y_at(r))).margin(1e-9));
 }
 
 TEST_CASE("Minimum curvature surfer_compatible: ghost of a fixed edge node lies on the plane",
@@ -333,7 +264,6 @@ TEST_CASE("gs.min_curvature surfer_compatible maps to the Surfer formulation", "
     CHECK_FALSE(gsadapt::min_curvature_config(resolved(ids::kGsMinCurvature, json::object()), g).surfer_compatible);
     const auto c = gsadapt::min_curvature_config(resolved(ids::kGsMinCurvature, json{{"surfer_compatible", true}}), g);
     CHECK(c.surfer_compatible);
-    CHECK(c.outside_data == gg::MinCurvatureOutsideData::Ignore);   // independent of use_outside_data
 }
 
 // ---- natural neighbour (V-F9) -------------------------------------------------------------------

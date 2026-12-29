@@ -793,7 +793,7 @@
       "sha256_at_import": "54108c958af13a8e9dd95e4786abe36d97c659023cd96e44ec73552dae95e8cb",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: MinCurvatureOutsideData / MinCurvatureConfig::outside_data = ExtendGrid (lattice extended to the data outside the grid, then cropped), result extended_rows/cols, docs/validation/findings.md V-F5; MinCurvatureConfig::surfer_compatible / MinCurvatureSolverConfig::fixed_edge_ghost_on_plane (residual at the datum, ghost of a fixed edge node on the plane; Surfer formulation ported from Gridding Studio qa/surfer-bf dc72a24, opt-in)"
+      "note": "GW-ADAPT (docs/validation/findings.md V-F5): MinCurvatureConfig::surfer_compatible / MinCurvatureSolverConfig::fixed_edge_ghost_on_plane (residual at the datum, ghost of a fixed edge node on the plane; Surfer formulation ported from Gridding Studio qa/surfer-bf dc72a24, opt-in)"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_mincurv.hpp",
@@ -802,7 +802,7 @@
       "sha256_at_import": "921e7328ee4199c02a33b5dff96d591d763e6839ac4a016a21d775ddf0030c51",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT: MinCurvatureOutsideData / MinCurvatureConfig::outside_data = ExtendGrid (lattice extended to the data outside the grid, then cropped), result extended_rows/cols, docs/validation/findings.md V-F5; MinCurvatureConfig::surfer_compatible / MinCurvatureSolverConfig::fixed_edge_ghost_on_plane (Surfer formulation ported from Gridding Studio qa/surfer-bf dc72a24, opt-in)"
+      "note": "GW-ADAPT (docs/validation/findings.md V-F5): MinCurvatureConfig::surfer_compatible / MinCurvatureSolverConfig::fixed_edge_ghost_on_plane (Surfer formulation ported from Gridding Studio qa/surfer-bf dc72a24, opt-in)"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_natneigh.cpp",

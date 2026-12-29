@@ -12,7 +12,7 @@ deliberate but undocumented or inconsistent between engines), **upstream** (copi
 | V-F2 | gap | `native.krige3d` | zero lag = within 1e-10 × data extent, while Surfer, Gridding Studio and gs.kriging2d use bit-identical coordinates |
 | V-F3 | upstream (tie), not adaptable (D48) | `gs_gridding` sector search | a datum exactly on a sector boundary falls on the other side than in Surfer; no deterministic rule reproduces Surfer's choices |
 | V-F4 | explained, fixed (opt-in, D48) | `gs_gridding` RBF | Surfer adds a constant (MQ, IMQ) or linear (multilog, natural cubic, TPS) term and rounds its default R² to 2 digits; `surfer_compatible` reproduces Surfer to ~1e-9 |
-| V-F5 | explained, fixed (opt-in, D48); tension open | `gs_gridding` minimum curvature | Surfer takes a datum's residual against the trend plane at the datum and keeps the ghost of a fixed edge node on the plane; `surfer_compatible` reproduces Surfer's converged grids (≤ 1.2e-6 of the z-range); `use_outside_data` is not Surfer's rule |
+| V-F5 | explained, fixed (opt-in, D48); tension open | `gs_gridding` minimum curvature | Surfer takes a datum's residual against the trend plane at the datum and keeps the ghost of a fixed edge node on the plane; `surfer_compatible` reproduces Surfer's converged grids (≤ 1.2e-6 of the z-range); the `use_outside_data` variant was not Surfer's rule and was removed at m11 |
 | V-F6 | gap | `native.krige3d` octants | `max_per_octant` uses GSLIB octants; for 2D data these are 4 quadrants, not Surfer's 8 sectors |
 | V-F7 | upstream (GSLIB) | kt3d `cova3` | power/linear model with a nugget: the nugget disappears (E14); zero lag = h < 1e-5 absolute |
 | V-F8 | explained, fixed (decision round, opt-in) | `gs_gridding` block kriging | Surfer's 3×3 block weights have corners 25/384 instead of 25/324 (sum 0.952); `block_rule = Surfer` reproduces Surfer to 1e-9; the drift row keeps the plain Gauss–Legendre weights (confirmed with quadratic drift) |
@@ -163,8 +163,8 @@ moves diablo11 away from Surfer again. Max |Workbench − Surfer| (single thread
 The cover case ran with Surfer's MaxResidual 0.01; surfer-compare found Surfer stopping at 15–60 ×
 its MaxResidual, so the 1.2 % is attributed to Surfer's early stop (not re-run here). Open:
 tension (surfer-compare: internal tension 0.5 matches, internal tension 1 and boundary tension 0.5
-do not). `use_outside_data` stays as an opt-in variant; whether to keep it is a decision for the
-owner (it reproduces no Surfer grid). Pinned in `test_parity_surfer_methods`.
+do not). `use_outside_data` reproduced no Surfer grid and was removed at m11 (lead decision, D48);
+the table keeps its measured gaps for the record. Pinned in `test_parity_surfer_methods`.
 
 ## V-F6 (gap): "8 sectors" in native.krige3d
 

@@ -347,7 +347,9 @@ struct InterpParams {
     nlohmann::json options = nlohmann::json::object();   // key -> value; missing keys take the default
 };
 // options checked against `params` (types, bounds, choices; unknown keys are an
-// error, detail gw.engines.bad_option) and completed with the defaults.
+// error, detail gw.engines.bad_option, except retired keys of older RunRecords,
+// which are ignored: gs.min_curvature `use_outside_data`, D48) and completed
+// with the defaults.
 inline constexpr std::string_view kBadOption = "gw.engines.bad_option";
 [[nodiscard]] Result<nlohmann::json> resolve_interpolation_options(const std::vector<InterpolationParam>& params,
                                                                   const nlohmann::json& options);

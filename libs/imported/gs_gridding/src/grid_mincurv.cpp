@@ -35,7 +35,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <string>  // GW-ADAPT: std::to_string in the ExtendGrid size error
 #include <thread>
 #include <utility>
 #include <vector>
@@ -1026,49 +1025,7 @@ Result<MinCurvatureResult> grid_minimum_curvature(std::span<const PipelinePoint>
         }
     }
 
-    // GW-ADAPT: ExtendGrid solves on a lattice extended (same spacing, nodes
-    // aligned with the requested ones) until every sample maps to a node;
-    // the result is cropped back to cfg.geom at the end (findings V-F5).
-    gs::core::GridGeometry work_geom = cfg.geom;
-    uint64_t crop_c0 = 0, crop_r0 = 0;
-    if (cfg.outside_data == MinCurvatureOutsideData::ExtendGrid && cfg.geom.cols > 1 &&
-        cfg.geom.rows > 1) {
-        const double gdx = cfg.geom.dx();
-        const double gdy = cfg.geom.dy();
-        double c_lo = 0.0, c_hi = static_cast<double>(cfg.geom.cols - 1);
-        double r_lo = 0.0, r_hi = static_cast<double>(cfg.geom.rows - 1);
-        auto widen = [&](const PipelinePoint& p) {
-            if (!std::isfinite(p.x) || !std::isfinite(p.y)) return;
-            const double fc = std::round((p.x - cfg.geom.xmin) / gdx);
-            const double fr = std::round((p.y - cfg.geom.ymin) / gdy);
-            c_lo = std::min(c_lo, fc);
-            c_hi = std::max(c_hi, fc);
-            r_lo = std::min(r_lo, fr);
-            r_hi = std::max(r_hi, fr);
-        };
-        for (const PipelinePoint& p : samples) widen(p);
-        for (const PipelinePoint& p : bl_pts) widen(p);
-        const double ncols_e = c_hi - c_lo + 1.0;
-        const double nrows_e = r_hi - r_lo + 1.0;
-        if (!(ncols_e * nrows_e <= static_cast<double>(kMinCurvatureMaxExtendedNodes))) {
-            return gs::core::make_error(
-                gs::core::ErrorCode::InvalidArgument,
-                "mincurv: the grid extended to the data outside it is too large",
-                std::to_string(static_cast<uint64_t>(ncols_e)) + " x " +
-                    std::to_string(static_cast<uint64_t>(nrows_e)) + " nodes (limit " +
-                    std::to_string(kMinCurvatureMaxExtendedNodes) +
-                    "); enlarge the grid spacing or drop the distant data");
-        }
-        crop_c0 = static_cast<uint64_t>(-c_lo);
-        crop_r0 = static_cast<uint64_t>(-r_lo);
-        work_geom.cols = static_cast<uint64_t>(ncols_e);
-        work_geom.rows = static_cast<uint64_t>(nrows_e);
-        work_geom.xmin = cfg.geom.xmin + c_lo * gdx;
-        work_geom.xmax = cfg.geom.xmin + c_hi * gdx;
-        work_geom.ymin = cfg.geom.ymin + r_lo * gdy;
-        work_geom.ymax = cfg.geom.ymin + r_hi * gdy;
-    }
-    const gs::core::GridGeometry& geom = work_geom;
+    const gs::core::GridGeometry& geom = cfg.geom;
     const uint64_t nr = geom.rows;
     const uint64_t nc = geom.cols;
     const size_t n = static_cast<size_t>(*geom.checked_node_count());
@@ -1149,27 +1106,18 @@ Result<MinCurvatureResult> grid_minimum_curvature(std::span<const PipelinePoint>
     job.report_progress(1.0, "mincurv");
 
     // 7. Add the plane back.
-    // GW-ADAPT: written on cfg.geom; with ExtendGrid the solved lattice is
-    // cropped (node (r, c) of cfg.geom is node (r + crop_r0, c + crop_c0)).
-    const gs::core::GridGeometry& out_geom = cfg.geom;
-    const uint64_t onr = out_geom.rows;
-    const uint64_t onc = out_geom.cols;
     MinCurvatureResult result;
-    result.grid.geom = out_geom;
-    result.grid.z.resize(static_cast<size_t>(onr * onc));
-    for (uint64_t r = 0; r < onr; ++r) {
-        const double y = out_geom.y_at(r);
-        for (uint64_t c = 0; c < onc; ++c) {
-            const double x = out_geom.x_at(c);
-            const size_t k = static_cast<size_t>(r) * static_cast<size_t>(onc) +
+    result.grid.geom = geom;
+    result.grid.z.resize(n);
+    for (uint64_t r = 0; r < nr; ++r) {
+        const double y = geom.y_at(r);
+        for (uint64_t c = 0; c < nc; ++c) {
+            const double x = geom.x_at(c);
+            const size_t k = static_cast<size_t>(r) * static_cast<size_t>(nc) +
                              static_cast<size_t>(c);
-            const size_t kw = static_cast<size_t>(r + crop_r0) * static_cast<size_t>(nc) +
-                              static_cast<size_t>(c + crop_c0);
-            result.grid.z[k] = plane_a * x + plane_b * y + plane_c + u[kw];
+            result.grid.z[k] = plane_a * x + plane_b * y + plane_c + u[k];
         }
     }
-    result.extended_rows = nr;
-    result.extended_cols = nc;
     result.grid.recompute_extents();
     result.plane_a = plane_a;
     result.plane_b = plane_b;

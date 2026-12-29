@@ -117,3 +117,31 @@ TEST_CASE("gwb grid data: interpolators from the command line", "[links][gwb][gr
     CHECK(plan.kind == app::RerunKind::NativeOperation);
 #endif
 }
+
+// D48 (m11): gs.min_curvature's use_outside_data option was removed. A
+// RunRecord of an older project may still carry it in its options; the job
+// built from such a record runs, the key is ignored and not recorded again.
+TEST_CASE("grid data: an old min_curvature record with use_outside_data still runs", "[links][grid_data][D48]") {
+    Project p;
+    const auto ds = gwtest::add(p, gwtest::cluster_dataset(), "cluster");
+    GridDef g = gwtest::cluster_grid();
+    g.nx = g.ny = 12;
+    g.xsiz = g.ysiz = 4.0;
+    const auto gid = gwtest::add(p, g, "grid");
+    engines::ServiceRegistry reg;
+    app::register_all_services(reg);
+    app::InterpolateJob job;
+    job.dataset = ds;
+    job.grid = gid;
+    job.variable = "Primary";
+    job.service = "gs.min_curvature";
+    JobContext ctx;
+    auto plain = app::prepare_interpolation(p, reg, job, ctx);
+    REQUIRE(plain);
+    job.params.options = nlohmann::json{{"use_outside_data", true}};
+    auto old = app::prepare_interpolation(p, reg, job, ctx);
+    INFO((old ? std::string() : old.error().message));
+    REQUIRE(old);
+    CHECK_FALSE(old->parameters.at("options").contains("use_outside_data"));
+    CHECK(old->parameters.at("options") == plain->parameters.at("options"));
+}
