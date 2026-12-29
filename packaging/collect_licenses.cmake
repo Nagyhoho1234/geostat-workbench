@@ -9,6 +9,8 @@
 #     (LICENSES/<id>.txt -> licenses/Qt/<id>.txt, incl. LGPL-3.0-only and
 #     GPL-3.0-only);
 #   - CGAL: the GPL-3.0-or-later / LGPL-3.0-or-later texts (licenses/CGAL/);
+#   - fast_float (third_party/fast_float, compiled in): its MIT, Apache-2.0 and
+#     BSL-1.0 texts (licenses/fast_float/);
 # and writes <prefix>/THIRD-PARTY-NOTICES.txt (header + inventory).
 #
 # Inputs (set by the install(CODE) block before include()):
@@ -238,6 +240,13 @@ file(MAKE_DIRECTORY "${lic}/CGAL")
 foreach(_id IN ITEMS GPL-3.0-or-later LGPL-3.0-or-later)
     file(COPY_FILE "${GW_SOURCE_DIR}/LICENSES/${_id}.txt" "${lic}/CGAL/${_id}.txt")
 endforeach()
+
+# ---- fast_float (header-only, compiled in; D53) ---------------------------------------
+file(MAKE_DIRECTORY "${lic}/fast_float")
+foreach(_f IN ITEMS LICENSE-MIT LICENSE-APACHE LICENSE-BOOST)
+    file(COPY_FILE "${GW_SOURCE_DIR}/third_party/fast_float/${_f}" "${lic}/fast_float/${_f}")
+endforeach()
+string(APPEND _inventory "\nfast_float 9.0.2 (MIT OR Apache-2.0 OR BSL-1.0, header-only, compiled in; licenses/fast_float/)\n")
 
 # ---- ICU (Linux: shipped with the Qt build's libQt6Core) -------------------------------
 if(_icu_libs)

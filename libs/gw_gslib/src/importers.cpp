@@ -56,7 +56,7 @@ std::optional<double> parse_number(std::string_view tok) {
     double v = 0;
     const char* b = t.data();
     if (*b == '+') ++b;
-    auto r = std::from_chars(b, t.data() + t.size(), v);
+    auto r = gw::text::from_chars(b, t.data() + t.size(), v);
     if (r.ec != std::errc{} || r.ptr != t.data() + t.size()) return std::nullopt;
     return v;
 }

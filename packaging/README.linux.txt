@@ -15,6 +15,7 @@ licenses/                  licence texts of every component:
                            licenses/Qt/  LGPL-3.0 and GPL-3.0 texts, the Qt
                                          third-party attributions and SBOMs
                            licenses/CGAL/  GPL-3.0 / LGPL-3.0 texts
+                           licenses/fast_float/  MIT / Apache-2.0 / BSL-1.0
                            licenses/GSLIB/, licenses/ICU/
 THIRD-PARTY-NOTICES.txt    the list of third-party components in this package,
                            including the parts used under the GPL-3.0

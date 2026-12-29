@@ -110,5 +110,6 @@ System libraries (not part of this package)
   packages (/usr/share/doc/<package>/copyright).
 
 Eigen (MPL-2.0, header-only), nlohmann/json (MIT, header-only),
+fast_float (MIT, Apache-2.0 or BSL-1.0, header-only; licenses/fast_float/),
 Boost (BSL-1.0, headers via CGAL).
 

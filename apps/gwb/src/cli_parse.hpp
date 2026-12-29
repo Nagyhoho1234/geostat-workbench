@@ -1,7 +1,9 @@
 #pragma once
 // gwb option values: locale-independent, fully consumed, range-checked
-// (Neon review N-18, N-20, N-24, N-58). std::from_chars ignores LC_NUMERIC,
+// (Neon review N-18, N-20, N-24, N-58). from_chars ignores LC_NUMERIC,
 // unlike strtod/atof (QCoreApplication sets the user's locale on Unix).
+#include "gw/model/number_text.hpp"
+
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -18,7 +20,7 @@ namespace gwb {
 inline std::optional<double> parse_double(std::string_view s) {
     if (!s.empty() && s.front() == '+') s.remove_prefix(1);
     double d = 0.0;
-    const auto r = std::from_chars(s.data(), s.data() + s.size(), d);
+    const auto r = gw::text::from_chars(s.data(), s.data() + s.size(), d);
     if (s.empty() || r.ec != std::errc() || r.ptr != s.data() + s.size() || !std::isfinite(d)) return std::nullopt;
     return d;
 }

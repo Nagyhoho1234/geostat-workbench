@@ -320,14 +320,26 @@ jobs:
   # layout. .github/ci/brew-macos.txt is the formula list of macos.md section 1.
   macos-clang:
     name: macOS (Apple clang + gfortran, macos-clang)
-    # macos-26 (Xcode 26, macOS 26 SDK) as on the port host: the libc++ of Xcode 16
-    # (macos-15) has no floating-point std::from_chars, which the code uses.
-    runs-on: macos-26
+    # macos-15: floating-point parsing uses fast_float (D53), so neither the macOS 26
+    # libc++ nor the scarce macos-26 runner is needed. The binaries target macOS 13.3
+    # (CMakeLists.txt). The newest Xcode on the image is selected through
+    # DEVELOPER_DIR (no sudo), so the toolchain is as close to the port host as the
+    # image allows.
+    runs-on: macos-15
     timeout-minutes: 150
     env:
       GW_BUILD_ROOT: ${{ github.workspace }}/build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select the newest Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)"
+          if [ -n "$xcode" ]; then
+            echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+            echo "Xcode: $xcode"
+          fi
+          ls -d /Applications/Xcode*.app
 
       - name: Homebrew packages (cached)
         uses: ./.github/actions/brew-cached

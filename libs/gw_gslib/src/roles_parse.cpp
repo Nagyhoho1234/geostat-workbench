@@ -1,6 +1,7 @@
 // gw/gslib/roles.hpp — parsing and encoding of the "bindings" block, and the
 // "when" condition evaluator (docs/schema-grammar.md §4–5).
 #include "gw/gslib/roles.hpp"
+#include "gw/model/number_text.hpp"
 
 #include <cctype>
 #include <charconv>
@@ -610,7 +611,7 @@ Result<bool> evaluate_condition(std::string_view when, const nlohmann::json& val
             ++p.i;
         double rhs = 0.0;
         const auto token = p.s.substr(n0, p.i - n0);
-        const auto conv = std::from_chars(token.data(), token.data() + token.size(), rhs);
+        const auto conv = gw::text::from_chars(token.data(), token.data() + token.size(), rhs);
         if (token.empty() || conv.ec != std::errc{} || conv.ptr != token.data() + token.size())
             return bad_cond(when, "expected a number after '" + name + " " + op + "'");
         // value lookup

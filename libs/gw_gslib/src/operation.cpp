@@ -57,7 +57,7 @@ std::optional<double> numeric(const json& v) {
     if (v.is_string()) {
         const auto s = v.get<std::string>();
         double d = 0;
-        const auto r = std::from_chars(s.data(), s.data() + s.size(), d);
+        const auto r = gw::text::from_chars(s.data(), s.data() + s.size(), d);
         if (r.ec == std::errc{} && r.ptr == s.data() + s.size()) return d;
     }
     return std::nullopt;

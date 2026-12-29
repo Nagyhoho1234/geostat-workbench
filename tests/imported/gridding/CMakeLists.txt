@@ -71,13 +71,9 @@ gw_gs_test(gs_expr_tests
     DEPS gs_expr gs_core
     LABELS "imported;gridding;unit;gs_expr")
 
-# GW-ADAPT: test_charconv_fallback.cpp defines GS_FORCE_FROM_CHARS_FALLBACK
-# before including gs/core/charconv.hpp, so its inline gs::core::from_chars<T>
-# differs from the one every other TU instantiates (an ODR violation). In an
-# unoptimised MSVC build the linker keeps the other TU's copy, which calls
-# std::from_chars; MSVC's std::from_chars stores +-inf/0 on
-# result_out_of_range, and the "value left untouched" check fails. Linking the
-# test alone, against gs_core only, keeps the fallback instantiation.
+# GW-ADAPT (D53): test_charconv_fallback.cpp checks the fast_float-based
+# gs::core::from_chars against a strtod reference (the former fallback) and,
+# where available, against std::from_chars. Linked against gs_core only.
 gw_gs_test(gs_core_charconv_fallback_tests
     SOURCES ${_u}/test_charconv_fallback.cpp
     DEPS gs_core

@@ -30,6 +30,9 @@ Third-party libraries that the applications link:
   GPL-3.0-only for Qt Charts.
 - CGAL 2D triangulation packages: GPL-3.0-or-later (the kernel and support
   packages are LGPL-3.0-or-later).
+- fast_float (third_party/fast_float, header-only, compiled in): MIT,
+  Apache-2.0 or BSL-1.0 at the user's choice; the Workbench uses it under MIT.
+  Texts: third_party/fast_float/LICENSE-*.
 - GDAL, PROJ, GEOS, GMP, Eigen, nlohmann/json, Boost and others: see
   packaging/THIRD-PARTY-NOTICES.header*.txt and the licenses/ folder of an
   installed package.

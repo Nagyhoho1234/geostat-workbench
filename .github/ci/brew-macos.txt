@@ -1,4 +1,4 @@
-# Homebrew formulae for the macOS CI job (macos-26, arm64): the list of
+# Homebrew formulae for the macOS CI job (macos-15, arm64): the list of
 # docs/dev/macos.md section 1 without cmake and python@3.11 (the runner image has
 # both). It contains the runtime set of packaging/README.macos.txt (gdal proj geos
 # libzip hdf5 gmp mpfr gcc). SQLite comes from the macOS SDK. One formula per line;

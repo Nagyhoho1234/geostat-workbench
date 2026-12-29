@@ -19,15 +19,16 @@ licenses/                  licence texts of every component:
                            licenses/Qt/  LGPL-3.0 and GPL-3.0 texts, the Qt
                                          third-party attributions and SBOMs
                            licenses/CGAL/  GPL-3.0 / LGPL-3.0 texts
+                           licenses/fast_float/  MIT / Apache-2.0 / BSL-1.0
                            licenses/GSLIB/
 THIRD-PARTY-NOTICES.txt    the list of third-party components in this package,
                            including the parts used under the GPL-3.0
                            (Qt Charts, CGAL triangulation) and where their
                            source code is available
 
-Requirements: Apple Silicon, the macOS version the package was built on or
-newer (the release build: macOS 26), and Homebrew (https://brew.sh) in
-/opt/homebrew with these packages (the package does not ship them):
+Requirements: Apple Silicon, macOS 13.3 or newer (the minimum the binaries
+are built for; Homebrew may require a newer macOS), and Homebrew
+(https://brew.sh) in /opt/homebrew with these packages (the package does not ship them):
   brew install gdal proj geos libzip hdf5 gmp mpfr gcc
 (gcc provides the GNU Fortran runtime that the GSLIB programs load.)
 

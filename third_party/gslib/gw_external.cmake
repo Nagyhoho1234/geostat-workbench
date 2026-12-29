@@ -24,6 +24,17 @@ if(NOT _gw_fc)
 endif()
 
 set(_gw_gslib_bin "${CMAKE_BINARY_DIR}/gslib/bin")
+# The GSLIB programs get the Workbench's macOS deployment target (D53). CMake
+# has no deployment-target flag for GNU Fortran (CMAKE_Fortran_OSX_DEPLOYMENT_
+# TARGET_FLAG is empty), so gfortran gets -mmacosx-version-min itself, for
+# compiling (GSLIB_EXTRA_FLAGS, recorded in gslib_build.json) and linking.
+set(_gw_gslib_apple_args "")
+if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(_gw_gslib_apple_args
+        "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}"
+        "-DGSLIB_EXTRA_FLAGS=-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}"
+        "-DCMAKE_EXE_LINKER_FLAGS=-mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+endif()
 ExternalProject_Add(gslib_fortran
     SOURCE_DIR "${CMAKE_CURRENT_LIST_DIR}"
     BINARY_DIR "${CMAKE_BINARY_DIR}/gslib"
@@ -32,6 +43,7 @@ ExternalProject_Add(gslib_fortran
         -DCMAKE_Fortran_COMPILER=${_gw_fc}
         -DCMAKE_BUILD_TYPE=Release
         -DGSLIB_OUTPUT_DIR=${_gw_gslib_bin}
+        ${_gw_gslib_apple_args}
     INSTALL_COMMAND ""
     BUILD_ALWAYS OFF
     USES_TERMINAL_BUILD ON)

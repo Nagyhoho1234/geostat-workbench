@@ -12,6 +12,7 @@
 #include "gw/gslib/rerun.hpp"
 #include "gw/gslib/roles.hpp"
 #include "gw/model/geoeas.hpp"
+#include "gw/model/number_text.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -38,7 +39,7 @@ bool parse_c(const std::string& s, double& v) {
     const char* b = s.data();
     const char* e = s.data() + s.size();
     if (b != e && *b == '+') ++b;
-    const auto res = std::from_chars(b, e, v);
+    const auto res = gw::text::from_chars(b, e, v);
     return res.ec == std::errc{} && res.ptr == e;
 }
 double num(const std::string& s) {

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-IMPORTED_AREAS = ["libs/imported", "schemas/gslib", "third_party/gslib", "samples", "tests/imported"]
+IMPORTED_AREAS = ["libs/imported", "schemas/gslib", "third_party/gslib", "third_party/fast_float", "samples", "tests/imported"]
 STATUSES = {"verbatim", "verbatim+notice", "adapted", "reference-only"}
 STANFORD_MARK = "Stanford Center for Reservoir Forecasting"
 # Build glue and notices written in the Workbench (not imported). NOTICE and

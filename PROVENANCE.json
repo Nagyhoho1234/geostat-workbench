@@ -22,6 +22,11 @@
       "commit": "7a2f144aeffe991403786b08754fe0e67e0770c1",
       "license": "GSLIB-Stanford-1996"
     },
+    "fast_float": {
+      "url": "https://github.com/fastfloat/fast_float",
+      "commit": "59cafef0c72a1d341484d89675eb97ef39efb370",
+      "license": "MIT OR Apache-2.0 OR BSL-1.0"
+    },
     "geostat-workbench": {
       "url": "https://github.com/Nagyhoho1234/geostat-workbench",
       "commit": "",
@@ -60,8 +65,9 @@
       "source": "gridding-software",
       "source_path": "libs/gs_core/include/gs/core/charconv.hpp",
       "sha256_at_import": "c7f431108de6d743d3512e46a796b26a2c2a06c65f7517affcc74a642c694aa6",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: D53 (2026-12-29): floating-point gs::core::from_chars is implemented with fast_float (third_party/fast_float) on every platform instead of std::from_chars or the strtod fallback, so the macOS deployment target no longer needs macOS 26 (Apple libc++ availability). Same grammar, errors and end pointer; value left unmodified on any error; long double via double. Integer overloads unchanged."
     },
     {
       "path": "libs/imported/gs_core/include/gs/core/command.hpp",
@@ -2846,8 +2852,9 @@
       "source": "gridding-software",
       "source_path": "tests/unit/test_charconv_fallback.cpp",
       "sha256_at_import": "5f8bba2d63d6e447b6582b2cd8bb9fc7300be93ec526cf686c96713e0f7f0bcc",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: D53 (2026-12-29): the former gs_core strtod fallback is kept in the test as an independent reference; the fast_float-based gs::core::from_chars is compared with it everywhere and with std::from_chars where floating-point std::from_chars exists (not on Apple). GS_FORCE_FROM_CHARS_FALLBACK removed; a random to_chars round trip checks bit-exact values; one long double check."
     },
     {
       "path": "tests/imported/gridding/unit/test_core_scheduler.cpp",
@@ -5950,6 +5957,38 @@
       "status": "verbatim",
       "notices": [],
       "note": "from Gridding Studio branch qa/surfer-bf commit 781b099 (newer than the sources commit)"
+    },
+    {
+      "path": "third_party/fast_float/include/fast_float/fast_float.h",
+      "source": "fast_float",
+      "source_path": "fast_float.h (v9.0.2 release asset, single-header amalgamation)",
+      "sha256_at_import": "6bbb20a65cc84da14d3ab8e0b87085edbb93b38389b55648999be206522b4239",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/fast_float/LICENSE-APACHE",
+      "source": "fast_float",
+      "source_path": "LICENSE-APACHE",
+      "sha256_at_import": "097a889aa954d04e088b790b10a4014d6189561d0a6013935a73ce3d4ddaaf06",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/fast_float/LICENSE-BOOST",
+      "source": "fast_float",
+      "source_path": "LICENSE-BOOST",
+      "sha256_at_import": "8d8291caf1cee26d23acf3eb67c9f9a2d58f1c681b16a4fbe8cbfb9e3c0b5a9b",
+      "status": "verbatim",
+      "notices": []
+    },
+    {
+      "path": "third_party/fast_float/LICENSE-MIT",
+      "source": "fast_float",
+      "source_path": "LICENSE-MIT",
+      "sha256_at_import": "e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6",
+      "status": "verbatim",
+      "notices": []
     }
   ]
 }

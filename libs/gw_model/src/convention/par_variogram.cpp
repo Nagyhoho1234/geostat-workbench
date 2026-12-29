@@ -37,7 +37,7 @@ Result<double> num(const json& obj, const std::string& key) {
     if (v.is_string()) {  // form values may arrive as text
         const auto s = v.get<std::string>();
         double d = 0;
-        const auto r = std::from_chars(s.data(), s.data() + s.size(), d);
+        const auto r = gw::text::from_chars(s.data(), s.data() + s.size(), d);
         if (r.ec == std::errc{} && r.ptr == s.data() + s.size()) return d;
     }
     return bad("field '" + key + "' is not a number");
@@ -114,7 +114,7 @@ Result<std::vector<double>> numbers(std::span<const std::string> lines, std::siz
         const char* e = line.data() + j;
         if (*b == '+') ++b;
         double v = 0;
-        const auto r = std::from_chars(b, e, v);
+        const auto r = gw::text::from_chars(b, e, v);
         if (r.ec != std::errc{} || r.ptr != e)
             return bad("line " + std::to_string(pos + 1) + ": expected " + std::to_string(n) + " numbers for " +
                        std::string(what));
