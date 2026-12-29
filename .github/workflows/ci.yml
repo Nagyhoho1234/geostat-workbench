@@ -232,6 +232,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The RelWithDebInfo build (about 1000 executables with debug info) does not fit
+      # in the image's free space: the first run failed with "No space left on device"
+      # while linking. Deleting preinstalled toolchains the build never uses (Android
+      # SDK, .NET, GHC, Swift, CodeQL) frees about 25 GB in a few seconds and downloads
+      # nothing. The Qt cache under the tool cache (gw-qt) is not touched.
+      - name: Free disk space
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h / | tail -1
+
       # docs/dev/linux.md section 1: GDAL, PROJ, GEOS, CGAL, ... from Ubuntu 24.04.
       - name: apt packages (cached)
         uses: ./.github/actions/apt-cached
