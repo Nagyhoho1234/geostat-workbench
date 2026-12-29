@@ -2837,7 +2837,7 @@
       "sha256_at_import": "7a269bfcc7ee2a19005181d1547939c647c123636532aa6a3e94c254348407a3",
       "status": "adapted",
       "notices": [],
-      "note": "GW-ADAPT (m11): best_of / load_tolerant_timing, a load-tolerant check for the [perf] tests (best of several runs, absolute budget or a ratio to a reference workload measured beside it)."
+      "note": "GW-ADAPT (m11): run_ms / load_tolerant_timing, a load-tolerant check for the [perf] tests (best of several runs, absolute budget or a ratio to a reference workload measured beside it)."
     },
     {
       "path": "tests/imported/gridding/unit/test_charconv_fallback.cpp",

@@ -147,8 +147,8 @@ reason and are collected under [Still open](#still-open).
 ## Still open
 
 - CI itself: E9 (parked by D25), E10. macOS only (the Linux parts were verified locally on WSL Ubuntu 24.04 at m10): E15, E19, E33.
-- Gridding Studio side, outside this repo: PRs of gridding-software (E12). Surfer differences left in the Workbench copy (D48): sector ties (V-F3, not adaptable), lattice12 natural neighbour 0.003 (E11, E-V-7).
+- Gridding Studio side, outside this repo: PRs of gridding-software (E12). Surfer differences left in the Workbench copy (D48): sector ties (V-F3, not adaptable), lattice12 natural neighbour 0.003 (E11, E-V-7), minimum curvature with tension and the cover case (1.2 %, Surfer stopped at MaxResidual 0.01; V-F5). The `use_outside_data` question is closed: the option was removed at m11 (D48).
 - Windows installer tool, chosen at release (E-P-4).
 - Removing the normalize_sill_to_one alias and the unused IOperation/IPreparedRun types at the first breaking contract change (E40, E46, D28; no item of round 2 needed IOperation).
 - GSLIB outputs left unimported, with a toolbox note: the dual3d jackknife output, the fluvsim side files, anneal files without console snapshot counts (E18, D49).
-- LNK1235 root cause (E45, E-P-9): unproven (likely link.exe incremental linking); /INCREMENTAL:NO and delete-before-lib (D50), logged retry (D45). Close when gw_link_retry.log stays empty.
+- LNK1235 root cause (E45, E-P-9): unproven (likely link.exe incremental linking); /INCREMENTAL:NO and delete-before-lib (D50), logged retry (D45). m11: no LNK1235 and no gw_link_retry.log in the clean C:\gw\build\m11 build and two incremental rebuilds after layout-changing edits of gw_estim and wg_core (146 relinks each), single tree. Close when gw_link_retry.log also stays empty over multi-tree builds.

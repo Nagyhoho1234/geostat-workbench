@@ -37,7 +37,7 @@ namespace gs_test {
 
 // GW-ADAPT (m11): load-tolerant timing. A single wall-clock sample fails when
 // another build or test run shares the machine (seen with the Linux build in
-// WSL beside ctest -j). best_of_ms runs a workload `reps` times and keeps the
+// WSL beside ctest -j). load_tolerant_timing runs a workload `reps` times and keeps the
 // fastest run, the sample least disturbed by other processes. A performance
 // test then passes when either
 //   * the fastest run is within the absolute budget (idle machine), or
