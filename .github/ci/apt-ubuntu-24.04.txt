@@ -1,0 +1,34 @@
+# apt packages for the Linux CI job (ubuntu-24.04). Keep in step with docs/dev/linux.md
+# section 1. One package per line; '#' starts a comment. The list file's hash is part
+# of the apt cache key (.github/actions/apt-cached).
+build-essential
+gfortran
+ninja-build
+python3-venv
+locales
+libgdal-dev
+libproj-dev
+libgeos-dev
+libcgal-dev
+libgmp-dev
+libmpfr-dev
+libboost-dev
+libzip-dev
+libzip-tools
+libsqlite3-dev
+libhdf5-dev
+libnetcdf-dev
+libpq-dev
+libtbb-dev
+zlib1g-dev
+nlohmann-json3-dev
+catch2
+libeigen3-dev
+libgl-dev
+libopengl-dev
+libegl1
+libxkbcommon-dev
+libxkbcommon-x11-0
+libxcb-cursor0
+libfontconfig1
+libdbus-1-3

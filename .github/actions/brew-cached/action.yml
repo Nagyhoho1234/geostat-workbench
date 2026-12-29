@@ -1,0 +1,67 @@
+# Homebrew formulae with the bottle downloads kept in the actions cache. With
+# HOMEBREW_NO_AUTO_UPDATE the formula versions are those of the runner image, and a
+# bottle already in ~/Library/Caches/Homebrew/downloads is not downloaded again; only
+# bottles for versions the cache does not have yet come from ghcr.io. The key rolls
+# monthly and restores the previous month's entry; `brew cleanup --prune=90` drops
+# bottles of superseded versions and anything older than 90 days before saving.
+name: Homebrew packages (cached)
+description: Install Homebrew formulae, keeping the bottle downloads in the actions cache.
+inputs:
+  formulae-file:
+    description: file with one formula per line ('#' comments)
+    required: true
+  restore-only:
+    description: "true: restore the cache and stop (keep-warm)"
+    default: "false"
+  save:
+    description: "true: save the cache when the exact key missed"
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: cfg
+      shell: bash
+      run: |
+        echo "dir=$HOME/Library/Caches/Homebrew/downloads" >> "$GITHUB_OUTPUT"
+        echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cfg.outputs.dir }}
+        key: brew-${{ runner.os }}-${{ runner.arch }}-${{ steps.cfg.outputs.image }}-${{ hashFiles(inputs.formulae-file) }}-${{ steps.cfg.outputs.month }}
+        restore-keys: |
+          brew-${{ runner.os }}-${{ runner.arch }}-${{ steps.cfg.outputs.image }}-${{ hashFiles(inputs.formulae-file) }}-
+
+    - name: Install Homebrew formulae
+      if: inputs.restore-only != 'true'
+      shell: bash
+      env:
+        LIST: ${{ inputs.formulae-file }}
+        DL: ${{ steps.cfg.outputs.dir }}
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_UPGRADE: "1"
+        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        HOMEBREW_NO_ANALYTICS: "1"
+        HOMEBREW_NO_ENV_HINTS: "1"
+      run: |
+        set -euo pipefail
+        mkdir -p "$DL"
+        before=$(find "$DL" -type f | wc -l)
+        formulae=()
+        while IFS= read -r f; do formulae+=("$f"); done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$LIST")
+        brew install --formula "${formulae[@]}"
+        brew cleanup --prune=90 >/dev/null || true
+        after=$(find "$DL" -type f | wc -l)
+        echo "brew cache: $before files restored, $after after install ($(du -sh "$DL" | cut -f1))"
+        echo "HOMEBREW_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
+
+    - name: Save Homebrew cache
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      continue-on-error: true
+      with:
+        path: ${{ steps.cfg.outputs.dir }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}

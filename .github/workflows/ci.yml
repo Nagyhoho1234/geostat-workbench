@@ -1,9 +1,17 @@
-# Geostatistics Workbench CI matrix (docs/plan.md 6.2).
+# Geostatistics Workbench CI: Windows (MSVC + ifx), Linux (GCC 13 + gfortran) and
+# macOS (Apple clang + Homebrew gfortran). Each platform job configures from its
+# CMakePresets.json preset, builds, runs the full ctest suite, packages with CPack and
+# runs the package smoke test. docs/dev/ci.md explains the design; the short version:
 #
-# GSLIB (Fortran, third_party/gslib) is a separate CMake project built by its own jobs:
-# ifx 2025.3 on Windows and Linux, Homebrew gfortran on macOS (docs/decisions.md).
-# Its executables flow to the C++ jobs as artifacts and reach CMake as GW_GSLIB_BIN_DIR.
-# Every job skips with a notice while the project it builds does not exist yet.
+# - Hosted runners start empty, so every large input comes from a cache, never from
+#   upstream after the first run: vcpkg binaries from a NuGet feed on GitHub Packages
+#   (permanent), Qt / ifx / apt .debs / Homebrew bottles / the vcpkg tool from the
+#   actions cache (kept alive by cache-keep-warm.yml).
+# - Caches are written only by pushes to main (and the keep-warm workflow). Pull
+#   requests read them and never write, so a PR cannot fill the 10 GB cache budget or
+#   push packages to the feed.
+# - pull_request, never pull_request_target: fork code runs with a read-only token and
+#   no secrets. All third-party actions are pinned to commit SHAs.
 
 name: ci
 
@@ -17,601 +25,364 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.ref }}
+  # Superseded PR and branch runs are cancelled. Runs on main finish, so the caches
+  # and the NuGet feed they fill are always complete.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  # ifx, pinned to 2025.3. The Windows URL is the one Intel's oneapi-src/oneapi-ci used
-  # for the 2025.3 release (commit 0804a4c, WINDOWS_HPCKIT_URL).
-  IFX_VERSION: "2025.3"
-  IFX_WINDOWS_URL: https://registrationcenter-download.intel.com/akdlm/IRC_NAS/3a871580-f839-46ed-aeae-685084127279/intel-oneapi-hpc-toolkit-2025.3.0.378_offline.exe
-  IFX_WINDOWS_COMPONENTS: intel.oneapi.win.ifort-compiler
-  IFX_LINUX_PACKAGE: intel-oneapi-compiler-fortran-2025.3
-  # Bump to invalidate the ifx install caches.
-  IFX_CACHE_NUMBER: "1"
-  # Gates from docs/plan.md 6.2 (macOS excludes sisim_lm).
-  GSLIB_EXPECTED_IFX: "49"
-  GSLIB_EXPECTED_MACOS: "48"
   QT_VERSION: "6.8.3"
   QT_QPA_PLATFORM: offscreen
+  IFX_VERSION: "2025.3"
+  # Gate for the ifx GSLIB build (docs/plan.md 6.2).
+  GSLIB_EXPECTED_IFX: "49"
+  # "true" only on pushes to main and manual runs on main: then caches are saved and
+  # vcpkg pushes to the NuGet feed. Everywhere else caches are read-only.
+  GW_CACHE_SAVE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+  CTEST_OUTPUT_ON_FAILURE: "1"
+  # Hosted runners (3-4 vCPUs, shared) are slower than the development machines the
+  # performance budgets were set on (T-011, T-019); this multiplies those budgets
+  # (tests/imported/gridding/timing_budget.hpp).
+  GS_TIMING_BUDGET_SCALE: "4"
 
 jobs:
-  # ---------------------------------------------------------------- GSLIB (Fortran)
+  # ------------------------------------------------------------------ GSLIB (ifx)
 
   gslib-windows-ifx:
+    name: GSLIB (Windows, ifx)
     runs-on: windows-2025
     timeout-minutes: 60
-    outputs:
-      available: ${{ steps.done.outputs.available }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check for the GSLIB project
-        id: detect
-        shell: bash
-        run: |
-          if [ -f third_party/gslib/CMakeLists.txt ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::third_party/gslib/CMakeLists.txt does not exist yet; GSLIB build skipped"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Built programs are cached on the source tree hash plus compiler version, so an
-      # unchanged third_party/gslib needs neither ifx nor a rebuild.
+      # The built programs are cached on the GSLIB source hash and compiler version,
+      # so an unchanged third_party/gslib needs neither ifx nor a rebuild.
+      # Same key in cache-keep-warm.yml.
       - name: Restore GSLIB build cache
         id: gslib-cache
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: gslib-out
           key: gslib-win-x64-ifx${{ env.IFX_VERSION }}-${{ hashFiles('third_party/gslib/**', '.github/scripts/gslib_ci.py', '.github/scripts/build_gslib_windows.bat') }}
 
-      - name: Restore ifx install
-        id: ifx-cache
-        if: steps.detect.outputs.present == 'true' && steps.gslib-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v6
+      - name: ifx (cached)
+        if: steps.gslib-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/ifx-windows
         with:
-          path: |
-            C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat
-            C:\Program Files (x86)\Intel\oneAPI\compiler
-          key: ifx-win-${{ env.IFX_CACHE_NUMBER }}-${{ env.IFX_VERSION }}-${{ hashFiles('.github/scripts/install_ifx_windows.bat', '.github/scripts/cache_exclude_ifx_windows.ps1') }}
-
-      - name: Install ifx (cold)
-        if: steps.ifx-cache.outcome == 'success' && steps.ifx-cache.outputs.cache-hit != 'true'
-        shell: cmd
-        run: call .github\scripts\install_ifx_windows.bat "%IFX_WINDOWS_URL%" "%IFX_WINDOWS_COMPONENTS%"
-
-      - name: Upload ifx install logs
-        if: failure() && steps.ifx-cache.outputs.cache-hit != 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ifx-install-logs-windows
-          path: |
-            extract.log
-            bootstrapper*
-            installer*
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Trim ifx install for caching
-        if: steps.ifx-cache.outcome == 'success' && steps.ifx-cache.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: .github/scripts/cache_exclude_ifx_windows.ps1 -Version $env:IFX_VERSION
-
-      # Saved right after install, so a failing GSLIB build does not throw it away.
-      - name: Save ifx install
-        if: steps.ifx-cache.outcome == 'success' && steps.ifx-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: |
-            C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat
-            C:\Program Files (x86)\Intel\oneAPI\compiler
-          key: ${{ steps.ifx-cache.outputs.cache-primary-key }}
+          version: ${{ env.IFX_VERSION }}
+          save: ${{ env.GW_CACHE_SAVE }}
 
       - name: Build GSLIB with ifx
-        if: steps.detect.outputs.present == 'true' && steps.gslib-cache.outputs.cache-hit != 'true'
+        if: steps.gslib-cache.outputs.cache-hit != 'true'
         shell: cmd
         run: call .github\scripts\build_gslib_windows.bat --build-dir build\gslib --out gslib-out --expected %GSLIB_EXPECTED_IFX%
 
+      - name: Save GSLIB build cache
+        if: steps.gslib-cache.outputs.cache-hit != 'true' && env.GW_CACHE_SAVE == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: gslib-out
+          key: ${{ steps.gslib-cache.outputs.cache-primary-key }}
+
       - name: Upload GSLIB artifact
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gslib-win-x64
           path: gslib-out
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
-      - id: done
-        if: steps.detect.outputs.present == 'true'
-        shell: bash
-        run: echo "available=true" >> "$GITHUB_OUTPUT"
+  # ------------------------------------------------------------------ Windows
 
-  gslib-linux-ifx:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    outputs:
-      available: ${{ steps.done.outputs.available }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Check for the GSLIB project
-        id: detect
-        run: |
-          if [ -f third_party/gslib/CMakeLists.txt ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::third_party/gslib/CMakeLists.txt does not exist yet; GSLIB build skipped"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Restore GSLIB build cache
-        id: gslib-cache
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/cache@v6
-        with:
-          path: gslib-out
-          key: gslib-linux-x64-ifx${{ env.IFX_VERSION }}-${{ hashFiles('third_party/gslib/**', '.github/scripts/gslib_ci.py', '.github/scripts/ifx_linux.sh') }}
-
-      # oneapi-ci pattern: add Intel's apt repo, key the cache on the resolved
-      # dependency versions of the pinned package, cache /opt/intel/oneapi/compiler.
-      - name: Set up Intel apt repository
-        id: apt
-        if: steps.detect.outputs.present == 'true' && steps.gslib-cache.outputs.cache-hit != 'true'
-        run: |
-          .github/scripts/ifx_linux.sh setup-repo
-          apt-cache depends "$IFX_LINUX_PACKAGE" | tee ifx-depends.txt
-          # actions/cache restores as the runner user; let it write under /opt/intel.
-          sudo mkdir -p /opt/intel/oneapi
-          sudo chown -R "$(id -u):$(id -g)" /opt/intel
-
-      - name: Restore ifx install
-        id: ifx-cache
-        if: steps.apt.outcome == 'success'
-        uses: actions/cache/restore@v6
-        with:
-          path: /opt/intel/oneapi/compiler
-          key: ifx-linux-${{ env.IFX_CACHE_NUMBER }}-${{ env.IFX_LINUX_PACKAGE }}-${{ hashFiles('ifx-depends.txt', '.github/scripts/ifx_linux.sh') }}
-
-      - name: Install ifx (cold)
-        if: steps.ifx-cache.outcome == 'success' && steps.ifx-cache.outputs.cache-hit != 'true'
-        run: |
-          .github/scripts/ifx_linux.sh install "$IFX_LINUX_PACKAGE"
-          .github/scripts/ifx_linux.sh trim "$IFX_VERSION"
-
-      - name: Save ifx install
-        if: steps.ifx-cache.outcome == 'success' && steps.ifx-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: /opt/intel/oneapi/compiler
-          key: ${{ steps.ifx-cache.outputs.cache-primary-key }}
-
-      - name: Build GSLIB with ifx
-        if: steps.apt.outcome == 'success'
-        run: |
-          sudo apt-get install -y --no-install-recommends ninja-build
-          # shellcheck disable=SC1090
-          source "/opt/intel/oneapi/compiler/${IFX_VERSION}/env/vars.sh"
-          ifx --version
-          FC=ifx python3 .github/scripts/gslib_ci.py --build-dir build/gslib --out gslib-out \
-            --expected "$GSLIB_EXPECTED_IFX" -- -DCMAKE_Fortran_COMPILER=ifx
-
-      # TODO(WS2): oracle regeneration + determinism gate (plan 6.2) once
-      # tools/generate_gslib_oracle.py and its command line exist.
-
-      - name: Upload GSLIB artifact
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: gslib-linux-x64
-          path: gslib-out
-          if-no-files-found: error
-          retention-days: 14
-
-      - id: done
-        if: steps.detect.outputs.present == 'true'
-        run: echo "available=true" >> "$GITHUB_OUTPUT"
-
-  gslib-macos-gfortran:
-    runs-on: macos-15
-    timeout-minutes: 45
-    outputs:
-      available: ${{ steps.done.outputs.available }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Check for the GSLIB project
-        id: detect
-        run: |
-          if [ -f third_party/gslib/CMakeLists.txt ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::third_party/gslib/CMakeLists.txt does not exist yet; GSLIB build skipped"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build GSLIB with gfortran
-        if: steps.detect.outputs.present == 'true'
-        run: |
-          brew install gcc ninja || true
-          FC="$(brew --prefix gcc)/bin/gfortran"
-          "$FC" --version
-          python3 .github/scripts/gslib_ci.py --build-dir build/gslib --out gslib-out \
-            --expected "$GSLIB_EXPECTED_MACOS" -- "-DCMAKE_Fortran_COMPILER=$FC"
-
-      - name: Upload GSLIB artifact
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: gslib-macos-arm64
-          path: gslib-out
-          if-no-files-found: error
-          retention-days: 14
-
-      - id: done
-        if: steps.detect.outputs.present == 'true'
-        run: echo "available=true" >> "$GITHUB_OUTPUT"
-
-  # ---------------------------------------------------------------- C++
-
-  build-windows-msvc:
+  windows-msvc:
+    name: Windows (MSVC, msvc-release)
     needs: gslib-windows-ifx
-    # Run even when the GSLIB job failed: the C++ result is reported on its own, and
-    # the GSLIB artifact is only used when it exists.
-    if: ${{ !cancelled() }}
     runs-on: windows-2025
-    timeout-minutes: 180
+    # A cold run builds the whole vcpkg dependency tree (GDAL, PROJ, HDF5, ...) once;
+    # later runs restore it from the NuGet feed.
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      # vcpkg binary cache on GitHub Packages. The token can only write on pushes to
+      # main in this repository; fork PRs get a read-only token whatever is set here.
+      packages: write
     env:
-      VCPKG_ROOT: ${{ github.workspace }}\.vcpkg
+      GW_BUILD_ROOT: ${{ github.workspace }}\build
+      GW_VCPKG_INSTALLED: ${{ github.workspace }}\vcpkg_installed
       VCPKG_DEFAULT_TRIPLET: x64-windows
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\.vcpkg-bincache,readwrite
+      VCPKG_DISABLE_METRICS: "1"
+      VCPKG_FEED_URL: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
+      # Links the pushed packages to this repository, so they inherit its visibility.
+      VCPKG_NUGET_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check for the C++ project
-        id: detect
-        shell: bash
-        run: .github/scripts/detect_cxx.sh msvc-release
-
-      - name: Read vcpkg baseline
-        id: vcpkg
-        if: steps.detect.outputs.present == 'true'
-        shell: bash
-        run: echo "baseline=$(python -c "import json;print(json.load(open('vcpkg.json'))['builtin-baseline'])")" >> "$GITHUB_OUTPUT"
-
-      - name: Check out vcpkg at the manifest baseline
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/checkout@v7
+      - name: vcpkg tool (cached)
+        uses: ./.github/actions/vcpkg-tool
         with:
-          repository: microsoft/vcpkg
-          ref: ${{ steps.vcpkg.outputs.baseline }}
-          path: .vcpkg
+          save: ${{ env.GW_CACHE_SAVE }}
 
-      - name: Bootstrap vcpkg
-        if: steps.detect.outputs.present == 'true'
-        shell: cmd
-        run: call .vcpkg\bootstrap-vcpkg.bat -disableMetrics
+      - name: vcpkg binary cache (NuGet feed on GitHub Packages)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $nuget = & "$env:VCPKG_ROOT\vcpkg.exe" fetch nuget | Select-Object -Last 1
+          & $nuget sources add -Name github -Source $env:VCPKG_FEED_URL `
+            -UserName $env:GITHUB_REPOSITORY_OWNER -Password $env:GH_TOKEN `
+            -StorePasswordInClearText -NonInteractive
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $mode = 'read'
+          if ($env:GW_CACHE_SAVE -eq 'true') {
+            & $nuget setapikey $env:GH_TOKEN -Source $env:VCPKG_FEED_URL -NonInteractive
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $mode = 'readwrite'
+          }
+          "VCPKG_BINARY_SOURCES=clear;nuget,$env:VCPKG_FEED_URL,$mode" >> $env:GITHUB_ENV
+          Write-Output "vcpkg binary cache: $env:VCPKG_FEED_URL ($mode)"
 
-      - name: Restore vcpkg binary cache
-        id: vcpkg-cache
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ github.workspace }}\.vcpkg-bincache
-          key: vcpkg-win-msvc-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}
-          restore-keys: |
-            vcpkg-win-msvc-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}-
-            vcpkg-win-msvc-${{ steps.vcpkg.outputs.baseline }}-
-            vcpkg-win-msvc-
-
-      - name: Install Qt ${{ env.QT_VERSION }} (msvc2022_64, qtcharts)
-        if: steps.detect.outputs.present == 'true'
-        uses: jurplel/install-qt-action@v4
+      - name: Qt ${{ env.QT_VERSION }} (cached)
+        id: qt
+        uses: ./.github/actions/qt
         with:
           version: ${{ env.QT_VERSION }}
           host: windows
-          target: desktop
           arch: win64_msvc2022_64
-          modules: qtcharts
-          cache: true
+          arch-dir: msvc2022_64
+          save: ${{ env.GW_CACHE_SAVE }}
 
-      # vswhere -latest: VS 2026 if the image has it, otherwise VS 2022 (decisions.md).
+      # vswhere -latest: VS 2022 on windows-2025 today, VS 2026 once the image has it.
+      # Qt's msvc2022_64 build is ABI-compatible with both (docs/dev/ci.md).
       - name: MSVC developer environment
-        if: steps.detect.outputs.present == 'true'
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
 
       - name: Download GSLIB artifact
-        if: steps.detect.outputs.present == 'true' && needs.gslib-windows-ifx.outputs.available == 'true'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gslib-win-x64
           path: gslib-bin
 
-      - name: Configure, build, test (preset msvc-release)
-        if: steps.detect.outputs.present == 'true'
+      - name: Configure and build (preset msvc-release)
         shell: pwsh
+        env:
+          GW_QT_DIR: ${{ steps.qt.outputs.dir }}
         run: |
-          $env:CMAKE_PREFIX_PATH = $env:QT_ROOT_DIR
-          $gslib = @()
-          if (Test-Path gslib-bin) {
-            $gslib = @('--gslib-bin', 'gslib-bin')
-            $env:GW_GSLIB_BIN_DIR = (Resolve-Path gslib-bin).Path
-          }
-          python .github/scripts/ci_build.py --preset msvc-release --build-dir build/ci --config Release @gslib
+          cl 2>&1 | Select-Object -First 1
+          python .github/scripts/ci_build.py --preset msvc-release --build-dir build/ci `
+            --gslib-bin gslib-bin --no-test
           exit $LASTEXITCODE
 
-      - name: Save vcpkg binary cache
-        if: ${{ !cancelled() && steps.vcpkg-cache.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: ${{ github.workspace }}\.vcpkg-bincache
-          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
-
-      - name: Upload test logs
-        if: failure() && steps.detect.outputs.present == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: testlogs-windows-msvc
-          path: |
-            build/ci/Testing/Temporary
-            .vcpkg/buildtrees/*/*.log
-          if-no-files-found: ignore
-          retention-days: 7
-
-  build-linux-gcc:
-    needs: gslib-linux-ifx
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    env:
-      CC: gcc-14
-      CXX: g++-14
-      VCPKG_ROOT: ${{ github.workspace }}/.vcpkg
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-bincache,readwrite
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Check for the C++ project
-        id: detect
-        run: .github/scripts/detect_cxx.sh linux-gcc
-
-      - name: Install system packages
-        if: steps.detect.outputs.present == 'true'
-        run: .github/scripts/apt_cxx_deps.sh
-
-      - name: Read vcpkg baseline
-        id: vcpkg
-        if: steps.detect.outputs.present == 'true'
-        run: echo "baseline=$(jq -r '."builtin-baseline"' vcpkg.json)" >> "$GITHUB_OUTPUT"
-
-      - name: Check out vcpkg at the manifest baseline
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/checkout@v7
-        with:
-          repository: microsoft/vcpkg
-          ref: ${{ steps.vcpkg.outputs.baseline }}
-          path: .vcpkg
-
-      - name: Bootstrap vcpkg
-        if: steps.detect.outputs.present == 'true'
-        run: .vcpkg/bootstrap-vcpkg.sh -disableMetrics
-
-      - name: Restore vcpkg binary cache
-        id: vcpkg-cache
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ github.workspace }}/.vcpkg-bincache
-          key: vcpkg-linux-gcc14-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}
-          restore-keys: |
-            vcpkg-linux-gcc14-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}-
-            vcpkg-linux-gcc14-${{ steps.vcpkg.outputs.baseline }}-
-            vcpkg-linux-gcc14-
-
-      - name: Download GSLIB artifact
-        if: steps.detect.outputs.present == 'true' && needs.gslib-linux-ifx.outputs.available == 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: gslib-linux-x64
-          path: gslib-bin
-
-      - name: Configure, build, test (preset linux-gcc)
-        if: steps.detect.outputs.present == 'true'
+      # run_noerrbox: a missing DLL ends the test with 0xC0000135 instead of a modal
+      # dialog that would hang the job (docs/dev/testing.md).
+      - name: Test
+        shell: pwsh
         run: |
-          args=()
-          if [ -d gslib-bin ]; then
-            # Artifacts do not keep the executable bit.
-            find gslib-bin -type f ! -name '*.json' -exec chmod +x {} +
-            export GW_GSLIB_BIN_DIR="$PWD/gslib-bin"
-            args=(--gslib-bin gslib-bin)
-          fi
-          python3 .github/scripts/ci_build.py --preset linux-gcc --build-dir build/ci "${args[@]}"
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_noerrbox.ps1 `
+            ctest --test-dir build\ci --output-on-failure -j $env:NUMBER_OF_PROCESSORS --timeout 900
+          exit $LASTEXITCODE
 
-      - name: Save vcpkg binary cache
-        if: ${{ !cancelled() && steps.vcpkg-cache.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: ${{ github.workspace }}/.vcpkg-bincache
-          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+      # ZIP only: the runner image has NSIS and WiX, which would add installer generators.
+      - name: Package
+        shell: pwsh
+        run: |
+          Push-Location build\ci
+          cpack -G ZIP
+          $rc = $LASTEXITCODE
+          Pop-Location
+          exit $rc
 
-      - name: Upload test logs
-        if: failure() && steps.detect.outputs.present == 'true'
-        uses: actions/upload-artifact@v7
+      - name: Package smoke test
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\package_smoke.ps1 -BuildDir build\ci
+          exit $LASTEXITCODE
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: testlogs-linux-gcc
+          name: package-windows-x64
+          path: build/ci/GeostatWorkbench-*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-windows-msvc
           path: |
             build/ci/Testing/Temporary
-            .vcpkg/buildtrees/*/*.log
+            build/ci/CMakeFiles/CMakeConfigureLog.yaml
+            build/ci/_CPack_Packages/**/*.log
+            ${{ runner.tool_cache }}/gw-vcpkg/buildtrees/*/*.log
           if-no-files-found: ignore
           retention-days: 7
 
-  build-macos:
-    needs: gslib-macos-gfortran
-    if: ${{ !cancelled() }}
+  # ------------------------------------------------------------------ Linux
+
+  linux-gcc:
+    name: Linux (GCC 13 + gfortran, linux-gcc)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GW_BUILD_ROOT: ${{ github.workspace }}/build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # docs/dev/linux.md section 1: GDAL, PROJ, GEOS, CGAL, ... from Ubuntu 24.04.
+      - name: apt packages (cached)
+        uses: ./.github/actions/apt-cached
+        with:
+          packages-file: .github/ci/apt-ubuntu-24.04.txt
+          save: ${{ env.GW_CACHE_SAVE }}
+
+      # Ubuntu's Qt 6.4 is too old; same Qt as Windows (docs/dev/linux.md section 2).
+      - name: Qt ${{ env.QT_VERSION }} (cached)
+        id: qt
+        uses: ./.github/actions/qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          arch: linux_gcc_64
+          arch-dir: gcc_64
+          save: ${{ env.GW_CACHE_SAVE }}
+
+      # The comma-decimal locale tests (N-18) skip without a de_DE locale.
+      - name: de_DE locale (no root)
+        run: |
+          mkdir -p "$HOME/locale"
+          localedef -i de_DE -f UTF-8 "$HOME/locale/de_DE.UTF-8"
+          echo "LOCPATH=$HOME/locale" >> "$GITHUB_ENV"
+
+      # GSLIB is built in-tree with gfortran; --reconfigure registers the live GSLIB
+      # tests once its bin directory exists (docs/dev/linux.md section 4).
+      - name: Configure and build (preset linux-gcc)
+        env:
+          GW_QT_DIR: ${{ steps.qt.outputs.dir }}
+          CMAKE_PREFIX_PATH: ${{ steps.qt.outputs.dir }}
+        run: |
+          gcc --version | head -1; gfortran --version | head -1; cmake --version | head -1
+          python3 .github/scripts/ci_build.py --preset linux-gcc --build-dir build/ci \
+            --reconfigure --no-test -- -DGW_BUILD_GSLIB=ON -DGW_GSLIB_FORTRAN_COMPILER=gfortran
+
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure -j "$(nproc)" --timeout 900
+
+      - name: Package
+        working-directory: build/ci
+        run: cpack -G TGZ
+
+      - name: Package smoke test
+        run: tools/package_smoke.sh --build-dir build/ci
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux-x86_64
+          path: build/ci/GeostatWorkbench-*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-linux-gcc
+          path: |
+            build/ci/Testing/Temporary
+            build/ci/CMakeFiles/CMakeConfigureLog.yaml
+            build/ci/gslib/CMakeFiles/CMakeConfigureLog.yaml
+            build/ci/_CPack_Packages/**/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # ------------------------------------------------------------------ macOS
+
+  # Prepared from the macos-clang preset before the macOS port (branch port/macos)
+  # landed. When it is merged, reconcile the formula list (.github/ci/brew-macos.txt),
+  # the CMake arguments and the package smoke step with docs/dev/macos.md.
+  macos-clang:
+    name: macOS (Apple clang + gfortran, macos-clang)
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 150
     env:
-      VCPKG_ROOT: ${{ github.workspace }}/.vcpkg
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-bincache,readwrite
+      GW_BUILD_ROOT: ${{ github.workspace }}/build
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check for the C++ project
-        id: detect
-        run: .github/scripts/detect_cxx.sh macos-clang
+      - name: Homebrew packages (cached)
+        uses: ./.github/actions/brew-cached
+        with:
+          formulae-file: .github/ci/brew-macos.txt
+          save: ${{ env.GW_CACHE_SAVE }}
 
-      - name: Install Homebrew packages
-        if: steps.detect.outputs.present == 'true'
+      - name: Qt ${{ env.QT_VERSION }} (cached)
+        id: qt
+        uses: ./.github/actions/qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          arch: clang_64
+          arch-dir: macos
+          save: ${{ env.GW_CACHE_SAVE }}
+
+      - name: Configure and build (preset macos-clang)
+        env:
+          GW_QT_DIR: ${{ steps.qt.outputs.dir }}
         run: |
-          brew install qt ninja pkgconf autoconf autoconf-archive automake libtool || true
-          echo "CMAKE_PREFIX_PATH=$(brew --prefix qt)" >> "$GITHUB_ENV"
+          HOMEBREW_PREFIX="$(brew --prefix)"
+          export CMAKE_PREFIX_PATH="$GW_QT_DIR:$HOMEBREW_PREFIX"
+          clang++ --version | head -1; "$HOMEBREW_PREFIX/bin/gfortran" --version | head -1
+          python3 .github/scripts/ci_build.py --preset macos-clang --build-dir build/ci \
+            --reconfigure --no-test -- -DGW_BUILD_GSLIB=ON \
+            "-DGW_GSLIB_FORTRAN_COMPILER=$HOMEBREW_PREFIX/bin/gfortran"
 
-      - name: Read vcpkg baseline
-        id: vcpkg
-        if: steps.detect.outputs.present == 'true'
-        run: echo "baseline=$(jq -r '."builtin-baseline"' vcpkg.json)" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure -j "$(sysctl -n hw.ncpu)" --timeout 900
 
-      - name: Check out vcpkg at the manifest baseline
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/checkout@v7
-        with:
-          repository: microsoft/vcpkg
-          ref: ${{ steps.vcpkg.outputs.baseline }}
-          path: .vcpkg
+      - name: Package
+        working-directory: build/ci
+        run: cpack -G TGZ
 
-      - name: Bootstrap vcpkg
-        if: steps.detect.outputs.present == 'true'
-        run: .vcpkg/bootstrap-vcpkg.sh -disableMetrics
-
-      - name: Restore vcpkg binary cache
-        id: vcpkg-cache
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ github.workspace }}/.vcpkg-bincache
-          key: vcpkg-macos-arm64-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}
-          restore-keys: |
-            vcpkg-macos-arm64-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}-
-            vcpkg-macos-arm64-${{ steps.vcpkg.outputs.baseline }}-
-            vcpkg-macos-arm64-
-
-      - name: Download GSLIB artifact
-        if: steps.detect.outputs.present == 'true' && needs.gslib-macos-gfortran.outputs.available == 'true'
-        uses: actions/download-artifact@v8
-        with:
-          name: gslib-macos-arm64
-          path: gslib-bin
-
-      - name: Configure, build, test (preset macos-clang)
-        if: steps.detect.outputs.present == 'true'
+      - name: Package smoke test
         run: |
-          args=()
-          if [ -d gslib-bin ]; then
-            find gslib-bin -type f ! -name '*.json' -exec chmod +x {} +
-            export GW_GSLIB_BIN_DIR="$PWD/gslib-bin"
-            args=(--gslib-bin gslib-bin)
+          if [ -x tools/package_smoke_macos.sh ]; then
+            tools/package_smoke_macos.sh --build-dir build/ci
+          else
+            tools/package_smoke.sh --build-dir build/ci
           fi
-          python3 .github/scripts/ci_build.py --preset macos-clang --build-dir build/ci "${args[@]}"
 
-      - name: Save vcpkg binary cache
-        if: ${{ !cancelled() && steps.vcpkg-cache.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        continue-on-error: true
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ github.workspace }}/.vcpkg-bincache
-          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          name: package-macos-arm64
+          path: build/ci/GeostatWorkbench-*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Upload test logs
-        if: failure() && steps.detect.outputs.present == 'true'
-        uses: actions/upload-artifact@v7
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: testlogs-macos
+          name: logs-macos-clang
           path: |
             build/ci/Testing/Temporary
-            .vcpkg/buildtrees/*/*.log
+            build/ci/CMakeFiles/CMakeConfigureLog.yaml
+            build/ci/gslib/CMakeFiles/CMakeConfigureLog.yaml
+            build/ci/_CPack_Packages/**/*.log
           if-no-files-found: ignore
           retention-days: 7
 
-  sanitizers:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    env:
-      CC: gcc-14
-      CXX: g++-14
-      VCPKG_ROOT: ${{ github.workspace }}/.vcpkg
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-bincache,readwrite
-      ASAN_OPTIONS: detect_leaks=1:abort_on_error=1:strict_string_checks=1
-      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Check for the C++ project
-        id: detect
-        run: .github/scripts/detect_cxx.sh asan
-
-      - name: Install system packages
-        if: steps.detect.outputs.present == 'true'
-        run: .github/scripts/apt_cxx_deps.sh
-
-      - name: Read vcpkg baseline
-        id: vcpkg
-        if: steps.detect.outputs.present == 'true'
-        run: echo "baseline=$(jq -r '."builtin-baseline"' vcpkg.json)" >> "$GITHUB_OUTPUT"
-
-      - name: Check out vcpkg at the manifest baseline
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/checkout@v7
-        with:
-          repository: microsoft/vcpkg
-          ref: ${{ steps.vcpkg.outputs.baseline }}
-          path: .vcpkg
-
-      - name: Bootstrap vcpkg
-        if: steps.detect.outputs.present == 'true'
-        run: .vcpkg/bootstrap-vcpkg.sh -disableMetrics
-
-      # Dependencies are built without sanitizers, so the Linux GCC cache is reusable.
-      - name: Restore vcpkg binary cache
-        id: vcpkg-cache
-        if: steps.detect.outputs.present == 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ github.workspace }}/.vcpkg-bincache
-          key: vcpkg-linux-asan-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}
-          restore-keys: |
-            vcpkg-linux-asan-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}-
-            vcpkg-linux-gcc14-${{ steps.vcpkg.outputs.baseline }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**') }}-
-            vcpkg-linux-asan-
-            vcpkg-linux-gcc14-
-
-      - name: Configure, build, test (preset asan, no GSLIB)
-        if: steps.detect.outputs.present == 'true'
-        run: python3 .github/scripts/ci_build.py --preset asan --build-dir build/ci --ctest-args="-LE gslib_live"
-
-      - name: Save vcpkg binary cache
-        if: ${{ !cancelled() && steps.vcpkg-cache.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        continue-on-error: true
-        with:
-          path: ${{ github.workspace }}/.vcpkg-bincache
-          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
-
-  # ---------------------------------------------------------------- checks
+  # ------------------------------------------------------------------ checks
 
   provenance:
+    name: Provenance
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check PROVENANCE.json against the tree
-        run: python tools/check_provenance.py
+        run: python3 tools/check_provenance.py

@@ -8,8 +8,14 @@ adds GW_GSLIB_BIN_DIR when a GSLIB artifact is available.
 Exit codes: 0 = success or graceful skip (notice printed), non-zero = failure.
 
 Usage:
-  ci_build.py --preset msvc-release --build-dir build/ci [--gslib-bin DIR]
-              [--config Release] [--ctest-args "-LE gslib_live"] [-- extra cmake configure args]
+  ci_build.py --preset msvc-release --build-dir build/ci [--gslib-bin DIR] [--reconfigure]
+              [--config Release] [--ctest-args "-LE gslib_live"] [--no-test]
+              [-- extra cmake configure args]
+
+--reconfigure runs the configure step and the build once more after the first build.
+When GSLIB is built in-tree (ExternalProject), its bin directory exists only after
+the first build, and the live GSLIB tests register only on a configure that sees it
+(docs/dev/linux.md, section 4).
 """
 from __future__ import annotations
 
@@ -42,6 +48,8 @@ def main() -> int:
     ap.add_argument("--ctest-args", default="", help="extra ctest arguments, one shell-quoted string")
     ap.add_argument("--config", default="", help="configuration for multi-config generators")
     ap.add_argument("--no-test", action="store_true")
+    ap.add_argument("--reconfigure", action="store_true",
+                    help="configure and build again after the first build")
     ap.add_argument("cmake_args", nargs="*")
     a = ap.parse_args()
 
@@ -64,6 +72,9 @@ def main() -> int:
     cfg_build = ["--config", a.config] if a.config else []
     cfg_test = ["-C", a.config] if a.config else []
     run(["cmake", "--build", str(build), "--parallel", *cfg_build])
+    if a.reconfigure:
+        run(configure)
+        run(["cmake", "--build", str(build), "--parallel", *cfg_build])
 
     if a.no_test:
         return 0

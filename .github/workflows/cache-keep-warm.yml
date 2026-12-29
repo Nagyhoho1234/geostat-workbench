@@ -1,0 +1,89 @@
+# Keeps the actions caches used by ci.yml alive. GitHub evicts an actions cache entry
+# that has not been read for 7 days; this workflow restores every entry twice a week,
+# so a quiet repository never falls back to downloading Qt, ifx, apt packages or
+# Homebrew bottles from upstream. It only reads: no build, no save, no secrets.
+# The vcpkg binaries are not here: they live in the NuGet feed on GitHub Packages,
+# which does not expire (docs/dev/ci.md).
+#
+# Scheduled workflows run on the default branch only, so they touch exactly the
+# main-scoped entries that ci.yml writes. GitHub disables schedules in a public
+# repository after 60 days without activity; re-enable it in the Actions tab then.
+
+name: cache-keep-warm
+
+on:
+  schedule:
+    - cron: "23 4 * * 1,4" # Monday and Thursday, 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-keep-warm
+  cancel-in-progress: false
+
+env:
+  QT_VERSION: "6.8.3"
+  IFX_VERSION: "2025.3"
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: GSLIB build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: gslib-out
+          # Same key as ci.yml, job gslib-windows-ifx.
+          key: gslib-win-x64-ifx${{ env.IFX_VERSION }}-${{ hashFiles('third_party/gslib/**', '.github/scripts/gslib_ci.py', '.github/scripts/build_gslib_windows.bat') }}
+      - uses: ./.github/actions/ifx-windows
+        with:
+          version: ${{ env.IFX_VERSION }}
+          restore-only: "true"
+      - uses: ./.github/actions/vcpkg-tool
+        with:
+          restore-only: "true"
+      - uses: ./.github/actions/qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          arch: win64_msvc2022_64
+          arch-dir: msvc2022_64
+          restore-only: "true"
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/apt-cached
+        with:
+          packages-file: .github/ci/apt-ubuntu-24.04.txt
+          restore-only: "true"
+      - uses: ./.github/actions/qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          arch: linux_gcc_64
+          arch-dir: gcc_64
+          restore-only: "true"
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/brew-cached
+        with:
+          formulae-file: .github/ci/brew-macos.txt
+          restore-only: "true"
+      - uses: ./.github/actions/qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          arch: clang_64
+          arch-dir: macos
+          restore-only: "true"

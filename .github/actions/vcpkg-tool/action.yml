@@ -1,0 +1,86 @@
+# vcpkg itself (the ports tree at the manifest's builtin-baseline, the bootstrapped
+# vcpkg executable and the nuget.exe it uses), from the actions cache. On a miss it is
+# fetched from github.com/microsoft/vcpkg once and saved when `save` is true.
+# The built libraries are not in this cache: they come from the NuGet binary cache on
+# GitHub Packages (docs/dev/ci.md).
+name: vcpkg tool (cached)
+description: Restore vcpkg at the manifest baseline from the actions cache, or fetch and bootstrap it.
+inputs:
+  restore-only:
+    description: "true: restore the cache and stop (keep-warm)"
+    default: "false"
+  save:
+    description: "true: save the cache after a cold fetch"
+    default: "false"
+outputs:
+  root:
+    description: VCPKG_ROOT
+    value: ${{ steps.cfg.outputs.root }}
+  baseline:
+    description: builtin-baseline of vcpkg.json
+    value: ${{ steps.cfg.outputs.baseline }}
+runs:
+  using: composite
+  steps:
+    - id: cfg
+      shell: bash
+      env:
+        ROOT: ${{ runner.tool_cache }}/gw-vcpkg
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then PY=python; else PY=python3; fi
+        baseline=$("$PY" -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+        echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+        echo "root=$ROOT" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cfg.outputs.root }}
+        key: vcpkg-tool-${{ runner.os }}-${{ runner.arch }}-${{ steps.cfg.outputs.baseline }}-v1
+
+    - name: Fetch vcpkg at the baseline (cold)
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true'
+      shell: bash
+      env:
+        ROOT: ${{ steps.cfg.outputs.root }}
+        BASELINE: ${{ steps.cfg.outputs.baseline }}
+      run: |
+        set -euo pipefail
+        rm -rf "$ROOT"
+        git init -q "$ROOT"
+        git -C "$ROOT" remote add origin https://github.com/microsoft/vcpkg.git
+        # One commit is enough: manifest mode reads versions/baseline.json and the
+        # port trees of that commit, and the manifest has no version overrides.
+        git -C "$ROOT" fetch -q --depth 1 origin "$BASELINE"
+        git -C "$ROOT" -c advice.detachedHead=false checkout -q FETCH_HEAD
+
+    - name: Bootstrap vcpkg (cold, Windows)
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true' && runner.os == 'Windows'
+      shell: cmd
+      env:
+        ROOT: ${{ steps.cfg.outputs.root }}
+      run: |
+        call "%ROOT%\bootstrap-vcpkg.bat" -disableMetrics || exit /b 1
+        "%ROOT%\vcpkg.exe" fetch nuget || exit /b 1
+
+    - name: Bootstrap vcpkg (cold, Unix)
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true' && runner.os != 'Windows'
+      shell: bash
+      env:
+        ROOT: ${{ steps.cfg.outputs.root }}
+      run: '"$ROOT/bootstrap-vcpkg.sh" -disableMetrics'
+
+    - name: Save vcpkg tool cache
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      continue-on-error: true
+      with:
+        path: ${{ steps.cfg.outputs.root }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}
+
+    - name: Export VCPKG_ROOT
+      if: inputs.restore-only != 'true'
+      shell: bash
+      env:
+        ROOT: ${{ steps.cfg.outputs.root }}
+      run: echo "VCPKG_ROOT=$ROOT" >> "$GITHUB_ENV"

@@ -1,0 +1,76 @@
+# Intel ifx on a Windows runner, from the actions cache (the trimmed install directory,
+# about 1 GB compressed). On a miss the offline installer (about 2 GB) is downloaded from
+# Intel once, installed without Visual Studio integration, trimmed and saved when `save`
+# is true. Pattern: oneapi-src/oneapi-ci (MIT), see .github/scripts/install_ifx_windows.bat.
+name: ifx (cached, Windows)
+description: Restore the Intel Fortran compiler install from the actions cache, or install it.
+inputs:
+  version:
+    description: compiler directory name under oneAPI\compiler
+    default: "2025.3"
+  url:
+    description: offline installer URL (used on a miss only)
+    default: https://registrationcenter-download.intel.com/akdlm/IRC_NAS/3a871580-f839-46ed-aeae-685084127279/intel-oneapi-hpc-toolkit-2025.3.0.378_offline.exe
+  components:
+    description: installer components
+    default: intel.oneapi.win.ifort-compiler
+  cache-number:
+    description: bump to invalidate the cache
+    default: "1"
+  restore-only:
+    description: "true: restore the cache and stop (keep-warm)"
+    default: "false"
+  save:
+    description: "true: save the cache after a cold install"
+    default: "false"
+outputs:
+  cache-hit:
+    description: "true when the exact key was restored"
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat
+          C:\Program Files (x86)\Intel\oneAPI\compiler
+        key: ifx-win-${{ inputs.cache-number }}-${{ inputs.version }}-${{ hashFiles('.github/scripts/install_ifx_windows.bat', '.github/scripts/cache_exclude_ifx_windows.ps1') }}
+
+    - name: Install ifx (cold)
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true'
+      shell: cmd
+      env:
+        IFX_URL: ${{ inputs.url }}
+        IFX_COMPONENTS: ${{ inputs.components }}
+      run: call .github\scripts\install_ifx_windows.bat "%IFX_URL%" "%IFX_COMPONENTS%"
+
+    - name: Upload ifx install logs
+      if: failure() && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ifx-install-logs-windows
+        path: |
+          extract.log
+          bootstrapper*
+          installer*
+        retention-days: 7
+        if-no-files-found: ignore
+
+    - name: Trim ifx install for caching
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true'
+      shell: pwsh
+      env:
+        IFX_VERSION: ${{ inputs.version }}
+      run: .github/scripts/cache_exclude_ifx_windows.ps1 -Version $env:IFX_VERSION
+
+    - name: Save ifx cache
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      continue-on-error: true
+      with:
+        path: |
+          C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat
+          C:\Program Files (x86)\Intel\oneAPI\compiler
+        key: ${{ steps.restore.outputs.cache-primary-key }}

@@ -132,4 +132,4 @@ Validates every `bindings` block against `schemas/bindings.schema.json` and chec
 
 ## CI
 
-`.github/workflows/ci.yml` defines GSLIB builds (Windows/Linux ifx, macOS gfortran), C++ builds on the three platforms, sanitizers and a provenance job ([../plan.md §6.2](../plan.md#62-ci-matrix-github-actions)). **It has not been run**: nothing is pushed and CI is parked (D25, E9). Linux was verified locally instead ([linux.md](linux.md)); macOS is untested.
+`.github/workflows/ci.yml` builds, tests, packages and smoke-tests the Workbench on Windows (MSVC, GSLIB with ifx), Linux (GCC 13, GSLIB with gfortran) and macOS (Apple clang, Homebrew gfortran), plus a provenance check. Every large input (vcpkg binaries, Qt, ifx, apt and Homebrew packages) comes from a cache; `cache-keep-warm.yml` keeps the caches from expiring. Design, cache sizes and security rules: [ci.md](ci.md).

@@ -1,0 +1,63 @@
+# apt packages with their .deb files kept in the actions cache. apt still reads the
+# package index from the runner's Ubuntu mirror (a few MB, in the same datacentre), but
+# the packages themselves come from the cache; only versions that changed since the
+# cache was written are downloaded. The key rolls monthly and restores the previous
+# month's entry, and `apt-get autoclean` drops superseded .debs before saving, so the
+# entry stays the size of one package set.
+name: apt packages (cached)
+description: Install apt packages, keeping the downloaded .deb files in the actions cache.
+inputs:
+  packages-file:
+    description: file with one package per line ('#' comments)
+    required: true
+  restore-only:
+    description: "true: restore the cache and stop (keep-warm)"
+    default: "false"
+  save:
+    description: "true: save the cache when the exact key missed"
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: cfg
+      shell: bash
+      run: |
+        echo "dir=$HOME/apt-archives" >> "$GITHUB_OUTPUT"
+        echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cfg.outputs.dir }}
+        key: apt-${{ runner.os }}-${{ runner.arch }}-${{ steps.cfg.outputs.image }}-${{ hashFiles(inputs.packages-file) }}-${{ steps.cfg.outputs.month }}
+        restore-keys: |
+          apt-${{ runner.os }}-${{ runner.arch }}-${{ steps.cfg.outputs.image }}-${{ hashFiles(inputs.packages-file) }}-
+
+    - name: Install apt packages
+      if: inputs.restore-only != 'true'
+      shell: bash
+      env:
+        DEBS: ${{ steps.cfg.outputs.dir }}
+        LIST: ${{ inputs.packages-file }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$DEBS/partial"
+        before=$(find "$DEBS" -maxdepth 1 -name '*.deb' | wc -l)
+        mapfile -t pkgs < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$LIST")
+        sudo apt-get update -q
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+          -o Dir::Cache::Archives="$DEBS" -o APT::Keep-Downloaded-Packages=true "${pkgs[@]}"
+        sudo apt-get -o Dir::Cache::Archives="$DEBS" autoclean -q
+        sudo rm -rf "$DEBS/partial" "$DEBS/lock"
+        sudo chown -R "$(id -u):$(id -g)" "$DEBS"
+        after=$(find "$DEBS" -maxdepth 1 -name '*.deb' | wc -l)
+        echo "apt cache: $before .debs restored, $after after install ($(du -sh "$DEBS" | cut -f1))"
+
+    - name: Save apt cache
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      continue-on-error: true
+      with:
+        path: ${{ steps.cfg.outputs.dir }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}
