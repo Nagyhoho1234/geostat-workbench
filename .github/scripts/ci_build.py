@@ -9,13 +9,16 @@ Exit codes: 0 = success or graceful skip (notice printed), non-zero = failure.
 
 Usage:
   ci_build.py --preset msvc-release --build-dir build/ci [--gslib-bin DIR] [--reconfigure]
-              [--config Release] [--ctest-args "-LE gslib_live"] [--no-test]
+              [--config Release] [--ctest-args "-LE gslib_live"] [--no-test] [--keep-going]
               [-- extra cmake configure args]
 
 --reconfigure runs the configure step and the build once more after the first build.
 When GSLIB is built in-tree (ExternalProject), its bin directory exists only after
 the first build, and the live GSLIB tests register only on a configure that sees it
 (docs/dev/linux.md, section 4).
+
+--keep-going passes -k 0 to Ninja (every preset uses Ninja), so a failing CI build
+reports all compile errors at once instead of stopping at the first one.
 """
 from __future__ import annotations
 
@@ -50,6 +53,8 @@ def main() -> int:
     ap.add_argument("--no-test", action="store_true")
     ap.add_argument("--reconfigure", action="store_true",
                     help="configure and build again after the first build")
+    ap.add_argument("--keep-going", action="store_true",
+                    help="Ninja -k 0: report every failing target, not only the first")
     ap.add_argument("cmake_args", nargs="*")
     a = ap.parse_args()
 
@@ -71,6 +76,8 @@ def main() -> int:
     run(configure)
     cfg_build = ["--config", a.config] if a.config else []
     cfg_test = ["-C", a.config] if a.config else []
+    if a.keep_going:
+        cfg_build += ["--", "-k", "0"]
     run(["cmake", "--build", str(build), "--parallel", *cfg_build])
     if a.reconfigure:
         run(configure)

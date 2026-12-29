@@ -121,8 +121,11 @@ void NativeKrigeRunner::commit() {
         },
         replace);
     last_run_ = r.run;
-    if (r.ok && !r.outputs.empty()) last_output_ = r.outputs.front();
-    else last_error_ = qstr(r.message);
+    if (r.ok && !r.outputs.empty()) {
+        last_output_ = r.outputs.front();
+    } else {
+        last_error_ = qstr(r.message);
+    }
     emit finished(r.run.value_or(ObjectId{}), r.ok);
 }
 

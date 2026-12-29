@@ -172,7 +172,7 @@ jobs:
         run: |
           cl 2>&1 | Select-Object -First 1
           python .github/scripts/ci_build.py --preset msvc-release --build-dir build/ci `
-            --gslib-bin gslib-bin --no-test
+            --gslib-bin gslib-bin --no-test --keep-going
           exit $LASTEXITCODE
 
       # run_noerrbox: a missing DLL ends the test with 0xC0000135 instead of a modal
@@ -266,7 +266,7 @@ jobs:
         run: |
           gcc --version | head -1; gfortran --version | head -1; cmake --version | head -1
           python3 .github/scripts/ci_build.py --preset linux-gcc --build-dir build/ci \
-            --reconfigure --no-test -- -DGW_BUILD_GSLIB=ON "-DGW_GSLIB_FORTRAN_COMPILER=$(command -v gfortran)"
+            --reconfigure --no-test --keep-going -- -DGW_BUILD_GSLIB=ON "-DGW_GSLIB_FORTRAN_COMPILER=$(command -v gfortran)"
 
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure -j "$(nproc)" --timeout 900
@@ -339,7 +339,7 @@ jobs:
           export CMAKE_PREFIX_PATH="$GW_QT_DIR:$HOMEBREW_PREFIX"
           clang++ --version | head -1; "$HOMEBREW_PREFIX/bin/gfortran" --version | head -1
           python3 .github/scripts/ci_build.py --preset macos-clang --build-dir build/ci \
-            --reconfigure --no-test -- -DGW_BUILD_GSLIB=ON \
+            --reconfigure --no-test --keep-going -- -DGW_BUILD_GSLIB=ON \
             "-DGW_GSLIB_FORTRAN_COMPILER=$HOMEBREW_PREFIX/bin/gfortran"
 
       - name: Test
