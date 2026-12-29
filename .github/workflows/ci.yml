@@ -26,9 +26,11 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Superseded PR and branch runs are cancelled. Runs on main finish, so the caches
-  # and the NuGet feed they fill are always complete.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A new push cancels the older run on the same ref, main included, so no stale run
+  # keeps burning runner time. Nothing is lost: every cache entry is saved as soon as
+  # its step has it, and vcpkg pushes each package to the NuGet feed when it is built,
+  # so the next run resumes where a cancelled one stopped.
+  cancel-in-progress: true
 
 env:
   QT_VERSION: "6.8.3"
