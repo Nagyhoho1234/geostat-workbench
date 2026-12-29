@@ -40,4 +40,23 @@ if(GW_BUILD_GUI)
 else()
     find_package(Qt6 6.5 REQUIRED COMPONENTS Core Test)
 endif()
+# Qt 6.8.3's FindWrapOpenGL.cmake links the AGL framework on macOS. The macOS
+# 26 SDK no longer ships AGL (deprecated since 10.14); find_library still finds
+# the stub under /System/Library/Frameworks of the running system, so every
+# executable linking Qt OpenGL/Charts fails with "framework 'AGL' not found".
+# Nothing in Qt 6 uses AGL: drop it when the SDK we compile against lacks it.
+# (CMake 4 leaves CMAKE_OSX_SYSROOT empty; the compiler then uses xcrun's SDK.)
+set(_gw_sdk "${CMAKE_OSX_SYSROOT}")
+if(APPLE AND NOT _gw_sdk)
+    execute_process(COMMAND xcrun --show-sdk-path OUTPUT_VARIABLE _gw_sdk
+                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+if(APPLE AND _gw_sdk AND TARGET WrapOpenGL::WrapOpenGL
+   AND NOT EXISTS "${_gw_sdk}/System/Library/Frameworks/AGL.framework")
+    get_target_property(_gw_wgl WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
+    if(_gw_wgl)
+        list(FILTER _gw_wgl EXCLUDE REGEX "(^-framework AGL$|/AGL\\.framework$)")
+        set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_gw_wgl}")
+    endif()
+endif()
 set(CMAKE_AUTOMOC OFF)  # enabled per Qt target

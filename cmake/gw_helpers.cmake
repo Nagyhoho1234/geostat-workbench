@@ -41,6 +41,18 @@ if(GW_LINK_JOBS GREATER 0 AND CMAKE_GENERATOR MATCHES "Ninja")
     set(CMAKE_JOB_POOL_LINK gw_link)
 endif()
 
+# ---- Apple ld: duplicate static libraries ------------------------------------
+# CMake repeats static libraries on the link line to resolve cyclic
+# dependencies; ld64 (Xcode 15+) warns about each repeat although the result
+# is correct. Silence that one warning when the linker knows the option.
+if(APPLE)
+    include(CheckLinkerFlag)
+    check_linker_flag(CXX "LINKER:-no_warn_duplicate_libraries" GW_LD_NO_WARN_DUP_LIBS)
+    if(GW_LD_NO_WARN_DUP_LIBS)
+        add_link_options("LINKER:-no_warn_duplicate_libraries")
+    endif()
+endif()
+
 # ---- MSVC: no incremental linking (link.exe 14.52 LNK1235 bug; D50, E45) -----
 # link.exe 14.52.37032 has a defect in its incremental-link path. The .ilk
 # caches the file size of every library the executable took members from. When
