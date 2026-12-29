@@ -20,6 +20,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "Run the macOS job (manual only, GitHub arm64 macOS runners are often unavailable)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -325,6 +330,9 @@ jobs:
     # (CMakeLists.txt). The newest Xcode on the image is selected through
     # DEVELOPER_DIR (no sudo), so the toolchain is as close to the port host as the
     # image allows.
+    # Manual only (D54): runs only from workflow_dispatch with macos=true. Pushes and PRs
+    # skip it; macOS is verified on the port host until runners are reliably available.
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
     runs-on: macos-15
     timeout-minutes: 150
     env:
