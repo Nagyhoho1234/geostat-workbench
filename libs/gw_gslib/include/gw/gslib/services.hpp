@@ -151,6 +151,29 @@ private:
     std::optional<engines::BackendRun> backend_;
 };
 
+// "gslib.ik3d" (D46): ik3d behind engines::IIndicatorKriger (continuous
+// variable, full or median IK, simple or ordinary). The .par is written
+// directly; the trimming limits are applied before staging (ik3d would also
+// apply them to the 0/1 indicators); unlimited radii are written as 10 x the
+// grid/data extent. Gaussian structures, more than 50 cutoffs, more than 256
+// data and order_relations = false are refused (ik3d limits). One band per
+// cutoff, as ik3d prints it (4 decimals).
+class GslibIk3dKriger final : public engines::IIndicatorKriger {
+public:
+    GslibIk3dKriger(GslibEnvironment env, std::filesystem::path schemas_dir);
+    [[nodiscard]] std::string_view id() const override { return engines::ids::kGslibIk3d; }
+    [[nodiscard]] Result<Grid> run(const engines::IndicatorKrigeInputs&, const engines::IndicatorKrigeParams&,
+                                   const GridDef&, JobContext&) override;
+    [[nodiscard]] std::vector<std::string> run_notes() const override { return notes_; }
+    [[nodiscard]] std::optional<engines::BackendRun> backend_run() const override { return backend_; }
+
+private:
+    GslibEnvironment env_;
+    std::filesystem::path schemas_dir_;
+    std::vector<std::string> notes_;
+    std::optional<engines::BackendRun> backend_;
+};
+
 // Registers the GSLIB-backed services. schemas_dir "" = default_schemas_dir().
 void register_gslib_services(engines::ServiceRegistry&, GslibEnvironment env = {},
                              std::filesystem::path schemas_dir = {});

@@ -73,6 +73,17 @@ if(TARGET gw_estim)
     endif()
 endif()
 
+# D46: gslib.ik3d behind the indicator-kriging request (vs the oracle and native.ik3d).
+if(TARGET gw_estim)
+    gw_add_catch2_test(test_gw_gslib_ik_live
+        SOURCES test_gslib_ik_live.cpp gslib_test_support.cpp
+        DEPS gw_gslib gw_estim gw_engines gw_model
+        LABELS "unit;gslib_live")
+    if(TARGET test_gw_gslib_ik_live)
+        target_compile_definitions(test_gw_gslib_ik_live PRIVATE ${_defs})
+    endif()
+endif()
+
 # Neon review fix round n2: gslib.kt3d drift with the unlimited radius (N-12,
 # live, skipped without the executables) and the declus optimum (N-69).
 gw_add_catch2_test(test_gw_gslib_neon_n2

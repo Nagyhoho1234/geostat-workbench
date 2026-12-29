@@ -28,6 +28,7 @@ commands:
   grid data|methods ...          deterministic gridding: IDW, RBF, minimum curvature, ...
   krige ...                      kriging / cross-validation, any estimator (gwb krige --help)
   cokrige ...                    cokriging (LMC or Markov model 1), native or GSLIB cokb3d
+  ik ...                         indicator kriging (probabilities per cutoff), native or GSLIB ik3d
   lmc fit ...                    fit a coregionalization model (Goulard-Voltz) to direct + cross variograms
   simulate ...                   sequential simulation, any simulator (gwb simulate --help)
   vario ...                      experimental variogram or map via a registered engine (gwb vario --help)
@@ -334,6 +335,15 @@ gwb vario --project p.gwproj --variable P --lag 2 --nlags 12 --name vp
 gwb vario --project p.gwproj --variable S --lag 2 --nlags 12 --name vs
 gwb vario --project p.gwproj --variable P,S --lag 2 --nlags 12 --name vps
 gwb lmc fit --project p.gwproj --experimental vp,vs,vps --variables P,S --structures spherical:10,spherical:25
+```
+
+## `gwb ik`
+
+Indicator kriging of `--variable` (default: the first active variable) with `--models NAME|ID` (an indicator model set; default the active one) on `--grid NAME|ID` (default the active grid definition): one band `prob_le_<cutoff>` per cutoff. `--service native.ik3d|gslib.ik3d`, `--type ok|sk`, `--global-cdf F1,F2,...` (one per cutoff; default the proportion of data at or below each cutoff, declustered with `--weight-set NAME`), `--radii`, `--search-angles` (default from the first model), `--ndmin`, `--ndmax`, `--noct`, `--tmin`, `--tmax`, `--no-order-relations` (native only), `--name`, `--no-save`. See [indicator kriging](kriging.md#indicator-kriging).
+
+```text
+gwb ik --project p.gwproj --type sk --global-cdf 0.299,0.470,0.725,0.874,0.959 --radii 25 --ndmax 16
+gwb ik --project p.gwproj --service gslib.ik3d --radii 25
 ```
 
 ## `gwb simulate`

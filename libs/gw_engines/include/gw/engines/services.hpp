@@ -227,6 +227,7 @@ enum class ServiceKind : std::uint8_t {
     VariogramMapEngine,   // contracts-v3
     Interpolator,         // leftovers round (E-G-10): deterministic 2D gridding, no variogram model
     Cokriger,             // leftovers round (item 3): cokriging with an LMC or Markov model 1
+    IndicatorKriger,      // D46: indicator kriging with an IndicatorModelSet (ccdf bands)
 };
 [[nodiscard]] std::string_view service_kind_name(ServiceKind) noexcept;
 
@@ -418,6 +419,65 @@ public:
 [[nodiscard]] std::string_view cokrige_type_name(CokrigeParams::Type) noexcept;   // "simple", "ordinary", "ordinary-traditional"
 [[nodiscard]] std::optional<CokrigeParams::Type> cokrige_type_from_name(std::string_view) noexcept;
 
+// ---- indicator kriging (D44 → D46; additive contract) -------------------------------------
+// One request for every indicator-kriging engine (native.ik3d, gslib.ik3d), the
+// method of GSLIB ik3d (continuous variable, cdf):
+//   indicators   i(x; z_k) = 1 if z(x) <= z_k, else 0 (the single rule,
+//                gw::indicator_code; z_k = IndicatorModelSet::cutoffs, ascending)
+//   full IK      one kriging system per cutoff with models[k]
+//   median IK    IndicatorModelSet::median_ik: one model (models[0]) and one
+//                set of weights per node, applied to every cutoff
+//   Type::Simple    Σ w·i + (1 - Σ w)·F(z_k), F = global_cdf (ik3d ktype 0)
+//   Type::Ordinary  Σ w = 1 (ktype 1)
+//   no datum in the neighbourhood of a cutoff → F(z_k); fewer than
+//   search.min_data data, or a singular system → the node is unestimated (NaN)
+//   order relations   ik3d/ordrel: values clipped to [0, 1], then the average of
+//                the upward-corrected (running max) and downward-corrected
+//                (running min) ccdf; order_relations = false keeps the raw
+//                kriged values (native only; ik3d always corrects)
+// global_cdf: F(z_k) per cutoff (SK means, and the value without data); empty =
+// the (declustered when weight_set is given) proportion of data <= z_k.
+// Output: one band per cutoff, P(Z <= z_k), named indicator_band_name(k, z_k),
+// each with a band note "P(Z <= z_k)".
+struct IndicatorKrigeParams {
+    enum class Type : std::uint8_t { Simple, Ordinary };
+    Type type = Type::Ordinary;
+    std::string variable;                      // data column
+    std::vector<double> global_cdf;            // one per cutoff, or empty
+    std::optional<std::string> weight_set;     // declustering weights for the global cdf
+    SearchParams search;                       // ik3d: radii, angles, ndmin, ndmax, noct
+    double tmin = -1e21, tmax = 1e21;          // data with z < tmin or z >= tmax are dropped
+    bool order_relations = true;
+};
+struct IndicatorKrigeInputs {
+    const Dataset* data = nullptr;
+    const IndicatorModelSet* models = nullptr;
+};
+class IIndicatorKriger : public IService {
+public:
+    static constexpr ServiceKind kKind = ServiceKind::IndicatorKriger;
+    [[nodiscard]] virtual Result<Grid> run(const IndicatorKrigeInputs&, const IndicatorKrigeParams&, const GridDef&,
+                                           JobContext&) = 0;
+    [[nodiscard]] virtual std::vector<std::string> run_notes() const { return {}; }
+    [[nodiscard]] virtual std::optional<BackendRun> backend_run() const { return std::nullopt; }
+};
+[[nodiscard]] std::string_view indicator_krige_type_name(IndicatorKrigeParams::Type) noexcept;   // "simple", "ordinary"
+[[nodiscard]] std::optional<IndicatorKrigeParams::Type> indicator_krige_type_from_name(std::string_view) noexcept;
+// "prob_le_<cutoff>" (the cutoff in the locale-independent short form, e.g. prob_le_2.5).
+[[nodiscard]] std::string indicator_band_name(double cutoff);
+// Checks an IndicatorModelSet for indicator kriging: at least one cutoff, cutoffs
+// finite and strictly ascending, one model per cutoff (or one with median_ik),
+// every model valid and bounded. detail gw.engines.bad_indicator_models.
+inline constexpr std::string_view kBadIndicatorModels = "gw.engines.bad_indicator_models";
+[[nodiscard]] Result<void> validate_indicator_models(const IndicatorModelSet&);
+// The global cdf of the request: params.global_cdf when given (one per cutoff,
+// each in [0, 1]), else the proportion of the variable's data (trimmed by
+// tmin/tmax) at or below each cutoff, weighted by the weight set when given.
+// Appends a note saying where it came from.
+[[nodiscard]] Result<std::vector<double>> indicator_global_cdf(const Dataset&, const IndicatorModelSet&,
+                                                               const IndicatorKrigeParams&,
+                                                               std::vector<std::string>* notes = nullptr);
+
 // contracts-v3: variogram map (lag grid) of one variable. Uses from ExpVarParams:
 // variables[0], lag_spacing and nlags (lag cells per half axis; the map is
 // centred on lag 0), weight_set, tmin/tmax, standardize_sill and, for sector
@@ -494,6 +554,8 @@ inline constexpr std::string_view kGslibSgsim      = "gslib.sgsim";        // IS
 inline constexpr std::string_view kGslibSisim      = "gslib.sisim";        // ISimulator
 inline constexpr std::string_view kCokrige3D       = "native.cokrige3d";   // ICokriger (leftovers item 3)
 inline constexpr std::string_view kGslibCokb3d     = "gslib.cokb3d";       // ICokriger (leftovers item 3)
+inline constexpr std::string_view kIk3D            = "native.ik3d";        // IIndicatorKriger (D46)
+inline constexpr std::string_view kGslibIk3d       = "gslib.ik3d";         // IIndicatorKriger (D46)
 // Leftovers round (E-G-10): Gridding Studio's deterministic 2D methods (IInterpolator).
 inline constexpr std::string_view kGsIdw              = "gs.idw";
 inline constexpr std::string_view kGsShepard          = "gs.shepard";

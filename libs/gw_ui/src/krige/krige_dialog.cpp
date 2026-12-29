@@ -217,6 +217,9 @@ KrigeDialog::KrigeDialog(Session* session, ToolboxPage* toolbox, QWidget* parent
     auto* cokrige_button = buttons->addButton(tr("Cokriging…"), QDialogButtonBox::ActionRole);
     cokrige_button->setObjectName(QStringLiteral("cokrigingButton"));
     connect(cokrige_button, &QPushButton::clicked, this, [this] { emit cokrigingRequested(); });
+    auto* ik_button = buttons->addButton(tr("Indicator kriging…"), QDialogButtonBox::ActionRole);
+    ik_button->setObjectName(QStringLiteral("indicatorKrigingButton"));
+    connect(ik_button, &QPushButton::clicked, this, [this] { emit indicatorKrigingRequested(); });
     buttons->addButton(QDialogButtonBox::Close);
     layout->addWidget(buttons);
 

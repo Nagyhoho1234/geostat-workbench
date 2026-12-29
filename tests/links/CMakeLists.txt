@@ -187,3 +187,18 @@ if(TARGET test_links_cokrige)
         target_compile_definitions(test_links_cokrige PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
     endif()
 endif()
+
+
+# D46: gwb ik (native.ik3d / gslib.ik3d).
+gw_add_catch2_test(test_links_ik
+    SOURCES test_links_ik.cpp "${_ws8_support}/gslib_test_support.cpp"
+    DEPS gw_gslib gw_engines gw_model gw_app
+    LABELS links)
+if(TARGET test_links_ik)
+    target_compile_definitions(test_links_ik PRIVATE ${_ws8_defs})
+    target_include_directories(test_links_ik PRIVATE "${_ws8_support}")
+    if(TARGET gwb)
+        add_dependencies(test_links_ik gwb)
+        target_compile_definitions(test_links_ik PRIVATE GW_GWB_EXE="$<TARGET_FILE:gwb>")
+    endif()
+endif()

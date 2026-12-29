@@ -11,3 +11,8 @@ gw_ui_add_test(test_gui_cokrige SOURCES test_gui_cokrige.cpp)
 if(TARGET test_gui_cokrige)
     set_tests_properties(test_gui_cokrige PROPERTIES TIMEOUT 600)
 endif()
+# D46: the Indicator kriging dialog (runner, cancel, re-run of stale results).
+gw_ui_add_test(test_gui_ik SOURCES test_gui_ik.cpp)
+if(TARGET test_gui_ik)
+    set_tests_properties(test_gui_ik PROPERTIES TIMEOUT 600)
+endif()

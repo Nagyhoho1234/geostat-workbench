@@ -1,6 +1,7 @@
 #include "gw/app/rerun.hpp"
 
 #include "gw/app/cokrige_ops.hpp"
+#include "gw/app/ik_ops.hpp"
 
 #include "gw/app/vario_ops.hpp"
 
@@ -112,6 +113,26 @@ Result<CokrigeJob> cokrige_job_from_run(const RunRecord& rec) {
     job.secondary_band = rec.parameters.value("secondary_band", std::string());
     return job;
 }
+// D46: indicator-kriging requests (gw/app/ik_ops.hpp).
+bool is_ik_record(const RunRecord& rec) {
+    return is_ik_service(rec.operation) && rec.parameters.is_object() &&
+           rec.parameters.value("method", std::string()) == "indicator_kriging";
+}
+Result<IndicatorKrigeJob> ik_job_from_run(const RunRecord& rec) {
+    IndicatorKrigeJob job;
+    job.service = rec.operation;
+    auto params = ik_params_from_json(rec.parameters);
+    if (!params) return params.error();
+    job.params = std::move(*params);
+    const auto ds = source_of(rec, "data");
+    const auto m = source_of(rec, "indicator_models");
+    const auto g = source_of(rec, "grid");
+    if (!ds || !m || !g) return bad_record("has no dataset, indicator model or grid binding");
+    job.dataset = *ds;
+    job.models = *m;
+    job.grid = *g;
+    return job;
+}
 bool is_sim(std::string_view op) {
     return op == engines::ids::kSgsim || op == engines::ids::kSisim || op == engines::ids::kGslibSgsim ||
            op == engines::ids::kGslibSisim;
@@ -136,6 +157,7 @@ RerunKind kind_of_run(const RunRecord& rec) {
     if (is_studio_vario_record(rec)) return RerunKind::NativeOperation;
     if (is_interpolation_service(op)) return RerunKind::NativeOperation;   // E-G-10
     if (is_cokrige_record(rec)) return RerunKind::NativeOperation;
+    if (is_ik_record(rec)) return RerunKind::NativeOperation;
     if (rec.backend == RunRecord::Backend::Gslib) return RerunKind::Gslib;
     if (is_declus(op) || is_nscore(op) || is_backtr(op)) return RerunKind::NativeOperation;
     // Review services H4: Variogram Studio runs.
@@ -209,6 +231,10 @@ RerunPlan plan_rerun(const Project& p, const engines::ServiceRegistry& reg, Obje
                 if (!reg.info(rec->operation)) return refuse(rec->operation + " is not available in this build");
             } else if (is_cokrige_record(*rec)) {
                 auto job = cokrige_job_from_run(*rec);
+                if (!job) return refuse(job.error().message);
+                if (!reg.info(rec->operation)) return refuse(rec->operation + " is not available in this build");
+            } else if (is_ik_record(*rec)) {
+                auto job = ik_job_from_run(*rec);
                 if (!job) return refuse(job.error().message);
                 if (!reg.info(rec->operation)) return refuse(rec->operation + " is not available in this build");
             } else if (is_interpolation_service(rec->operation)) {
@@ -524,6 +550,12 @@ NativeRun rerun_native_operation(Project& p, const engines::ServiceRegistry& reg
         if (!job) return failed(job.error().message);
         job->output_name = plan.outputs.empty() ? std::string() : p.name_of(plan.outputs.front());
         return commit_native(p, op, prepare_cokrige(p, reg, *job, ctx, replace), exec, j);
+    }
+    if (is_ik_record(rec)) {
+        auto job = ik_job_from_run(rec);
+        if (!job) return failed(job.error().message);
+        job->output_name = plan.outputs.empty() ? std::string() : p.name_of(plan.outputs.front());
+        return commit_native(p, op, prepare_ik(p, reg, *job, ctx, replace), exec, j);
     }
     if (is_interpolation_service(op)) {
         auto job = interpolate_job_from_run(rec);

@@ -9,6 +9,8 @@ int grid_main(const std::vector<std::string>& args);
 int krige_main(const std::vector<std::string>& args);
 // gwb cokrige (leftovers round, item 3): native.cokrige3d / gslib.cokb3d from one request.
 int cokrige_main(const std::vector<std::string>& args);
+// gwb ik (D46): native.ik3d / gslib.ik3d from one indicator-kriging request.
+int ik_main(const std::vector<std::string>& args);
 // gwb lmc fit: Goulard-Voltz fit of a coregionalization model to experimental variograms.
 int lmc_main(const std::vector<std::string>& args);
 // gwb simulate: native.sgsim / native.sisim / gslib.sgsim / gslib.sisim from one request (fix round B).

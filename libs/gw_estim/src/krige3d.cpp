@@ -4,6 +4,7 @@
 // §IV); no Fortran is translated.
 #include "gw/estim/krige3d.hpp"
 #include "gw/estim/cokrige3d.hpp"
+#include "gw/estim/ik3d.hpp"
 
 #include "gw/estim/covariance.hpp"
 #include "gw/estim/search.hpp"
@@ -592,6 +593,10 @@ void register_estim_services(engines::ServiceRegistry& registry) {
     (void)registry.add({std::string(engines::ids::kCokrige3D), engines::ServiceKind::Cokriger,
                         "Cokriging 3D (native)", true},
                        make_cokrige3d);
+    // D46: indicator kriging (engines::IIndicatorKriger).
+    (void)registry.add({std::string(engines::ids::kIk3D), engines::ServiceKind::IndicatorKriger,
+                        "Indicator kriging 3D (native)", true},
+                       make_ik3d);
 }
 
 }  // namespace gw::estim
