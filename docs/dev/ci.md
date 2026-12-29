@@ -14,7 +14,7 @@ The repository is public, and the hosted runners (including macOS) are free for 
 | `gslib-windows-ifx` | `windows-2025` | MSVC + Intel ifx 2025.3 | (standalone project) | builds `gslib-out`, passed on as an artifact |
 | `windows-msvc` | `windows-2025` | MSVC (newest VS on the image), vcpkg, Qt 6.8.3 `msvc2022_64` | `msvc-release` | prebuilt (`GW_GSLIB_BIN_DIR`) |
 | `linux-gcc` | `ubuntu-24.04` | GCC 13, gfortran 13, apt libraries, Qt 6.8.3 `gcc_64` | `linux-gcc` | in-tree ExternalProject |
-| `macos-clang` | `macos-15` (arm64) | Apple clang, Homebrew gfortran and libraries, Qt 6.8.3 `macos` | `macos-clang` | in-tree ExternalProject |
+| `macos-clang` | `macos-26` (arm64) | Apple clang, Homebrew gfortran and libraries, Qt 6.8.3 `macos` | `macos-clang` | in-tree ExternalProject |
 | `provenance` | `ubuntu-24.04` | Python | — | — |
 
 Each platform job runs these steps: configure and build (`.github/scripts/ci_build.py`), then the full `ctest` suite, then `cpack` (ZIP on Windows, TGZ elsewhere), then the package smoke test (`tools/package_smoke.ps1` or `tools/package_smoke.sh`). Then it uploads the package as an artifact (kept 14 days). When a step fails, the job uploads `Testing/Temporary`, the CMake configure log, the CPack logs and, on Windows, the vcpkg build logs (kept 7 days).
@@ -26,7 +26,7 @@ Notes:
 - **Linux libraries.** These come from Ubuntu's apt packages, as in [linux.md](linux.md), not from vcpkg. Ubuntu's Qt 6.4 is too old, so Qt comes from aqtinstall. `ci_build.py --reconfigure` runs the configure step a second time after the first build, so the live GSLIB tests register once the in-tree GSLIB bin directory exists. The job generates a `de_DE.UTF-8` locale without root (`LOCPATH`), so the N-18 comma-decimal tests run instead of skipping.
 - **Windows tests** run through `tools/run_noerrbox.ps1`. If a DLL is missing, the test then ends with `0xC0000135` instead of opening a modal dialog that would hang the job.
 - **Timing budgets.** `GS_TIMING_BUDGET_SCALE=4` relaxes the performance budgets of T-011 and T-019 on the shared 3–4 vCPU runners (`tests/imported/gridding/timing_budget.hpp`).
-- **macOS** follows [macos.md](macos.md). The `macos-clang` preset takes Qt from `GW_QT_DIR` and the libraries and gfortran from `/opt/homebrew`, and `tools/package_smoke.sh` checks the `.app` layout. The port was built against the macOS 26 SDK; the `macos-15` runner uses the macOS 15 SDK, which `cmake/gw_dependencies.cmake` (the AGL workaround) handles. The formula list `.github/ci/brew-macos.txt` is the list of macos.md section 1 without `cmake` and `python@3.11`, which the runner image provides.
+- **macOS** follows [macos.md](macos.md). The `macos-clang` preset takes Qt from `GW_QT_DIR` and the libraries and gfortran from `/opt/homebrew`, and `tools/package_smoke.sh` checks the `.app` layout. The job runs on `macos-26` (Xcode 26, macOS 26 SDK), like the port host: `macos-15` has Xcode 16, whose libc++ has no floating-point `std::from_chars` (the first CI run failed there with "call to deleted function from_chars"). The macOS 26 SDK has no AGL framework, which `cmake/gw_dependencies.cmake` handles. The formula list `.github/ci/brew-macos.txt` is the list of macos.md section 1 without `cmake` and `python@3.11`, which the runner image provides.
 - **Not in CI (yet).** The ASan/UBSan build ([linux.md §7](linux.md#7-sanitizers)) and the full-suite run under `LC_ALL=de_DE.UTF-8`. Both are cheap to add as extra jobs on `ubuntu-24.04` that reuse the same apt and Qt caches.
 
 ## Caching: nothing large is downloaded twice
@@ -58,7 +58,7 @@ Local composite actions in `.github/actions/` restore an entry, install only on 
 | GSLIB programs built with ifx (`gslib-out`) | in `ci.yml` | GSLIB sources, build scripts, ifx version | ~0.02 GB |
 | vcpkg tool (ports at the baseline, `vcpkg.exe`, `nuget.exe`) | `vcpkg-tool` | `builtin-baseline` | ~0.1 GB |
 | apt `.deb` files (Ubuntu 24.04) | `apt-cached` | package list, image, month | ~0.4 GB |
-| Homebrew bottles (macOS 15) | `brew-cached` | formula list, image, month | ~1.2 GB |
+| Homebrew bottles (macOS 26) | `brew-cached` | formula list, image, month | ~1.2 GB |
 | **Total** | | | **~4.5 GB** |
 
 When a key changes, the old entry stays until it has gone 7 days unread. The apt and Homebrew keys roll over monthly, so for about a week each month both entries exist. The peak is therefore about 6–7 GB, under the 10 GB limit. If the budget gets tight, look at the macOS Qt entry first: it holds universal binaries, and an arm64-only copy would be about half the size.
