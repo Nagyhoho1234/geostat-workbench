@@ -14,7 +14,9 @@ libgmp-dev
 libmpfr-dev
 libboost-dev
 libzip-dev
-libzip-tools
+zipcmp
+zipmerge
+ziptool
 libsqlite3-dev
 libhdf5-dev
 libnetcdf-dev

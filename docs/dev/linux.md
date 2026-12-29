@@ -11,12 +11,12 @@ sudo apt install build-essential gfortran cmake ninja-build python3 python3-venv
     nlohmann-json3-dev catch2 libeigen3-dev \
     libgl-dev libopengl-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 \
     libfontconfig1 libdbus-1-3
-sudo apt install libzip-tools   # optional, see below
+sudo apt install zipcmp zipmerge ziptool   # optional, see below
 ```
 
 Ubuntu 24.04 provides GDAL 3.8.4, PROJ 9.4, GEOS 3.12.1, CGAL 5.6, libzip 1.7.3, nlohmann-json 3.11.3, Catch2 3.4.0. The Windows build uses vcpkg's newer versions (GDAL 3.12, PROJ 9.9, GEOS 3.15, Catch2 3.16). The tests that depend on the version are noted in section 6.
 
-**libzip-tools.** Ubuntu's `libzip-dev` ships a CMake package that lists `/usr/bin/zipcmp` and the other tools, but those are in `libzip-tools`. Without that package, `find_package(libzip CONFIG)` stops configuration with an error. `cmake/gw_dependencies.cmake` detects this case: it skips the CMake package and `gs_io` finds `libzip.so` through `find_library`. Installing `libzip-tools` makes the normal CMake package path work. Neither way needs a code change.
+**libzip tools.** Ubuntu's `libzip-dev` ships a CMake package that lists `/usr/bin/zipcmp`, `zipmerge` and `ziptool`, but on Ubuntu 24.04 those are separate packages of the same names (older releases: `libzip-tools`). Without that package, `find_package(libzip CONFIG)` stops configuration with an error. `cmake/gw_dependencies.cmake` detects this case: it skips the CMake package and `gs_io` finds `libzip.so` through `find_library`. Installing the three tool packages makes the normal CMake package path work (CI installs them). Neither way needs a code change.
 
 ## 2. Qt 6.8.3 (aqtinstall, in the home directory)
 

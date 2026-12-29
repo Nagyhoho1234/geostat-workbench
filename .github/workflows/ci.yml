@@ -266,7 +266,7 @@ jobs:
         run: |
           gcc --version | head -1; gfortran --version | head -1; cmake --version | head -1
           python3 .github/scripts/ci_build.py --preset linux-gcc --build-dir build/ci \
-            --reconfigure --no-test -- -DGW_BUILD_GSLIB=ON -DGW_GSLIB_FORTRAN_COMPILER=gfortran
+            --reconfigure --no-test -- -DGW_BUILD_GSLIB=ON "-DGW_GSLIB_FORTRAN_COMPILER=$(command -v gfortran)"
 
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure -j "$(nproc)" --timeout 900
