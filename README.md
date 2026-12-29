@@ -37,7 +37,7 @@ Tests: 1395 CTest tests on Windows, 1390 on Linux and on macOS, all passing (at 
 |---|---|---|
 | Windows x64 | MSVC (VS 2026) + Intel ifx 2025.3, Qt 6.8.3, vcpkg | Verified: full build, ctest, ZIP package |
 | Linux x64 | GCC 13 + gfortran 13, Qt 6.8.3 (aqtinstall), apt packages | Verified on Ubuntu 24.04 (WSL 2): full build, ctest (C and de_DE locales), ASan/UBSan, `.tar.gz` package |
-| macOS arm64 | Apple clang 17 + Homebrew gfortran 16, Qt 6.8.3 (aqtinstall), Homebrew packages (`macos-clang` preset) | Verified on macOS 26.2 (Apple Silicon), binaries built for macOS 13.3 and newer (D53): full build, ctest (C and de_DE locales), `.tar.gz` package with an unsigned `.app` |
+| macOS arm64 | Apple clang 17 + Homebrew gfortran 16, Qt 6.8.3 (aqtinstall), Homebrew packages (`macos-clang` preset) | Verified on macOS 26.2 (Apple Silicon), binaries built for macOS 15.0 and newer (D53): full build, ctest (C and de_DE locales), `.tar.gz` package with an unsigned `.app` |
 
 ## Build quick start
 

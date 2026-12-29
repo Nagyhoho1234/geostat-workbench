@@ -2,10 +2,10 @@
 
 One entry per milestone tag on local `main` (nothing pushed, D25). Decisions D1–D50: [docs/decisions.md](docs/decisions.md); item numbers (E…): [docs/open-decisions.md](docs/open-decisions.md). Test counts are CTest tests, all passing.
 
-## macOS 13.3 (2026-12-29, not tagged)
+## macOS 15 deployment target (2026-12-29, not tagged)
 
 - Floating-point parsing goes through fast_float 9.0.2 (`third_party/fast_float`, vendored, MIT/Apache-2.0/BSL-1.0) on every platform instead of `std::from_chars`, with the same grammar, errors and end pointer (D53). Apple's libc++ provides floating-point `std::from_chars` only from macOS 26.
-- macOS binaries (Workbench and GSLIB programs) target macOS 13.3 instead of the build host's macOS; the macOS CI job runs on `macos-15` instead of the scarce `macos-26`.
+- macOS binaries (Workbench and GSLIB programs) target macOS 15.0 instead of the build host's macOS (26); the macOS CI job runs on `macos-15` instead of the scarce `macos-26`.
 - Packages ship `licenses/fast_float/`.
 - Tests: Windows 1395, Linux 1390, macOS 1390 (C and de_DE locales).
 

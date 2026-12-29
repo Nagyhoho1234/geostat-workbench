@@ -26,8 +26,8 @@ THIRD-PARTY-NOTICES.txt    the list of third-party components in this package,
                            (Qt Charts, CGAL triangulation) and where their
                            source code is available
 
-Requirements: Apple Silicon, macOS 13.3 or newer (the minimum the binaries
-are built for; Homebrew may require a newer macOS), and Homebrew
+Requirements: Apple Silicon, macOS 15.0 or newer (the minimum the binaries
+are built for), and Homebrew
 (https://brew.sh) in /opt/homebrew with these packages (the package does not ship them):
   brew install gdal proj geos libzip hdf5 gmp mpfr gcc
 (gcc provides the GNU Fortran runtime that the GSLIB programs load.)

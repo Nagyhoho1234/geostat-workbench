@@ -321,7 +321,7 @@ jobs:
   macos-clang:
     name: macOS (Apple clang + gfortran, macos-clang)
     # macos-15: floating-point parsing uses fast_float (D53), so neither the macOS 26
-    # libc++ nor the scarce macos-26 runner is needed. The binaries target macOS 13.3
+    # libc++ nor the scarce macos-26 runner is needed. The binaries target macOS 15.0
     # (CMakeLists.txt). The newest Xcode on the image is selected through
     # DEVELOPER_DIR (no sudo), so the toolchain is as close to the port host as the
     # image allows.

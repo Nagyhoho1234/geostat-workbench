@@ -9,12 +9,13 @@
 # =============================================================================
 cmake_minimum_required(VERSION 3.28)
 # macOS: the oldest release the binaries run on (D53), set before project().
-# Qt 6.8 needs macOS 12; floating-point std::to_chars in Apple's libc++ needs
-# 13.3. Floating-point parsing uses fast_float, not std::from_chars (macOS 26).
+# macOS 15, the release of the macos-15 CI runner (owner's choice; the code
+# itself needs 13.3, for floating-point std::to_chars in Apple's libc++).
+# Floating-point parsing uses fast_float, not std::from_chars (macOS 26).
 # An explicit -DCMAKE_OSX_DEPLOYMENT_TARGET or MACOSX_DEPLOYMENT_TARGET wins.
 # (CMake caches an empty value on macOS, so an empty one counts as unset.)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.3" CACHE STRING "Minimum macOS version of the binaries" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version of the binaries" FORCE)
 endif()
 project(GeostatWorkbench VERSION 0.1.0 LANGUAGES C CXX)
 
