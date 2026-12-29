@@ -165,16 +165,24 @@ double tight(const json& fx) { return 1e-6 * fx.at("z_range").get<double>(); }
 
 // gs.min_curvature's config (same option mapping as the service), solved
 // single-threaded: the colour-parallel sweeps of tiny grids are slow under load.
-std::vector<double> run_mc(const json& fx, bool use_outside_data) {
+std::vector<double> run_mc(const json& fx, bool use_outside_data, bool surfer_formulation = false) {
     auto svc = registry().create<engines::IInterpolator>(engines::ids::kGsMinCurvature);
     REQUIRE(svc);
-    auto opts = engines::resolve_interpolation_options(svc->parameters(), options_of(fx, use_outside_data));
+    json o = options_of(fx, use_outside_data);
+    o["surfer_compatible"] = surfer_formulation;
+    auto opts = engines::resolve_interpolation_options(svc->parameters(), o);
     REQUIRE(opts);
     const GridDef def = grid_of(fx);
     auto geom = def.to_gs2d();
     REQUIRE(geom);
     auto cfg = engines::gsadapt::min_curvature_config(*opts, *geom);
     cfg.threads = 1;
+    if (surfer_formulation) {
+        // converge far below Surfer's MaxResidual: the comparison is then with
+        // Surfer's converged surface (lattice12 needs ~40000 sweeps at 1e-9)
+        cfg.tolerance = 1e-9;
+        cfg.max_iterations = 200000;
+    }
     std::vector<gs::gridding::PipelinePoint> pts;
     for (const auto& p : fx.at("points"))
         pts.push_back({p.at(0).get<double>(), p.at(1).get<double>(), p.at(2).get<double>()});
@@ -219,20 +227,21 @@ TEST_CASE("Surfer parity: gs.rbf surfer_compatible reproduces Surfer (V-F4)", "[
 // Natural neighbour (V-F9, hull edges): Surfer blanks nodes closer than 0.4 x
 // min(dx, dy) to the convex hull (boundary included); surfer_compatible
 // reproduces Surfer's blank mask exactly. Gridding Studio interpolates every
-// node inside the hull. Values: Surfer's weights near the hull are not plain
-// Sibson coordinates (Gridding Studio's are), so nodes near the hull differ;
-// on the small lattice12 set (cocircular and collinear data, every node near
-// the hull) more of them do. That part stays open; the measured gaps are
-// pinned (max |diff| <= 1.1 x measured).
+// node inside the hull. Values: the copied code clipped the new Voronoi cell of
+// a node to a fixed box, which truncated it next to long hull edges; with the
+// fix (Gridding Studio 8f44ab1, default) every diablo node matches Surfer to the
+// tight tolerance. On the small lattice12 set (cocircular and collinear data:
+// the Delaunay triangulation is not unique, nodes on a Delaunay edge) a few
+// nodes keep ~5e-4 of the z range; pinned (max |diff| <= 1.1 x measured).
 TEST_CASE("Surfer parity: gs.natural_neighbour surfer_compatible blanks like Surfer (V-F9)",
           "[parity][surfer][methods]") {
     struct Pin {
         const char* name;
         double max_gap;   // measured max |Workbench - Surfer| on the common nodes (0 = tight everywhere)
     };
-    for (const Pin& pin : {Pin{"smoke_natural_neighbor", 0.0}, Pin{"gsd_nn_diablo_fine", 6.572},
-                           Pin{"gsd_nn_diablo_rect", 24.12}, Pin{"gsd_nn_lat12_fine", 0.5778},
-                           Pin{"gsd_nn_lat12_rect", 0.5778}}) {
+    for (const Pin& pin : {Pin{"smoke_natural_neighbor", 0.0}, Pin{"gsd_nn_diablo_fine", 0.0},
+                           Pin{"gsd_nn_diablo_rect", 0.0}, Pin{"gsd_nn_lat12_fine", 0.002905},
+                           Pin{"gsd_nn_lat12_rect", 0.003756}}) {
         const json fx = load(pin.name);
         const auto S = arr(fx.at("surfer").at("estimate"));
         const auto on_grid = run(fx, true), off_grid = run(fx, false);
@@ -253,26 +262,44 @@ TEST_CASE("Surfer parity: gs.natural_neighbour surfer_compatible blanks like Sur
     }
 }
 
-// Minimum curvature (V-F5, open): use_outside_data solves on a lattice
-// extended to the data outside the grid, as Surfer uses them, which narrows
-// the gap where most data lie outside; with every datum inside (and on a
-// node) the solutions still differ, so the copied solver is not Surfer's.
-// The measured gaps are pinned (±10 %) so a change shows up.
-TEST_CASE("Surfer parity: gs.min_curvature gaps are pinned (V-F5, open)", "[parity][surfer][methods]") {
+// Minimum curvature (V-F5): surfer_compatible (residual of a datum against the
+// trend plane at its own location, ghost node outside a data-holding edge node
+// on the plane; Gridding Studio dc72a24) reproduces Surfer's converged grids:
+// diablo11 (14 of 20 data outside the grid) to the tight tolerance, lattice12
+// (every datum on a node) to ~1e-6 of the z range. Data outside the grid act
+// only through the trend plane in Surfer, so use_outside_data (ExtendGrid) is
+// not Surfer's rule: with surfer_compatible it moves diablo11 away again (318).
+// The cover grid keeps 1.2 % (Surfer MaxResidual 0.01 there: Surfer stops early,
+// surfer-compare REPORT). Gridding Studio's formulation and use_outside_data
+// alone stay pinned (±10 %) so a change shows up.
+TEST_CASE("Surfer parity: gs.min_curvature surfer_compatible reproduces Surfer (V-F5)", "[parity][surfer][methods]") {
     struct Pin {
         const char* name;
-        double gs_gap, outside_gap;   // max |Workbench - Surfer|
+        double gs_gap, outside_gap;   // max |Workbench - Surfer|, Gridding Studio formulation
+        double surfer_rel;            // surfer_compatible: max |diff| / z range (upper bound)
+        double both_gap;              // surfer_compatible + use_outside_data (0 = same as surfer_compatible)
     };
-    for (const Pin& pin : {Pin{"w4_mc_diablo11_conv", 463.2, 276.5}, Pin{"w4_mc_diablo_cover_conv", 43.7, 43.7},
-                           Pin{"gsd_mc_lat12_onnode", 6.45, 6.45}}) {
+    for (const Pin& pin : {Pin{"w4_mc_diablo11_conv", 463.2, 276.5, 1e-6, 318.1},
+                           Pin{"w4_mc_diablo_cover_conv", 43.7, 43.7, 0.0128, 0.0},
+                           Pin{"gsd_mc_lat12_onnode", 6.45, 6.45, 2e-6, 0.0}}) {
         const json fx = load(pin.name);
         const auto S = arr(fx.at("surfer").at("estimate"));
+        const double zr = fx.at("z_range").get<double>();
         const auto gs = run_mc(fx, false), ext = run_mc(fx, true);
+        const auto sc = run_mc(fx, false, true), both = run_mc(fx, true, true);
         const Diff off = diff(gs, S, tight(fx)), on = diff(ext, S, tight(fx));
-        INFO(pin.name << ": Gridding Studio " << off.max_abs << ", use_outside_data " << on.max_abs);
+        const Diff dsc = diff(sc, S, tight(fx)), dboth = diff(both, S, tight(fx));
+        INFO(pin.name << ": Gridding Studio " << off.max_abs << ", use_outside_data " << on.max_abs
+                      << ", surfer_compatible " << dsc.max_abs << " (rel " << dsc.max_abs / zr << ", " << dsc.within
+                      << "/" << dsc.compared << " tight), both " << dboth.max_abs);
         CHECK(std::abs(off.max_abs - pin.gs_gap) <= 0.1 * pin.gs_gap);
         CHECK(std::abs(on.max_abs - pin.outside_gap) <= 0.1 * pin.outside_gap);
         if (pin.gs_gap == pin.outside_gap) CHECK(gs == ext);   // all data inside: the option changes nothing
+        CHECK(dsc.max_abs <= pin.surfer_rel * zr);
+        if (pin.surfer_rel <= 1e-6) CHECK(dsc.within == dsc.compared);
+        CHECK(dsc.max_abs < 0.5 * off.max_abs);
+        if (pin.both_gap == 0.0) CHECK(dboth.max_abs <= pin.surfer_rel * zr);
+        else CHECK(std::abs(dboth.max_abs - pin.both_gap) <= 0.1 * pin.both_gap);
     }
 }
 
@@ -282,9 +309,12 @@ TEST_CASE("Surfer parity: measure", "[parity][surfer][methods][.measure]") {
         const json fx = json::parse(std::ifstream(e.path()));
         if (fx.at("method") == "kriging") continue;
         const auto S = arr(fx.at("surfer").at("estimate"));
-        for (bool sc : {false, true}) {
-            const Diff d = diff(fx.at("method") == "min_curvature" ? run_mc(fx, sc) : run(fx, sc), S, tight(fx));
-            WARN(fx.at("name").get<std::string>() << " surfer_compatible=" << sc << " max_abs=" << d.max_abs
+        const bool mc = fx.at("method") == "min_curvature";
+        for (int mode = 0; mode < (mc ? 4 : 2); ++mode) {
+            const bool sc = (mode & 1) != 0;
+            const Diff d = diff(mc ? run_mc(fx, sc, (mode & 2) != 0) : run(fx, sc), S, tight(fx));
+            WARN(fx.at("name").get<std::string>() << " surfer_compatible=" << sc << " mc_surfer_formulation="
+                 << ((mode & 2) != 0) << " max_abs=" << d.max_abs
                  << " rel=" << d.max_abs / fx.at("z_range").get<double>() << " within=" << d.within << "/"
                  << d.compared << " surfer_blank_only=" << d.surfer_blank_only
                  << " ours_blank_only=" << d.ours_blank_only);

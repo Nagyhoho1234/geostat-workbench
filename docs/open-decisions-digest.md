@@ -53,7 +53,7 @@ What is still unresolved is listed at the end.
 ## Still open
 
 - CI-dependent tests: ifx/VS 2026 on runners, sisim_lm gfortran build, process-tree cancel and GridStack mmap on Linux/macOS. (E10, E15, E19, E33)
-- Gridding Studio side: gridding-software PRs. Workbench copy (D48, opt-in): RBF and natural-neighbour blanking match Surfer; open: minimum-curvature solver, natural-neighbour values near the hull, sector ties (not adaptable). (E12, E11, E-V-7)
+- Gridding Studio side: gridding-software PRs. Workbench copy (D48, opt-in): RBF, minimum curvature and natural-neighbour blanking match Surfer; natural-neighbour cell clipping, block drift row, DXF/BLN bugs fixed by default; open: sector ties (not adaptable). (E12, E11, E-V-7)
 - Installer tool, chosen at release. (E-P-4)
 - GSLIB Grid-type inputs and remaining gridded outputs (new C5 role); external drift / LVM kriging from the dialog and gwb. (review UI M5, services M10)
 - Removing unused contract types (normalize_sill_to_one alias, IOperation) at the first breaking contract change. (E46, D28)

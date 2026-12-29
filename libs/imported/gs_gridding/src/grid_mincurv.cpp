@@ -77,8 +77,13 @@ struct RowAccumulator {
 // Accumulates the 1D second-difference (scaled by scale * h_inv2) along one
 // axis into `acc` using the Smith-Wessel first-ring ghost elimination:
 //     u_{-1} = 2*(1 - tb)*u_0 + (2*tb - 1)*u_1
+// GW-ADAPT: Surfer formulation ported from Gridding Studio dc72a24 (findings V-F5).
+// When `fixed` is given (Surfer-compatible mode) and the edge node u_0 is a
+// fixed (data) node, its ghost stays 0 in residual space (on the trend plane)
+// instead, i.e. contributes nothing.
 inline void add_axis_d2(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc, bool along_row,
-                        double coeff, double tb, RowAccumulator& acc) noexcept {
+                        double coeff, double tb, RowAccumulator& acc,
+                        const uint8_t* fixed = nullptr) noexcept {
     const uint64_t n = along_row ? nr : nc;
     const uint64_t c = along_row ? i : j;
     auto node_idx = [i, j, nc, along_row](uint64_t cc) noexcept -> size_t {
@@ -92,6 +97,8 @@ inline void add_axis_d2(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc, bool a
     // Minus neighbour (c - 1)
     if (c > 0) {
         acc.add(node_idx(c - 1), coeff);
+    } else if (fixed != nullptr && fixed[node_idx(0)] != 0) {
+        // Surfer: ghost of a fixed edge node stays on the plane (0).
     } else {
         acc.add(node_idx(0), coeff * 2.0 * (1.0 - tb));
         acc.add(node_idx(1), coeff * (2.0 * tb - 1.0));
@@ -100,6 +107,8 @@ inline void add_axis_d2(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc, bool a
     // Plus neighbour (c + 1)
     if (c + 1 < n) {
         acc.add(node_idx(c + 1), coeff);
+    } else if (fixed != nullptr && fixed[node_idx(n - 1)] != 0) {
+        // Surfer: ghost of a fixed edge node stays on the plane (0).
     } else {
         acc.add(node_idx(n - 1), coeff * 2.0 * (1.0 - tb));
         acc.add(node_idx(n - 2), coeff * (2.0 * tb - 1.0));
@@ -110,19 +119,21 @@ inline void add_axis_d2(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc, bool a
 // `scale` into `acc`. Assumes nr >= 3 && nc >= 3.
 inline void add_laplacian(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc,
                           double px, double py, double tb, double scale,
-                          RowAccumulator& acc) noexcept {
+                          RowAccumulator& acc, const uint8_t* fixed = nullptr) noexcept {
     if (scale == 0.0) return;
-    add_axis_d2(i, j, nr, nc, true, scale * py, tb, acc);
-    add_axis_d2(i, j, nr, nc, false, scale * px, tb, acc);
+    add_axis_d2(i, j, nr, nc, true, scale * py, tb, acc, fixed);
+    add_axis_d2(i, j, nr, nc, false, scale * px, tb, acc, fixed);
 }
 
 // Assembles the full mixed tensioned biharmonic operator row at node (i, j):
 //     (1 - ti) * laplacian^2(u) - ti * laplacian(u)
 // with natural free-edge closure (dL/dn = 0 => L_{-1} = L_1).
 // Assumes nr >= 3 && nc >= 3 && dx > 0 && dy > 0.
+// `fixed` (optional, Surfer-compatible mode): fixed-node mask of the level,
+// see add_axis_d2.
 inline void assemble_node_row(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc,
                               double px, double py, double ti, double tb,
-                              RowAccumulator& acc) noexcept {
+                              RowAccumulator& acc, const uint8_t* fixed = nullptr) noexcept {
     acc.clear();
 
     const double w_lap = -ti;
@@ -130,7 +141,7 @@ inline void assemble_node_row(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc,
 
     // -ti * L(i, j)
     if (w_lap != 0.0) {
-        add_laplacian(i, j, nr, nc, px, py, tb, w_lap, acc);
+        add_laplacian(i, j, nr, nc, px, py, tb, w_lap, acc, fixed);
     }
 
     // (1 - ti) * (d_yy L + d_xx L) with L_{-1} = L_1 at free edges.
@@ -139,26 +150,26 @@ inline void assemble_node_row(uint64_t i, uint64_t j, uint64_t nr, uint64_t nc,
         const double cx = w_bih * px;
 
         // Centre term: -2*(px + py) * L(i, j)
-        add_laplacian(i, j, nr, nc, px, py, tb, -2.0 * (cx + cy), acc);
+        add_laplacian(i, j, nr, nc, px, py, tb, -2.0 * (cx + cy), acc, fixed);
 
         // Y neighbours
         if (i == 0) {
-            add_laplacian(1, j, nr, nc, px, py, tb, 2.0 * cy, acc);
+            add_laplacian(1, j, nr, nc, px, py, tb, 2.0 * cy, acc, fixed);
         } else if (i == nr - 1) {
-            add_laplacian(nr - 2, j, nr, nc, px, py, tb, 2.0 * cy, acc);
+            add_laplacian(nr - 2, j, nr, nc, px, py, tb, 2.0 * cy, acc, fixed);
         } else {
-            add_laplacian(i - 1, j, nr, nc, px, py, tb, cy, acc);
-            add_laplacian(i + 1, j, nr, nc, px, py, tb, cy, acc);
+            add_laplacian(i - 1, j, nr, nc, px, py, tb, cy, acc, fixed);
+            add_laplacian(i + 1, j, nr, nc, px, py, tb, cy, acc, fixed);
         }
 
         // X neighbours
         if (j == 0) {
-            add_laplacian(i, 1, nr, nc, px, py, tb, 2.0 * cx, acc);
+            add_laplacian(i, 1, nr, nc, px, py, tb, 2.0 * cx, acc, fixed);
         } else if (j == nc - 1) {
-            add_laplacian(i, nc - 2, nr, nc, px, py, tb, 2.0 * cx, acc);
+            add_laplacian(i, nc - 2, nr, nc, px, py, tb, 2.0 * cx, acc, fixed);
         } else {
-            add_laplacian(i, j - 1, nr, nc, px, py, tb, cx, acc);
-            add_laplacian(i, j + 1, nr, nc, px, py, tb, cx, acc);
+            add_laplacian(i, j - 1, nr, nc, px, py, tb, cx, acc, fixed);
+            add_laplacian(i, j + 1, nr, nc, px, py, tb, cx, acc, fixed);
         }
     }
 
@@ -211,7 +222,8 @@ LevelRows build_level_rows(const gs::core::GridGeometry& geom,
                            double ti,
                            double tb,
                            const std::vector<ConstraintLine>& faults,
-                           const gs::core::JobContext* job = nullptr) {
+                           const gs::core::JobContext* job = nullptr,
+                           const uint8_t* fixed = nullptr) {
     LevelRows L;
     const uint64_t nr = geom.rows;
     const uint64_t nc = geom.cols;
@@ -242,7 +254,7 @@ LevelRows build_level_rows(const gs::core::GridGeometry& geom,
                              static_cast<size_t>(j);
             L.row_begin[k] = L.col.size();
 
-            assemble_node_row(i, j, nr, nc, px, py, ti, tb, acc);
+            assemble_node_row(i, j, nr, nc, px, py, ti, tb, acc, fixed);
 
             const size_t self = k;
             double d = 0.0;
@@ -753,12 +765,6 @@ Result<MinCurvatureSolveStats> solve_mincurvature_pde(
         const bool finest = (li == 0);
 
         const gs::core::GridGeometry lgeom = level_geometry(geom, lr, lc);
-        const LevelRows L = build_level_rows(lgeom, cfg.internal_tension,
-                                             cfg.boundary_tension, fault_list, &job);
-        if (job.is_cancelled()) {
-            return gs::core::make_error(gs::core::ErrorCode::Cancelled,
-                                        "mincurv: cancelled during assembly", "");
-        }
 
         std::vector<double> lu;
         std::vector<uint8_t> lmask(ln, 0);
@@ -822,6 +828,15 @@ Result<MinCurvatureSolveStats> solve_mincurvature_pde(
             for (size_t k = 0; k < ln; ++k) {
                 if (lmask[k] != 0) lu[k] = lfix_val[k];
             }
+        }
+
+        // GW-ADAPT (dc72a24): Surfer-compatible mode needs the level's fixed mask in the stencil.
+        const LevelRows L = build_level_rows(
+            lgeom, cfg.internal_tension, cfg.boundary_tension, fault_list, &job,
+            cfg.fixed_edge_ghost_on_plane ? lmask.data() : nullptr);
+        if (job.is_cancelled()) {
+            return gs::core::make_error(gs::core::ErrorCode::Cancelled,
+                                        "mincurv: cancelled during assembly", "");
         }
 
         const ColorLists cl = make_color_lists(lr, lc, lmask);
@@ -1079,9 +1094,11 @@ Result<MinCurvatureResult> grid_minimum_curvature(std::span<const PipelinePoint>
 
         const size_t k = static_cast<size_t>(ri) * static_cast<size_t>(nc) +
                          static_cast<size_t>(ci);
-        const double residual = p.z - (plane_a * geom.x_at(static_cast<uint64_t>(ci)) +
-                                       plane_b * geom.y_at(static_cast<uint64_t>(ri)) +
-                                       plane_c);
+        // GW-ADAPT (dc72a24): residual against the plane at the node (default) or, Surfer-
+        // compatible, at the datum's own location.
+        const double px = cfg.surfer_compatible ? p.x : geom.x_at(static_cast<uint64_t>(ci));
+        const double py = cfg.surfer_compatible ? p.y : geom.y_at(static_cast<uint64_t>(ri));
+        const double residual = p.z - (plane_a * px + plane_b * py + plane_c);
         if (fixed_mask[k] == 0) {
             fixed_mask[k] = 1;
             fixed_values[k] = residual;
@@ -1122,6 +1139,7 @@ Result<MinCurvatureResult> grid_minimum_curvature(std::span<const PipelinePoint>
     solver_cfg.max_iterations = cfg.max_iterations;
     solver_cfg.multi_lattice = cfg.multi_lattice;
     solver_cfg.threads = cfg.threads;
+    solver_cfg.fixed_edge_ghost_on_plane = cfg.surfer_compatible;  // GW-ADAPT (dc72a24)
 
     std::vector<double> u(n, 0.0);
     job.report_progress(0.0, "mincurv");

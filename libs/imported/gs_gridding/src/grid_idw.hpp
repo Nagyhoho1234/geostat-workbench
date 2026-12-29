@@ -71,6 +71,20 @@ using gs::core::Result;
 // -----------------------------------------------------------------------------
 //  Configuration
 // -----------------------------------------------------------------------------
+// GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+// How IDW treats a sample whose line of sight to the node crosses a fault.
+//   Exclude: the sample is not used (default).
+//   Detour:  the sample is used with the length of the shortest path around
+//            the fault, min over fault vertices e of h(q, e) + h(e, p) with
+//            both legs unobstructed (Surfer's documented behaviour; one bend,
+//            so a sample reachable only through several bends is excluded).
+//            Ranking / max_neighbors use the detour length; the search radius
+//            still applies to the straight-line lag.
+enum class IdwFaultMode : uint8_t {
+    Exclude = 0,
+    Detour = 1,
+};
+
 struct IdwConfig {
     double power{2.0};                   // p > 0, finite
     double smooth{0.0};                  // sigma >= 0, finite (0 == exact interpolator)
@@ -80,6 +94,14 @@ struct IdwConfig {
     std::vector<ConstraintLine> constraints{};  // faults block, breaklines supersede z
     double breakline_tolerance{0.0};     // >= 0, distance for breakline Z superseding
     bool apply_breakline_supersede{true};// apply Z-bearing breaklines to sample Z
+    // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+    // true: samples whose lag equals search_radius are excluded (strict
+    // h < R, as Surfer does); false (default): included (h <= R).
+    bool surfer_search_boundary{false};
+    // true: equally distant samples are ranked by smaller x, then smaller y
+    // (Surfer); false (default): by input order.
+    bool xy_tie_break{false};
+    IdwFaultMode fault_mode{IdwFaultMode::Exclude};
 };
 
 // Validates power / smooth / anisotropy / search_radius / breakline_tolerance.

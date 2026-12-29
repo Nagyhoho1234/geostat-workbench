@@ -12,11 +12,11 @@ deliberate but undocumented or inconsistent between engines), **upstream** (copi
 | V-F2 | gap | `native.krige3d` | zero lag = within 1e-10 × data extent, while Surfer, Gridding Studio and gs.kriging2d use bit-identical coordinates |
 | V-F3 | upstream (tie), not adaptable (D48) | `gs_gridding` sector search | a datum exactly on a sector boundary falls on the other side than in Surfer; no deterministic rule reproduces Surfer's choices |
 | V-F4 | explained, fixed (opt-in, D48) | `gs_gridding` RBF | Surfer adds a constant (MQ, IMQ) or linear (multilog, natural cubic, TPS) term and rounds its default R² to 2 digits; `surfer_compatible` reproduces Surfer to ~1e-9 |
-| V-F5 | upstream, open (outside data: opt-in, D48) | `gs_gridding` minimum curvature | data outside the grid: `use_outside_data` extends the lattice as Surfer uses them; the solution itself still differs, also with every datum on a node |
+| V-F5 | explained, fixed (opt-in, D48); tension open | `gs_gridding` minimum curvature | Surfer takes a datum's residual against the trend plane at the datum and keeps the ghost of a fixed edge node on the plane; `surfer_compatible` reproduces Surfer's converged grids (≤ 1.2e-6 of the z-range); `use_outside_data` is not Surfer's rule |
 | V-F6 | gap | `native.krige3d` octants | `max_per_octant` uses GSLIB octants; for 2D data these are 4 quadrants, not Surfer's 8 sectors |
 | V-F7 | upstream (GSLIB) | kt3d `cova3` | power/linear model with a nugget: the nugget disappears (E14); zero lag = h < 1e-5 absolute |
-| V-F8 | explained, fixed (decision round, opt-in) | `gs_gridding` block kriging | Surfer's 3×3 block weights have corners 25/384 instead of 25/324 (sum 0.952); `block_rule = Surfer` reproduces Surfer to 1e-9 |
-| V-F9 | explained, blanking fixed (opt-in, D48); values open | `gs_gridding` natural neighbour | Surfer blanks nodes within 0.4 × min(dx, dy) of the convex hull; its values near the hull are not plain Sibson |
+| V-F8 | explained, fixed (decision round, opt-in) | `gs_gridding` block kriging | Surfer's 3×3 block weights have corners 25/384 instead of 25/324 (sum 0.952); `block_rule = Surfer` reproduces Surfer to 1e-9; the drift row keeps the plain Gauss–Legendre weights (confirmed with quadratic drift) |
+| V-F9 | explained, fixed (cell: bug fix; blanking: opt-in, D48) | `gs_gridding` natural neighbour | the copied code truncated the Voronoi cell of nodes near long hull edges (fixed by default); Surfer blanks nodes within 0.4 × min(dx, dy) of the convex hull (`surfer_compatible`); Diablo matches to 2e-10 of the z-range, lattice12 to 6e-4 |
 
 ## V-F1 (bug): gs.kriging2d node coordinates differ from the GridDef by 1 ulp
 
@@ -115,7 +115,7 @@ anisotropy 2 / 30°, where Gridding Studio uses the anisotropic working space), 
 `surfer_compatible` selects both. All 10 stored RBF cases match Surfer to ≤ 3.7e-9 of the z-range
 (`test_parity_surfer_methods`); the default stays Gridding Studio's.
 
-## V-F5 (upstream, open): minimum curvature
+## V-F5 (explained, fixed opt-in): minimum curvature
 
 Converged runs (Surfer max residual 1e-7 or 0.01 with relaxation 1, tensions 0; copied
 `gs_gridding` with tolerance 1e-9):
@@ -142,6 +142,29 @@ term (tension 0–0.99), a Laplacian-only functional with linear or reflected gh
 leaving the boundary data out of the solve reproduces Surfer. So data assignment is not the only
 cause: Surfer's equations or boundary conditions differ, which needs Surfer's algorithm, not a
 parameter. The gaps are pinned in `test_parity_surfer_methods` (±10 %).
+
+**Port from Gridding Studio qa/surfer-bf (dc72a24, D48): explained.** Surfer differs in two
+places (surfer-compare REPORT, V-F5): a datum's residual is z − P(x_k, y_k) at the datum's own
+location (Gridding Studio: z − P(node)), and the ghost node outside an edge node that holds data
+stays on the trend plane (Gridding Studio: Smith–Wessel extrapolation 2u₀ − u₁). GW-ADAPT
+`MinCurvatureConfig::surfer_compatible` (solver flag `fixed_edge_ghost_on_plane`; service option
+`gs.min_curvature` `surfer_compatible`) does both. Data more than half a cell outside the grid act
+only through the trend plane, in Surfer as in Gridding Studio, so the "outside data" explanation
+above was wrong and `use_outside_data` is not Surfer's rule: combined with `surfer_compatible` it
+moves diablo11 away from Surfer again. Max |Workbench − Surfer| (single thread, tolerance 1e-9 for
+`surfer_compatible`):
+
+| case | Gridding Studio | `use_outside_data` | `surfer_compatible` | both |
+|---|---|---|---|---|
+| w4_mc_diablo11_conv (14 of 20 data outside) | 463 | 276.5 | 4.8e-5 (all 121 nodes within 1e-6 of the z-range) | 318 |
+| gsd_mc_lat12_onnode (every datum on a node) | 6.45 | 6.45 | 7.1e-6 (1.2e-6 of the z-range) | 7.1e-6 |
+| w4_mc_diablo_cover_conv (all data inside) | 43.7 | 43.7 | 11.6 (1.2 %) | 11.6 |
+
+The cover case ran with Surfer's MaxResidual 0.01; surfer-compare found Surfer stopping at 15–60 ×
+its MaxResidual, so the 1.2 % is attributed to Surfer's early stop (not re-run here). Open:
+tension (surfer-compare: internal tension 0.5 matches, internal tension 1 and boundary tension 0.5
+do not). `use_outside_data` stays as an opt-in variant; whether to keep it is a decision for the
+owner (it reproduces no Surfer grid). Pinned in `test_parity_surfer_methods`.
 
 ## V-F6 (gap): "8 sectors" in native.krige3d
 
@@ -172,7 +195,7 @@ coincident quadrature points, error nugget never added, the data-to-data matrix 
 except for the weights of the four corner nodes: **25/384 = 0.0651** instead of
 (5/18)² = 25/324 = 0.0772. Centre 64/324 and edges 40/324 are the Gauss–Legendre values. The
 weights therefore sum to 0.95177, not 1. Surfer keeps Σλ = 1 (the drift row is averaged with the
-weights normalised to 1), and computes the RHS and the block self-covariance in the variogram
+plain Gauss–Legendre weights, i.e. the exact cell average; see the end of this section), and computes the RHS and the block self-covariance in the variogram
 form C(0) − Σ w γ, which is what `gs_gridding` already does.
 
 How it was found (scratch numpy over the fixtures; no Surfer needed for steps 1–3):
@@ -214,9 +237,16 @@ Change: `gs::gridding::KrigingConfig::block_rule` (`KrigingBlockRule::GaussLegen
 `Surfer`), mapped from `KrigeParams::block_rule` by `gs.kriging2d` (GW-ADAPT in
 `grid_kriging.{hpp,cpp}`). The default stays Gridding Studio's normalised rule, so gs.kriging2d
 remains bit-identical with Gridding Studio. `native.krige3d` keeps the kt3d discretisation (its
-GSLIB parity is the reference there) and ignores `block_rule`. Quadratic drift with blocks was not
-in the Surfer cases: the drift row uses the normalised weights, which is exact for the linear
-terms; for the quadratic terms it is the natural reading but unconfirmed.
+GSLIB parity is the reference there) and ignores `block_rule`.
+
+Drift row (fix ported from Gridding Studio qa/surfer-bf 85a89ca): the first version averaged the
+drift row with the Surfer table normalised to sum 1. That is exact for the linear terms (symmetric
+nodes) but not for x², xy, y²: the exact cell average x₀² + dx²/12 needs the plain Gauss–Legendre
+weights, which Surfer uses. `C_block_syn_dquad_surfer` (surfer-compare phase C, synth25, quadratic
+drift, e = 0.05; fixture `tests/parity/surfer/data/C_block_syn_dquad_surfer.json`): value
+1.5e-4 → 9.6e-9, sd 9.6e-5 → 3.1e-10. Linear drift is unchanged (`C_block_syn_dlin_surfer`
+3.9e-9). Unit test: the drift row reproduces the exact cell average of a quadratic for both rules
+(`test_gs_surfer_compat.cpp`).
 
 ## V-F9 (explained, blanking fixed): natural-neighbour hull edges
 
@@ -233,3 +263,16 @@ spacings of the hull, max 6.6 = 0.65 % of the z-range; Diablo with 100 × 25 m c
 lattice12, where cocircular and collinear data put every node near the hull: max 0.58); a Monte
 Carlo Sibson check sides with Gridding Studio, so Surfer's weights near the hull are not plain
 Sibson coordinates. Open; the gaps are pinned in `test_parity_surfer_methods`.
+
+**Values explained (bug fix ported from Gridding Studio qa/surfer-bf 8f44ab1, default).** The
+copied code built the new Voronoi cell of a node inside the data box padded by twice its extent.
+Next to a long hull edge (length L, node at distance d) the cell reaches about L²/d beyond the
+edge, so it was truncated and the Sibson weights were wrong; the conclusion above (Surfer not
+plain Sibson) is withdrawn. The cell is now built in node-centred coordinates in a box that grows
+until the cell no longer touches it. Max |Workbench − Surfer| with `surfer_compatible`:
+gsd_nn_diablo_fine 6.57 → 2.3e-7, gsd_nn_diablo_rect 24.1 → 2.3e-7 (every node within 1e-6 of the
+z-range), gsd_nn_lat12_fine 0.578 → 0.0029 (154 of 6019 nodes beyond 1e-6 of the z-range),
+gsd_nn_lat12_rect 0.578 → 0.0038 (85 of 2990). Lattice12 has cocircular data, so its Delaunay
+triangulation is not unique; surfer-compare saw the same kind of residual at nodes exactly on a
+Delaunay edge (Franke, 1.5e-4 of the z-range). The default changes: Gridding Studio's grids near
+long hull edges differ from the earlier Workbench grids.

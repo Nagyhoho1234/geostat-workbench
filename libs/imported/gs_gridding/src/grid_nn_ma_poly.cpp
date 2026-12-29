@@ -294,7 +294,9 @@ std::vector<GridNeighbor> gather_neighbors(Point2D query, std::span<const Pipeli
                                            const SpatialIndex2D* index,
                                            const Anisotropy& anisotropy, double radius_major,
                                            double radius_minor,
-                                           std::span<const ConstraintLine> faults) {
+                                           std::span<const ConstraintLine> faults,
+                                           // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+                                           bool surfer_boundary) {
     std::vector<GridNeighbor> out;
     if (!std::isfinite(query.x) || !std::isfinite(query.y)) return out;
     if (points.empty()) return out;
@@ -310,7 +312,8 @@ std::vector<GridNeighbor> gather_neighbors(Point2D query, std::span<const Pipeli
     if (index != nullptr && index->size() == points.size() && r1 > 0.0) {
         // Euclidean distance <= anisotropic lag <= r1, so a Euclidean radius
         // query with r1 is a safe superset of the ellipse.
-        auto hits = index->query_radius(query, r1);
+        // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+        auto hits = index->query_radius(query, surfer_boundary ? r1 * kSurferBoundarySlack : r1);
         if (hits) {
             candidates = std::move(*hits);
         } else {
@@ -339,7 +342,12 @@ std::vector<GridNeighbor> gather_neighbors(Point2D query, std::span<const Pipeli
             const double nr = u / r1;
             const double nv = explicit_minor ? (ly / r2) : (v / r1);
             const double nd2 = nr * nr + nv * nv;
-            if (nd2 > 1.0 + 1e-12) continue;
+            // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+            if (surfer_boundary
+                    ? outside_surfer_boundary(lx, ly, r1, explicit_minor ? r2 : r1 / rho)
+                    : (nd2 > 1.0 + 1e-12)) {
+                continue;
+            }
             d2 = nd2 * (r1 * r1);
         } else {
             d2 = u * u + v * v;
@@ -381,6 +389,8 @@ NearestNeighborInterpolator::create(std::span<const PipelinePoint> samples,
     auto idx = SpatialIndex2D::build(interp.pts_);
     if (!idx) return idx.error();
     interp.index_ = std::move(*idx);
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    interp.index_.set_xy_tie_break(cfg.xy_tie_break);
     interp.ready_ = true;
     return interp;
 }
@@ -389,7 +399,8 @@ double NearestNeighborInterpolator::evaluate_node(Point2D query) const noexcept 
     if (!std::isfinite(query.x) || !std::isfinite(query.y)) return gs::core::kNoDataValue;
     try {
         // Keep KD-tree enabled even when search_radius == 0 via anisotropic k-NN.
-        if (faults_.empty()) {
+        // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+        if (faults_.empty() && !(cfg_.surfer_search_boundary && cfg_.search_radius > 0.0)) {
             const double theta = cfg_.anisotropy.angle_degrees * kDegToRad;
             auto knn = index_.query_knn_aniso(query, 1, theta, cfg_.anisotropy.ratio,
                                               cfg_.search_radius);
@@ -397,7 +408,8 @@ double NearestNeighborInterpolator::evaluate_node(Point2D query) const noexcept 
             return pts_[knn.front().second].z;
         }
         auto nb = gather_neighbors(query, pts_, &index_, cfg_.anisotropy, cfg_.search_radius, 0.0,
-                                   faults_);
+                                   // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+                                   faults_, cfg_.surfer_search_boundary);
         if (nb.empty()) return gs::core::kNoDataValue;
         return pts_[nb.front().index].z;
     } catch (...) {
@@ -526,7 +538,8 @@ double MovingAverageInterpolator::evaluate_node(Point2D query) const noexcept {
             }
         } else {
             nb = gather_neighbors(query, pts_, &index_, cfg_.anisotropy, cfg_.search_radius,
-                                  cfg_.radius_minor, faults_);
+                                  // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+                                  cfg_.radius_minor, faults_, cfg_.surfer_search_boundary);
         }
     } catch (...) {
         return gs::core::kNoDataValue;
@@ -814,7 +827,8 @@ double LocalPolynomialInterpolator::evaluate_node(Point2D query) const noexcept 
             }
         } else {
             nb = gather_neighbors(query, pts_, &index_, cfg_.anisotropy, cfg_.search_radius,
-                                  cfg_.radius_minor, faults_);
+                                  // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+                                  cfg_.radius_minor, faults_, cfg_.surfer_search_boundary);
         }
     } catch (...) {
         return gs::core::kNoDataValue;
@@ -845,8 +859,11 @@ double LocalPolynomialInterpolator::evaluate_node(Point2D query) const noexcept 
         const double nd = std::sqrt(nu * nu + nv * nv);
         double base = 1.0 - nd;
         if (base < 0.0) base = 0.0;
-        w[i] = (cfg_.weight_power == 2.0) ? base * base
-                                          : std::pow(base, cfg_.weight_power);
+        // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+        // Surfer applies (1 - d~)^p to the residual: the least-squares weight is
+        // its square.
+        const double pw = cfg_.surfer_compatible ? 2.0 * cfg_.weight_power : cfg_.weight_power;
+        w[i] = (pw == 2.0) ? base * base : std::pow(base, pw);
     }
 
     // Sum of weights must be positive.
@@ -854,7 +871,10 @@ double LocalPolynomialInterpolator::evaluate_node(Point2D query) const noexcept 
     for (double wi : w) sw += wi;
     if (!(sw > 0.0)) return gs::core::kNoDataValue;
 
-    for (int order = cfg_.order; order >= 0; --order) {
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    // Surfer: only the requested order, NoData otherwise.
+    const int lowest_order = cfg_.surfer_compatible ? cfg_.order : 0;
+    for (int order = cfg_.order; order >= lowest_order; --order) {
         const std::vector<PolyTerm> terms = total_degree_terms(order);
         const std::size_t m = terms.size();
 
@@ -895,6 +915,8 @@ double LocalPolynomialInterpolator::evaluate_node(Point2D query) const noexcept 
             if (std::isfinite(val)) return val;
         }
     }
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    if (cfg_.surfer_compatible) return gs::core::kNoDataValue;
     // Degenerate fallback: weighted mean.
     double swz = 0.0;
     for (std::size_t i = 0; i < n; ++i) swz += w[i] * pts_[nb[i].index].z;

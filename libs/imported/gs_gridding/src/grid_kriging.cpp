@@ -176,9 +176,12 @@ struct BlockQuad {
     std::array<double, 9> px{};   // x offsets from node centre
     std::array<double, 9> py{};   // y offsets from node centre
     std::array<double, 9> w{};    // normalised product weights (sum == 1)
-    // GW-ADAPT: weights of the block-averaged drift row. Equal to w for GaussLegendre;
-    // for the Surfer table (sum 0.952) w normalised to sum 1, so that the unbiasedness
-    // constraint stays sum(lambda) = 1 as in Surfer.
+    // GW-ADAPT: weights of the block-averaged drift row: always the normalised
+    // Gauss-Legendre product weights (exact cell average of a quadratic drift:
+    // x^2 -> x0^2 + bx^2 / 12), also with the Surfer covariance table, so that the
+    // unbiasedness constraint stays sum(lambda) = 1 as in Surfer. (Bug fix of the
+    // Surfer rule ported from Gridding Studio 85a89ca: the Surfer table normalised
+    // to sum 1 is not an exact cell average; findings V-F8.)
     std::array<double, 9> wd{};
 };
 
@@ -197,6 +200,7 @@ BlockQuad make_block_quad(double bx, double by,
             bq.px[idx] = r.nodes[static_cast<std::size_t>(i)] * bx * 0.5;
             bq.py[idx] = r.nodes[static_cast<std::size_t>(j)] * by * 0.5;
             bq.w[idx] = w1[static_cast<std::size_t>(i)] * w1[static_cast<std::size_t>(j)];
+            bq.wd[idx] = bq.w[idx];  // GW-ADAPT: drift-row weights (see BlockQuad::wd)
             // GW-ADAPT: Surfer's corner weight is 25/384, not (5/18)^2 = 25/324 (found by
             // fitting Surfer 30.01.218 block grids, docs/validation/findings.md V-F8). The
             // RHS / self-covariance formulas below (C(0) - sum w gamma) are kept: with this
@@ -205,10 +209,6 @@ BlockQuad make_block_quad(double bx, double by,
             ++idx;
         }
     }
-    // GW-ADAPT: drift-row weights (see BlockQuad::wd)
-    double wsum = 0.0;
-    for (double wq : bq.w) wsum += wq;
-    for (std::size_t q = 0; q < 9; ++q) bq.wd[q] = rule == KrigingBlockRule::Surfer ? bq.w[q] / wsum : bq.w[q];
     return bq;
 }
 

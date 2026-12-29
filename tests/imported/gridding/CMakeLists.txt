@@ -128,9 +128,15 @@ gw_gs_test(gs_io_tests
         ${CMAKE_CURRENT_SOURCE_DIR}/gs_io/test_f32_io.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/gs_io/test_f33_formats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/gs_io/test_review_io_hardening.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/gs_io/test_surfer_io_compat.cpp
         ${_u}/test_review_round3_io.cpp
     DEPS gs_io gs_crs gs_mathtext gs_core
     LABELS "imported;gridding;unit;gs_io")
+# Surfer-written sample files for test_surfer_io_compat.cpp (Gridding Studio 781b099).
+if(TARGET gs_io_tests)
+    target_compile_definitions(gs_io_tests PRIVATE
+        GS_IO_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/gs_io/data")
+endif()
 
 gw_gs_test(gs_geom_tests
     SOURCES

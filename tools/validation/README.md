@@ -40,3 +40,10 @@ py312 tools/validation/sector_ties.py
 
 The Surfer results of step 1 are not committed (they live in the harness folder / build tree);
 the parity fixtures carry everything the test needs.
+
+`tests/parity/surfer/data/C_block_syn_dquad_surfer.json` and `C_block_syn_dlin_surfer.json` (block
+kriging with quadratic / linear drift, finding V-F8) were exported by `three_way.py
+--export-fixtures` from the surfer-compare phase C cases of the same names
+(`C:\gridding\surfer-compare\cases\phaseC_sweeps.json`, dataset path made absolute). Their
+`gridding_studio` / `gs_tolerance` entries were removed: the stored Gridding Studio grid of these
+cases was made with its Surfer block rule, not the default the regression oracle runs.

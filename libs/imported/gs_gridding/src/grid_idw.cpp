@@ -166,6 +166,8 @@ IdwInterpolator::create(std::span<const PipelinePoint> samples, const IdwConfig&
     auto idx = SpatialIndex2D::build(interp.pts_);
     if (!idx) return idx.error();
     interp.index_ = std::move(*idx);
+    // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+    interp.index_.set_xy_tie_break(cfg.xy_tie_break);
 
     interp.ready_ = true;
     return interp;
@@ -203,6 +205,8 @@ bool IdwInterpolator::select_knn_behind_faults(Point2D query, std::vector<Candid
     const double sigma2 = sigma * sigma;
     const double radius = cfg_.search_radius;
     const double radius2 = radius * radius;
+    // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+    const bool excl = cfg_.surfer_search_boundary && radius > 0.0;
 
     const double qx = query.x - origin_x_;
     const double qy = query.y - origin_y_;
@@ -268,6 +272,8 @@ bool IdwInterpolator::select_knn_behind_faults(Point2D query, std::vector<Candid
             const double dv = vy_[i] - qv;
             const double h2 = du * du + dv * dv;
             if (radius > 0.0 && h2 > radius2) continue;
+            // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+            if (excl && outside_surfer_boundary(std::sqrt(h2), 0.0, radius, radius)) continue;
             if (sigma == 0.0 && h2 == 0.0) {
                 // Coincident samples are never behind a fault; the scan
                 // returns the first one in input order. They all lie below
@@ -316,6 +322,8 @@ double IdwInterpolator::evaluate_node(Point2D query) const noexcept {
     const double power = cfg_.power;
     const double radius = cfg_.search_radius;
     const double radius2 = radius * radius;
+    // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+    const bool excl = cfg_.surfer_search_boundary && radius > 0.0;
 
     const std::size_t n = pts_.size();
     std::vector<Candidate> cands;
@@ -330,10 +338,14 @@ double IdwInterpolator::evaluate_node(Point2D query) const noexcept {
         for (const auto& entry : knn) {
             const double h = entry.first;
             const std::size_t i = entry.second;
+            // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+            if (excl && outside_surfer_boundary(h, 0.0, radius, radius)) continue;
             if (sigma == 0.0 && h == 0.0) return pts_[i].z;
             cands.push_back(Candidate{std::sqrt(h * h + sigma2), pts_[i].z, i});
         }
-    } else if (limit_k && select_knn_behind_faults(query, cands, exact_hit)) {
+    // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+    } else if (limit_k && cfg_.fault_mode == IdwFaultMode::Exclude &&
+               select_knn_behind_faults(query, cands, exact_hit)) {
         // Neighbour cap with faults: growing KD-tree candidate list, selection
         // identical to the exhaustive scan below.
         if (exact_hit.has_value()) return *exact_hit;
@@ -367,11 +379,31 @@ double IdwInterpolator::evaluate_node(Point2D query) const noexcept {
             const double dv = vy_[i] - qv;
             const double h2 = du * du + dv * dv;
             if (radius > 0.0 && h2 > radius2) continue;
+            // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+            if (excl && outside_surfer_boundary(std::sqrt(h2), 0.0, radius, radius)) continue;
 
             const Point2D sp{pts_[i].x, pts_[i].y};
-            if (h2 > 0.0 && !faults_.empty() && crossed_by_fault(query, sp, faults_)) continue;
+            // GW-ADAPT (Gridding Studio 8bc83fb, opt-in Surfer options)
+            double h2_eff = h2;
+            if (h2 > 0.0 && !faults_.empty() && crossed_by_fault(query, sp, faults_)) {
+                if (cfg_.fault_mode != IdwFaultMode::Detour) continue;
+                // Shortest one-bend path around the fault vertices.
+                double best = std::numeric_limits<double>::infinity();
+                for (const ConstraintLine& f : faults_) {
+                    for (const Point2D& e : f.vertices) {
+                        if (crossed_by_fault(query, e, faults_) ||
+                            crossed_by_fault(e, sp, faults_)) {
+                            continue;
+                        }
+                        best = std::min(best, idw_anisotropic_lag(query, e, cfg_.anisotropy) +
+                                                  idw_anisotropic_lag(e, sp, cfg_.anisotropy));
+                    }
+                }
+                if (!std::isfinite(best)) continue;
+                h2_eff = best * best;
+            }
 
-            const double d = std::sqrt(h2 + sigma2);
+            const double d = std::sqrt(h2_eff + sigma2);
             if (sigma == 0.0 && h2 == 0.0) {
                 return pts_[i].z;
             }

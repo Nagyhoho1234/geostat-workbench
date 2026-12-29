@@ -11,6 +11,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <vector>
@@ -253,7 +254,115 @@ TEST_CASE("gs.min_curvature use_outside_data maps to ExtendGrid and says so", "[
               .outside_data == gg::MinCurvatureOutsideData::ExtendGrid);
 }
 
+TEST_CASE("Minimum curvature surfer_compatible: residual at the datum, default off", "[gs][mincurv][surfer]") {
+    CHECK_FALSE(gg::MinCurvatureConfig{}.surfer_compatible);
+    CHECK_FALSE(gg::MinCurvatureSolverConfig{}.fixed_edge_ghost_on_plane);
+    // data exactly on a plane, off the nodes: Surfer's residual z - P(x_k, y_k)
+    // is 0 for every datum, so the grid is the plane; Gridding Studio's
+    // residual at the node (z - P(node)) bends it.
+    auto plane = [](double x, double y) { return 3.0 + 0.5 * x - 0.25 * y; };
+    std::vector<gg::PipelinePoint> pts;
+    std::mt19937 rng(17);
+    std::uniform_real_distribution<double> u(0.0, 100.0);
+    for (int k = 0; k < 40; ++k) {
+        const double x = u(rng), y = u(rng);
+        pts.push_back({x, y, plane(x, y)});
+    }
+    gg::MinCurvatureConfig c;
+    c.geom = geom(21, 21, 0.0, 100.0, 0.0, 100.0);
+    c.tolerance = 1e-10;
+    c.max_iterations = 20000;
+    c.threads = 1;
+    gs::core::JobContext job;
+    auto gs_res = gg::grid_minimum_curvature(pts, c, job);
+    c.surfer_compatible = true;
+    auto sc_res = gg::grid_minimum_curvature(pts, c, job);
+    REQUIRE(gs_res);
+    REQUIRE(sc_res);
+    double gs_worst = 0.0, sc_worst = 0.0;
+    for (std::uint64_t r = 0; r < 21; ++r) {
+        for (std::uint64_t col = 0; col < 21; ++col) {
+            const double p = plane(c.geom.x_at(col), c.geom.y_at(r));
+            gs_worst = std::max(gs_worst, std::abs(gs_res->grid.z[r * 21 + col] - p));
+            sc_worst = std::max(sc_worst, std::abs(sc_res->grid.z[r * 21 + col] - p));
+        }
+    }
+    CHECK(sc_worst <= 1e-9);
+    CHECK(gs_worst > 1e-3);
+    // combines with ExtendGrid (data outside the window)
+    c.geom = geom(11, 11, 30.0, 60.0, 30.0, 60.0);
+    c.outside_data = gg::MinCurvatureOutsideData::ExtendGrid;
+    auto both = gg::grid_minimum_curvature(pts, c, job);
+    REQUIRE(both);
+    CHECK(both->extended_cols > 11);
+    for (std::uint64_t r = 0; r < 11; ++r)
+        for (std::uint64_t col = 0; col < 11; ++col)
+            CHECK(both->grid.z[r * 11 + col] == Approx(plane(c.geom.x_at(col), c.geom.y_at(r))).margin(1e-9));
+}
+
+TEST_CASE("Minimum curvature surfer_compatible: ghost of a fixed edge node lies on the plane",
+          "[gs][mincurv][surfer]") {
+    // Data on the grid's nodes, some on the edge: the residual rule is the
+    // same in both modes, so any difference comes from the edge ghost rule.
+    const auto g = geom(11, 11, 0.0, 10.0, 0.0, 10.0);
+    std::vector<gg::PipelinePoint> pts{{0, 0, 5}, {10, 0, -3}, {0, 10, 2}, {10, 10, 7}, {5, 0, 9},
+                                       {0, 6, -4}, {4, 4, 1}, {7, 3, 6}, {3, 8, -2}};
+    gg::MinCurvatureConfig c;
+    c.geom = g;
+    c.tolerance = 1e-10;
+    c.max_iterations = 20000;
+    c.threads = 1;
+    gs::core::JobContext job;
+    auto a = gg::grid_minimum_curvature(pts, c, job);
+    c.surfer_compatible = true;
+    auto b = gg::grid_minimum_curvature(pts, c, job);
+    REQUIRE(a);
+    REQUIRE(b);
+    double worst = 0.0;
+    for (std::size_t k = 0; k < a->grid.z.size(); ++k) worst = std::max(worst, std::abs(a->grid.z[k] - b->grid.z[k]));
+    CHECK(worst > 1e-3);
+    for (const auto& p : pts) {   // both honour the data
+        const std::size_t k = static_cast<std::size_t>(p.y) * 11 + static_cast<std::size_t>(p.x);
+        CHECK(a->grid.z[k] == Approx(p.z).margin(1e-9));
+        CHECK(b->grid.z[k] == Approx(p.z).margin(1e-9));
+    }
+}
+
+TEST_CASE("gs.min_curvature surfer_compatible maps to the Surfer formulation", "[gs][mincurv][surfer]") {
+    const auto g = geom(5, 5, 0.0, 1.0, 0.0, 1.0);
+    CHECK_FALSE(gsadapt::min_curvature_config(resolved(ids::kGsMinCurvature, json::object()), g).surfer_compatible);
+    const auto c = gsadapt::min_curvature_config(resolved(ids::kGsMinCurvature, json{{"surfer_compatible", true}}), g);
+    CHECK(c.surfer_compatible);
+    CHECK(c.outside_data == gg::MinCurvatureOutsideData::Ignore);   // independent of use_outside_data
+}
+
 // ---- natural neighbour (V-F9) -------------------------------------------------------------------
+
+TEST_CASE("Natural neighbour reproduces a plane next to a long hull edge (clipped-cell fix)",
+          "[gs][natneigh][surfer]") {
+    // Sibson coordinates reproduce linear functions exactly. Close to the long
+    // bottom edge the new Voronoi cell of a node reaches ~L^2 / d below it,
+    // far beyond the old fixed clipping box (2 x the data extent), whose
+    // truncation broke the linear precision (Gridding Studio 8f44ab1).
+    auto plane = [](double x, double y) { return 1.0 + 2.0 * x + 3.0 * y; };
+    std::vector<gg::PipelinePoint> pts;
+    const double xy[][2] = {{0.0, 0.0}, {100.0, 0.0}, {100.0, 100.0}, {0.0, 100.0},
+                            {50.0, 50.0}, {20.0, 70.0}, {80.0, 30.0}};
+    for (const auto& q : xy) pts.push_back({q[0], q[1], plane(q[0], q[1])});
+    const auto g = geom(50, 6, 1.0, 99.0, 0.05, 0.55);
+    gs::core::JobContext job;
+    auto r = gg::grid_natural_neighbor(pts, g, gg::NatNeighConfig{}, job);
+    REQUIRE(r);
+    double worst = 0.0;
+    for (std::uint64_t row = 0; row < g.rows; ++row)
+        for (std::uint64_t col = 0; col < g.cols; ++col) {
+            const double z = r->z[row * g.cols + col];
+            REQUIRE(std::isfinite(z));
+            worst = std::max(worst, std::abs(z - plane(g.x_at(col), g.y_at(row))));
+        }
+    CHECK(worst <= 1e-9 * 500.0);
+}
+
 
 TEST_CASE("Natural neighbour hull margin blanks nodes near the hull only", "[gs][natneigh][surfer]") {
     // square hull [0, 10]^2 plus interior data; grid spacing 1 over [-2, 12]
@@ -295,4 +404,229 @@ TEST_CASE("gs.natural_neighbour surfer_compatible maps to Surfer's hull margin",
           0.0);
     CHECK(gsadapt::natural_neighbour_config(resolved(ids::kGsNaturalNeighbour, json{{"surfer_compatible", true}}))
               .hull_margin_cells == gg::kNatNeighSurferHullMargin);
+}
+
+// ---- block kriging drift row (V-F8) -------------------------------------------------------------
+
+TEST_CASE("Block kriging drift row is the exact cell average of x^2, xy, y^2 for both rules",
+          "[gs][kriging][surfer]") {
+    // Universal kriging reproduces its drift: for data on a quadratic q(x, y)
+    // the estimate is sum_t beta_t f0_t, i.e. the drift row f0 applied to q.
+    // The exact cell average of q over a bx x by block is
+    //   q(x0, y0) + a_xx bx^2 / 12 + a_yy by^2 / 12   (xy averages to x0 y0),
+    // which the Gauss-Legendre product weights give exactly. With Surfer's
+    // covariance table (corners 25/384) the drift row must still use them
+    // (Gridding Studio 85a89ca); the table normalised to sum 1 does not.
+    const double axx = 0.7, axy = -0.4, ayy = 1.3;
+    auto q = [&](double x, double y) { return 2.0 + 0.3 * x - 0.8 * y + axx * x * x + axy * x * y + ayy * y * y; };
+    std::vector<gg::PipelinePoint> pts;
+    std::mt19937 rng(23);
+    std::uniform_real_distribution<double> u(0.0, 10.0);
+    for (int k = 0; k < 30; ++k) {
+        const double x = u(rng), y = u(rng);
+        pts.push_back({x, y, q(x, y)});
+    }
+    const auto g = geom(6, 5, 1.0, 9.0, 2.0, 8.0);   // dx = 1.6, dy = 1.5
+    for (const auto rule : {gg::KrigingBlockRule::GaussLegendre, gg::KrigingBlockRule::Surfer}) {
+        gg::KrigingConfig cfg;
+        gg::VariogramComponent sph;
+        sph.type = gg::VariogramModelType::Spherical;
+        sph.scale = 1.0;
+        sph.range = 6.0;
+        cfg.model.components = {sph};
+        cfg.model.nugget_micro = 0.05;
+        cfg.drift = gg::KrigingDrift::Quadratic;
+        cfg.kind = gg::KrigingKind::Block;
+        cfg.block_dx = 1.6;
+        cfg.block_dy = 1.5;
+        cfg.block_rule = rule;
+        auto r = gg::grid_kriging(pts, g, cfg);
+        REQUIRE(r);
+        for (std::uint64_t row = 0; row < g.rows; ++row) {
+            for (std::uint64_t col = 0; col < g.cols; ++col) {
+                const double x0 = g.x_at(col), y0 = g.y_at(row);
+                const double cell_avg = q(x0, y0) + axx * 1.6 * 1.6 / 12.0 + ayy * 1.5 * 1.5 / 12.0;
+                INFO("rule " << static_cast<int>(rule) << " node (" << row << ", " << col << ")");
+                CHECK(r->z[row * g.cols + col] == Approx(cell_avg).margin(1e-8));
+            }
+        }
+    }
+}
+
+// ---- Surfer search boundary, (x, y) tie-break, local polynomial, Shepard ------------------------
+// (Gridding Studio ebaaf2b / e88128d / 8bc83fb; surfer-compare REPORT "Options added")
+
+namespace {
+// value of the grid node nearest to (x, y)
+double node_at(const gs::core::Grid2D& g, double x, double y) {
+    const auto c = static_cast<std::uint64_t>(std::llround((x - g.geom.xmin) / g.geom.dx()));
+    const auto r = static_cast<std::uint64_t>(std::llround((y - g.geom.ymin) / g.geom.dy()));
+    return g.z[r * g.geom.cols + c];
+}
+}  // namespace
+
+TEST_CASE("Surfer search boundary: a datum exactly on the radius (single-precision 1 / R)", "[gs][search][surfer]") {
+    // node (0, 0); data at distance 0 and exactly R. Surfer keeps a datum when
+    // (d * float(1 / R))^2 <= 1: excluded for R = 20 (float(1/20) > 1/20),
+    // included for R = 4 (1/4 exact). Gridding Studio includes it (d <= R).
+    for (const double R : {20.0, 4.0}) {
+        const std::vector<gg::PipelinePoint> pts{{0.0, 0.0, 1.0}, {R, 0.0, 101.0}};
+        const auto g = geom(3, 3, -1.0, 1.0, -1.0, 1.0);
+        const bool surfer_excludes = R == 20.0;
+        gs::core::JobContext job;
+        gg::MovingAverageConfig ma;
+        ma.search_radius = R;
+        auto a = gg::grid_moving_average(pts, g, ma, job);
+        ma.surfer_search_boundary = true;
+        auto b = gg::grid_moving_average(pts, g, ma, job);
+        REQUIRE(a);
+        REQUIRE(b);
+        CHECK(node_at(*a, 0.0, 0.0) == Approx(51.0));
+        CHECK(node_at(*b, 0.0, 0.0) == Approx(surfer_excludes ? 1.0 : 51.0));
+
+        gg::IdwConfig idw;
+        idw.search_radius = R;
+        idw.smooth = 1.0;   // not exact at the datum, so the far datum's weight shows
+        auto ia = gg::grid_idw(pts, g, idw, job);
+        idw.surfer_search_boundary = true;
+        auto ib = gg::grid_idw(pts, g, idw, job);
+        REQUIRE(ia);
+        REQUIRE(ib);
+        CHECK(node_at(*ia, 0.0, 0.0) > 1.0 + 1e-6);
+        if (surfer_excludes) CHECK(node_at(*ib, 0.0, 0.0) == Approx(1.0));
+        else CHECK(node_at(*ib, 0.0, 0.0) == node_at(*ia, 0.0, 0.0));
+    }
+}
+
+TEST_CASE("Surfer (x, y) tie-break of equally distant data", "[gs][search][surfer]") {
+    // node (0, 0), two data at distance 10: input order prefers the first
+    // (x = 10); Surfer the smaller x (x = -10).
+    const std::vector<gg::PipelinePoint> pts{{10.0, 0.0, 7.0}, {-10.0, 0.0, 3.0}, {0.0, 30.0, 0.0}};
+    const auto g = geom(3, 3, -1.0, 1.0, -1.0, 1.0);
+    gs::core::JobContext job;
+    gg::NearestNeighborConfig nn;
+    auto a = gg::grid_nearest_neighbor(pts, g, nn, job);
+    nn.xy_tie_break = true;
+    auto b = gg::grid_nearest_neighbor(pts, g, nn, job);
+    REQUIRE(a);
+    REQUIRE(b);
+    CHECK(node_at(*a, 0.0, 0.0) == 7.0);
+    CHECK(node_at(*b, 0.0, 0.0) == 3.0);
+
+    gg::IdwConfig idw;
+    idw.max_neighbors = 1;
+    auto ia = gg::grid_idw(pts, g, idw, job);
+    idw.xy_tie_break = true;
+    auto ib = gg::grid_idw(pts, g, idw, job);
+    REQUIRE(ia);
+    REQUIRE(ib);
+    CHECK(node_at(*ia, 0.0, 0.0) == Approx(7.0));
+    CHECK(node_at(*ib, 0.0, 0.0) == Approx(3.0));
+}
+
+TEST_CASE("Local polynomial surfer_compatible: weight (1 - d/R)^(2p), requested order only", "[gs][locpoly][surfer]") {
+    // order 1 at node (0, 0): the weighted least-squares plane through the data
+    // within R, value = its intercept. Surfer's weight is the square of
+    // Gridding Studio's.
+    std::vector<gg::PipelinePoint> pts{{1.0, 2.0, 3.0}, {-3.0, 1.0, -1.0}, {2.5, -2.0, 4.0},
+                                       {-1.0, -3.5, 0.5}, {4.0, 4.0, 6.0}, {-5.0, 3.0, 2.0}};
+    const double R = 10.0, p = 2.0;
+    auto wls = [&](double expo) {
+        double A[3][4] = {};
+        for (const auto& q : pts) {
+            const double w = std::pow(1.0 - std::hypot(q.x, q.y) / R, expo);
+            const double f[3] = {1.0, q.x, q.y};
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 3; ++c) A[r][c] += w * f[r] * f[c];
+                A[r][3] += w * f[r] * q.z;
+            }
+        }
+        for (int k = 0; k < 3; ++k)   // Gauss-Jordan (SPD, no pivoting needed)
+            for (int r = 0; r < 3; ++r) {
+                if (r == k) continue;
+                const double m = A[r][k] / A[k][k];
+                for (int c = 0; c < 4; ++c) A[r][c] -= m * A[k][c];
+            }
+        return A[0][3] / A[0][0];
+    };
+    const auto g = geom(3, 3, -1.0, 1.0, -1.0, 1.0);
+    gs::core::JobContext job;
+    gg::LocalPolynomialConfig c;
+    c.order = 1;
+    c.search_radius = R;
+    c.weight_power = p;
+    auto a = gg::grid_local_polynomial(pts, g, c, job);
+    c.surfer_compatible = true;
+    auto b = gg::grid_local_polynomial(pts, g, c, job);
+    REQUIRE(a);
+    REQUIRE(b);
+    CHECK(node_at(*a, 0.0, 0.0) == Approx(wls(p)).margin(1e-10));
+    CHECK(node_at(*b, 0.0, 0.0) == Approx(wls(2.0 * p)).margin(1e-10));
+    CHECK(std::abs(wls(p) - wls(2.0 * p)) > 1e-3);
+
+    // order 2 needs 6 data: with 4 in the ellipse Gridding Studio falls back
+    // to a lower order, Surfer leaves the node blank
+    pts.resize(4);
+    c.order = 2;
+    c.surfer_compatible = false;
+    auto lo = gg::grid_local_polynomial(pts, g, c, job);
+    c.surfer_compatible = true;
+    auto blank = gg::grid_local_polynomial(pts, g, c, job);
+    REQUIRE(lo);
+    REQUIRE(blank);
+    CHECK(std::isfinite(node_at(*lo, 0.0, 0.0)));
+    CHECK(gs::core::is_nodata(node_at(*blank, 0.0, 0.0)));
+}
+
+TEST_CASE("Shepard Surfer Rq: a different surface, still exact at the data", "[gs][shepard][surfer]") {
+    const auto pts = scattered(40, 31, wavy);
+    std::vector<gg::PipelinePoint> on_nodes;   // data moved onto nodes of a 5-spacing grid
+    for (const auto& q : pts) {
+        const double x = 5.0 * std::round(q.x / 5.0), y = 5.0 * std::round(q.y / 5.0);
+        bool dup = false;
+        for (const auto& o : on_nodes) dup = dup || (o.x == x && o.y == y);
+        if (!dup) on_nodes.push_back({x, y, wavy(x, y)});
+    }
+    const auto g = geom(21, 21, 0.0, 100.0, 0.0, 100.0);
+    gs::core::JobContext job;
+    gg::ShepardConfig c;
+    auto a = gg::grid_modified_shepard(on_nodes, g, c, job);
+    c.rq_mode = gg::ShepardRqMode::Surfer;
+    auto b = gg::grid_modified_shepard(on_nodes, g, c, job);
+    REQUIRE(a);
+    REQUIRE(b);
+    double worst = 0.0;
+    for (std::size_t k = 0; k < a->z.size(); ++k) worst = std::max(worst, std::abs(a->z[k] - b->z[k]));
+    CHECK(worst > 1e-3);
+    for (const auto& q : on_nodes) {
+        CHECK(node_at(*a, q.x, q.y) == Approx(q.z).margin(1e-9));
+        CHECK(node_at(*b, q.x, q.y) == Approx(q.z).margin(1e-9));
+    }
+}
+
+TEST_CASE("gs.* surfer_compatible options map to the Surfer settings, default off", "[gs][surfer]") {
+    const json on{{"surfer_compatible", true}};
+    const auto idw0 = gsadapt::idw_config(resolved(ids::kGsIdw, json::object()));
+    const auto idw1 = gsadapt::idw_config(resolved(ids::kGsIdw, on));
+    CHECK_FALSE(idw0.surfer_search_boundary);
+    CHECK_FALSE(idw0.xy_tie_break);
+    CHECK(idw1.surfer_search_boundary);
+    CHECK(idw1.xy_tie_break);
+    CHECK(idw1.fault_mode == gg::IdwFaultMode::Exclude);   // faults are not exposed
+    const auto nn0 = gsadapt::nearest_neighbour_config(resolved(ids::kGsNearestNeighbour, json::object()));
+    const auto nn1 = gsadapt::nearest_neighbour_config(resolved(ids::kGsNearestNeighbour, on));
+    CHECK_FALSE(nn0.surfer_search_boundary);
+    CHECK_FALSE(nn0.xy_tie_break);
+    CHECK(nn1.surfer_search_boundary);
+    CHECK(nn1.xy_tie_break);
+    CHECK_FALSE(gsadapt::moving_average_config(resolved(ids::kGsMovingAverage, json::object())).surfer_search_boundary);
+    CHECK(gsadapt::moving_average_config(resolved(ids::kGsMovingAverage, on)).surfer_search_boundary);
+    const auto lp0 = gsadapt::local_polynomial_config(resolved(ids::kGsLocalPolynomial, json::object()));
+    const auto lp1 = gsadapt::local_polynomial_config(resolved(ids::kGsLocalPolynomial, on));
+    CHECK_FALSE(lp0.surfer_compatible);
+    CHECK_FALSE(lp0.surfer_search_boundary);
+    CHECK(lp1.surfer_compatible);
+    CHECK(lp1.surfer_search_boundary);
+    CHECK(gsadapt::shepard_config(resolved(ids::kGsShepard, json::object())).rq_mode == gg::ShepardRqMode::Renka);
+    CHECK(gsadapt::shepard_config(resolved(ids::kGsShepard, on)).rq_mode == gg::ShepardRqMode::Surfer);
 }

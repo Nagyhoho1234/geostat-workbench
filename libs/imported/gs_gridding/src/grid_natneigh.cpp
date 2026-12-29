@@ -319,21 +319,47 @@ double NaturalNeighbor::eval_impl(Point2D q_world, int& hint) const noexcept {
     }
 
     // --- New Voronoi cell of q: intersection of closer-to-q half-planes ------
-    const double bx = std::max(bbox_xmax_ - bbox_xmin_, 1e-9) * 2.0 + 1e-9;
-    const double by = std::max(bbox_ymax_ - bbox_ymin_, 1e-9) * 2.0 + 1e-9;
+    // GW-ADAPT: bug fix ported from Gridding Studio 8f44ab1 (qa/surfer-bf):
+    // the cell was clipped by a fixed box and truncated next to long hull edges.
+    // Computed in q-centred coordinates. The cell is bounded for every q
+    // strictly inside the hull, but next to a long hull edge it reaches about
+    // L^2 / d beyond it (L = edge length, d = distance of q to the edge), so a
+    // fixed clipping box truncates it and biases the weights. Start from a box
+    // around the data and grow it until the cell no longer touches it (for q on
+    // the hull itself the cell is unbounded; the growth is capped and the
+    // weights then tend to the linear interpolation along the hull edge).
+    const double ext = std::max({bbox_xmax_ - bbox_xmin_, bbox_ymax_ - bbox_ymin_, 1e-9});
+    const double cx0 = 0.5 * (bbox_xmin_ + bbox_xmax_) - q.x;
+    const double cy0 = 0.5 * (bbox_ymin_ + bbox_ymax_) - q.y;
+    double half = 2.5 * ext + std::hypot(cx0, cy0);
     Poly new_cell;
-    new_cell.v = {
-        Point2D{bbox_xmin_ - bx, bbox_ymin_ - by},
-        Point2D{bbox_xmax_ + bx, bbox_ymin_ - by},
-        Point2D{bbox_xmax_ + bx, bbox_ymax_ + by},
-        Point2D{bbox_xmin_ - bx, bbox_ymax_ + by},
-    };
-    for (size_t vi : neighbors) {
-        const PipelinePoint& s = mesh.points[vi];
-        Poly clipped;
-        clip_closer_to(new_cell, q, Point2D{s.x, s.y}, clipped);
-        new_cell = std::move(clipped);
-        if (new_cell.v.empty()) break;
+    constexpr int kMaxGrowth = 8;  // box half-size up to ~16^8 data extents
+    for (int growth = 0;; ++growth) {
+        new_cell.v = {
+            Point2D{cx0 - half, cy0 - half},
+            Point2D{cx0 + half, cy0 - half},
+            Point2D{cx0 + half, cy0 + half},
+            Point2D{cx0 - half, cy0 + half},
+        };
+        for (size_t vi : neighbors) {
+            const PipelinePoint& s = mesh.points[vi];
+            Poly clipped;
+            clip_closer_to(new_cell, Point2D{0.0, 0.0}, Point2D{s.x - q.x, s.y - q.y}, clipped);
+            new_cell = std::move(clipped);
+            if (new_cell.v.empty()) break;
+        }
+        if (new_cell.v.empty() || growth >= kMaxGrowth) break;
+        const double on_box = 1e-9 * half;
+        bool touches = false;
+        for (const Point2D& v : new_cell.v) {
+            if (std::abs(v.x - (cx0 - half)) <= on_box || std::abs(v.x - (cx0 + half)) <= on_box ||
+                std::abs(v.y - (cy0 - half)) <= on_box || std::abs(v.y - (cy0 + half)) <= on_box) {
+                touches = true;
+                break;
+            }
+        }
+        if (!touches) break;
+        half *= 16.0;
     }
     const double new_area = poly_area(new_cell);
     if (!(new_area > 0.0)) {
@@ -348,12 +374,12 @@ double NaturalNeighbor::eval_impl(Point2D q_world, int& hint) const noexcept {
     double weighted = 0.0;
     for (size_t vi : neighbors) {
         const PipelinePoint& pi_pt = mesh.points[vi];
-        const Point2D pi{pi_pt.x, pi_pt.y};
+        const Point2D pi{pi_pt.x - q.x, pi_pt.y - q.y};  // GW-ADAPT: q-centred (8f44ab1)
         Poly cell = new_cell;
         for (size_t nj : vertex_neighbors_[vi]) {
             const PipelinePoint& pj = mesh.points[nj];
             Poly clipped;
-            clip_closer_to(cell, pi, Point2D{pj.x, pj.y}, clipped);
+            clip_closer_to(cell, pi, Point2D{pj.x - q.x, pj.y - q.y}, clipped);
             cell = std::move(clipped);
             if (cell.v.empty()) break;
         }
