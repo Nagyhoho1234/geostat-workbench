@@ -7,9 +7,15 @@
 // dropped, GSLIB trimming), converts the GridDef with GridDef::to_gs2d (2D
 // grids only) and calls the copied gs_gridding function unchanged
 // (grid_idw, grid_modified_shepard, grid_minimum_curvature, grid_rbf, …) with
-// a config built from the resolved options. Differences between those
-// functions and Surfer are Gridding Studio QA's business (E-V-7): the copy is
-// not adapted; gs.rbf and gs.min_curvature say so in a run note.
+// a config built from the resolved options. Differences from Surfer
+// (docs/validation/findings.md V-F4, V-F5; decision D46) are selectable:
+// gs.rbf and gs.natural_neighbour take `surfer_compatible`, gs.min_curvature
+// `use_outside_data` (default false = Gridding Studio's results unchanged),
+// which switch on the GW-ADAPT behaviours of the copied code: RBF polynomial
+// term and Surfer's default R^2 (reproduces Surfer); natural-neighbour
+// blanking within 0.4 grid spacings of the hull (reproduces Surfer); minimum
+// curvature on a lattice extended to the data outside the grid (Surfer's data
+// use; its solution still differs, V-F5 stays open).
 //
 // Option conventions shared by the methods (InterpolationParam keys):
 //   anisotropy_ratio     >= 1 (Gridding Studio rho)
@@ -202,7 +208,11 @@ Method min_curvature() {
              integer("max_iterations", "Max iterations", 5000, 1, 1e9, "Sweeps per lattice level"),
              boolean("multi_lattice", "Coarse-to-fine start", true, "Initialise from coarser lattices"),
              boolean("relative_tolerance", "Relative tolerance", false,
-                     "Max residual is a fraction of the data range instead of an absolute value")},
+                     "Max residual is a fraction of the data range instead of an absolute value"),
+             boolean("use_outside_data", "Use data outside the grid", false,
+                     "As Surfer does: solve on a lattice extended to every datum (same spacing) and crop it; "
+                     "off = Gridding Studio (data beyond half a cell outside the grid are ignored). Grids still "
+                     "differ from Surfer's (docs/validation/findings.md V-F5)")},
             [](auto s, const auto& geom, const json& o, JobContext& ctx, std::vector<std::string>& notes)
                 -> Result<gs::core::Grid2D> {
                 auto r = gg::grid_minimum_curvature(s, min_curvature_config(o, geom), ctx);
@@ -212,8 +222,19 @@ Method min_curvature() {
                               r->converged ? "converged" : "NOT converged", r->iterations, r->final_delta,
                               r->effective_tolerance);
                 notes.emplace_back(buf);
-                notes.emplace_back("Gridding Studio minimum curvature handles data outside the grid differently from "
-                                   "Surfer (docs/validation/findings.md V-F5; not adapted, E-V-7)");
+                if (o.at("use_outside_data").get<bool>()) {
+                    std::snprintf(buf, sizeof buf,
+                                  "minimum curvature: solved on %llu x %llu nodes extended to the data outside the "
+                                  "grid (as Surfer uses them); the solution still differs from Surfer's, also with "
+                                  "every datum on a node (docs/validation/findings.md V-F5)",
+                                  static_cast<unsigned long long>(r->extended_cols),
+                                  static_cast<unsigned long long>(r->extended_rows));
+                    notes.emplace_back(buf);
+                } else {
+                    notes.emplace_back("minimum curvature: data more than half a cell outside the grid are ignored "
+                                       "(Gridding Studio); use_outside_data uses them as Surfer does "
+                                       "(docs/validation/findings.md V-F5)");
+                }
                 return std::move(r->grid);
             }};
 }
@@ -227,14 +248,31 @@ Method rbf() {
     for (auto& a : anisotropy_params()) ps.push_back(std::move(a));
     ps.push_back(boolean("merge_duplicates", "Average duplicates", false,
                          "Average the values of coincident data (otherwise they are refused)"));
+    ps.push_back(boolean("surfer_compatible", "Surfer-compatible", false,
+                         "Surfer's interpolant: a constant term (multiquadric, inverse multiquadric) or a linear "
+                         "term (multilog, natural cubic, thin plate) with its side conditions, and Surfer's "
+                         "automatic R^2 (data extent, two significant digits); off = Gridding Studio"));
     return {ids::kGsRbf, std::move(ps),
             [](auto s, const auto& geom, const json& o, JobContext& ctx, std::vector<std::string>& notes)
                 -> Result<gs::core::Grid2D> {
                 const auto cfg = rbf_config(o);
-                if (cfg.auto_r_squared) notes.emplace_back("RBF: R^2 automatic (Gridding Studio: diagonal^2 / (25 n))");
-                notes.emplace_back("Gridding Studio's RBF interpolant has no constant term, unlike Surfer's "
-                                   "(docs/validation/findings.md V-F4; not adapted, E-V-7)");
-                return gg::grid_rbf(s, geom, cfg, &ctx);
+                const bool surfer = cfg.r_squared_rule == gg::RbfRSquaredRule::Surfer;
+                auto fit = gg::fit_rbf(s, cfg, &ctx);
+                if (!fit) return fit.error();
+                char buf[200];
+                if (cfg.auto_r_squared) {
+                    std::snprintf(buf, sizeof buf, "RBF: R^2 automatic = %.10g (%s)", fit->r_squared,
+                                  surfer ? "Surfer: data-extent diagonal^2 / (25 n), two significant digits"
+                                         : "Gridding Studio: diagonal^2 / (25 n)");
+                    notes.emplace_back(buf);
+                }
+                notes.emplace_back(cfg.polynomial == gg::RbfPolynomial::Constant
+                                       ? "RBF (Surfer-compatible): constant term, sum of weights = 0"
+                                   : cfg.polynomial == gg::RbfPolynomial::Linear
+                                       ? "RBF (Surfer-compatible): linear term c + a x + b y with its side conditions"
+                                       : "RBF: no polynomial term (Gridding Studio); surfer_compatible adds Surfer's "
+                                         "(docs/validation/findings.md V-F4)");
+                return gg::evaluate_rbf_grid(*fit, geom, &ctx);
             },
             true};
 }
@@ -242,9 +280,17 @@ Method rbf() {
 Method natural_neighbour() {
     std::vector<P> ps = anisotropy_params();
     ps.push_back(duplicate_param(1e-9));
+    ps.push_back(boolean("surfer_compatible", "Surfer-compatible", false,
+                         "Blank nodes closer than 0.4 grid cells to the convex hull of the data, as Surfer does; "
+                         "off = Gridding Studio (every node inside the hull, boundary included, is interpolated)"));
     return {ids::kGsNaturalNeighbour, std::move(ps),
-            [](auto s, const auto& geom, const json& o, JobContext& ctx, auto&) {
-                return gg::grid_natural_neighbor(s, geom, natural_neighbour_config(o), ctx);
+            [](auto s, const auto& geom, const json& o, JobContext& ctx, std::vector<std::string>& notes)
+                -> Result<gs::core::Grid2D> {
+                const auto cfg = natural_neighbour_config(o);
+                if (cfg.hull_margin_cells > 0.0)
+                    notes.emplace_back("natural neighbour (Surfer-compatible): nodes closer than 0.4 grid cells to "
+                                       "the convex hull are blank (docs/validation/findings.md V-F9)");
+                return gg::grid_natural_neighbor(s, geom, cfg, ctx);
             },
             true};
 }
@@ -334,6 +380,7 @@ gs::gridding::MinCurvatureConfig min_curvature_config(const nlohmann::json& o, c
     c.max_iterations = static_cast<int>(i(o, "max_iterations"));
     c.multi_lattice = o.at("multi_lattice").get<bool>();
     c.relative_tolerance = o.at("relative_tolerance").get<bool>();
+    if (o.at("use_outside_data").get<bool>()) c.outside_data = gg::MinCurvatureOutsideData::ExtendGrid;
     return c;
 }
 gs::gridding::RbfConfig rbf_config(const nlohmann::json& o) {
@@ -349,12 +396,17 @@ gs::gridding::RbfConfig rbf_config(const nlohmann::json& o) {
     c.auto_r_squared = c.r_squared == 0.0;
     c.anisotropy = anisotropy(o);
     c.merge_duplicates = o.at("merge_duplicates").get<bool>();
+    if (o.at("surfer_compatible").get<bool>()) {
+        c.polynomial = gg::rbf_surfer_polynomial(c.kernel);
+        c.r_squared_rule = gg::RbfRSquaredRule::Surfer;
+    }
     return c;
 }
 gs::gridding::NatNeighConfig natural_neighbour_config(const nlohmann::json& o) {
     gg::NatNeighConfig c;
     c.anisotropy = anisotropy(o);
     c.duplicate_tolerance = d(o, "duplicate_tolerance");
+    if (o.at("surfer_compatible").get<bool>()) c.hull_margin_cells = gg::kNatNeighSurferHullMargin;
     return c;
 }
 gs::gridding::NearestNeighborConfig nearest_neighbour_config(const nlohmann::json& o) {

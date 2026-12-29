@@ -3,7 +3,7 @@ if(NOT TARGET gs_gridding OR NOT TARGET gw_engines)
     return()
 endif()
 gw_add_catch2_test(test_gw_engines_gs
-    SOURCES test_gs_adapters.cpp test_gs_interpolators.cpp
+    SOURCES test_gs_adapters.cpp test_gs_interpolators.cpp test_gs_surfer_compat.cpp
     DEPS gw_engines gw_model gs_gridding
     LABELS "unit;gw_engines")
 if(TARGET test_gw_engines_gs)

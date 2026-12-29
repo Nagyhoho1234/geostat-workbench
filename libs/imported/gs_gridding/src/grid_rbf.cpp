@@ -226,6 +226,15 @@ double rbf_kernel_value(double h2, double r2, RbfKernel kernel) noexcept {
     return 0.0;
 }
 
+// GW-ADAPT: Surfer's default R^2 is shown and used with two significant digits.
+double rbf_round_two_significant(double v) noexcept {
+    if (!(v > 0.0) || !std::isfinite(v)) return v;
+    const double e = std::floor(std::log10(v)) - 1.0;
+    const double scale = std::pow(10.0, e);
+    const double r = std::round(v / scale) * scale;
+    return r > 0.0 ? r : v;
+}
+
 Result<double> rbf_auto_r_squared(double l_diag_squared, size_t n) {
     if (!std::isfinite(l_diag_squared) || l_diag_squared < 0.0) {
         return make_error(ErrorCode::InvalidArgument,
@@ -270,7 +279,9 @@ double RbfModel::evaluate(double x, double y) const noexcept {
         }
         acc = t;
     }
-    return acc + comp;
+    // GW-ADAPT: polynomial term (zero unless fitted with RbfConfig::polynomial)
+    const double poly = poly_c + poly_a * ((x - poly_x0) / poly_scale) + poly_b * ((y - poly_y0) / poly_scale);
+    return acc + comp + poly;
 }
 
 // -----------------------------------------------------------------------------
@@ -440,6 +451,19 @@ Result<RbfModel> fit_rbf(std::span<const PipelinePoint> samples, const RbfConfig
         auto r = rbf_auto_r_squared(l_diag2, n);
         if (!r) return r.error();
         r2 = *r;
+        if (cfg.r_squared_rule == RbfRSquaredRule::Surfer) {
+            // GW-ADAPT: Surfer: extent of the data in input coordinates, two digits
+            double xmn = pts[0].x, xmx = xmn, ymn = pts[0].y, ymx = ymn;
+            for (const PipelinePoint& p : pts) {
+                xmn = std::min(xmn, p.x);
+                xmx = std::max(xmx, p.x);
+                ymn = std::min(ymn, p.y);
+                ymx = std::max(ymx, p.y);
+            }
+            auto rs = rbf_auto_r_squared((xmx - xmn) * (xmx - xmn) + (ymx - ymn) * (ymx - ymn), n);
+            if (!rs) return rs.error();
+            r2 = rbf_round_two_significant(*rs);
+        }
     } else {
         r2 = cfg.r_squared;
         if (!std::isfinite(r2) || r2 < 0.0) {
@@ -484,12 +508,38 @@ Result<RbfModel> fit_rbf(std::span<const PipelinePoint> samples, const RbfConfig
         return make_error(ErrorCode::Cancelled, "RBF fit cancelled");
     }
 
+    // GW-ADAPT: polynomial term (RbfPolynomial): m extra unknowns, the system
+    // is bordered by the polynomial basis at the data and its transpose.
+    const size_t m_poly = cfg.polynomial == RbfPolynomial::Linear     ? 3u
+                          : cfg.polynomial == RbfPolynomial::Constant ? 1u
+                                                                      : 0u;
+    if (n < m_poly) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "RBF fit: too few samples for the polynomial term",
+                          "linear term needs at least 3 samples");
+    }
+    double px0 = 0.0, py0 = 0.0, pscale = 1.0;
+    if (m_poly == 3u) {  // centred, scaled coordinates for the conditioning
+        double xmn = pts[0].x, xmx = xmn, ymn = pts[0].y, ymx = ymn;
+        for (const PipelinePoint& p : pts) {
+            xmn = std::min(xmn, p.x);
+            xmx = std::max(xmx, p.x);
+            ymn = std::min(ymn, p.y);
+            ymx = std::max(ymx, p.y);
+        }
+        px0 = 0.5 * (xmn + xmx);
+        py0 = 0.5 * (ymn + ymx);
+        pscale = std::max(xmx - xmn, ymx - ymn);
+        if (!(pscale > 0.0)) pscale = 1.0;
+    }
+    const size_t nsys = n + m_poly;
+
     // Assemble symmetric kernel matrix in double precision.
     Eigen::MatrixXd mat;
     Eigen::VectorXd rhs;
     try {
-        mat.resize(static_cast<Eigen::Index>(n), static_cast<Eigen::Index>(n));
-        rhs.resize(static_cast<Eigen::Index>(n));
+        mat.resize(static_cast<Eigen::Index>(nsys), static_cast<Eigen::Index>(nsys));
+        rhs.resize(static_cast<Eigen::Index>(nsys));
     } catch (const std::bad_alloc&) {
         return make_error(ErrorCode::OutOfMemory, "RBF fit: cannot allocate the kernel matrix",
                           "samples=" + std::to_string(n) + " need about " +
@@ -509,6 +559,22 @@ Result<RbfModel> fit_rbf(std::span<const PipelinePoint> samples, const RbfConfig
             const double val = rbf_kernel_value(h2, r2, cfg.kernel);
             mat(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j)) = val;
             mat(static_cast<Eigen::Index>(j), static_cast<Eigen::Index>(i)) = val;
+        }
+    }
+    if (m_poly > 0) {  // GW-ADAPT: border [P; P^T 0], rhs 0
+        const auto e = static_cast<Eigen::Index>(n);
+        for (Eigen::Index i = 0; i < e; ++i) {
+            const auto& p = pts[static_cast<size_t>(i)];
+            const double basis[3] = {1.0, (p.x - px0) / pscale, (p.y - py0) / pscale};
+            for (size_t k = 0; k < m_poly; ++k) {
+                mat(i, e + static_cast<Eigen::Index>(k)) = basis[k];
+                mat(e + static_cast<Eigen::Index>(k), i) = basis[k];
+            }
+        }
+        for (size_t k = 0; k < m_poly; ++k) {
+            for (size_t l = 0; l < m_poly; ++l)
+                mat(e + static_cast<Eigen::Index>(k), e + static_cast<Eigen::Index>(l)) = 0.0;
+            rhs(e + static_cast<Eigen::Index>(k)) = 0.0;
         }
     }
 
@@ -539,6 +605,18 @@ Result<RbfModel> fit_rbf(std::span<const PipelinePoint> samples, const RbfConfig
     model.centers.reserve(n);
     for (size_t i = 0; i < n; ++i) {
         model.centers.push_back(Point2D{pts[i].x, pts[i].y});
+    }
+    if (m_poly > 0) {  // GW-ADAPT: the last m_poly unknowns are the polynomial coefficients
+        model.polynomial = cfg.polynomial;
+        model.poly_x0 = px0;
+        model.poly_y0 = py0;
+        model.poly_scale = pscale;
+        model.poly_c = weights[n];
+        if (m_poly == 3u) {
+            model.poly_a = weights[n + 1];
+            model.poly_b = weights[n + 2];
+        }
+        weights.resize(n);
     }
     model.weights = std::move(weights);
     model.max_fit_residual = fit_residual;

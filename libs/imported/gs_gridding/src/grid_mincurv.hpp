@@ -94,6 +94,18 @@ struct MinCurvatureSolveStats {
                                       double internal_tension,
                                       double boundary_tension = 0.0) noexcept;
 
+// GW-ADAPT: data outside the grid (docs/validation/findings.md V-F5).
+//   Ignore     : samples more than half a cell outside the grid are dropped
+//                (Gridding Studio, default)
+//   ExtendGrid : the lattice is extended with the same spacing until every
+//                sample maps to a node, solved there and cropped back to the
+//                requested grid (Surfer-compatible: Surfer's surface is shaped
+//                by data outside the grid limits too)
+enum class MinCurvatureOutsideData : uint8_t { Ignore = 0, ExtendGrid = 1 };
+
+// GW-ADAPT: largest extended lattice (nodes) ExtendGrid builds before refusing.
+inline constexpr uint64_t kMinCurvatureMaxExtendedNodes = 64ull * 1024ull * 1024ull;
+
 // High-level gridding request.
 struct MinCurvatureConfig {
     gs::core::GridGeometry geom;
@@ -113,6 +125,8 @@ struct MinCurvatureConfig {
     // When > 0, samples within this distance of a Z-bearing breakline have
     // their Z superseded by the breakline Z.
     double breakline_tolerance{0.0};
+    // GW-ADAPT: see MinCurvatureOutsideData (default: Gridding Studio's behaviour).
+    MinCurvatureOutsideData outside_data{MinCurvatureOutsideData::Ignore};
 };
 
 struct MinCurvatureResult {
@@ -125,6 +139,8 @@ struct MinCurvatureResult {
     bool converged{false};              // check this: max_iterations may stop the sweep first
     double effective_tolerance{0.0};    // convergence threshold actually used
     uint64_t constrained_nodes{0};      // nodes fixed to sample residuals
+    uint64_t extended_rows{0};          // GW-ADAPT: lattice actually solved (ExtendGrid:
+    uint64_t extended_cols{0};          //   larger than the requested grid; else equal)
     size_t breakline_points_added{0};   // densified breakline control points
 };
 

@@ -789,32 +789,36 @@
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_mincurv.cpp",
       "sha256_at_import": "54108c958af13a8e9dd95e4786abe36d97c659023cd96e44ec73552dae95e8cb",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: MinCurvatureOutsideData / MinCurvatureConfig::outside_data = ExtendGrid (lattice extended to the data outside the grid, then cropped), result extended_rows/cols, docs/validation/findings.md V-F5"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_mincurv.hpp",
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_mincurv.hpp",
       "sha256_at_import": "921e7328ee4199c02a33b5dff96d591d763e6839ac4a016a21d775ddf0030c51",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: MinCurvatureOutsideData / MinCurvatureConfig::outside_data = ExtendGrid (lattice extended to the data outside the grid, then cropped), result extended_rows/cols, docs/validation/findings.md V-F5"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_natneigh.cpp",
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_natneigh.cpp",
       "sha256_at_import": "492f3ae628dc34d3b718b2845053c80742b5750511333bec409b90d8f5c06cf1",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: NatNeighConfig::hull_margin_cells, kNatNeighSurferHullMargin (Surfer blanks nodes within 0.4 x min(dx, dy) of the hull), docs/validation/findings.md V-F9"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_natneigh.hpp",
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_natneigh.hpp",
       "sha256_at_import": "ae12eae2d4b6938e1fdfafcccfa5ccb01c9ae6338c2cc0b125e9d784da9cf965",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: NatNeighConfig::hull_margin_cells, kNatNeighSurferHullMargin (Surfer blanks nodes within 0.4 x min(dx, dy) of the hull), docs/validation/findings.md V-F9"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_nn_ma_poly.cpp",
@@ -837,16 +841,18 @@
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_rbf.cpp",
       "sha256_at_import": "ee099e7c2d08a11703de3336a12821150706344cc413b4e62290ade544623091",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: RbfPolynomial / RbfConfig::polynomial (Surfer constant or linear term with side conditions), rbf_surfer_polynomial, RbfRSquaredRule::Surfer (data-extent R^2 rounded to two significant digits), docs/validation/findings.md V-F4"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_rbf.hpp",
       "source": "gridding-software",
       "source_path": "libs/gs_gridding/src/grid_rbf.hpp",
       "sha256_at_import": "0deed32cfa67ff376dbd9848d95db98feba7ef848c110065255650235d95a063",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: RbfPolynomial / RbfConfig::polynomial (Surfer constant or linear term with side conditions), rbf_surfer_polynomial, RbfRSquaredRule::Surfer (data-extent R^2 rounded to two significant digits), docs/validation/findings.md V-F4"
     },
     {
       "path": "libs/imported/gs_gridding/src/grid_shepard.cpp",

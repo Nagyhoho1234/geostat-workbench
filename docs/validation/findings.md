@@ -10,12 +10,13 @@ deliberate but undocumented or inconsistent between engines), **upstream** (copi
 |---|---|---|---|
 | V-F1 | bug (fixed, wave 4) | `gw_model` `GridDef::to_gs2d` + `gs.kriging2d` | gs.kriging2d evaluates nodes 1 ulp away from the GridDef's nodes; a datum on a node loses zero lag |
 | V-F2 | gap | `native.krige3d` | zero lag = within 1e-10 × data extent, while Surfer, Gridding Studio and gs.kriging2d use bit-identical coordinates |
-| V-F3 | upstream (tie) | `gs_gridding` sector search | a datum exactly on a sector boundary falls on the other side than in Surfer (floating-point tie) |
-| V-F4 | upstream | `gs_gridding` RBF | Surfer's multiquadric interpolant has a constant term (Σw = 0); Gridding Studio's has none |
-| V-F5 | upstream, open | `gs_gridding` minimum curvature | data outside the grid are handled differently from Surfer; with all data inside, 4.4 % of the z-range remains |
+| V-F3 | upstream (tie), not adaptable (D46) | `gs_gridding` sector search | a datum exactly on a sector boundary falls on the other side than in Surfer; no deterministic rule reproduces Surfer's choices |
+| V-F4 | explained, fixed (opt-in, D46) | `gs_gridding` RBF | Surfer adds a constant (MQ, IMQ) or linear (multilog, natural cubic, TPS) term and rounds its default R² to 2 digits; `surfer_compatible` reproduces Surfer to ~1e-9 |
+| V-F5 | upstream, open (outside data: opt-in, D46) | `gs_gridding` minimum curvature | data outside the grid: `use_outside_data` extends the lattice as Surfer uses them; the solution itself still differs, also with every datum on a node |
 | V-F6 | gap | `native.krige3d` octants | `max_per_octant` uses GSLIB octants; for 2D data these are 4 quadrants, not Surfer's 8 sectors |
 | V-F7 | upstream (GSLIB) | kt3d `cova3` | power/linear model with a nugget: the nugget disappears (E14); zero lag = h < 1e-5 absolute |
 | V-F8 | explained, fixed (decision round, opt-in) | `gs_gridding` block kriging | Surfer's 3×3 block weights have corners 25/384 instead of 25/324 (sum 0.952); `block_rule = Surfer` reproduces Surfer to 1e-9 |
+| V-F9 | explained, blanking fixed (opt-in, D46); values open | `gs_gridding` natural neighbour | Surfer blanks nodes within 0.4 × min(dx, dy) of the convex hull; its values near the hull are not plain Sibson |
 
 ## V-F1 (bug): gs.kriging2d node coordinates differ from the GridDef by 1 ulp
 
@@ -80,6 +81,16 @@ boundary, which neither program defines. It is not a convention difference, and 
 with data in general position. It is noted for Gridding Studio QA (phase F), where an explicit tie
 rule could be added.
 
+**Fix round (fix/gs-diffs, D46): not adaptable.** `tools/validation/sector_ties.py` recomputes the
+grid in numpy under candidate tie rules: Gridding Studio's floating-point rule and the exact
+half-open rule [k·45°, (k+1)·45°) give 113/121, (k·45°, (k+1)·45°] 94, rotated frames, float32
+offsets and atan/acos angles 111–113, an asin-based angle 116; none gives 121. The deciding datum
+(the summit) lies on a diagonal of each of the 8 nodes; Surfer puts it on either side depending on
+the distance (750 m behaves unlike 250, 500, 1000 and 1250 m) and not point-symmetrically (45° vs
+225°), so its choice follows from its own arithmetic, not from a rule the Workbench could adopt.
+The copied code keeps Gridding Studio's rule; `test_parity_surfer_methods` pins the 113/8 split and
+checks that every mismatching node has a datum exactly on a boundary.
+
 ## V-F4 (upstream): RBF multiquadric without the constant term
 
 `smoke_rbf_mq` (Diablo 11 × 11, multiquadric, R² = 250000) re-run with matched R² through the
@@ -89,6 +100,20 @@ A numpy MQ interpolant with a constant term and the side condition Σw = 0 repro
 1.0e-6 (Surfer's noise level); without the constant term it gives Gridding Studio's 44.0; a linear
 polynomial gives 93. So Surfer's RBF = MQ + constant. The default R² also differs from Surfer's
 when the caller does not pass one. Fix belongs to `gs_gridding` (`grid_rbf.cpp`).
+
+**Fix round (fix/gs-diffs, D46): explained and fixed, opt-in.** New Surfer runs
+(`tools/validation/surfer_cases/gsdiff.json`, Diablo 11 × 11 and lattice12) show that Surfer's
+polynomial term depends on the basis function: a constant with Σw = 0 for the multiquadric and the
+inverse multiquadric, a linear polynomial c + a·x + b·y with Σw = Σw·x = Σw·y = 0 for multilog,
+natural cubic spline and thin plate spline (each reproduces Surfer to 1–4e-6, Surfer's noise; the
+wrong polynomial leaves 4–250). Surfer's automatic R² is (data-extent diagonal)² / (25 n) in the
+input coordinates, rounded to two significant digits: 76276.2 → 76000 (Diablo, also with
+anisotropy 2 / 30°, where Gridding Studio uses the anisotropic working space), 0.10667 → 0.11
+(lattice12, also on a grid wider than the data). GW-ADAPT in `grid_rbf.{hpp,cpp}`:
+`RbfConfig::polynomial` (None | Constant | Linear), `rbf_surfer_polynomial(kernel)`,
+`RbfConfig::r_squared_rule` (GriddingStudio | Surfer); the service option `gs.rbf`
+`surfer_compatible` selects both. All 10 stored RBF cases match Surfer to ≤ 3.7e-9 of the z-range
+(`test_parity_surfer_methods`); the default stays Gridding Studio's.
 
 ## V-F5 (upstream, open): minimum curvature
 
@@ -104,6 +129,19 @@ Converged runs (Surfer max residual 1e-7 or 0.01 with relaxation 1, tensions 0; 
 Most of the difference comes from data outside the grid (Gridding Studio vs Surfer treatment).
 With all data inside, 4.4 % remains: data-to-node assignment and the boundary condition are the
 candidates. Not resolved; Gridding Studio's minimum-curvature slice.
+
+**Fix round (fix/gs-diffs, D46): outside data opt-in; solver difference open.** Gridding Studio
+drops data more than half a cell outside the grid. GW-ADAPT `MinCurvatureConfig::outside_data =
+ExtendGrid` (service option `gs.min_curvature` `use_outside_data`) solves on a lattice extended
+with the same spacing to every datum and crops it: w4_mc_diablo11_conv 463 → 276, cover case
+unchanged (43.7, all data inside). A new case with every datum on a grid node
+(`gsd_mc_lat12_onnode`, lattice12 on 41 × 41, converged to 1e-9) still differs by 6.45 (109 % of the
+z-range): Surfer's surface dips to 4.5 between corner data of 9–10, while Gridding Studio equals a
+direct least-squares minimiser of Σ(u_xx² + 2u_xy² + u_yy²) (6.448 from Surfer). Neither a membrane
+term (tension 0–0.99), a Laplacian-only functional with linear or reflected ghost nodes, nor
+leaving the boundary data out of the solve reproduces Surfer. So data assignment is not the only
+cause: Surfer's equations or boundary conditions differ, which needs Surfer's algorithm, not a
+parameter. The gaps are pinned in `test_parity_surfer_methods` (±10 %).
 
 ## V-F6 (gap): "8 sectors" in native.krige3d
 
@@ -179,3 +217,19 @@ remains bit-identical with Gridding Studio. `native.krige3d` keeps the kt3d disc
 GSLIB parity is the reference there) and ignores `block_rule`. Quadratic drift with blocks was not
 in the Surfer cases: the drift row uses the normalised weights, which is exact for the linear
 terms; for the quadratic terms it is the natural reading but unconfirmed.
+
+## V-F9 (explained, blanking fixed): natural-neighbour hull edges
+
+`smoke_natural_neighbor` (Diablo 11 × 11) matched Surfer to 4.7e-7 except two nodes that Surfer
+leaves blank and Gridding Studio interpolates, 90 m inside the convex hull. Dense Surfer grids
+(`gsd_nn_*`: Diablo and lattice12, square and rectangular cells) show the rule: Surfer blanks every
+node whose Euclidean distance to the hull boundary is below 0.4 × min(dx, dy), nodes on the hull
+included (blanked up to 0.3946, kept from 0.4004 times the smaller spacing in all four grids; a
+box test or cell-unit distance does not fit the rectangular cells). GW-ADAPT
+`NatNeighConfig::hull_margin_cells` (`kNatNeighSurferHullMargin` = 0.4; service option
+`gs.natural_neighbour` `surfer_compatible`) reproduces Surfer's blank mask exactly in all 5 cases.
+Values: on the dense grids some nodes near the hull still differ (Diablo: 43 nodes within 1.2
+spacings of the hull, max 6.6 = 0.65 % of the z-range; Diablo with 100 × 25 m cells: max 24;
+lattice12, where cocircular and collinear data put every node near the hull: max 0.58); a Monte
+Carlo Sibson check sides with Gridding Studio, so Surfer's weights near the hull are not plain
+Sibson coordinates. Open; the gaps are pinned in `test_parity_surfer_methods`.

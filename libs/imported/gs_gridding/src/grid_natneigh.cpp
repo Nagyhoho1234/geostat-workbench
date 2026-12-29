@@ -98,6 +98,10 @@ Result<void> validate_natneigh_config(const NatNeighConfig& cfg) {
         return gs::core::make_error(gs::core::ErrorCode::InvalidArgument,
                                     "anisotropy angle_degrees must be finite");
     }
+    if (!std::isfinite(cfg.hull_margin_cells) || cfg.hull_margin_cells < 0.0) {  // GW-ADAPT
+        return gs::core::make_error(gs::core::ErrorCode::InvalidArgument,
+                                    "hull_margin_cells must be finite and >= 0");
+    }
     return gs::core::ok_result();
 }
 
@@ -431,6 +435,43 @@ Result<Grid2D> NaturalNeighbor::grid(const GridGeometry& geom, JobContext& job) 
             }
         });
     if (!run_res) return run_res.error();
+    // GW-ADAPT: Surfer-compatible hull margin (NatNeighConfig::hull_margin_cells).
+    if (cfg_.hull_margin_cells > 0.0 && geom.cols > 1 && geom.rows > 1) {
+        // hull boundary = mesh edges without a neighbour (world coordinates)
+        struct Seg { double ax, ay, bx, by; };
+        std::vector<Seg> hull;
+        for (size_t t = 0; t < mesh_.triangles.size(); ++t) {
+            const TriangTriangle& tr = mesh_.triangles[t];
+            const size_t v[3] = {tr.a, tr.b, tr.c};
+            for (int e = 0; e < 3; ++e) {
+                if (mesh_.adjacency[t][static_cast<size_t>(e)] >= 0) continue;
+                const PipelinePoint& p = mesh_.points[v[(e + 1) % 3]];
+                const PipelinePoint& q = mesh_.points[v[(e + 2) % 3]];
+                hull.push_back({p.x, p.y, q.x, q.y});
+            }
+        }
+        const double margin = cfg_.hull_margin_cells * std::min(geom.dx(), geom.dy());
+        const double m2 = margin * margin;
+        for (uint64_t r = 0; r < geom.rows; ++r) {
+            for (uint64_t c = 0; c < geom.cols; ++c) {
+                double& z = out.z[static_cast<size_t>(r) * static_cast<size_t>(geom.cols) +
+                                  static_cast<size_t>(c)];
+                if (gs::core::is_nodata(z)) continue;
+                const double px = geom.x_at(c), py = geom.y_at(r);
+                for (const Seg& sg : hull) {
+                    const double ex = sg.bx - sg.ax, ey = sg.by - sg.ay;
+                    const double l2 = ex * ex + ey * ey;
+                    double t = l2 > 0.0 ? ((px - sg.ax) * ex + (py - sg.ay) * ey) / l2 : 0.0;
+                    t = std::clamp(t, 0.0, 1.0);
+                    const double qx = sg.ax + t * ex - px, qy = sg.ay + t * ey - py;
+                    if (qx * qx + qy * qy < m2) {
+                        z = gs::core::kNoDataValue;
+                        break;
+                    }
+                }
+            }
+        }
+    }
     out.recompute_extents();
     return out;
 }
