@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       macos:
-        description: "Run the macOS job (manual only, GitHub arm64 macOS runners are often unavailable)"
+        description: "Build macOS only (skips the other platforms; GitHub arm64 macOS runners are often unavailable)"
         type: boolean
         default: false
 
@@ -57,6 +57,8 @@ jobs:
 
   gslib-windows-ifx:
     name: GSLIB (Windows, ifx)
+    # A manual run with macos=true builds macOS only; the other platforms are proven (D54).
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos) }}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -232,6 +234,8 @@ jobs:
 
   linux-gcc:
     name: Linux (GCC 13 + gfortran, linux-gcc)
+    # A manual run with macos=true builds macOS only; the other platforms are proven (D54).
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -411,6 +415,8 @@ jobs:
 
   provenance:
     name: Provenance
+    # A manual run with macos=true builds macOS only; the other platforms are proven (D54).
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
