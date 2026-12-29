@@ -48,7 +48,7 @@ What is still unresolved is listed at the end.
 ## Platforms and CI
 
 - CI: parked by D25, nothing is pushed and CI does not run until thorough testing is done. (E9, E10)
-- LNK1235 mitigations (/Z7, link pool 8, one build per tree): accepted. (E45, E-P-9)
+- LNK1235 mitigations (/Z7, link pool 8, one build per tree): accepted; now also /INCREMENTAL:NO, delete-before-lib and a logged retry (D50). (E45, E-P-9)
 
 ## Still open
 
