@@ -497,6 +497,16 @@ void MainWindow::updateProperties() {
     html += QStringLiteral("<tr><td>State</td><td>%1</td></tr>")
                 .arg(info->stale ? QStringLiteral("<span style='color:#c06000'>stale</span>")
                                  : QStringLiteral("up to date"));
+    // D47: the coordinate reference system (own, or inherited through the inputs).
+    if (info->kind == ObjectKind::Dataset || info->kind == ObjectKind::Grid || info->kind == ObjectKind::GridStack) {
+        const Crs* own = nullptr;
+        if (const auto* d = p.get(Ref<Dataset>{*id})) own = &d->crs;
+        if (const auto* g = p.get(Ref<Grid>{*id})) own = &g->crs;
+        const Crs eff = own ? *own : effective_crs(p, *id);
+        QString text = eff.empty() ? QStringLiteral("none") : qstr(eff.label()).toHtmlEscaped();
+        if (!own && !eff.empty()) text += QStringLiteral(" (from the inputs)");
+        html += QStringLiteral("<tr><td>CRS</td><td>%1</td></tr>").arg(text);
+    }
     html += QStringLiteral("</table>");
     if (!info->dependencies.empty()) {
         html += QStringLiteral("<p><b>Built from</b></p><ul>");

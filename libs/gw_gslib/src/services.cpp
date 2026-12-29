@@ -347,6 +347,10 @@ void register_gslib_services(engines::ServiceRegistry& reg, GslibEnvironment env
         [](const GslibEnvironment& e, const fs::path& d) -> std::unique_ptr<engines::IService> {
             return std::make_unique<GslibCokb3dCokriger>(e, d);
         });
+    add(engines::ids::kGslibIk3d, engines::ServiceKind::IndicatorKriger, "GSLIB ik3d",
+        [](const GslibEnvironment& e, const fs::path& d) -> std::unique_ptr<engines::IService> {
+            return std::make_unique<GslibIk3dKriger>(e, d);
+        });
 }
 
 }  // namespace gw::gslib

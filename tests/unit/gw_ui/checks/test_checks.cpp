@@ -395,7 +395,7 @@ private slots:
         QVERIFY(tools);
         QCOMPARE(checks::AnalysisTools::install(&w), tools);   // idempotent
         QVERIFY(w.menuBar()->actions().contains(tools->menu()->menuAction()));
-        QCOMPARE(tools->menu()->actions().size(), 8);   // I3: + Simulate…, Postsim…, separator; + Grid data… (E-G-10); + Cokriging… (item 3)
+        QCOMPARE(tools->menu()->actions().size(), 9);   // I3: + Simulate…, Postsim…, separator; + Grid data… (E-G-10); + Cokriging… (item 3); + Indicator kriging… (D46)
 
         Session* s = w.session();
         GridStack st;

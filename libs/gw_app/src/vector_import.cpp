@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <map>
 #include <set>
@@ -36,6 +37,15 @@ void configure_gdal_proj() {
             const std::string path(u8.begin(), u8.end());
             const char* paths[] = {path.c_str(), nullptr};
             OSRSetPROJSearchPaths(paths);
+            // D47: gs_io's grid writer creates plain PROJ contexts, which read
+            // PROJ_DATA; give them the same directory when the user set none.
+            if (!std::getenv("PROJ_DATA") && !std::getenv("PROJ_LIB")) {
+#if defined(_WIN32)
+                (void)_putenv_s("PROJ_DATA", path.c_str());
+#else
+                (void)setenv("PROJ_DATA", path.c_str(), 0);
+#endif
+            }
         }
         return true;
     }();
@@ -180,6 +190,7 @@ Result<VectorImport> import_vector_points(const std::filesystem::path& path, con
     VectorImport out;
     out.layer = layer->info.name;
     out.crs = crs_of(*vd);
+    if (!out.crs.wkt.empty() || out.crs.epsg) out.dataset.crs = Crs{out.crs.name, out.crs.epsg, out.crs.wkt};   // D47
     out.text_fields = layer->info.text_fields;
     const bool z = opt.use_z && layer->info.has_z;
     Dataset& ds = out.dataset;

@@ -357,13 +357,26 @@ private:
 
 }  // namespace
 
+namespace {
+// D47: a Dataset or Grid without a CRS of its own takes its inputs' CRS.
+void inherit_crs(const Project& p, ObjectValue& v, const std::vector<Dependency>& deps) {
+    Crs* c = nullptr;
+    if (auto* d = std::get_if<Dataset>(&v)) c = &d->crs;
+    else if (auto* g = std::get_if<Grid>(&v)) c = &g->crs;
+    if (!c || !c->empty() || deps.empty()) return;
+    *c = inputs_crs(p, deps).crs;
+}
+}  // namespace
+
 std::unique_ptr<gs::core::ICommand> add_object(Project& p, ObjectId id, ObjectValue value, std::string name,
                                                std::vector<Dependency> dependencies) {
+    inherit_crs(p, value, dependencies);
     return std::make_unique<AddObject>(p, id, std::move(value), std::move(name), std::move(dependencies));
 }
 std::unique_ptr<gs::core::ICommand> replace_object(Project& p, ObjectId id, ObjectValue new_value,
                                                    std::optional<std::vector<Dependency>> new_dependencies,
                                                    std::string label) {
+    if (new_dependencies) inherit_crs(p, new_value, *new_dependencies);   // a re-run; an edit keeps its value
     return std::make_unique<ReplaceObject>(p, id, std::move(new_value), std::move(new_dependencies), std::move(label));
 }
 std::unique_ptr<gs::core::ICommand> rename_object(Project& p, ObjectId id, std::string new_name) {

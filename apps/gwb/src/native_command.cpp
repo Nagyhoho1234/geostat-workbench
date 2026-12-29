@@ -5,6 +5,7 @@
 
 #include "gw/app/grid_builder.hpp"
 #include "gw/app/cokrige_ops.hpp"
+#include "gw/app/ik_ops.hpp"
 #include "gw/app/grid_export.hpp"
 #include "gw/app/native_ops.hpp"
 #include "gw/app/rerun.hpp"
@@ -1636,6 +1637,104 @@ int cokrige_main(const std::vector<std::string>& args) {
         return finish(*p, *a, run);
     }
     auto run = app::commit_native(*p, job.service, app::finish_cokrige(*p, *snap, app::compute_cokrige(*snap, ctx)),
+                                  project_executor(*p), snap->parameters);
+    return finish(*p, *a, run);
+}
+
+// ---- indicator kriging (D46) ----------------------------------------------------------------------
+int ik_main(const std::vector<std::string>& args) {
+    if (!args.empty() && (args[0] == "--help" || args[0] == "-h")) {
+        std::puts(
+            "usage: gwb ik --project DIR [--dataset NAME|ID] [--variable COLUMN] [--models NAME|ID] [--grid NAME|ID]\n"
+            "              [--service native.ik3d|gslib.ik3d] [--type ok|sk] [--global-cdf F1,F2,...]\n"
+            "              [--weight-set NAME] [--radii R[,R2,R3]] [--search-angles A1,A2,A3] [--ndmin N]\n"
+            "              [--ndmax N] [--noct N] [--tmin T] [--tmax T] [--no-order-relations] [--name NAME]\n"
+            "              [--no-save] [--gslib-bin DIR] [--schemas DIR]\n"
+            "  Indicator kriging (GSLIB ik3d's method) with an indicator model set: one probability band\n"
+            "  P(Z <= cutoff) per cutoff of the set (indicator 1 when z <= cutoff). Full IK uses one model per\n"
+            "  cutoff, median IK the set's single model. --type sk uses the global cdf as the means (default:\n"
+            "  the proportion of data <= each cutoff, declustered with --weight-set). Order relations are\n"
+            "  corrected as ik3d does unless --no-order-relations (native.ik3d only). The model set and grid\n"
+            "  default to the active ones; radii to the practical range of the first model's longest structure.");
+        return kOk;
+    }
+    std::string err;
+    auto a = parse_args(args, 0,
+                        {"--project", "--dataset", "--variable", "--models", "--grid", "--service", "--type",
+                         "--global-cdf", "--weight-set", "--radii", "--search-angles", "--ndmin", "--ndmax", "--noct",
+                         "--tmin", "--tmax", "--name", "--gslib-bin", "--schemas"},
+                        {"--no-order-relations", "--no-save"}, err);
+    if (!a) {
+        std::fprintf(stderr, "gwb ik: %s\n", err.c_str());
+        return kUsage;
+    }
+    int code = kOk;
+    auto p = open_project(*a, code);
+    if (!p) return code;
+    const ActiveSelection& act = p->active();
+    app::IndicatorKrigeJob job;
+    auto& kp = job.params;
+    auto ds = pick(*p, *a, "--dataset", ObjectKind::Dataset, act.dataset ? std::optional(act.dataset->id) : std::nullopt, err);
+    auto m = ds ? pick(*p, *a, "--models", ObjectKind::IndicatorModelSet,
+                       act.indicator_models ? std::optional(act.indicator_models->id) : std::nullopt, err)
+                : std::nullopt;
+    auto g = m ? pick(*p, *a, "--grid", ObjectKind::GridDef, act.grid ? std::optional(act.grid->id) : std::nullopt, err)
+               : std::nullopt;
+    if (!ds || !m || !g) {
+        std::fprintf(stderr, "gwb ik: %s\n", err.c_str());
+        return kBindError;
+    }
+    job.dataset = *ds;
+    job.models = *m;
+    job.grid = *g;
+    if (auto it = a->values.find("--variable"); it != a->values.end()) kp.variable = it->second;
+    else if (!act.variables.empty()) kp.variable = act.variables.front();
+    if (kp.variable.empty()) return bad_option("gwb ik", "give --variable");
+    if (auto it = a->values.find("--service"); it != a->values.end()) job.service = it->second;
+    if (auto it = a->values.find("--type"); it != a->values.end()) {
+        auto ty = engines::indicator_krige_type_from_name(it->second);
+        if (!ty) return bad_option("gwb ik", "--type is ok or sk");
+        kp.type = *ty;
+    }
+    if (auto it = a->values.find("--global-cdf"); it != a->values.end()) {
+        auto v = numbers(it->second, 1, 100);
+        if (!v) return bad_option("gwb ik", "--global-cdf expects one number per cutoff");
+        kp.global_cdf = *v;
+    }
+    if (auto it = a->values.find("--weight-set"); it != a->values.end()) kp.weight_set = it->second;
+    if (!opt_num(*a, "--tmin", kp.tmin, err)) return bad_option("gwb ik", err);
+    if (!opt_num(*a, "--tmax", kp.tmax, err)) return bad_option("gwb ik", err);
+    kp.search.radii = {0.0, 0.0, 0.0};
+    if (auto it = a->values.find("--radii"); it != a->values.end()) {
+        auto v = numbers(it->second, 1, 3);
+        if (!v) return bad_option("gwb ik", "--radii expects 1 to 3 numbers");
+        for (std::size_t i = 0; i < 3; ++i) kp.search.radii[i] = i < v->size() ? (*v)[i] : (*v)[0];
+    }
+    bool keep_angles = false;
+    if (auto it = a->values.find("--search-angles"); it != a->values.end()) {
+        auto v = numbers(it->second, 3, 3);
+        if (!v) return bad_option("gwb ik", "--search-angles expects 3 numbers");
+        for (std::size_t i = 0; i < 3; ++i) kp.search.angles[i] = (*v)[i];
+        keep_angles = true;
+    }
+    kp.search.min_data = 1;
+    kp.search.max_data = 16;
+    if (!opt_int(*a, "--ndmin", kp.search.min_data, err)) return bad_option("gwb ik", err);
+    if (!opt_int(*a, "--ndmax", kp.search.max_data, err)) return bad_option("gwb ik", err);
+    if (!opt_int(*a, "--noct", kp.search.max_per_octant, err)) return bad_option("gwb ik", err);
+    kp.order_relations = !a->flags.contains("--no-order-relations");
+    if (const auto* set = p->get(Ref<IndicatorModelSet>{*m}); set && !set->models.empty())
+        app::fill_search_from_model(kp.search, set->models.front(), keep_angles);
+    if (auto it = a->values.find("--name"); it != a->values.end()) job.output_name = it->second;
+
+    JobContext ctx;
+    auto& reg = registry(service_options(*a));
+    auto snap = app::snapshot_ik(*p, reg, job);
+    if (!snap) {
+        auto run = app::commit_native(*p, job.service, snap.error(), project_executor(*p), app::ik_parameters_json(job));
+        return finish(*p, *a, run);
+    }
+    auto run = app::commit_native(*p, job.service, app::finish_ik(*p, *snap, app::compute_ik(*snap, ctx)),
                                   project_executor(*p), snap->parameters);
     return finish(*p, *a, run);
 }

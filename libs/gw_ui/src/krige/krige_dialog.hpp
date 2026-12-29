@@ -139,6 +139,7 @@ signals:
     void runFinished(gw::ObjectId run, bool succeeded);
     void openRequested(gw::ObjectId id);   // "Open result" (the shell opens a view)
     void cokrigingRequested();             // "Cokriging…" (leftovers item 3)
+    void indicatorKrigingRequested();      // "Indicator kriging…" (D46)
 
 private:
     void onDatasetChanged();

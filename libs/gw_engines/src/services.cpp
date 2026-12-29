@@ -1,6 +1,8 @@
 // gw/engines/services.hpp — ServiceRegistry, IOperation::run, names.
 #include "gw/engines/services.hpp"
 
+#include "gw/model/number_text.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -20,6 +22,7 @@ std::string_view service_kind_name(ServiceKind k) noexcept {
         case ServiceKind::VariogramMapEngine: return "variogram_map_engine";
         case ServiceKind::Interpolator: return "interpolator";
         case ServiceKind::Cokriger: return "cokriger";
+        case ServiceKind::IndicatorKriger: return "indicator_kriger";
     }
     return {};
 }
@@ -38,6 +41,89 @@ std::optional<CokrigeParams::Type> cokrige_type_from_name(std::string_view s) no
                    CokrigeParams::Type::OrdinaryTraditional})
         if (cokrige_type_name(t) == s) return t;
     return std::nullopt;
+}
+
+std::string_view indicator_krige_type_name(IndicatorKrigeParams::Type t) noexcept {
+    return t == IndicatorKrigeParams::Type::Simple ? "simple" : "ordinary";
+}
+
+std::optional<IndicatorKrigeParams::Type> indicator_krige_type_from_name(std::string_view s) noexcept {
+    if (s == "simple" || s == "sk") return IndicatorKrigeParams::Type::Simple;
+    if (s == "ordinary" || s == "ok") return IndicatorKrigeParams::Type::Ordinary;
+    return std::nullopt;
+}
+
+std::string indicator_band_name(double cutoff) { return "prob_le_" + text::format_number(cutoff, 9); }
+
+Result<void> validate_indicator_models(const IndicatorModelSet& set) {
+    const auto bad = [](std::string msg) {
+        return make_gw_error(ErrorCode::InvalidArgument, kBadIndicatorModels, std::move(msg));
+    };
+    if (set.cutoffs.empty()) return bad("the indicator model set has no cutoffs");
+    for (std::size_t k = 0; k < set.cutoffs.size(); ++k) {
+        if (!std::isfinite(set.cutoffs[k])) return bad("cutoff " + std::to_string(k + 1) + " is not a number");
+        if (k > 0 && !(set.cutoffs[k] > set.cutoffs[k - 1]))
+            return bad("the cutoffs must be strictly ascending (cutoff " + std::to_string(k + 1) + ")");
+    }
+    const std::size_t want = set.median_ik ? 1 : set.cutoffs.size();
+    if (set.median_ik ? set.models.empty() : set.models.size() != want)
+        return bad(set.median_ik ? std::string("median indicator kriging needs one model")
+                                 : "one variogram model per cutoff is needed (" + std::to_string(set.models.size()) +
+                                       " models, " + std::to_string(set.cutoffs.size()) + " cutoffs)");
+    for (std::size_t k = 0; k < (set.median_ik ? 1 : set.models.size()); ++k) {
+        if (auto v = set.models[k].validate(); !v) return v.error();
+        if (!set.models[k].bounded())
+            return bad("indicator variogram model " + std::to_string(k + 1) +
+                       " is unbounded (power, linear or logarithmic structure)");
+    }
+    return {};
+}
+
+Result<std::vector<double>> indicator_global_cdf(const Dataset& ds, const IndicatorModelSet& set,
+                                                 const IndicatorKrigeParams& p, std::vector<std::string>* notes) {
+    const auto bad = [](std::string msg) {
+        return make_gw_error(ErrorCode::InvalidArgument, kBadIndicatorModels, std::move(msg));
+    };
+    const std::size_t n = set.cutoffs.size();
+    if (!p.global_cdf.empty()) {
+        if (p.global_cdf.size() != n)
+            return bad("give one global cdf value per cutoff (" + std::to_string(n) + "), or none");
+        for (double f : p.global_cdf)
+            if (!(f >= 0.0 && f <= 1.0)) return bad("global cdf values must lie in [0, 1]");
+        if (notes) notes->push_back("global cdf as given");
+        return p.global_cdf;
+    }
+    const Column* c = ds.column(p.variable);
+    if (!c) return make_gw_error(ErrorCode::InvalidArgument, gw::kUnknownColumn,
+                                 "no column named '" + p.variable + "'");
+    const WeightSet* ws = nullptr;
+    if (p.weight_set) {
+        ws = ds.weight_set(*p.weight_set);
+        if (!ws) return make_gw_error(ErrorCode::InvalidArgument, gw::kUnknownColumn,
+                                      "no weight set named '" + *p.weight_set + "'");
+    }
+    std::vector<double> cdf(n, 0.0);
+    double wsum = 0.0;
+    for (std::size_t i = 0; i < c->values.size(); ++i) {
+        const double z = c->values[i];
+        if (!std::isfinite(z) || z < p.tmin || z >= p.tmax) continue;
+        const double w = ws ? (i < ws->w.size() ? ws->w[i] : 0.0) : 1.0;
+        if (!(w > 0.0) || !std::isfinite(w)) continue;
+        wsum += w;
+        for (std::size_t k = 0; k < n; ++k) cdf[k] += w * indicator_code(z, set.cutoffs[k]);
+    }
+    if (!(wsum > 0.0)) return make_gw_error(ErrorCode::InvalidArgument, "gw.engines.no_data",
+                                            "no valid data of '" + p.variable + "' for the global cdf");
+    std::string list;
+    for (std::size_t k = 0; k < n; ++k) {
+        cdf[k] /= wsum;
+        list += (k ? " " : "") + text::format_number(cdf[k], 4);
+    }
+    if (notes)
+        notes->push_back(std::string("global cdf from the data (") +
+                         (ws ? "declustering weights '" + *p.weight_set + "'" : std::string("equal weights")) +
+                         "): " + list);
+    return cdf;
 }
 
 Result<nlohmann::json> resolve_interpolation_options(const std::vector<InterpolationParam>& params,

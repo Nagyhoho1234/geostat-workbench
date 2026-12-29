@@ -63,6 +63,9 @@ std::map<std::string, Revision> part_revisions(const ObjectValue& value, Revisio
     keep("roles", old && role_names(*old) == role_names(*d));
     keep("transforms", old && old->transforms == d->transforms);
     keep("origin_shift", old && old->origin_shift == d->origin_shift);
+    // D47: a part only for datasets that have (or had) a CRS, so datasets without
+    // one keep the parts they always had.
+    if (!d->crs.empty() || (old && !old->crs.empty())) keep("crs", old && old->crs == d->crs);
     return out;
 }
 
@@ -76,14 +79,64 @@ std::vector<Dependency> dataset_dependencies(const Project& p, ObjectId dataset,
         out.push_back(Dependency{dataset, rev, std::move(part)});
     };
     if (coordinates)
-        if (const auto* ds = p.get(Ref<Dataset>{dataset}))
+        if (const auto* ds = p.get(Ref<Dataset>{dataset})) {
             for (ColumnRole r : {ColumnRole::X, ColumnRole::Y, ColumnRole::Z})
                 if (auto it = ds->roles.find(r); it != ds->roles.end())
                     for (std::size_t i : it->second)
                         if (i < ds->columns.size()) add(column_part(ds->columns[i].name));
+            if (!ds->crs.empty()) add("crs");   // D47: the results carry the CRS
+        }
     for (const auto& c : columns) add(column_part(c));
     if (weight_set && !weight_set->empty()) add(weight_part(*weight_set));
     if (out.empty()) out.push_back(Dependency{dataset, rev, {}});
+    return out;
+}
+
+// ---- D47: coordinate reference systems ---------------------------------------------------
+namespace {
+Crs effective_crs_rec(const Project& p, ObjectId id, int depth, std::vector<ObjectId>& seen) {
+    if (depth > 6 || std::find(seen.begin(), seen.end(), id) != seen.end()) return {};
+    seen.push_back(id);
+    if (const auto* d = p.get(Ref<Dataset>{id}); d && !d->crs.empty()) return d->crs;
+    if (const auto* g = p.get(Ref<Grid>{id}); g && !g->crs.empty()) return g->crs;
+    if (p.get(Ref<Dataset>{id})) return {};   // a dataset without a CRS says "unknown"
+    for (const auto& dep : p.dependencies_of(id)) {
+        Crs c = effective_crs_rec(p, dep.id, depth + 1, seen);
+        if (!c.empty()) return c;
+    }
+    return {};
+}
+}  // namespace
+
+Crs effective_crs(const Project& p, ObjectId id) {
+    std::vector<ObjectId> seen;
+    return effective_crs_rec(p, id, 0, seen);
+}
+
+InputCrs inputs_crs(const Project& p, const std::vector<Dependency>& deps) {
+    InputCrs out;
+    std::vector<ObjectId> done;
+    std::string first_name;
+    std::vector<Crs> reported;
+    for (const auto& d : deps) {
+        if (std::find(done.begin(), done.end(), d.id) != done.end()) continue;
+        done.push_back(d.id);
+        const Crs c = effective_crs(p, d.id);
+        if (c.empty()) continue;
+        if (out.crs.empty()) {
+            out.crs = c;
+            first_name = p.name_of(d.id);
+            continue;
+        }
+        if (same_crs(out.crs, c)) continue;
+        bool again = false;
+        for (const auto& r : reported) again = again || same_crs(r, c);
+        if (again) continue;
+        reported.push_back(c);
+        out.warnings.push_back("inputs have different coordinate reference systems: '" + first_name + "' is " +
+                               out.crs.label() + ", '" + p.name_of(d.id) + "' is " + c.label() +
+                               "; the result takes " + out.crs.label() + " (nothing is reprojected)");
+    }
     return out;
 }
 
@@ -581,6 +634,16 @@ Result<void> Project::finish_run(ObjectId run, RunCompletion completion) {
     if (!completion.log_tail.empty()) rec.log_tail = std::move(completion.log_tail);
     if (completion.exit_code) rec.exit_code = *completion.exit_code;
     for (auto& n : completion.notes) rec.notes.push_back(std::move(n));
+    // D47: one note per input whose CRS differs from the CRS the outputs took
+    // (every run path finishes here; nothing is reprojected).
+    {
+        std::vector<Dependency> deps;
+        for (ObjectId o : rec.outputs)
+            if (contains(o))
+                for (const auto& d : dependencies_of(o)) deps.push_back(d);
+        for (auto& w : inputs_crs(*this, deps).warnings)
+            if (std::find(rec.notes.begin(), rec.notes.end(), w) == rec.notes.end()) rec.notes.push_back(std::move(w));
+    }
     if (completion.par_text) rec.par_text = std::move(*completion.par_text);
     if (!completion.backend_values.is_null()) {
         if (!rec.parameters.is_object()) rec.parameters = nlohmann::json::object();

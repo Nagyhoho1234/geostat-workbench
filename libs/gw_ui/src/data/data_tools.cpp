@@ -3,6 +3,7 @@
 #include "data/csv_import.hpp"
 #include "data/data_dialogs.hpp"
 
+#include "gw/app/crs_tools.hpp"
 #include "gw/app/grid_export.hpp"
 #include "gw/app/grid_import.hpp"
 #include "gw/app/vector_import.hpp"
@@ -16,6 +17,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -90,11 +92,13 @@ void DataTools::addTreeEntries(QMenu& menu, ObjectId id, ObjectKind kind) {
             add(tr("New grid definition…"), [this, id] { openGridDefDialog(id); });
             add(tr("Decluster…"), [this, id] { openDeclusDialog(id); });
             add(tr("Normal score…"), [this, id] { openNscoreDialog(id); });
+            add(tr("Set CRS…"), [this, id] { setCrsInteractive(id); });
             break;
         case ObjectKind::GridDef: add(tr("Edit grid definition…"), [this, id] { openGridDefDialog(id); }); break;
         case ObjectKind::Grid:
             add(tr("Back-transform…"), [this, id] { openBackTransformDialog(id); });
             add(tr("Export grid…"), [this, id] { exportGridInteractive(id); });
+            add(tr("Set CRS…"), [this, id] { setCrsInteractive(id); });
             break;
         case ObjectKind::TransformTable: add(tr("Back-transform…"), [this, id] { openBackTransformDialog(id); }); break;
         case ObjectKind::IndicatorModelSet:
@@ -103,6 +107,54 @@ void DataTools::addTreeEntries(QMenu& menu, ObjectId id, ObjectKind kind) {
         case ObjectKind::VariogramModel: add(tr("Indicator models…"), [this, id] { openIndicatorModelsDialog(id); }); break;
         default: break;
     }
+}
+
+bool DataTools::setCrs(ObjectId id, const QString& text) {
+    last_error_.clear();
+    Session* session = window_->session();
+    Project& p = session->project();
+    auto crs = app::parse_crs(text.toStdString());
+    if (!crs) {
+        last_error_ = formatError(crs.error());
+        return false;
+    }
+    std::optional<ObjectValue> value;
+    if (const auto* d = p.get(Ref<Dataset>{id})) {
+        Dataset copy = *d;
+        copy.crs = *crs;
+        value = ObjectValue{std::move(copy)};
+    } else if (const auto* g = p.get(Ref<Grid>{id})) {
+        Grid copy = *g;
+        copy.crs = *crs;
+        value = ObjectValue{std::move(copy)};
+    } else {
+        last_error_ = tr("Only datasets and grids store a CRS; other results take their inputs' CRS.");
+        return false;
+    }
+    if (!session->execute(replace_object(p, id, std::move(*value), std::nullopt, "Set CRS"))) {
+        last_error_ = session->lastError();
+        return false;
+    }
+    session->reportMessage(tr("CRS of %1: %2").arg(qstr(p.name_of(id)), qstr(crs->label())));
+    return true;
+}
+
+void DataTools::setCrsInteractive(ObjectId id) {
+    if (!window_->isInteractive()) return;
+    const Project& p = window_->session()->project();
+    Crs cur;
+    if (const auto* d = p.get(Ref<Dataset>{id})) cur = d->crs;
+    else if (const auto* g = p.get(Ref<Grid>{id})) cur = g->crs;
+    bool ok = false;
+    const QString initial = cur.epsg ? QStringLiteral("EPSG:%1").arg(*cur.epsg) : qstr(cur.wkt);
+    const QString text = QInputDialog::getText(
+        window_, tr("Set CRS"),
+        tr("Coordinate reference system of %1 (EPSG:n, WKT or PROJ string; empty = none).\n"
+           "A label only: the coordinates are not reprojected.")
+            .arg(qstr(p.name_of(id))),
+        QLineEdit::Normal, initial, &ok);
+    if (!ok) return;
+    if (!setCrs(id, text)) QMessageBox::warning(window_, tr("Set CRS"), last_error_);
 }
 
 GridDefDialog* DataTools::openGridDefDialog(std::optional<ObjectId> id) {
@@ -247,6 +299,7 @@ std::optional<ObjectId> DataTools::importVector(const QString& path, const app::
     }
     const QString name = qstr(imp->dataset.name);
     const std::size_t rows = imp->dataset.row_count();
+    const std::string crs_label = imp->dataset.crs.empty() ? std::string() : imp->dataset.crs.label();
     auto id = session->addObject(ObjectValue{std::move(imp->dataset)}, name);
     if (!id) {
         last_error_ = session->lastError();
@@ -261,7 +314,7 @@ std::optional<ObjectId> DataTools::importVector(const QString& path, const app::
                       .arg(name)
                       .arg(rows)
                       .arg(qstr(imp->layer), QFileInfo(path).fileName());
-    if (!imp->crs.name.empty()) msg += tr("; CRS %1 (not stored)").arg(qstr(imp->crs.name));
+    if (!crs_label.empty()) msg += tr("; CRS %1").arg(qstr(crs_label));
     if (!imp->text_fields.empty()) msg += tr("; %1 text field(s) left out").arg(imp->text_fields.size());
     session->reportMessage(msg);
     window_->showObject(*id);
@@ -320,6 +373,7 @@ std::optional<ObjectId> DataTools::importGrid(const QString& path, std::optional
     }
     const QString name = QFileInfo(path).completeBaseName();
     const GridDef def = imp->grid.def;
+    const Crs crs = imp->grid.crs;
     auto id = session->addObject(ObjectValue{std::move(imp->grid)}, name);
     if (!id) {
         last_error_ = session->lastError();
@@ -334,7 +388,8 @@ std::optional<ObjectId> DataTools::importGrid(const QString& path, std::optional
                                .arg(def.nx)
                                .arg(def.ny)
                                .arg(imp->blank_cells)
-                               .arg(QFileInfo(path).fileName()));
+                               .arg(QFileInfo(path).fileName()) +
+                           (crs.empty() ? QString() : tr("; CRS %1").arg(qstr(crs.label()))));
     window_->showObject(*id);
     return id;
 }

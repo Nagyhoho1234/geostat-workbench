@@ -47,6 +47,7 @@ class MainWindow;
 namespace gw::ui::krige {
 class KrigeDialog;
 class CokrigeDialog;
+class IndicatorKrigeDialog;
 class GridDataDialog;
 }
 namespace gw::ui::checks {
@@ -72,6 +73,7 @@ public:
     [[nodiscard]] QAction* krigeAction() const noexcept { return krige_act_; }
     [[nodiscard]] QAction* gridDataAction() const noexcept { return grid_data_act_; }
     [[nodiscard]] QAction* cokrigeAction() const noexcept { return cokrige_act_; }
+    [[nodiscard]] QAction* indicatorKrigeAction() const noexcept { return ik_act_; }
     [[nodiscard]] QAction* simulateAction() const noexcept { return sim_act_; }
     [[nodiscard]] QAction* postsimAction() const noexcept { return postsim_act_; }
     [[nodiscard]] QAction* reproductionAction() const noexcept { return repro_act_; }
@@ -84,6 +86,9 @@ public:
     // Leftovers item 3: cokriging (preselect: dataset, grid definition, coregionalization model).
     krige::CokrigeDialog* openCokrigeDialog(std::optional<ObjectId> preselect = std::nullopt);
     [[nodiscard]] krige::CokrigeDialog* cokrigeDialog() const noexcept { return cokrige_; }
+    // D46: Analysis > Indicator kriging… (also on indicator model sets in the tree).
+    krige::IndicatorKrigeDialog* openIndicatorKrigeDialog(std::optional<ObjectId> preselect = std::nullopt);
+    [[nodiscard]] krige::IndicatorKrigeDialog* indicatorKrigeDialog() const noexcept { return ik_; }
     // Leftovers round (E-G-10): deterministic gridding (gs.idw, gs.rbf, …).
     krige::GridDataDialog* openGridDataDialog(std::optional<ObjectId> preselect = std::nullopt);
     [[nodiscard]] krige::GridDataDialog* gridDataDialog() const noexcept { return grid_data_; }
@@ -111,12 +116,14 @@ private:
     QAction* krige_act_ = nullptr;
     QAction* grid_data_act_ = nullptr;
     QAction* cokrige_act_ = nullptr;
+    QAction* ik_act_ = nullptr;
     QAction* sim_act_ = nullptr;
     QAction* postsim_act_ = nullptr;
     QAction* repro_act_ = nullptr;
     QAction* view3d_act_ = nullptr;
     krige::KrigeDialog* krige_ = nullptr;
     krige::CokrigeDialog* cokrige_ = nullptr;
+    krige::IndicatorKrigeDialog* ik_ = nullptr;
     krige::GridDataDialog* grid_data_ = nullptr;
     sim::SimulateDialog* sim_ = nullptr;
     sim::PostsimDialog* postsim_ = nullptr;

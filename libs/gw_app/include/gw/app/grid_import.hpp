@@ -33,7 +33,7 @@ struct GridImportOptions {
 struct GridImport {
     Grid grid;                  // band_notes: "imported from <file> (<format>)"
     GridExportFormat format = GridExportFormat::Auto;   // as used
-    std::string crs_wkt;        // the file's CRS (WKT), "" = none; the Grid has no CRS field
+    std::string crs_wkt;        // the file's CRS (WKT), "" = none; also in grid.crs (D47)
     std::size_t blank_cells = 0;
 };
 

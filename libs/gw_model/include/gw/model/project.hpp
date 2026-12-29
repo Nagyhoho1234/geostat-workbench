@@ -309,6 +309,20 @@ struct ProjectAccess;
 
 // Adds a new object under a caller-chosen id (ObjectId::generate()), so the
 // caller knows the id before executing.
+// D47: coordinate reference systems. The CRS of an object: its own (Dataset,
+// Grid) when set, else the CRS its inputs give (GridStack, ...; through the
+// dependencies, a few levels deep). inputs_crs: the CRS a result of these inputs
+// takes (the first input with a CRS) and one warning per input whose CRS
+// differs (nothing is reprojected). add_object / replace_object give a Dataset
+// or Grid without a CRS the inputs' CRS (replace_object only with new
+// dependencies, i.e. a re-run; an edit such as "set CRS: none" is kept).
+[[nodiscard]] Crs effective_crs(const Project&, ObjectId);
+struct InputCrs {
+    Crs crs;
+    std::vector<std::string> warnings;
+};
+[[nodiscard]] InputCrs inputs_crs(const Project&, const std::vector<Dependency>&);
+
 [[nodiscard]] std::unique_ptr<gs::core::ICommand> add_object(Project&, ObjectId id, ObjectValue value,
                                                              std::string name,
                                                              std::vector<Dependency> dependencies = {});

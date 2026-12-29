@@ -19,6 +19,6 @@ These gaps were found while writing this guide. Workarounds are given where one 
 
 | Missing | Workaround |
 |---|---|
-| Gridding Studio's indicator kriging | None (native SISIM + postsim; cokriging is in Analysis > Cokriging…, [kriging.md](kriging.md#cokriging)). The deterministic 2D methods (IDW, minimum curvature, RBF, …) are in Analysis > Grid data… ([kriging.md](kriging.md#other-gridding-studio-2d-methods-grid-data)) |
+| Gridding Studio's indicator kriging adapter | Analysis > Indicator kriging… (`native.ik3d` / `gslib.ik3d`, [kriging.md](kriging.md#indicator-kriging)); cokriging is in Analysis > Cokriging…, [kriging.md](kriging.md#cokriging). The deterministic 2D methods (IDW, minimum curvature, RBF, …) are in Analysis > Grid data… ([kriging.md](kriging.md#other-gridding-studio-2d-methods-grid-data)) |
 
 No screenshots are included. The GUI was not captured for this version.

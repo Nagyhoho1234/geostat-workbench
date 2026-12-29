@@ -1,4 +1,6 @@
 #include "gw/app/grid_import.hpp"
+
+#include "gw/app/crs_tools.hpp"
 #include "gw/app/vector_import.hpp"
 
 #include "gw/model/geoeas.hpp"
@@ -88,6 +90,7 @@ Result<GridImport> import_grid(const std::filesystem::path& path, const GridImpo
     out.grid.bands = {std::move(band)};
     out.grid.band_notes[name] = note;
     out.crs_wkt = g.crs_wkt;
+    out.grid.crs = crs_from_wkt(g.crs_wkt);   // D47
     if (auto v = out.grid.validate(); !v) return v.error();
     return out;
 #else

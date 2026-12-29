@@ -121,9 +121,11 @@ Result<ProjectHeader> decode_header(const json& j) {
 //   reproduction_check 2 (contracts-v4): "realizations" (0-based stack indices used)
 //   parameter_set 2 (review data D-12): .vwproj settings in the Workbench vocabulary
 //   coregionalization_model 2 (leftovers round, item 3): LMC matrices
+//   dataset 2, grid 2 (D47): "crs" (dataset payload / .gwgrid header; null = none)
 int current_schema_version(ObjectKind kind) noexcept {
     return kind == ObjectKind::ReproductionCheck || kind == ObjectKind::ParameterSet ||
-                   kind == ObjectKind::CoregionalizationModel
+                   kind == ObjectKind::CoregionalizationModel || kind == ObjectKind::Dataset ||
+                   kind == ObjectKind::Grid
                ? 2
                : 1;
 }
@@ -153,6 +155,11 @@ json migrate_step(ObjectKind kind, int v, json payload) {
             std::string operation = op->get<std::string>();
             if (detail::upgrade_vwproj_parameter_set(operation, *values)) payload["operation"] = operation;
         }
+    }
+    if ((kind == ObjectKind::Dataset || kind == ObjectKind::Grid) && v == 1 && payload.is_object()) {
+        // D47: version 1 had no CRS; an explicit null says "none" (the grid's own
+        // CRS lives in its .gwgrid header, which a version-1 file does not have).
+        if (!payload.contains("crs")) payload["crs"] = nullptr;
     }
     if (kind == ObjectKind::CoregionalizationModel && v == 1) {
         // Item 3: rows of member models -> basic structures + coefficient matrices.
@@ -392,6 +399,7 @@ Result<void> detail::write_gwgrid_ex(const std::filesystem::path& path, const Gr
         for (const auto& [band, note] : g.band_notes) notes[band] = note;
         header["band_notes"] = std::move(notes);
     }
+    if (!g.crs.empty()) header["crs"] = codec::encode_crs(g.crs);   // D47 (additive)
     header["nreal"] = 0;
     std::string buf = make_sidecar_prefix(kGwgridMagic, header, kGwgridAlign);
     const std::size_t off = buf.size();
@@ -421,6 +429,7 @@ Result<detail::GwgridContent> detail::read_gwgrid_ex(const std::filesystem::path
         if (auto it = hd.find("band_notes"); it != hd.end() && it->is_object())
             for (const auto& [band, note] : it->items())
                 if (note.is_string()) out.grid.band_notes[band] = note.get<std::string>();
+        if (auto it = hd.find("crs"); it != hd.end()) out.grid.crs = codec::decode_crs(*it);
         const auto cells = static_cast<std::uint64_t>(out.grid.def.cell_count());
         const std::uint64_t need = checked_cells(checked_cells(cells, bj.size()), sizeof(double));
         if (h->file_size < h->data_offset || h->file_size - h->data_offset != need)

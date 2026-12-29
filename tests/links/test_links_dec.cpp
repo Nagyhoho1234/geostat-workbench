@@ -5,6 +5,8 @@
 //                           GridStack is the postsim input and the output is a Grid
 //                           with the stack's geometry and native band names
 //                           (E-G-10 / E18); skipped without the executables
+//   gwb_crs                 D47: import-csv --crs, import-grid --crs, set-crs (dataset,
+//                           grid, none), refusals; the CRS is stored in the project
 #include "gslib_test_support.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -92,6 +94,56 @@ TEST_CASE("gwb_import_csv", "[links][gwb][csv]") {
     CHECK(gwb({"data", "import-csv", "--project", qpath(dir), "--file", qpath(csv), "--x", "nope"}).code == 3);
     CHECK(gwb({"data", "import-csv", "--project", qpath(dir)}).code == 2);
     CHECK(gwb({"data", "import-csv", "--project", qpath(dir), "--file", qpath(csv), "--delimiter", "pipe"}).code == 2);
+#endif
+}
+
+TEST_CASE("gwb_crs", "[links][gwb][crs]") {
+#ifndef GW_GWB_EXE
+    SKIP("gwb not built");
+#else
+    ensure_qt_application();
+    const fs::path work = gwtest::work_dir("dec_crs");
+    const fs::path csv = work / "pts.csv", grd = work / "dem.grd";
+    {
+        std::ofstream out(csv, std::ios::binary);
+        out << "X,Y,V\n1,1,1\n2,3,2\n4,2,3\n";
+        std::ofstream g(grd, std::ios::binary);
+        g << "DSAA\n3 2\n10 14\n20 23\n1 6\n1 2 3\n4 5 6\n";
+    }
+    const fs::path dir = work / "p.gwproj";
+    auto c = gwb({"data", "import-csv", "--project", qpath(dir), "--file", qpath(csv), "--crs", "EPSG:23700"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    CHECK(c.out.find("CRS: ") != std::string::npos);
+    CHECK(c.out.find("EPSG:23700") != std::string::npos);
+    c = gwb({"data", "import-grid", "--project", qpath(dir), "--file", qpath(grd), "--crs", "EPSG:32634"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    {
+        auto p = Project::open(dir);
+        REQUIRE(p.has_value());
+        const Dataset* ds = p->get(Ref<Dataset>{p->list(ObjectKind::Dataset).front()});
+        CHECK(ds->crs.epsg == 23700);
+        const Grid* g = p->get(Ref<Grid>{p->list(ObjectKind::Grid).front()});
+        CHECK(g->crs.epsg == 32634);
+    }
+    c = gwb({"data", "set-crs", "--project", qpath(dir), "--object", "pts", "--crs", "EPSG:4326"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    CHECK(c.out.find("EPSG:4326") != std::string::npos);
+    c = gwb({"data", "set-crs", "--project", qpath(dir), "--object", "dem", "--crs", "none"});
+    INFO(c.out);
+    REQUIRE(c.code == 0);
+    {
+        auto p = Project::open(dir);
+        REQUIRE(p.has_value());
+        CHECK(p->get(Ref<Dataset>{p->list(ObjectKind::Dataset).front()})->crs.epsg == 4326);
+        CHECK(p->get(Ref<Grid>{p->list(ObjectKind::Grid).front()})->crs.empty());
+    }
+    CHECK(gwb({"data", "set-crs", "--project", qpath(dir), "--object", "nope", "--crs", "EPSG:4326"}).code == 3);
+    CHECK(gwb({"data", "set-crs", "--project", qpath(dir), "--object", "pts", "--crs", "garbage text"}).code == 2);
+    CHECK(gwb({"data", "set-crs", "--project", qpath(dir), "--object", "pts"}).code == 2);
+    CHECK(gwb({"data", "import-csv", "--project", qpath(dir), "--file", qpath(csv), "--crs", "garbage text"}).code == 2);
 #endif
 }
 

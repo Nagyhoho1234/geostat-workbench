@@ -569,6 +569,20 @@ RunRecord decode_run_record(const json& j) {
     return r;
 }
 
+json encode_crs(const Crs& c) {
+    if (c.empty()) return nullptr;
+    return json{{"name", c.name}, {"epsg", c.epsg ? json(*c.epsg) : json(nullptr)}, {"wkt", c.wkt}};
+}
+
+Crs decode_crs(const json& j) {
+    Crs c;
+    if (!j.is_object()) return c;
+    c.name = get_str(j, "name");
+    c.wkt = get_str(j, "wkt");
+    if (auto it = j.find("epsg"); it != j.end() && it->is_number_integer()) c.epsg = it->get<int>();
+    return c;
+}
+
 json encode_dataset_meta(const Dataset& ds) {
     json cols = json::array();
     for (const auto& c : ds.columns) cols.push_back(c.name);
@@ -584,7 +598,8 @@ json encode_dataset_meta(const Dataset& ds) {
     json shift = nullptr;
     if (ds.origin_shift) shift = json::array({num((*ds.origin_shift)[0]), num((*ds.origin_shift)[1]), num((*ds.origin_shift)[2])});
     return json{{"name", ds.name},     {"columns", std::move(cols)},           {"roles", std::move(roles)},
-                {"weights", std::move(weights)}, {"transforms", std::move(transforms)}, {"origin_shift", std::move(shift)}};
+                {"weights", std::move(weights)}, {"transforms", std::move(transforms)}, {"origin_shift", std::move(shift)},
+                {"crs", encode_crs(ds.crs)}};
 }
 
 void decode_dataset_meta(const json& j, Dataset& ds) {
@@ -621,6 +636,8 @@ void decode_dataset_meta(const json& j, Dataset& ds) {
         if (it->size() != 3) fail("origin_shift must have 3 values");
         ds.origin_shift = std::array<double, 3>{get_num((*it)[0]), get_num((*it)[1]), get_num((*it)[2])};
     }
+    ds.crs = {};
+    if (auto it = j.find("crs"); it != j.end()) ds.crs = decode_crs(*it);
 }
 
 json encode_active(const ActiveSelection& a) {
@@ -689,6 +706,7 @@ json encode_payload(const ObjectId& id, const ObjectValue& v) {
                     for (const auto& [band, note] : x.band_notes) notes[band] = note;
                     g["band_notes"] = std::move(notes);
                 }
+                if (!x.crs.empty()) g["crs"] = encode_crs(x.crs);   // D47: informative copy too
                 return g;
             } else if constexpr (std::is_same_v<T, GridStack>) {
                 return json{{"grid", encode_griddef(x.def())},

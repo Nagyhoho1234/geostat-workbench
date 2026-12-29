@@ -28,6 +28,7 @@ commands:
   grid data|methods ...          deterministic gridding: IDW, RBF, minimum curvature, ...
   krige ...                      kriging / cross-validation, any estimator (gwb krige --help)
   cokrige ...                    cokriging (LMC or Markov model 1), native or GSLIB cokb3d
+  ik ...                         indicator kriging (probabilities per cutoff), native or GSLIB ik3d
   lmc fit ...                    fit a coregionalization model (Goulard-Voltz) to direct + cross variograms
   simulate ...                   sequential simulation, any simulator (gwb simulate --help)
   vario ...                      experimental variogram or map via a registered engine (gwb vario --help)
@@ -233,6 +234,7 @@ usage:
     --z COL|none            Z column (default: detected; none = 2D)
     --variables A,B,...     variable columns (default: every other numeric column)
     --name NAME             dataset name (default: the file stem)
+    --crs TEXT              coordinate reference system: EPSG:n, WKT or a PROJ string
     --activate              make the new dataset the active one (always done when the
                             project has no active dataset)
     --no-save               do not save the project
@@ -258,6 +260,7 @@ dataset 105b1fe6-… 'wells': 3 rows, 4 columns, 3D; delimiter semicolon, decima
     --variables A,B,...     numeric fields to keep (default: all)
     --no-z                  ignore Z of 3D points (2D dataset)
     --name NAME             dataset name (default: the file stem, + ':layer' with several layers)
+    --crs TEXT|none         replace the file's CRS
     --activate, --no-save   as for import-csv
 
   gwb data import-grid --project DIR --file FILE [options]
@@ -265,10 +268,13 @@ dataset 105b1fe6-… 'wells': 3 rows, 4 columns, 3D; delimiter semicolon, decima
     --griddef NAME|ID       grid definition of a GeoEAS file (required for .dat)
     --add-griddef           also add the grid's geometry as a grid definition
     --name NAME             grid name (default: the file stem)
+    --crs TEXT|none         replace the file's CRS (stored on the grid)
     --no-save               do not save the project
+
+  gwb data set-crs --project DIR --object NAME|ID --crs TEXT|none [--no-save]
 ```
 
-Rules as in the GUI ([vector point import](data.md#vector-point-import), [grid import](data.md#grid-import)): lines and polygons are refused, the CRS is printed and not stored. Exit code 3 for an unreadable file, a missing layer or field, or a GeoEAS file without `--griddef`; 2 for an unknown grid extension.
+Rules as in the GUI ([vector point import](data.md#vector-point-import), [grid import](data.md#grid-import)): lines and polygons are refused; the file's CRS is stored on the dataset or grid and printed (`CRS: …`). `gwb data set-crs` sets or clears (`none`) the CRS of a dataset or grid; results made later inherit it ([coordinate reference systems](data.md#coordinate-reference-systems)). Exit code 2 for CRS text PROJ cannot read, 3 for an unknown object. Exit code 3 for an unreadable file, a missing layer or field, or a GeoEAS file without `--griddef`; 2 for an unknown grid extension.
 
 ## `gwb grid`
 
@@ -334,6 +340,15 @@ gwb vario --project p.gwproj --variable P --lag 2 --nlags 12 --name vp
 gwb vario --project p.gwproj --variable S --lag 2 --nlags 12 --name vs
 gwb vario --project p.gwproj --variable P,S --lag 2 --nlags 12 --name vps
 gwb lmc fit --project p.gwproj --experimental vp,vs,vps --variables P,S --structures spherical:10,spherical:25
+```
+
+## `gwb ik`
+
+Indicator kriging of `--variable` (default: the first active variable) with `--models NAME|ID` (an indicator model set; default the active one) on `--grid NAME|ID` (default the active grid definition): one band `prob_le_<cutoff>` per cutoff. `--service native.ik3d|gslib.ik3d`, `--type ok|sk`, `--global-cdf F1,F2,...` (one per cutoff; default the proportion of data at or below each cutoff, declustered with `--weight-set NAME`), `--radii`, `--search-angles` (default from the first model), `--ndmin`, `--ndmax`, `--noct`, `--tmin`, `--tmax`, `--no-order-relations` (native only), `--name`, `--no-save`. See [indicator kriging](kriging.md#indicator-kriging).
+
+```text
+gwb ik --project p.gwproj --type sk --global-cdf 0.299,0.470,0.725,0.874,0.959 --radii 25 --ndmax 16
+gwb ik --project p.gwproj --service gslib.ik3d --radii 25
 ```
 
 ## `gwb simulate`

@@ -42,13 +42,23 @@ The parser is `gw/model/csv.hpp` (gw_model), shared with `gwb data import-csv` (
 - The point geometry gives the X and Y columns, and Z when the layer has 3D points. A multi-point gives one row per point, each with the feature's attributes.
 - Numeric attribute fields (integer or real) become variables; a field that is unset on a feature is a missing value. Text fields are left out and named in the log.
 - Layers with lines or polygons are refused. No centroids are made: a polygon centroid is not a sample location.
-- The dataset has no place for a coordinate reference system. The file's CRS is named in the log and is not stored.
+- The file's coordinate reference system is stored on the dataset (see [Coordinate reference systems](#coordinate-reference-systems)).
 
 The code is `gw/app/vector_import.hpp`, shared with `gwb data import-vector` ([CLI](cli.md#gwb-data)).
 
 ## Grid import
 
-**Data → Import grid…** is the inverse of the grid export below: Surfer `.grd` (Surfer 6 ASCII/binary and Surfer 7), GeoTIFF, ESRI ASCII and VTK give one band named `value`. Blank nodes (the Surfer blank value 1.70141e38 and above, the file's no-data value) become missing values. The grid geometry comes from the file (cell centres are the file's nodes; a one-row or one-column grid takes the cell size of the other axis). A GeoEAS `.dat` file has no geometry: a grid definition of the project is asked for, and every column becomes a band. Optionally the grid's geometry is also added as a grid definition, to krige or simulate on the same nodes. The band note says which file the grid came from. A VTK file written by the export holds blanks as 0, so they do not come back as missing.
+**Data → Import grid…** is the inverse of the grid export below: Surfer `.grd` (Surfer 6 ASCII/binary and Surfer 7), GeoTIFF, ESRI ASCII and VTK give one band named `value`. Blank nodes (the Surfer blank value 1.70141e38 and above, the file's no-data value) become missing values. The grid geometry comes from the file (cell centres are the file's nodes; a one-row or one-column grid takes the cell size of the other axis). A GeoEAS `.dat` file has no geometry: a grid definition of the project is asked for, and every column becomes a band. Optionally the grid's geometry is also added as a grid definition, to krige or simulate on the same nodes. The band note says which file the grid came from; the file's CRS (embedded or a `.prj` / `.gsr2` / `.aux.xml` sidecar) is stored on the grid. A VTK file written by the export holds blanks as 0, so they do not come back as missing.
+
+## Coordinate reference systems
+
+Datasets and grids carry a coordinate reference system (CRS). It is a label: the Workbench never reprojects coordinates.
+
+- **Where it comes from:** vector and grid import store the file's CRS. A CSV file has none: use **Set CRS…** on the dataset in the project tree (or `gwb data import-csv --crs`). **Set CRS…** accepts `EPSG:23700` (or the bare code), WKT, or a PROJ string; empty clears it. It is undoable.
+- **Results inherit it:** a grid made by kriging, simulation or any other run takes the CRS of its inputs. A stack, a model or a declustering result shows the CRS of its inputs in the properties panel ("from the inputs").
+- **Mixed inputs:** when the inputs of one run have different CRSs, the result takes the first input's CRS and the run record gets a note naming both. Nothing is reprojected; reproject the data elsewhere (a GIS) first.
+- **Changing it** makes results that depend on the dataset's coordinates stale.
+- **Export:** GeoTIFF embeds the CRS; ESRI ASCII, VTK and Surfer `.grd` get a `.prj` sidecar (Surfer also a `.gsr2`). GeoEAS files have no place for it.
 
 ## Grid definitions
 

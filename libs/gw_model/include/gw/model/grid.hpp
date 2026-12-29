@@ -12,6 +12,7 @@
 //  object (Project::dependencies_of), not inside the value types.
 // =============================================================================
 
+#include "gw/model/crs.hpp"
 #include "gw/model/ids.hpp"
 
 #include "gs/core/grid2d.hpp"
@@ -64,6 +65,9 @@ struct Grid {
     // of an imported grid. Entries for names that are not bands are ignored.
     // Stored in the .gwgrid header ("band_notes", additive; absent = none).
     std::map<std::string, std::string, std::less<>> band_notes;
+    // D47: the CRS of the grid coordinates (a label). Stored in the .gwgrid header
+    // ("crs", additive; absent = none). Results inherit their inputs' CRS.
+    Crs crs;
 
     [[nodiscard]] Result<void> validate() const;  // band count/sizes consistent
     [[nodiscard]] const std::vector<double>* band(std::string_view name) const noexcept;

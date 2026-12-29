@@ -27,3 +27,14 @@ if(TARGET test_parity_cokriging)
         GW_ORACLE_V1_DIR="${_gw_root}/tests/oracle/v1"
         GW_REPO_ROOT="${_gw_root}")
 endif()
+
+# D46: native.ik3d against the ik3d oracle fixtures.
+gw_add_catch2_test(test_parity_ik
+    SOURCES test_parity_ik.cpp
+    DEPS gw_estim gw_engines gw_model
+    LABELS parity)
+if(TARGET test_parity_ik)
+    target_compile_definitions(test_parity_ik PRIVATE
+        GW_ORACLE_V1_DIR="${_gw_root}/tests/oracle/v1"
+        GW_REPO_ROOT="${_gw_root}")
+endif()
