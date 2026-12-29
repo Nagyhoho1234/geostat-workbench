@@ -34,10 +34,12 @@ std::optional<int> epsg_code(const std::string& t) {
     return code;
 }
 
+#if !defined(GW_APP_HAVE_GS_IO)
 bool looks_like_wkt(const std::string& t) {
     const auto b = t.find('[');
     return b != std::string::npos && b > 0 && t.back() == ']';
 }
+#endif
 
 Error bad_crs(const std::string& text, const std::string& why) {
     return make_gw_error(ErrorCode::InvalidArgument, "gw.app.bad_crs",
