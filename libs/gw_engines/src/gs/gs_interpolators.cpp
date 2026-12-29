@@ -8,7 +8,7 @@
 // grids only) and calls the copied gs_gridding function unchanged
 // (grid_idw, grid_modified_shepard, grid_minimum_curvature, grid_rbf, …) with
 // a config built from the resolved options. Differences from Surfer
-// (docs/validation/findings.md V-F4, V-F5; decision D46) are selectable:
+// (docs/validation/findings.md V-F4, V-F5; decision D48) are selectable:
 // gs.rbf and gs.natural_neighbour take `surfer_compatible`, gs.min_curvature
 // `use_outside_data` (default false = Gridding Studio's results unchanged),
 // which switch on the GW-ADAPT behaviours of the copied code: RBF polynomial

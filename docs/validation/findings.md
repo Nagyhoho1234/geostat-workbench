@@ -10,13 +10,13 @@ deliberate but undocumented or inconsistent between engines), **upstream** (copi
 |---|---|---|---|
 | V-F1 | bug (fixed, wave 4) | `gw_model` `GridDef::to_gs2d` + `gs.kriging2d` | gs.kriging2d evaluates nodes 1 ulp away from the GridDef's nodes; a datum on a node loses zero lag |
 | V-F2 | gap | `native.krige3d` | zero lag = within 1e-10 × data extent, while Surfer, Gridding Studio and gs.kriging2d use bit-identical coordinates |
-| V-F3 | upstream (tie), not adaptable (D46) | `gs_gridding` sector search | a datum exactly on a sector boundary falls on the other side than in Surfer; no deterministic rule reproduces Surfer's choices |
-| V-F4 | explained, fixed (opt-in, D46) | `gs_gridding` RBF | Surfer adds a constant (MQ, IMQ) or linear (multilog, natural cubic, TPS) term and rounds its default R² to 2 digits; `surfer_compatible` reproduces Surfer to ~1e-9 |
-| V-F5 | upstream, open (outside data: opt-in, D46) | `gs_gridding` minimum curvature | data outside the grid: `use_outside_data` extends the lattice as Surfer uses them; the solution itself still differs, also with every datum on a node |
+| V-F3 | upstream (tie), not adaptable (D48) | `gs_gridding` sector search | a datum exactly on a sector boundary falls on the other side than in Surfer; no deterministic rule reproduces Surfer's choices |
+| V-F4 | explained, fixed (opt-in, D48) | `gs_gridding` RBF | Surfer adds a constant (MQ, IMQ) or linear (multilog, natural cubic, TPS) term and rounds its default R² to 2 digits; `surfer_compatible` reproduces Surfer to ~1e-9 |
+| V-F5 | upstream, open (outside data: opt-in, D48) | `gs_gridding` minimum curvature | data outside the grid: `use_outside_data` extends the lattice as Surfer uses them; the solution itself still differs, also with every datum on a node |
 | V-F6 | gap | `native.krige3d` octants | `max_per_octant` uses GSLIB octants; for 2D data these are 4 quadrants, not Surfer's 8 sectors |
 | V-F7 | upstream (GSLIB) | kt3d `cova3` | power/linear model with a nugget: the nugget disappears (E14); zero lag = h < 1e-5 absolute |
 | V-F8 | explained, fixed (decision round, opt-in) | `gs_gridding` block kriging | Surfer's 3×3 block weights have corners 25/384 instead of 25/324 (sum 0.952); `block_rule = Surfer` reproduces Surfer to 1e-9 |
-| V-F9 | explained, blanking fixed (opt-in, D46); values open | `gs_gridding` natural neighbour | Surfer blanks nodes within 0.4 × min(dx, dy) of the convex hull; its values near the hull are not plain Sibson |
+| V-F9 | explained, blanking fixed (opt-in, D48); values open | `gs_gridding` natural neighbour | Surfer blanks nodes within 0.4 × min(dx, dy) of the convex hull; its values near the hull are not plain Sibson |
 
 ## V-F1 (bug): gs.kriging2d node coordinates differ from the GridDef by 1 ulp
 
@@ -81,7 +81,7 @@ boundary, which neither program defines. It is not a convention difference, and 
 with data in general position. It is noted for Gridding Studio QA (phase F), where an explicit tie
 rule could be added.
 
-**Fix round (fix/gs-diffs, D46): not adaptable.** `tools/validation/sector_ties.py` recomputes the
+**Fix round (fix/gs-diffs, D48): not adaptable.** `tools/validation/sector_ties.py` recomputes the
 grid in numpy under candidate tie rules: Gridding Studio's floating-point rule and the exact
 half-open rule [k·45°, (k+1)·45°) give 113/121, (k·45°, (k+1)·45°] 94, rotated frames, float32
 offsets and atan/acos angles 111–113, an asin-based angle 116; none gives 121. The deciding datum
@@ -101,7 +101,7 @@ A numpy MQ interpolant with a constant term and the side condition Σw = 0 repro
 polynomial gives 93. So Surfer's RBF = MQ + constant. The default R² also differs from Surfer's
 when the caller does not pass one. Fix belongs to `gs_gridding` (`grid_rbf.cpp`).
 
-**Fix round (fix/gs-diffs, D46): explained and fixed, opt-in.** New Surfer runs
+**Fix round (fix/gs-diffs, D48): explained and fixed, opt-in.** New Surfer runs
 (`tools/validation/surfer_cases/gsdiff.json`, Diablo 11 × 11 and lattice12) show that Surfer's
 polynomial term depends on the basis function: a constant with Σw = 0 for the multiquadric and the
 inverse multiquadric, a linear polynomial c + a·x + b·y with Σw = Σw·x = Σw·y = 0 for multilog,
@@ -130,7 +130,7 @@ Most of the difference comes from data outside the grid (Gridding Studio vs Surf
 With all data inside, 4.4 % remains: data-to-node assignment and the boundary condition are the
 candidates. Not resolved; Gridding Studio's minimum-curvature slice.
 
-**Fix round (fix/gs-diffs, D46): outside data opt-in; solver difference open.** Gridding Studio
+**Fix round (fix/gs-diffs, D48): outside data opt-in; solver difference open.** Gridding Studio
 drops data more than half a cell outside the grid. GW-ADAPT `MinCurvatureConfig::outside_data =
 ExtendGrid` (service option `gs.min_curvature` `use_outside_data`) solves on a lattice extended
 with the same spacing to every datum and crops it: w4_mc_diablo11_conv 463 → 276, cover case

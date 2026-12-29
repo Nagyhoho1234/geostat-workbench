@@ -1,5 +1,5 @@
 // Surfer parity of the Gridding Studio interpolators copied into the Workbench
-// (E-V-7 / E11, docs/validation/findings.md V-F3, V-F4, V-F5, V-F9; decision D46).
+// (E-V-7 / E11, docs/validation/findings.md V-F3, V-F4, V-F5, V-F9; decision D48).
 //
 // Fixtures: tests/parity/surfer/data_methods/*.json, written by
 // tools/validation/export_method_fixtures.py from stored Surfer 30.01.218 grids
@@ -298,7 +298,7 @@ TEST_CASE("Surfer parity: measure", "[parity][surfer][methods][.measure]") {
 // has such a datum. No deterministic tie rule reproduces all of Surfer's choices
 // (tools/validation/sector_ties.py: half-open either way, axis/diagonal rules,
 // rotated frames, asin/acos/atan angle formulas, float32 and offset coordinates
-// were tried), so the copied code keeps Gridding Studio's rule (decision D46).
+// were tried), so the copied code keeps Gridding Studio's rule (decision D48).
 TEST_CASE("Surfer parity: sector-boundary ties are the only 8-sector difference (V-F3)",
           "[parity][surfer][methods]") {
     const json fx = load("w4_search_diablo11_oct_M");

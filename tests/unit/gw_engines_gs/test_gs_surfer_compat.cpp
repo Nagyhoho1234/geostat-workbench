@@ -1,6 +1,6 @@
 // GW-ADAPT behaviours of the copied gs_gridding code that make results
 // Surfer-compatible (E-V-7 / E11, docs/validation/findings.md V-F4, V-F5, V-F9,
-// decision D46), and the gs.* service options that select them. Each is
+// decision D48), and the gs.* service options that select them. Each is
 // opt-in: the defaults stay Gridding Studio's. Surfer parity itself is checked
 // against stored Surfer grids in tests/parity/surfer/test_parity_surfer_methods.cpp.
 #include "gs_bridge.hpp"

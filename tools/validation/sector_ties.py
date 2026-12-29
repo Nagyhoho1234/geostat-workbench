@@ -5,7 +5,7 @@
 Reads the stored Surfer grid of w4_search_diablo11_oct_M (Diablo 11 x 11, spherical 30000/6000,
 micro nugget 2000, 8 sectors, 1 datum per sector, max 8); never starts Surfer. For each candidate
 rule the ordinary-kriging grid is recomputed in numpy and the nodes within 1e-6 of Surfer are counted
-(121 = a rule that explains Surfer). Result (decision D46): Gridding Studio's floating-point rule and
+(121 = a rule that explains Surfer). Result (decision D48): Gridding Studio's floating-point rule and
 the exact half-open rule [k 45 deg, (k+1) 45 deg) both give 113/121; the best tested rule (angle from
 asin) gives 116/121, none gives 121. The
 datum that decides the 8 other nodes is the Mt Diablo summit, exactly on a 45/135/315 deg diagonal of

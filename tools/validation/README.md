@@ -9,7 +9,7 @@ Windows Python with numpy and pywin32: `C:\Program Files\Python312\python.exe` (
 | `run_surfer_locked.py` | runs `C:\gridding\surfer-compare\surfer_compare.py` under the single-Surfer lock (`surfer.lock`; aborts if a lock exists while Surfer.exe runs; closes leftovers) |
 | `three_way.py` | compares stored Surfer / Gridding Studio grids with the Workbench (`gw_surfer_driver`) and kt3d; writes `docs/validation/three_way.{json,md}` and the parity fixtures |
 | `hypotheses.py` | numpy checks for findings V-F3 (sector ties), V-F4 (RBF constant) and the block-kriging hypotheses, including V-F8 (Surfer's 25/384 corner weight) |
-| `sector_ties.py` | V-F3: candidate tie rules for Surfer's 8-sector search against the stored Surfer grid (none reproduces it; D46) |
+| `sector_ties.py` | V-F3: candidate tie rules for Surfer's 8-sector search against the stored Surfer grid (none reproduces it; D48) |
 | `export_method_fixtures.py` | writes `tests/parity/surfer/data_methods` (RBF, natural neighbour, minimum curvature, the V-F3 case) from stored Surfer grids |
 
 ```text
@@ -29,7 +29,7 @@ py312 tools/validation/three_way.py --driver C:\gw\build\wsv\msvc-local\bin\gw_s
   --export-fixtures tests/parity/surfer/data
 # 4. hypotheses
 py312 tools/validation/hypotheses.py
-# 5. E-V-7 round (D46): Surfer runs, then the method fixtures and the sector-tie check
+# 5. E-V-7 round (D48): Surfer runs, then the method fixtures and the sector-tie check
 py312 tools/validation/run_surfer_locked.py --out C:\gw\build\gs-diffs\surfer-runs tools/validation/surfer_cases/gsdiff.json --extra --skip-ours
 py312 tools/validation/export_method_fixtures.py --results C:\gridding\surfer-compare\results --results C:\gw\build\wsv\surfer-runs ^
   --results C:\gw\build\gs-diffs\surfer-runs --cases C:\gridding\surfer-compare\cases\smoke_other_methods.json ^
