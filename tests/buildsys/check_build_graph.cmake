@@ -2,15 +2,12 @@
 #  1. every static library (lib/<name>.lib) has exactly one writing edge;
 #  2. every link edge that names an in-tree static library in LINK_LIBRARIES
 #     lists that library as an input, so Ninja orders it after lib.exe;
-#  3. with -DREQUIRE_LIB_DELETE=ON (MSVC): every static-library rule in
-#     rules.ninja deletes $TARGET_FILE before the archiver runs, so lib.exe
-#     writes a new file instead of rewriting the old one in place (E45).
-#  4. with -DREQUIRE_NO_INCREMENTAL=ON (MSVC): every executable and shared
+#  3. with -DREQUIRE_NO_INCREMENTAL=ON (MSVC): every executable and shared
 #     library link edge has /INCREMENTAL:NO and no /INCREMENTAL[:YES] in
-#     LINK_FLAGS (the incremental relink path reports LNK1235, E45).
-#   cmake -DNINJA_FILE=<build>/build.ninja [-DREQUIRE_LIB_DELETE=ON]
-#         [-DREQUIRE_NO_INCREMENTAL=ON]
-#         [-DRULES_FILE=<build>/CMakeFiles/rules.ninja] -P check_build_graph.cmake
+#     LINK_FLAGS. link.exe 14.52 reports LNK1235 on valid libraries in
+#     incremental relinks after a library grew (E45, tools/repro/lnk1235).
+#   cmake -DNINJA_FILE=<build>/build.ninja [-DREQUIRE_NO_INCREMENTAL=ON]
+#         -P check_build_graph.cmake
 file(STRINGS "${NINJA_FILE}" lines REGEX "^(build |  LINK_LIBRARIES = |  TARGET_IMPLIB = )")
 set(writers "")
 set(errors "")
@@ -80,34 +77,6 @@ foreach(line IN LISTS outs)
         string(APPEND errors "  unexpected edge writing a .lib: ${l}\n")
     endif()
 endforeach()
-if(REQUIRE_LIB_DELETE)
-    if(NOT RULES_FILE)
-        get_filename_component(_dir "${NINJA_FILE}" DIRECTORY)
-        set(RULES_FILE "${_dir}/CMakeFiles/rules.ninja")
-    endif()
-    file(STRINGS "${RULES_FILE}" rlines REGEX "^(rule |  command = )")
-    set(n_lib_rules 0)
-    set(in_lib_rule "")
-    foreach(line IN LISTS rlines)
-        if(line MATCHES "^rule ([A-Za-z0-9_]+)")
-            set(rule_name "${CMAKE_MATCH_1}")
-            set(in_lib_rule "")
-            if(rule_name MATCHES "^(C|CXX)_STATIC_LIBRARY_LINKER")
-                set(in_lib_rule "${rule_name}")
-                math(EXPR n_lib_rules "${n_lib_rules} + 1")
-            endif()
-        elseif(NOT in_lib_rule STREQUAL "")
-            # The delete must run first, then the archiver writes $TARGET_FILE.
-            if(NOT line MATCHES "-E rm -f \\$TARGET_FILE && .*/out:\\$TARGET_FILE")
-                string(APPEND errors "  ${in_lib_rule}: archiver runs without deleting $TARGET_FILE first\n")
-            endif()
-            set(in_lib_rule "")
-        endif()
-    endforeach()
-    if(n_lib_rules LESS 1)
-        string(APPEND errors "  no static-library rule found in ${RULES_FILE}\n")
-    endif()
-endif()
 if(REQUIRE_NO_INCREMENTAL)
     file(STRINGS "${NINJA_FILE}" flines REGEX "^(build |  LINK_FLAGS = )")
     set(n_inc_checked 0)
@@ -152,7 +121,4 @@ endif()
 message(STATUS "build.ninja: ${n_writers} static libraries with one writer; ${n_links} link edges order all in-tree libraries")
 if(REQUIRE_NO_INCREMENTAL)
     message(STATUS "build.ninja: ${n_inc_checked} executable/shared link edges use /INCREMENTAL:NO")
-endif()
-if(REQUIRE_LIB_DELETE)
-    message(STATUS "rules.ninja: ${n_lib_rules} static-library rules delete the old .lib before archiving")
 endif()

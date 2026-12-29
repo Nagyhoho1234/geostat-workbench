@@ -19,6 +19,10 @@ ctest -R test_gui_i3_workflow --output-on-failure
 
 Verified for this guide on `C:\gw\build\msvc-local`: `ctest -L links -j4` (15 tests passed), `ctest -L oracle` (1 passed), `ctest -R contracts` (19 passed).
 
+### MSVC: no incremental linking
+
+Executables and DLLs link with `/INCREMENTAL:NO` (`GW_LINK_NO_INCREMENTAL`, decision D50). `link.exe` 14.52 has an incremental-link bug: after a static library is re-archived and grows, an incremental relink can report `LNK1235: corrupt or invalid COFF symbol table` on a valid library, because the `.ilk` caches the old library size. The failed link deletes the `.exe` and `.ilk`, so a rebuild "fixes" it. With a 14.5x linker, configure stops if `/INCREMENTAL` is requested anywhere; `test_gw_build_graph` checks every link edge and `test_gw_no_incremental_guard` checks the guard. A build tree configured before m11.1 still links incrementally: re-run CMake. Minimal reproduction: `tools/repro/lnk1235/`.
+
 ## Labels
 
 | Label | What |

@@ -1,9 +1,0 @@
-# Fixture for test_gw_build_graph_detects: the static-library rule archives
-# over the old .lib without deleting it first.
-rule CXX_STATIC_LIBRARY_LINKER__a_Release
-  command = C:\Windows\system32\cmd.exe /C "$PRE_LINK && lib.exe /nologo $LINK_FLAGS /out:$TARGET_FILE $in && $POST_BUILD"
-  description = Linking CXX static library $TARGET_FILE
-
-rule CXX_STATIC_LIBRARY_LINKER__b_Release
-  command = C:\Windows\system32\cmd.exe /C "$PRE_LINK && cmake.exe -E rm -f $TARGET_FILE && lib.exe /nologo $LINK_FLAGS /out:$TARGET_FILE $in && $POST_BUILD"
-  description = Linking CXX static library $TARGET_FILE

@@ -24,43 +24,60 @@ include_guard(GLOBAL)
 
 option(GW_WARNINGS_AS_ERRORS "Treat warnings as errors in new Workbench code" ON)
 
-# ---- MSVC debug information and link concurrency (E45 / E-P-9) -----------------
-# /Zi makes every cl.exe of a target write one shared compile PDB through
-# mspdbsrv (one server per user, shared by all concurrent builds), and every
-# consumer's link.exe then reads that PDB next to the static library. /Z7
-# keeps the debug records in each .obj, so a static library is self-contained
-# and the build has no shared file written by several processes at once (the
-# suspected cause of the intermittent LNK1235 on gw_engines.lib at -j16). The
-# linker still writes one PDB per executable. It is also what compiler caches
-# (sccache/ccache) require. Must be set before any target is created (CMP0141).
+# ---- MSVC debug information and link concurrency ---------------------------
+# /Z7 keeps the debug records in each .obj instead of one compile PDB per
+# target written through mspdbsrv, so a static library is self-contained. It is
+# what compiler caches (sccache/ccache) require. (It was once suspected of
+# causing LNK1235; it does not, see the next section.) The linker still writes
+# one PDB per executable. Must be set before any target is created (CMP0141).
 if(MSVC AND NOT DEFINED CMAKE_MSVC_DEBUG_INFORMATION_FORMAT)
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
 endif()
 # Ninja: cap concurrent link/archive steps; dozens of test executables link
-# against the same 20-90 MB static libraries at once otherwise.
+# against the same 20-90 MB static libraries at once otherwise (memory use).
 set(GW_LINK_JOBS 8 CACHE STRING "Maximum concurrent link steps with Ninja (0 = no limit)")
 if(GW_LINK_JOBS GREATER 0 AND CMAKE_GENERATOR MATCHES "Ninja")
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS gw_link=${GW_LINK_JOBS})
     set(CMAKE_JOB_POOL_LINK gw_link)
 endif()
-# MSVC link.exe intermittently reports LNK1235 on a valid, unchanged static
-# library when the machine is under heavy parallel load (several -j builds at
-# once; E45). No second writer or missing ordering exists in build.ninja
-# (checked by the gw_build_graph test), so executable/shared links run through
-# a launcher that retries that one error (cmake/gw_link_retry.cmake) and logs
-# each retry to <build>/gw_link_retry.log.
-option(GW_LINK_RETRY "Retry MSVC links that fail with LNK1235 (E45)" ON)
-if(MSVC AND GW_LINK_RETRY AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
-    set(CMAKE_CXX_LINKER_LAUNCHER
-        "${CMAKE_COMMAND};-DGW_LINK_RETRY_LOG=${CMAKE_BINARY_DIR}/gw_link_retry.log;-P;${CMAKE_CURRENT_LIST_DIR}/gw_link_retry.cmake;--")
-endif()
-# MSVC: link executables and DLLs with /INCREMENTAL:NO in every configuration.
-# CMake's defaults put /INCREMENTAL in the Debug and RelWithDebInfo linker
-# flags. Every recorded LNK1235 came from an incremental relink over an
-# existing .ilk after a library or object it pulls in had changed, never from
-# a full link (E45). It also drops the 40-140 MB .ilk next to each executable.
-# test_gw_build_graph checks the link edges in build.ninja.
+
+# ---- MSVC: no incremental linking (link.exe 14.52 LNK1235 bug; D50, E45) -----
+# link.exe 14.52.37032 has a defect in its incremental-link path. The .ilk
+# caches the file size of every library the executable took members from. When
+# such a library is re-archived and has grown, and the next incremental link
+# re-reads an unchanged member that now ends beyond the old size, link.exe
+# reports "LNK1235: corrupt or invalid COFF symbol table" on a valid library.
+# It is deterministic (not load, concurrency or in-place rewriting of the .lib).
+# The failed link deletes the .exe and the .ilk, so a second attempt (a full
+# link) succeeds. link.exe 14.44.35230 does not have the bug; /INCREMENTAL:NO
+# avoids it. Minimal reproduction: tools/repro/lnk1235/.
+#
+# So executables and DLLs link with /INCREMENTAL:NO in every configuration
+# (CMake's defaults put /INCREMENTAL in Debug and RelWithDebInfo). It also
+# drops the 40-140 MB .ilk next to each executable. With a 14.5x linker,
+# configuring with incremental linking is an error (guard below);
+# test_gw_build_graph checks every link edge in build.ninja.
 option(GW_LINK_NO_INCREMENTAL "Link MSVC executables and DLLs with /INCREMENTAL:NO (E45)" ON)
+if(MSVC)
+    set(_gw_link_ver "${CMAKE_CXX_COMPILER_LINKER_VERSION}")
+    if(_gw_link_ver STREQUAL "" AND CMAKE_LINKER)
+        execute_process(COMMAND "${CMAKE_LINKER}" /? OUTPUT_VARIABLE _gw_out ERROR_VARIABLE _gw_out)
+        if(_gw_out MATCHES "Version ([0-9]+\\.[0-9]+\\.[0-9]+)")
+            set(_gw_link_ver "${CMAKE_MATCH_1}")
+        endif()
+    endif()
+    set(GW_MSVC_LINKER_HAS_LNK1235_BUG OFF)
+    if(_gw_link_ver MATCHES "^14\\.5[0-9]?\\.")
+        set(GW_MSVC_LINKER_HAS_LNK1235_BUG ON)
+        if(NOT GW_LINK_NO_INCREMENTAL)
+            message(FATAL_ERROR
+                "GW_LINK_NO_INCREMENTAL=OFF with link.exe ${_gw_link_ver}: incremental relinks on "
+                "this linker fail with LNK1235 on valid libraries after a library grows "
+                "(link.exe 14.5x .ilk stale-library-size bug, E45; tools/repro/lnk1235). "
+                "Configure with GW_LINK_NO_INCREMENTAL=ON.")
+        endif()
+    endif()
+endif()
 if(MSVC AND GW_LINK_NO_INCREMENTAL)
     set(_gw_cfgs Debug Release RelWithDebInfo MinSizeRel ${CMAKE_CONFIGURATION_TYPES} ${CMAKE_BUILD_TYPE})
     list(REMOVE_DUPLICATES _gw_cfgs)
@@ -77,22 +94,59 @@ if(MSVC AND GW_LINK_NO_INCREMENTAL)
             endif()
         endforeach()
     endforeach()
+    message(STATUS "MSVC link.exe ${_gw_link_ver}: executables and DLLs link with /INCREMENTAL:NO (E45)")
 endif()
-# lib.exe (link.exe /lib) rewrites an existing .lib in place: same file id, the
-# file is cut to 0 bytes, grown through a mapped view in 2^n MB steps and then
-# cut to its final size. Deleting the old .lib first makes every archive step
-# write a new file, so no consumer can ever see a file that was rewritten in
-# place (E45). Costs one `cmake -E rm` per archive step. test_gw_build_graph
-# checks rules.ninja for the delete.
-option(GW_LIB_DELETE_FIRST "Delete a static library before lib.exe writes it (MSVC, E45)" ON)
-if(MSVC AND GW_LIB_DELETE_FIRST AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
-    foreach(_gw_lang IN ITEMS C CXX)
-        if(DEFINED CMAKE_${_gw_lang}_CREATE_STATIC_LIBRARY
-           AND NOT CMAKE_${_gw_lang}_CREATE_STATIC_LIBRARY MATCHES " -E rm -f <TARGET>")
-            list(PREPEND CMAKE_${_gw_lang}_CREATE_STATIC_LIBRARY
-                 "\"${CMAKE_COMMAND}\" -E rm -f <TARGET>")
-        endif()
+# Configure-time guard (14.5x linker): after the whole tree is configured, no
+# global linker-flag variable and no target's LINK_OPTIONS / LINK_FLAGS may
+# turn incremental linking back on.
+function(_gw_check_no_incremental)
+    set(_bad "")
+    set(_re "(^|[ ;\"])[/-][Ii][Nn][Cc][Rr][Ee][Mm][Ee][Nn][Tt][Aa][Ll](:[Yy][Ee][Ss])?($|[ ;\">])")
+    get_property(_cfgs GLOBAL PROPERTY _gw_inc_cfgs)
+    foreach(_kind IN ITEMS EXE SHARED MODULE)
+        foreach(_sfx IN ITEMS "" ${_cfgs})
+            if(CMAKE_${_kind}_LINKER_FLAGS${_sfx} MATCHES "${_re}")
+                string(APPEND _bad "\n  CMAKE_${_kind}_LINKER_FLAGS${_sfx} = ${CMAKE_${_kind}_LINKER_FLAGS${_sfx}}")
+            endif()
+        endforeach()
     endforeach()
+    set(_dirs "${CMAKE_SOURCE_DIR}")
+    while(_dirs)
+        list(POP_FRONT _dirs _d)
+        get_property(_sub DIRECTORY "${_d}" PROPERTY SUBDIRECTORIES)
+        list(APPEND _dirs ${_sub})
+        get_property(_tgts DIRECTORY "${_d}" PROPERTY BUILDSYSTEM_TARGETS)
+        foreach(_t IN LISTS _tgts)
+            get_target_property(_type ${_t} TYPE)
+            if(NOT _type MATCHES "EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY")
+                continue()
+            endif()
+            set(_props LINK_OPTIONS LINK_FLAGS)
+            foreach(_sfx IN LISTS _cfgs)
+                list(APPEND _props LINK_FLAGS${_sfx})
+            endforeach()
+            foreach(_p IN LISTS _props)
+                get_target_property(_v ${_t} ${_p})
+                if(_v AND _v MATCHES "${_re}")
+                    string(APPEND _bad "\n  target ${_t} ${_p} = ${_v}")
+                endif()
+            endforeach()
+        endforeach()
+    endwhile()
+    if(_bad)
+        message(FATAL_ERROR
+            "Incremental linking requested with link.exe ${_gw_link_ver}, which reports LNK1235 on valid "
+            "libraries in incremental relinks (E45; tools/repro/lnk1235). Remove /INCREMENTAL here:${_bad}")
+    endif()
+endfunction()
+if(MSVC AND GW_MSVC_LINKER_HAS_LNK1235_BUG)
+    set(_gw_inc_cfgs "")
+    foreach(_gw_cfg IN LISTS _gw_cfgs)
+        string(TOUPPER "${_gw_cfg}" _gw_cfg)
+        list(APPEND _gw_inc_cfgs "_${_gw_cfg}")
+    endforeach()
+    set_property(GLOBAL PROPERTY _gw_inc_cfgs "${_gw_inc_cfgs}")
+    cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _gw_check_no_incremental)
 endif()
 
 # ---- flag targets ------------------------------------------------------------

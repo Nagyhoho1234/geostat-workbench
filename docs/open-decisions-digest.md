@@ -48,7 +48,7 @@ What is still unresolved is listed at the end.
 ## Platforms and CI
 
 - CI: parked by D25, nothing is pushed and CI does not run until thorough testing is done. (E9, E10)
-- LNK1235 mitigations (/Z7, link pool 8, one build per tree): accepted; now also /INCREMENTAL:NO, delete-before-lib and a logged retry (D50). (E45, E-P-9)
+- LNK1235 (E45, E-P-9): closed at m11.1. Root cause proven: a link.exe 14.52 incremental-link bug (the .ilk caches a stale library size). Fix: /INCREMENTAL:NO with a configure-time guard (D50); repro in tools/repro/lnk1235. /Z7 and link pool 8 stay for compiler caches and memory.
 
 ## Still open
 
