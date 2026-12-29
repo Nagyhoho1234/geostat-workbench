@@ -32,7 +32,7 @@
 .PARAMETER Zip
   The package. Default: the newest GeostatWorkbench-*.zip in -BuildDir.
 .PARAMETER BuildDir
-  Build directory searched for the ZIP (default C:\gw\build\wsp\msvc-local).
+  Build directory searched for the ZIP (default %GW_BUILD_ROOT%\msvc-local, else build\msvc-local).
 .PARAMETER GuiSeconds
   Time limit for GeostatWorkbench --self-test (default 120).
 .PARAMETER Keep
@@ -41,7 +41,7 @@
 [CmdletBinding()]
 param(
     [string]$Zip,
-    [string]$BuildDir = 'C:\gw\build\wsp\msvc-local',
+    [string]$BuildDir = $(if ($env:GW_BUILD_ROOT) { Join-Path $env:GW_BUILD_ROOT 'msvc-local' } else { 'build\msvc-local' }),
     [int]$GuiSeconds = 120,
     [switch]$Keep
 )

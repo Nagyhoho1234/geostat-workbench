@@ -301,9 +301,10 @@ jobs:
 
   # ------------------------------------------------------------------ macOS
 
-  # Prepared from the macos-clang preset before the macOS port (branch port/macos)
-  # landed. When it is merged, reconcile the formula list (.github/ci/brew-macos.txt),
-  # the CMake arguments and the package smoke step with docs/dev/macos.md.
+  # Matches branch port/macos as of 0b6f916: its macos-clang preset takes Qt from
+  # GW_QT_DIR and the libraries and gfortran from /opt/homebrew, and
+  # tools/package_smoke.sh handles the macOS .app layout. Reconcile the formula list
+  # (.github/ci/brew-macos.txt) with docs/dev/macos.md once the port is merged.
   macos-clang:
     name: macOS (Apple clang + gfortran, macos-clang)
     runs-on: macos-15
@@ -348,12 +349,7 @@ jobs:
         run: cpack -G TGZ
 
       - name: Package smoke test
-        run: |
-          if [ -x tools/package_smoke_macos.sh ]; then
-            tools/package_smoke_macos.sh --build-dir build/ci
-          else
-            tools/package_smoke.sh --build-dir build/ci
-          fi
+        run: tools/package_smoke.sh --build-dir build/ci
 
       - name: Upload package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

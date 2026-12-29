@@ -1,6 +1,6 @@
-# Homebrew formulae for the macOS CI job (macos-15, arm64). Prepared from the
-# macos-clang preset before the macOS port landed: reconcile with docs/dev/macos.md
-# when port/macos is merged. One formula per line; '#' starts a comment. The file's
+# Homebrew formulae for the macOS CI job (macos-15, arm64): the runtime set of
+# packaging/README.macos.txt (gdal proj geos libzip hdf5 gmp mpfr gcc) plus the
+# build-only libraries. Reconcile with docs/dev/macos.md once port/macos is merged. One formula per line; '#' starts a comment. The file's
 # hash is part of the Homebrew download cache key (.github/actions/brew-cached).
 ninja
 pkgconf

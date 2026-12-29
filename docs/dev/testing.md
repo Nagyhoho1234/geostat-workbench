@@ -91,7 +91,7 @@ Tolerances in parity tests: native kriging matches kt3d at print precision excep
 Tests that run GSLIB executables need them at configure time:
 
 ```bat
-cmake --preset msvc-local -DGW_GSLIB_BIN_DIR=C:/gw/build/i1-gslib/bin
+cmake --preset msvc-local -DGW_GSLIB_BIN_DIR=C:/path/to/gslib/bin
 ```
 
 CMake turns this into `GW_GSLIB_RUNTIME_DIR` and passes it to the tests. Without it, `oracle_gslib_live` exits with 77 (reported as skipped) and the Catch2 live tests call `SKIP("GSLIB executables not available")`. `tests/unit/gw_gslib/fake_gslib.cpp` builds a fake executable for orchestrator tests that must not depend on GSLIB.
