@@ -17,6 +17,7 @@ gw_add_catch2_test(test_gw_model_session
         test_model_exchange_types.cpp
         test_model_integrity.cpp
         test_model_lmc_migration.cpp
+        test_model_crs.cpp
     DEPS gw_model
     LABELS unit)
 if(TARGET test_gw_model_session)

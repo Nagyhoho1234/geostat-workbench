@@ -82,6 +82,11 @@ public:
     std::optional<ObjectId> importGrid(const QString& path, std::optional<ObjectId> geoeasDef = std::nullopt,
                                        bool addGridDef = false);
     void importGridInteractive();
+    // D47: sets the CRS of a Dataset or Grid (gw::app::parse_crs: EPSG:n, WKT, PROJ
+    // string; "" or "none" clears it). One undo entry; false and lastError() on
+    // failure. The interactive variant asks for the text.
+    bool setCrs(ObjectId id, const QString& text);
+    void setCrsInteractive(ObjectId id);
     [[nodiscard]] QString lastError() const { return last_error_; }
 
 private:

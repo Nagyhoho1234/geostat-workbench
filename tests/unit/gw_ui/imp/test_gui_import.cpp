@@ -6,6 +6,9 @@
 //   runProperties    the properties panel shows the RunRecord parameters and notes
 //                    for the run and for its output grid, and the std-dev
 //                    convention on the variance band (review M3)
+//   crsProperties    D47: CRS of a vector import, Set CRS… (DataTools::setCrs) on a
+//                    dataset and a grid, refusals, the CRS row of the properties
+//                    panel (own and inherited), and a GeoTIFF export/import round trip
 #include "data/data_tools.hpp"
 
 #include "gw/app/native_ops.hpp"
@@ -13,11 +16,13 @@
 #include "gw/app/vector_import.hpp"
 #include "gw/ui/shell/main_window.hpp"
 #include "gw/ui/shell/session.hpp"
+#include "gw/model/crs.hpp"
 
 #include <QAction>
 #include <QDir>
 #include <QFile>
 #include <QMenu>
+#include <QRegularExpression>
 #include <QTextBrowser>
 #include <QtTest>
 
@@ -118,6 +123,72 @@ private slots:
         const auto gid = tools->importGrid(dat, p.list(ObjectKind::GridDef).front());
         QVERIFY2(gid, qPrintable(tools->lastError()));
         QCOMPARE(p.get(Ref<Grid>{*gid})->bands[0][5], 6.0);
+    }
+
+    void crsProperties() {
+        MainWindow w;
+        w.setInteractive(false);
+        auto* tools = data::DataTools::install(&w);
+        Session* s = w.session();
+        const Project& p = s->project();
+        Dataset ds;
+        ds.name = "pts";
+        ds.columns = {Column{"X", {1, 2, 3}}, Column{"Y", {1, 2, 3}}, Column{"V", {1, 2, 3}}};
+        ds.roles[ColumnRole::X] = {0};
+        ds.roles[ColumnRole::Y] = {1};
+        const auto did = s->addObject(ObjectValue{ds}, QStringLiteral("pts"));
+        QVERIFY(did);
+        w.showObject(*did);
+        QVERIFY2(propertiesText(w).contains(QRegularExpression(QStringLiteral("CRS\\s+none"))),
+                 qPrintable(propertiesText(w)));
+        QVERIFY2(tools->setCrs(*did, QStringLiteral("EPSG:23700")), qPrintable(tools->lastError()));
+        QCOMPARE(p.get(Ref<Dataset>{*did})->crs.epsg, std::optional<int>{23700});
+        QVERIFY(s->canUndo());
+        w.showObject(*did);
+        QVERIFY2(propertiesText(w).contains(QStringLiteral("EPSG:23700")), qPrintable(propertiesText(w)));
+
+        // A grid made from the dataset inherits the CRS; the panel says it is its own value.
+        Grid g;
+        g.def.nx = g.def.ny = 2;
+        g.def.xsiz = g.def.ysiz = 1.0;
+        g.band_names = {"v"};
+        g.bands = {std::vector<double>{1, 2, 3, 4}};
+        const auto gid = s->addObject(ObjectValue{g}, QStringLiteral("est"), {s->dependencyOn(*did)});
+        QVERIFY(gid);
+        QCOMPARE(p.get(Ref<Grid>{*gid})->crs.epsg, std::optional<int>{23700});
+        // A variogram model has no CRS field: no CRS row.
+        const auto mid = s->addObject(ObjectValue{VariogramModel{}}, QStringLiteral("m"), {s->dependencyOn(*gid)});
+        QVERIFY(mid);
+        w.showObject(*mid);
+        QVERIFY(!propertiesText(w).contains(QStringLiteral("CRS")));
+
+        // Refusals: bad text, an object without a CRS field.
+        QVERIFY(!tools->setCrs(*did, QStringLiteral("no such crs")));
+        QVERIFY(tools->lastError().contains(QStringLiteral("not a coordinate reference system")));
+        QVERIFY(!tools->setCrs(*mid, QStringLiteral("EPSG:4326")));
+        QCOMPARE(p.get(Ref<Dataset>{*did})->crs.epsg, std::optional<int>{23700});
+        // Clearing.
+        QVERIFY(tools->setCrs(*gid, QString()));
+        QVERIFY(p.get(Ref<Grid>{*gid})->crs.empty());
+        QVERIFY(tools->setCrs(*gid, QStringLiteral("EPSG:32634")));
+
+        // GeoTIFF export carries the CRS; import reads it back.
+        if (app::vector_import_available()) {
+            const QString dir = workDir(QStringLiteral("crs"));
+            QVERIFY2(tools->exportGrid(*gid, dir + "/est.tif"), qPrintable(tools->lastError()));
+            const auto back = tools->importGrid(dir + "/est.tif");
+            QVERIFY2(back, qPrintable(tools->lastError()));
+            QCOMPARE(p.get(Ref<Grid>{*back})->crs.epsg, std::optional<int>{32634});
+            w.showObject(*back);
+            QVERIFY2(propertiesText(w).contains(QStringLiteral("EPSG:32634")), qPrintable(propertiesText(w)));
+
+            // A GeoJSON point file is WGS 84 (RFC 7946): the dataset stores it.
+            const QString path = writeFile(dir + "/pt.geojson", R"({"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"au":1.5},"geometry":{"type":"Point","coordinates":[19.0,47.5]}}]})");
+            const auto vid = tools->importVector(path);
+            QVERIFY2(vid, qPrintable(tools->lastError()));
+            QVERIFY(!p.get(Ref<Dataset>{*vid})->crs.empty());
+        }
     }
 
     void runProperties() {

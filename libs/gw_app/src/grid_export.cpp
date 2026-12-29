@@ -1,5 +1,8 @@
 #include "gw/app/grid_export.hpp"
 
+#include "gw/app/crs_tools.hpp"
+#include "gw/app/vector_import.hpp"
+
 #include "gw/model/geoeas.hpp"
 #include "gw/model/utf8_path.hpp"
 
@@ -67,13 +70,24 @@ Result<void> export_grid(const Grid& grid, const std::filesystem::path& path, co
     for (std::size_t i = 0; i < values->size(); ++i)
         g.z[i] = std::isfinite((*values)[i]) ? (*values)[i] : gs::core::kNoDataValue;
     g.recompute_extents();
+    // D47: the grid's CRS goes into the file (GeoTIFF: embedded) or a .prj
+    // sidecar (Surfer .grd also .gsr2, which Surfer reads; ESRI ASCII, VTK: .prj).
+    g.crs_wkt = crs_export_wkt(grid.crs);
+    if (!g.crs_wkt.empty()) configure_gdal_proj();   // GDAL's own PROJ context finds proj.db
     JobContext job;
-    if (format == GridExportFormat::SurferGrd)
-        return gs::io::save_surfer_grd(g, utf8_of(path), gs::io::SurferGrdFormat::Surfer7Binary, job);   // N-53: UTF-8, as save_surfer_grd decodes it
+    if (format == GridExportFormat::SurferGrd) {
+        gs::io::SurferGrdSaveOptions so;
+        so.write_aux_xml = false;
+        return gs::io::save_surfer_grd(g, utf8_of(path), gs::io::SurferGrdFormat::Surfer7Binary, job, so);   // N-53: UTF-8, as save_surfer_grd decodes it
+    }
     gs::io::GridFormat f = gs::io::GridFormat::GeoTiff;
     if (format == GridExportFormat::EsriAscii) f = gs::io::GridFormat::EsriAscii;
     if (format == GridExportFormat::Vtk) f = gs::io::GridFormat::Vtk;
-    return gs::io::save_grid(g, path, f, job);
+    gs::io::GridSaveOptions so;
+    so.write_gsr2 = false;
+    so.write_aux_xml = false;
+    so.write_prj = f != gs::io::GridFormat::GeoTiff;
+    return gs::io::save_grid(g, path, f, job, so);
 #else
     return not_implemented("grid export without gs_io");
 #endif

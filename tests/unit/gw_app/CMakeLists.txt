@@ -110,3 +110,9 @@ gw_add_catch2_test(test_ik_app
     SOURCES test_ik_app.cpp
     DEPS gw_app gw_engines gw_model
     LABELS "unit;gw_app")
+
+# D47: CRS on datasets and grids (PROJ text, grid export/import, inheritance by runs).
+gw_add_catch2_test(test_crs_app
+    SOURCES test_crs_app.cpp
+    DEPS gw_app gw_engines gw_model
+    LABELS "unit;gw_app")

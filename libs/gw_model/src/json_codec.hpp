@@ -54,6 +54,9 @@ struct DecodeError : std::runtime_error {
 [[nodiscard]] json migrate_coregionalization_v1(const json&);
 [[nodiscard]] json encode_run_record(const RunRecord&);
 [[nodiscard]] RunRecord decode_run_record(const json&);
+// D47: {"name", "epsg", "wkt"} or null for an empty CRS; decode accepts null / absent.
+[[nodiscard]] json encode_crs(const Crs&);
+[[nodiscard]] Crs decode_crs(const json&);
 [[nodiscard]] json encode_dataset_meta(const Dataset&);   // everything except column values
 // Applies the metadata to 'ds' (whose columns are already filled).
 void decode_dataset_meta(const json&, Dataset& ds);

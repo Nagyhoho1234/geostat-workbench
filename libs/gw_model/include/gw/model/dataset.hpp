@@ -8,6 +8,7 @@
 //  same values — link 3 of docs/plan.md §2.5.
 // =============================================================================
 
+#include "gw/model/crs.hpp"
 #include "gw/model/ids.hpp"
 
 #include <array>
@@ -59,6 +60,8 @@ struct Dataset {
     // Subtracted from coordinates when exporting GeoEAS for GSLIB (float32 safety);
     // added back on import of GSLIB outputs.
     std::optional<std::array<double, 3>> origin_shift;
+    // D47: the CRS of the coordinates (a label; nothing is reprojected). Empty = unknown.
+    Crs crs;
 
     [[nodiscard]] bool is3d() const noexcept;
     [[nodiscard]] std::size_t row_count() const noexcept;

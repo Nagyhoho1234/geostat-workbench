@@ -234,6 +234,7 @@ usage:
     --z COL|none            Z column (default: detected; none = 2D)
     --variables A,B,...     variable columns (default: every other numeric column)
     --name NAME             dataset name (default: the file stem)
+    --crs TEXT              coordinate reference system: EPSG:n, WKT or a PROJ string
     --activate              make the new dataset the active one (always done when the
                             project has no active dataset)
     --no-save               do not save the project
@@ -259,6 +260,7 @@ dataset 105b1fe6-… 'wells': 3 rows, 4 columns, 3D; delimiter semicolon, decima
     --variables A,B,...     numeric fields to keep (default: all)
     --no-z                  ignore Z of 3D points (2D dataset)
     --name NAME             dataset name (default: the file stem, + ':layer' with several layers)
+    --crs TEXT|none         replace the file's CRS
     --activate, --no-save   as for import-csv
 
   gwb data import-grid --project DIR --file FILE [options]
@@ -266,10 +268,13 @@ dataset 105b1fe6-… 'wells': 3 rows, 4 columns, 3D; delimiter semicolon, decima
     --griddef NAME|ID       grid definition of a GeoEAS file (required for .dat)
     --add-griddef           also add the grid's geometry as a grid definition
     --name NAME             grid name (default: the file stem)
+    --crs TEXT|none         replace the file's CRS (stored on the grid)
     --no-save               do not save the project
+
+  gwb data set-crs --project DIR --object NAME|ID --crs TEXT|none [--no-save]
 ```
 
-Rules as in the GUI ([vector point import](data.md#vector-point-import), [grid import](data.md#grid-import)): lines and polygons are refused, the CRS is printed and not stored. Exit code 3 for an unreadable file, a missing layer or field, or a GeoEAS file without `--griddef`; 2 for an unknown grid extension.
+Rules as in the GUI ([vector point import](data.md#vector-point-import), [grid import](data.md#grid-import)): lines and polygons are refused; the file's CRS is stored on the dataset or grid and printed (`CRS: …`). `gwb data set-crs` sets or clears (`none`) the CRS of a dataset or grid; results made later inherit it ([coordinate reference systems](data.md#coordinate-reference-systems)). Exit code 2 for CRS text PROJ cannot read, 3 for an unknown object. Exit code 3 for an unreadable file, a missing layer or field, or a GeoEAS file without `--griddef`; 2 for an unknown grid extension.
 
 ## `gwb grid`
 
