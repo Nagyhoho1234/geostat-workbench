@@ -14,11 +14,13 @@ checks that every SPDX licence id they use has a text in LICENSES/.
   python tools/qt_attributions.py --qt-dir ... --fetch       # download missing
                                                              # SPDX texts
   python3 tools/qt_attributions.py --qt-dir ~/gw/qt/6.8.3/gcc_64   # Linux package
+  python3 tools/qt_attributions.py --qt-dir ~/gw/qt/6.8.3/macos    # macOS package
 
 --platform (default: the platform the script runs on) selects the shipped
 modules and plugins and the output file: windows -> THIRD-PARTY-ATTRIBUTIONS.txt
 (windeployqt), linux -> THIRD-PARTY-ATTRIBUTIONS-linux.txt (Qt's deployment
-script, cmake/gw_install.cmake).
+script, cmake/gw_install.cmake), macos -> THIRD-PARTY-ATTRIBUTIONS-macos.txt
+(packaging/macos_deploy_qt.cmake).
 
 The generated file starts with "Qt version: <x.y.z>"; the install step
 (packaging/collect_licenses.cmake) compares that line with the Qt version of
@@ -37,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = {
     "windows": ROOT / "LICENSES" / "Qt" / "THIRD-PARTY-ATTRIBUTIONS.txt",
     "linux": ROOT / "LICENSES" / "Qt" / "THIRD-PARTY-ATTRIBUTIONS-linux.txt",
+    "macos": ROOT / "LICENSES" / "Qt" / "THIRD-PARTY-ATTRIBUTIONS-macos.txt",
 }
 LICENSES_DIR = ROOT / "LICENSES"
 SPDX_URL = "https://raw.githubusercontent.com/spdx/license-list-data/main/text/{}.txt"
@@ -90,7 +93,28 @@ SHIPPED_SCOPES_LINUX = {
     "Charts",
 }
 
-SHIPPED_SCOPES_BY_PLATFORM = {"windows": SHIPPED_SCOPES_WINDOWS, "linux": SHIPPED_SCOPES_LINUX}
+# macOS package (packaging/macos_deploy_qt.cmake): GeostatWorkbench.app/Contents/
+# Frameworks/Qt{Core,Gui,Widgets,OpenGL,OpenGLWidgets,DBus,Svg,Charts}.framework
+# and the platforms (cocoa, offscreen), styles (macstyle), imageformats and
+# iconengines plugins. zlib is the system's.
+SHIPPED_SCOPES_MACOS = {
+    # qtbase modules
+    "Core", "Gui", "Widgets", "OpenGL", "OpenGLWidgets", "DBus",
+    # qtbase bundled third-party libraries linked into the modules above
+    "BundledPcre2", "BundledLibpng", "PngPrivate", "BundledLibjpeg", "BundledLibjpeg12bits",
+    "BundledLibjpeg16bits", "JpegPrivate", "BundledFreetype", "FreetypePrivate",
+    "BundledHarfbuzz", "HarfbuzzPrivate",
+    # qtbase plugins in the package
+    "QCocoaIntegrationPlugin", "QOffscreenIntegrationPlugin", "QMacStylePlugin",
+    "QGifPlugin", "QICOPlugin", "QJpegPlugin",
+    # qtsvg
+    "Svg", "QSvgPlugin", "QSvgIconPlugin",
+    # qtcharts
+    "Charts",
+}
+
+SHIPPED_SCOPES_BY_PLATFORM = {"windows": SHIPPED_SCOPES_WINDOWS, "linux": SHIPPED_SCOPES_LINUX,
+                              "macos": SHIPPED_SCOPES_MACOS}
 SHIPPED_SCOPES = SHIPPED_SCOPES_WINDOWS   # set by main() from --platform
 
 ID_RE = re.compile(r"^SPDXRef-Package-(?P<mod>qt[a-z0-9]+)-(?P<kind>qt-module|qt-plugin|qt-bundled-3rdparty-module|qt-3rdparty-sources)-(?P<rest>.+)$")
@@ -249,9 +273,9 @@ def main() -> int:
     ap.add_argument("--qt-dir", required=True, help="Qt prefix, e.g. C:/Qt/6.8.3/msvc2022_64")
     ap.add_argument("--qt-version", help="default: the version in the SBOM file names")
     ap.add_argument("--platform", choices=sorted(DEFAULT_OUT),
-                    default="windows" if sys.platform == "win32" else "linux",
+                    default={"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux"),
                     help="package whose shipped Qt modules are listed (default: this platform)")
-    ap.add_argument("--out", type=Path, help="default: LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS[-linux].txt")
+    ap.add_argument("--out", type=Path, help="default: LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS[-linux|-macos].txt")
     ap.add_argument("--check", action="store_true", help="compare with --out, do not write")
     ap.add_argument("--fetch", action="store_true", help="download missing SPDX texts into LICENSES/")
     a = ap.parse_args()

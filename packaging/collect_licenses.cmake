@@ -17,9 +17,11 @@
 #   GW_QT_ATTRIBUTION_CHECK (ON: a Qt version other than the one the
 #   attribution file was generated for is a fatal error)
 #   GW_QT_ATTRIBUTION_FILE (default LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt),
-#   GW_PLATFORM (windows | linux: notices header, Qt libraries in bin/*.dll or
-#   lib/libQt6*.so.6, ICU from the Qt build in lib/), GW_CGAL_VERSION (CGAL
-#   version when there is no vcpkg port, e.g. the system CGAL on Linux)
+#   GW_PLATFORM (windows | linux | macos: notices header, Qt libraries in
+#   bin/*.dll, lib/libQt6*.so.6 or <GW_MACOS_BUNDLE>/Contents/Frameworks/
+#   Qt*.framework, ICU from the Qt build in lib/), GW_MACOS_BUNDLE (macOS: the
+#   .app directory), GW_CGAL_VERSION (CGAL version when there is no vcpkg
+#   port, e.g. the system or Homebrew CGAL)
 cmake_minimum_required(VERSION 3.28)
 
 set(lic "${GW_PREFIX}/licenses")
@@ -77,12 +79,25 @@ foreach(_so IN LISTS _lib_sos)
         list(APPEND _bin_dlls "${_so}")
     endif()
 endforeach()
+# macOS: the Qt frameworks in the bundle, in the same "Qt6<Module>.so|<name>"
+# form as the Linux libraries.
+if(GW_PLATFORM STREQUAL "macos" AND GW_MACOS_BUNDLE)
+    file(GLOB _mac_fws RELATIVE "${GW_PREFIX}/${GW_MACOS_BUNDLE}/Contents/Frameworks"
+         "${GW_PREFIX}/${GW_MACOS_BUNDLE}/Contents/Frameworks/*.framework")
+    foreach(_f IN LISTS _mac_fws)
+        if(_f MATCHES "^Qt(.+)\\.framework$")
+            list(APPEND _bin_dlls "Qt6${CMAKE_MATCH_1}.so|${_f}")
+        else()
+            list(APPEND _bin_dlls "${_f}")
+        endif()
+    endforeach()
+endif()
 list(SORT _bin_dlls)
 set(_ports "")
 set(_qt_modules "")
 set(_other_dlls "")
 foreach(_dn IN LISTS _bin_dlls)
-    # Linux Qt libraries come as "Qt6<Module>.so|<file name>".
+    # Linux and macOS Qt libraries come as "Qt6<Module>.so|<file name>".
     set(_shown "${_dn}")
     if(_dn MATCHES "^(Qt6[^|]+)\\.so\\|(.+)$")
         set(_shown "${CMAKE_MATCH_2}")
@@ -119,7 +134,7 @@ list(SORT _ports)
 list(REMOVE_DUPLICATES _qt_modules)
 
 set(_inventory "Inventory of the files in this package\n--------------------------------------\n")
-if(_ports OR NOT GW_PLATFORM STREQUAL "linux")
+if(_ports OR GW_PLATFORM STREQUAL "windows")
     string(APPEND _inventory "vcpkg ports (licence text: licenses/vcpkg/<port>/copyright)\n")
 endif()
 foreach(_p IN LISTS _ports)
@@ -147,6 +162,8 @@ foreach(_m IN LISTS _qt_modules)
 endforeach()
 if(GW_PLATFORM STREQUAL "linux")
     string(APPEND _inventory "  plus the Qt plugins under plugins/ (platforms, xcbglintegrations, imageformats, ...) of the same modules\n")
+elseif(GW_PLATFORM STREQUAL "macos")
+    string(APPEND _inventory "  (in ${GW_MACOS_BUNDLE}/Contents/Frameworks) plus the Qt plugins under ${GW_MACOS_BUNDLE}/Contents/PlugIns (platforms, styles, imageformats, iconengines) of the same modules\n")
 else()
     string(APPEND _inventory "  plus the Qt plugins under bin/ (platforms, styles, imageformats, ...) of the same modules\n")
 endif()
@@ -202,6 +219,7 @@ if(_qt_modules)
         foreach(_d IN LISTS _qtdlls_of_${_m})
             string(REGEX REPLACE "^[Qq]t6(.*)\\.[Dd][Ll][Ll]$" "\\1" _scope "${_d}")
             string(REGEX REPLACE "^libQt6(.*)\\.so\\.[0-9]+$" "\\1" _scope "${_scope}")
+            string(REGEX REPLACE "^Qt(.*)\\.framework$" "\\1" _scope "${_scope}")
             # Linux ships internal modules too (XcbQpa, EglFSDeviceIntegration):
             # their SBOM scope carries a "Private" suffix.
             if(NOT _scope IN_LIST _qa_scopes AND NOT "${_scope}Private" IN_LIST _qa_scopes)
@@ -230,6 +248,8 @@ endif()
 
 if(GW_PLATFORM STREQUAL "linux")
     string(APPEND _inventory "\nOther libraries in lib/\n")
+elseif(GW_PLATFORM STREQUAL "macos")
+    string(APPEND _inventory "\nOther libraries in ${GW_MACOS_BUNDLE}/Contents/Frameworks\n")
 else()
     string(APPEND _inventory "\nOther DLLs in bin/ (Workbench-built or Microsoft runtime)\n")
 endif()
@@ -249,6 +269,8 @@ endif()
 
 if(GW_PLATFORM STREQUAL "linux")
     file(READ "${CMAKE_CURRENT_LIST_DIR}/THIRD-PARTY-NOTICES.header.linux.txt" _hdr)
+elseif(GW_PLATFORM STREQUAL "macos")
+    file(READ "${CMAKE_CURRENT_LIST_DIR}/THIRD-PARTY-NOTICES.header.macos.txt" _hdr)
 else()
     file(READ "${CMAKE_CURRENT_LIST_DIR}/THIRD-PARTY-NOTICES.header.txt" _hdr)
 endif()

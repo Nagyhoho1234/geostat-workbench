@@ -28,12 +28,15 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
 
-#if !defined(_WIN32) && __has_include(<link.h>)
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#elif !defined(_WIN32) && __has_include(<link.h>)
 #include <link.h>
 #define GW_HAVE_DL_ITERATE_PHDR 1
 #endif
@@ -90,8 +93,8 @@ void process_events_for(int ms) {
 }
 
 // GW_SELF_TEST_MODULES=<file>: the full path of every DLL (shared object on
-// Linux) loaded by the process, one per line (tools/package_smoke.ps1 and
-// tools/package_smoke.sh check where they come from).
+// Linux, Mach-O image on macOS) loaded by the process, one per line
+// (tools/package_smoke.ps1 and tools/package_smoke.sh check where they come from).
 bool write_loaded_modules(const QString& file) {
 #ifdef _WIN32
     HMODULE mods[1024];
@@ -118,6 +121,18 @@ bool write_loaded_modules(const QString& file) {
             return 0;
         },
         f);
+    std::fclose(f);
+    return true;
+#elif defined(__APPLE__)
+    FILE* f = std::fopen(QFile::encodeName(file).constData(), "w");
+    if (!f) return false;
+    // Image 0 is the executable; system libraries in the shared cache are listed
+    // with their /usr/lib or /System path.
+    const std::uint32_t n = _dyld_image_count();
+    for (std::uint32_t i = 1; i < n; ++i) {
+        if (const char* name = _dyld_get_image_name(i); name && name[0] == '/')
+            std::fprintf(f, "%s\n", name);
+    }
     std::fclose(f);
     return true;
 #else
