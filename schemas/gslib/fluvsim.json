@@ -181,6 +181,15 @@
         "grid": {"x": ["nx", "xmn", "xsiz"], "y": ["ny", "ymn", "ysiz"]},
         "seed": "seed",
         "count": "nsim",
-        "_note": "No realizations output is bound: the Z axis is stratigraphic (nz layers, zsiz = 1/nz computed by fluvsim), so grid.z cannot be bound and a session grid would misdescribe the file."
+        "outputs": [
+            {"field": "outfl", "kind": "realizations", "grid": "grid", "count": "nsim", "back_transformed": true, "stratigraphic_z": "nz"}
+        ],
+        "unimported": [
+            {"field": "geofl", "note": "channel geometry summary for plotting (no grid values)"},
+            {"field": "pcurout", "when": "i2>=1", "note": "target and simulated vertical proportion curves per stratigraphic layer, without a header"},
+            {"field": "pmapout", "when": "i3>=1", "note": "target and simulated areal proportion maps, without a header"},
+            {"field": "wellout", "when": "i4>=1", "note": "simulated facies at the well data, without a header"}
+        ],
+        "_note": "E18: the realizations (facies codes 0 shale, 1 channel sand, 2 channel margin, 3 levee, 4 crevasse; nx*ny*nz per realization) are imported as a GridStack with x/y of the grid binding and the stratigraphic Z fluvsim uses internally (stratigraphic_z: nz layers, zsiz = 1/nz, zmn = zsiz/2, relative position in [0,1), not an elevation; the run notes say so). grid.z is not bound: the active grid must be 2D. The geometry, proportion and well files stay in the run directory (unimported)."
     }
 }

@@ -40,12 +40,16 @@
          "itemLines": [["ixl", "iyl", "izl", "nlag"]]}
     ],
     "bindings": {
-        "_note": "Grid has only nx/ny/nz (no origin/size), so no grid binding. M5: the initial images (simFile1) are a GridStack (realizations binding: nx/ny/nz and nreal from the stack) and the training image (simFile2) is a grid input on the same geometry; anneal reads the first column of each. The output is not imported: anneal appends a snapshot of each realization every reportInterval iterations, so the number of grids in the file depends on convergence.",
+        "_note": "Grid has only nx/ny/nz (no origin/size), so no grid binding. M5: the initial images (simFile1) are a GridStack (realizations binding: nx/ny/nz and nreal from the stack) and the training image (simFile2) is a grid input on the same geometry; anneal reads the first column of each. E18: anneal.f (subroutine sim) appends a snapshot of each realization every reportInterval iterations and one when it stops (tolerance or maxIterations), so a realization that ran K iterations has (K-1)/reportInterval+1 snapshots; K is counted from the console ('Working on <iteration>' lines). Only the last snapshot of each realization (its final image, training-image codes) is imported, as a GridStack on the input stack's geometry (snapshots). Without a stack or grid input giving the geometry the file stays in the run directory.",
         "seed": "seed",
         "count": "nreal",
         "realizations": {"file": "simFile1", "n": ["nx", "ny", "nz"]},
         "grid_inputs": [
             {"slot": "training", "file": "simFile2", "label": "training image"}
+        ],
+        "outputs": [
+            {"field": "outfile", "kind": "realizations", "grid": "grid", "count": "nreal", "back_transformed": true,
+             "snapshots": {"interval": "reportInterval", "iterations": "maxIterations"}}
         ]
     }
 }

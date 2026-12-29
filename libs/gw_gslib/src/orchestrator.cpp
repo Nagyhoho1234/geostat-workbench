@@ -673,7 +673,12 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
         switch (o.kind) {
             case OutputKind::Grid: {
                 const GridDef g = o.grid.empty() ? output_grid(bound, values) : (bound.grid ? *bound.grid : output_grid(bound, values));
-                auto grid = importers::grid(file, g, o.unest);
+                // E18: dual3d writes bare values, one per node, without a GeoEAS header.
+                auto grid = o.headerless ? importers::headerless_grid(file, g, "value", o.unest)
+                                         : importers::grid(file, g, o.unest);
+                if (grid && o.headerless)
+                    notes.push_back(program + ": " + fname + " has no GeoEAS header; read as " +
+                                    std::to_string(g.cell_count()) + " values, one per grid node in GSLIB order (x fastest)");
                 if (!grid) return finish(RunRecord::State::Failed, grid.error().message + " " + grid.error().detail, {});
                 std::string grid_label = label;
                 if (auto iout = number_value(values, "iout"); iout && (program == "postsim" || program == "postsim2")) {
@@ -716,10 +721,60 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
                     if (auto n = number_value(values, o.count)) nreal = static_cast<std::int64_t>(*n);
                 fs::create_directories(grids_dir, ec);
                 const fs::path storage = grids_dir / (o.field + ".gwgrid");
-                auto st = importers::realizations(file, *bound.grid, nreal, o.unest, storage);
+                GridDef def = *bound.grid;
+                std::string what = o.back_transformed ? "" : " (normal scores)";
+                if (!o.stratigraphic_z.empty()) {
+                    // E18: fluvsim's vertical axis is stratigraphic (nz layers of 1/nz), not the grid's Z.
+                    const auto nz = number_value(values, o.stratigraphic_z);
+                    if (!nz || *nz < 1)
+                        return finish(RunRecord::State::Failed, "'" + o.stratigraphic_z + "' gives no layer count", {});
+                    def = importers::stratigraphic_grid(*bound.grid, static_cast<std::int64_t>(*nz));
+                    char buf[320];
+                    std::snprintf(buf, sizeof buf,
+                                  "%s: Z is the relative stratigraphic position in [0, 1), not an elevation: "
+                                  "%lld layers, zmn = %.10g, zsiz = %.10g, as %s computes them",
+                                  program.c_str(), static_cast<long long>(def.nz), def.zmn, def.zsiz, program.c_str());
+                    std::string note = buf;
+                    if (auto t = number_value(values, "avgthick")) {
+                        std::snprintf(buf, sizeof buf, "; the unit is avgthick = %.10g physical units thick on average", *t);
+                        note += buf;
+                    }
+                    notes.push_back(note + "; x and y are the grid's");
+                    what += " (stratigraphic Z)";
+                }
+                Result<GridStack> st = make_gw_error(ErrorCode::InvalidArgument, kStageFailed, "not read");
+                if (o.snapshots) {
+                    // E18: anneal writes a snapshot every 'interval' iterations; the last one of each
+                    // realization is its final image. Its position in the file comes from the console.
+                    const auto interval = number_value(values, o.snapshots->interval);
+                    const auto iters = number_value(values, o.snapshots->iterations);
+                    std::optional<std::vector<std::int64_t>> counts;
+                    if (interval && iters)
+                        counts = importers::snapshot_counts(outcome.console, nreal, static_cast<std::int64_t>(*interval),
+                                                            static_cast<std::int64_t>(*iters));
+                    const bool writes = interval && iters && *interval >= 1 && *iters >= 1;
+                    if (!counts && writes && nreal == 1) counts.emplace();   // one realization: the file's last block
+                    if (!counts) {
+                        notes.push_back(program + ": " + fname + " is not imported, it stays in the run directory: " +
+                                        (writes ? "the console does not tell how many snapshots each realization has"
+                                                : o.snapshots->interval + " and " + o.snapshots->iterations +
+                                                      " must be at least 1"));
+                        continue;
+                    }
+                    st = importers::last_snapshots(file, def, *counts, o.unest, storage);
+                    if (st) {
+                        std::int64_t total = 0;
+                        for (const std::int64_t c : *counts) total += c;
+                        notes.push_back(program + ": the last snapshot of each realization (its final image) imported" +
+                                        (counts->empty() ? std::string()
+                                                         : "; " + std::to_string(total) + " snapshot(s) in " + fname));
+                        what += " (final images)";
+                    }
+                } else {
+                    st = importers::realizations(file, def, nreal, o.unest, storage);
+                }
                 if (!st) return finish(RunRecord::State::Failed, st.error().message + " " + st.error().detail, {});
-                pending.push_back({ObjectValue{std::move(*st)},
-                                   label + (o.back_transformed ? "" : " (normal scores)")});
+                pending.push_back({ObjectValue{std::move(*st)}, label + what});
                 break;
             }
             case OutputKind::Experimental: {

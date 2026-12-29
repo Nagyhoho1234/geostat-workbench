@@ -182,6 +182,25 @@ struct OutputBinding {
     bool back_transformed = false;            // realizations are already in data units
     std::vector<std::string> bands;           // grid: band names given to the file's columns (M9), if counts match
     std::string when;                         // condition, docs/schema-grammar.md §4 ("" = always)
+    // E18 (additive): file layouts the GeoEAS importers do not cover.
+    bool headerless = false;                  // grid: no GeoEAS header, one value per node, x fastest (dual3d)
+    // realizations: Int field with the layer count; Z is relative stratigraphic
+    // position, zsiz = 1/nz and zmn = zsiz/2 (fluvsim); x and y from the grid binding.
+    std::string stratigraphic_z;
+    // realizations: the file holds snapshots of each realization, one every 'interval'
+    // iterations and one at the end (anneal); only the last of each is imported.
+    struct Snapshots {
+        std::string interval;                 // Int field: reporting interval
+        std::string iterations;               // Int field: maximum number of iterations
+    };
+    std::optional<Snapshots> snapshots;
+};
+// E18 (additive): an output file the importers cannot read honestly. The binder
+// shows 'note' as a warning and the run records it while 'when' holds (always when "").
+struct UnimportedOutput {
+    std::string field;                        // FilePath field
+    std::string when;                         // condition, docs/schema-grammar.md §4 ("" = always)
+    std::string note;                         // why the file stays in the run directory
 };
 struct OperationBindings {
     std::optional<DataBinding> data;
@@ -195,6 +214,7 @@ struct OperationBindings {
     std::optional<RealizationsBinding> realizations;
     std::vector<GridInputBinding> grid_inputs;   // M5
     std::vector<OutputBinding> outputs;
+    std::vector<UnimportedOutput> unimported;    // E18
 };
 
 // Parses and validates a "bindings" object (unknown keys rejected: InvalidArgument,

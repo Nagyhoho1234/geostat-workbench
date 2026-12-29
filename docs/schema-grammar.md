@@ -123,6 +123,9 @@ Values are written in GSLIB units: practical ranges (`aa`, `aa1 = anis1·aa`, `a
 | `back_transformed` | realizations are already in data units |
 | `when` | condition (§4); the output is expected only when true |
 | `bands` | `grid` only: band names given to the file's columns when the counts match (kriging programs: `["estimate", "variance"]`, the native names) |
+| `headerless` | `grid` with `"grid": "grid"` only (E18): the file has no GeoEAS header, just `nx·ny·nz` whitespace-separated numbers in GSLIB order (dual3d `koption = 0`); read as one band (named by `bands`) |
+| `stratigraphic_z` | `realizations` only (E18): Int field with the layer count `nz`. The stack gets x/y from the grid binding and the stratigraphic Z the program uses internally, `zsiz = 1/nz`, `zmn = zsiz/2` (relative position in [0, 1), not an elevation; fluvsim). A run note says so |
+| `snapshots` | `realizations` only (E18): `{"interval": <Int field>, "iterations": <Int field>}`. The file holds a snapshot of each realization every `interval` iterations and one when the program stops (anneal); a realization that ran K iterations has `(K − 1) / interval + 1`, K counted from the console (`Working on <iteration>` lines). Only the last snapshot of each realization (its final image) is imported. When `interval ≥ iterations` there is one snapshot each; with one realization the file's last block is taken; otherwise, when the console does not give the counts, the file stays in the run directory with a note |
 
 A run succeeds when every expected output exists and parses; the exit code is informative only.
 
@@ -155,6 +158,18 @@ A program that reads a value at every node of a grid (external drift, local mean
 **Geometry check** (binder, before the run). With a `grid` binding, the source geometry must equal the program's effective grid (after pins; origin shift removed; nx/ny/nz exactly, origins and sizes within 1e-6 of the cell size): GSLIB reads the file node by node and never checks it. A mismatch refuses the run (`gw.gslib.grid_input_geometry`), naming both grids. A `Dataset` source must have nx·ny·nz rows; when it has X/Y(/Z) roles, row k must lie at node k (same tolerance). Without a `grid` binding the source geometry must equal the bound realizations GridStack (anneal, pfsim) or an earlier grid input, and the `realizations.n` fields when they exist; otherwise it becomes the geometry of the `grid` / `realizations` outputs (`outputs[].grid = "grid"`, postik), as for the realizations input. Without any such geometry those outputs stay in the run directory with a note.
 
 **Record and staleness.** The `file` field's binding is `{"role": "grid_inputs.file", "source": <object id>, "rev": <revision>, "notes": ["slot 'drift'", "band 'estimate'" | "realization 3" | "column 'NAME'", …]}`, `column` is `grid_inputs.column` with the same source. The source object is therefore a dependency of every output (a changed drift grid makes the kriged grid stale), and `prepare_rerun` rebuilds the slot from that binding (slot from the field, band / realization / column from the notes) and stages the file again. A pinned `file` field keeps the user's file: nothing is staged and no geometry is checked.
+
+### 5.4 `unimported[]` (E18)
+
+An output file the importers cannot read honestly is listed with the reason:
+
+```json
+"unimported": [
+  { "field": "outfl", "when": "koption>0", "note": "the jackknife output has one 'x y z estimate true' line per row of the jackknife file …" }
+]
+```
+
+`field` (FilePath field) and `note` are required, `when` (§4) is optional. While the condition holds the binder adds the warning "`<file> (<field>)` is not imported, it stays in the run directory: `<note>`", which the Toolbox shows above the form and the run records in `RunRecord::notes`. Nothing else changes: the program still writes the file into the run directory.
 
 ## 6. Native operations
 

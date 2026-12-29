@@ -294,7 +294,13 @@ void collect_names(const OperationBindings& b, std::vector<std::pair<std::string
     for (const auto& o : b.outputs) {
         add(o.field, NameKind::Scalar);
         add(o.count, NameKind::Scalar);
+        add(o.stratigraphic_z, NameKind::Scalar);   // E18
+        if (o.snapshots) {
+            add(o.snapshots->interval, NameKind::Scalar);
+            add(o.snapshots->iterations, NameKind::Scalar);
+        }
     }
+    for (const auto& u : b.unimported) add(u.field, NameKind::Scalar);   // E18
 }
 
 }  // namespace

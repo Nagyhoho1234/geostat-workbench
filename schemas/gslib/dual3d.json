@@ -90,6 +90,13 @@
             "z": ["nz", "zmn", "zsiz"]
         },
         "variogram": {"shape": "gslib3d-2line", "nst": "nst", "nugget": "c0", "structures": "structures"},
-        "_note": "No output is bound: dual.f writes outfl without a GeoEAS header (bare values, or x y z est true rows when jackknifing), which the GeoEAS importers cannot parse."
+        "outputs": [
+            {"field": "outfl", "kind": "grid", "grid": "grid", "headerless": true, "bands": ["estimate"], "when": "koption==0"}
+        ],
+        "unimported": [
+            {"field": "outfl", "when": "koption>0",
+             "note": "the jackknife output has one 'x y z estimate true' line per row of the jackknife file, which is not a project dataset, so the rows cannot be tied to one"}
+        ],
+        "_note": "E18: dual.f writes outfl without a GeoEAS header. koption=0: nx*ny*nz bare values (one estimate per node, x fastest, no UNEST: every node is estimated) read on the grid binding as a Grid with the band 'estimate' (headerless). koption>0: 'x y z estimate true' rows per jackknife datum; jackfl is a plain file (no data binding), so the output stays in the run directory (unimported)."
     }
 }

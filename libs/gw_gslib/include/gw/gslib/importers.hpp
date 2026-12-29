@@ -22,6 +22,9 @@
 //    declus         declus summary → DeclusterResult (weights come via points)
 //    vmodel         vmodel output → model curves (one per direction)
 //    postsim        band names of postsim / postsim2 grids (native names, E-WS11-7)
+//    headerless_grid  grid file without a GeoEAS header (dual3d) → Grid (E18)
+//    stratigraphic_grid  GridDef of a stratigraphic Z axis (fluvsim, E18)
+//    snapshot_counts / last_snapshots  anneal's snapshot file → final images (E18)
 //  and the input side of postsim: a GridStack written as a GSLIB realizations file.
 // =============================================================================
 
@@ -46,6 +49,34 @@ inline constexpr std::string_view kBadOutput = "gw.gslib.bad_output";   // outpu
 [[nodiscard]] Result<Grid> grid(const std::filesystem::path&, const GridDef&, std::optional<double> unest);
 [[nodiscard]] Result<GridStack> realizations(const std::filesystem::path&, const GridDef&, std::int64_t nreal,
                                              std::optional<double> unest, const std::filesystem::path& storage);
+
+// ---- E18: layouts outside the GeoEAS readers ---------------------------------------------
+// A grid file without any header (dual3d koption = 0, dual.f: 'write(lout,*) est'):
+// exactly def.cell_count() whitespace-separated numbers in GSLIB order (x fastest),
+// one band named 'band'. Values at 'unest' or >= 1e21 become NaN.
+[[nodiscard]] Result<Grid> headerless_grid(const std::filesystem::path&, const GridDef&, const std::string& band,
+                                           std::optional<double> unest = std::nullopt);
+// x and y of 'xy'; Z = nz layers of the relative stratigraphic position in [0, 1):
+// zsiz = 1/nz, zmn = zsiz/2 (fluvsim.f, readparm: 'zsiz = 1.0 / real(nz)', 'zmn = 0.5 * zsiz').
+[[nodiscard]] GridDef stratigraphic_grid(const GridDef& xy, std::int64_t nz);
+// Snapshots anneal writes per realization (anneal.f, subroutine sim): one every
+// 'interval' iterations and one when it stops (tolerance reached or the last
+// iteration), so a realization that ran K iterations has (K - 1) / interval + 1.
+// K comes from the console, one line " Working on <iteration> objective function:"
+// per iteration, a new realization starting again at iteration 1. When
+// interval >= max_iterations every realization has exactly one snapshot and the
+// console is not needed. nullopt when interval or max_iterations is < 1, or the
+// console does not show exactly nreal realizations.
+[[nodiscard]] std::optional<std::vector<std::int64_t>> snapshot_counts(const std::vector<std::string>& console,
+                                                                       std::int64_t nreal, std::int64_t interval,
+                                                                       std::int64_t max_iterations);
+// GeoEAS file (first column read) holding counts[r] blocks of def.cell_count()
+// values for realization r, in order; the last block of each realization is
+// written into a new GridStack at 'storage'. The record count must be
+// sum(counts) x cells. Empty 'counts': one realization, the last block of the file.
+[[nodiscard]] Result<GridStack> last_snapshots(const std::filesystem::path&, const GridDef&,
+                                               const std::vector<std::int64_t>& counts, std::optional<double> unest,
+                                               const std::filesystem::path& storage);
 
 // ---- experimental variograms ------------------------------------------------------------
 struct VariogramSpec {
