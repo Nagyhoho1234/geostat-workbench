@@ -9,7 +9,7 @@ set PATH=C:\Qt\6.8.3\msvc2022_64\bin;%PATH%
 gwb --help
 ```
 
-The usage texts and outputs on this page were captured from `gwb.exe` built from tag `i3`; the wave-4 commands (`grid`, `krige`, `declus`, `nscore`, `export`) from the `w4/gaps` build.
+The usage texts on this page match `gwb.exe` built from tag `m11.1` (`gwb --help` checked against `C:\gw\build\m11`).
 
 ## What `gwb` does not do
 
@@ -26,18 +26,18 @@ commands:
   data import-grid ...           a grid from Surfer .grd, GeoTIFF, .asc, .vtk or GeoEAS
   grid list|create ...           grid definitions (gwb grid --help)
   grid data|methods ...          deterministic gridding: IDW, RBF, minimum curvature, ...
-  krige ...                      kriging / cross-validation, any estimator (gwb krige --help)
+  krige ...                      kriging / cross-validation, native or GSLIB (gwb krige --help)
   cokrige ...                    cokriging (LMC or Markov model 1), native or GSLIB cokb3d
   ik ...                         indicator kriging (probabilities per cutoff), native or GSLIB ik3d
   lmc fit ...                    fit a coregionalization model (Goulard-Voltz) to direct + cross variograms
-  simulate ...                   sequential simulation, any simulator (gwb simulate --help)
+  simulate ...                   SGSIM / SISIM, native or GSLIB (gwb simulate --help)
   vario ...                      experimental variogram or map via a registered engine (gwb vario --help)
   fit ...                        variogram model fit via a registered fitter (gwb fit --help)
   declus ...                     native declustering -> weight set (gwb declus --help)
   nscore ...                     native normal score -> transform table (gwb nscore --help)
   export ...                     write a grid: GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk (gwb export --help)
-  project stale|rerun-stale ...  list / re-run the runs behind stale results (gwb project --help)
-  project settings ...           the project's modelling settings (sill policy, seed, conventions)
+  project settings|stale|rerun-stale ...
+                                 modelling settings; list / re-run stale results (gwb project --help)
   services                       registered services by kind (default marked *)
   self-test [--schemas DIR] [--gslib-bin DIR]
                                  installation check: services, schemas, bundled GSLIB;
@@ -196,6 +196,7 @@ Without `--quiet` the program's console output is printed first. Ctrl+C cancels 
 | `--rescale-sill` | Same as `--sill-policy rescale` |
 | `--sill-as-is` | Same as `--sill-policy as-is` |
 | `--stack NAME\|ID` | Realization stack written as the input of `postsim` / `postsim2` / `gam` / `gtsim` / `pixelplt` / `addcoord` (default: the newest stack); it also sets `nx`, `ny`, `nz`, `nsim` and the output grid's geometry ([Simulation](simulation.md#gslib-postsim-and-postsim2)) |
+| `--grid-input SLOT=NAME\|ID[:ITEM]` | Gridded input file (kt3d drift, sgsim secondary, cokb3d secondary / lvm, postik ccdf, sisim_lm prior, …) from a Grid (ITEM = band), GridStack (ITEM = realization, 1-based) or Dataset (ITEM = column); repeatable. `gwb gslib show <program>` lists the slots ([GSLIB Toolbox](gslib-toolbox.md#known-limits)) |
 | `--fold-error-nugget` | Add the error nugget to `c0` (recorded as an approximation) |
 | `--timeout SECONDS` | Stop the run after this time |
 | `--threads N` | `OMP_NUM_THREADS` for the program (default 1) |
@@ -353,9 +354,9 @@ gwb ik --project p.gwproj --service gslib.ik3d --radii 25
 
 ## `gwb simulate`
 
-Sequential simulation with any registered simulator (`--service native.sgsim`, the default, `native.sisim`, `gslib.sgsim` or `gslib.sisim`): the same request as the Simulate dialog, a realization stack and a run record. Options: `--dataset --variable --model --indicator-models --grid --transform` (default: the active selection), `--realizations N` (default 1), `--seed S` (default: the project's seed mode), `--type ok|sk`, `--mean`, `--radii`, `--search-angles`, `--ndmin --ndmax --noct --nodmax --mgrid`, `--sill-policy require|rescale|as-is`, `--fold-error-nugget` (default: the project settings), `--name`, `--no-save`. `gwb simulate --help` lists them all.
+Sequential simulation with any registered simulator (`--service native.sgsim`, the default, `native.sisim`, `gslib.sgsim` or `gslib.sisim`): the same request as the Simulate dialog, a realization stack and a run record. Options: `--dataset --variable --model --indicator-models --grid --transform` (default: the active selection), `--realizations N` (default 1), `--seed S` (default: the project's seed mode), `--type ok|sk`, `--mean`, `--radii`, `--search-angles`, `--ndmin --ndmax --noct --nodmax --mgrid`, `--no-assign` (do not assign data to nodes), `--no-back-transform` (SGSIM: keep normal scores), `--categorical` (SISIM), `--sill-policy require|rescale|as-is`, `--fold-error-nugget` (default: the project settings), `--name`, `--no-save`. `gwb simulate --help` lists them all.
 
-A run that fails or is cancelled is recorded once, finished (Failed / Cancelled), with the engine's notes; the GUI writes the same record when its compute is over, so no run stays "Running".
+A simulation is recorded only when it succeeds (D41): realizations are written to `runs/.staging/<uuid>/` and moved to `runs/<id>/` with the run record on success; a failed or cancelled run leaves no record and no folder (exit 1). The GUI follows the same rule.
 
 ## `gwb vario`, `gwb fit`
 

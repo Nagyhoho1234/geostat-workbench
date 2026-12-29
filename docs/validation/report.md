@@ -1,5 +1,7 @@
 # Validation report (wave 4, M6)
 
+> Written at M6 and updated at m7 (block rule). The final parity status at `m11.1`, after the Surfer options of D48, is in [README.md](README.md); rows below marked *(m11)* were updated.
+
 Plan §8.3 (wave 4), §9 (testing and validation), §10.3 (Surfer-compatible std-dev).
 Branch `w4/validation`, based on tag `i3`. Date 2026-12-28.
 
@@ -89,10 +91,10 @@ octants instead of sectors (V-F6).
 | kt3d power/linear model with a nugget drops the nugget | 0.07 rel | **upstream GSLIB defect**, known (E14) | findings V-F7 |
 | 8 sectors: Surfer sectors vs GSLIB octants (native) | 0.12 rel | **convention** (E-V-5) | findings V-F6 |
 | Datum exactly on a sector boundary | 0.042 rel at 8/121 nodes | **numerical tie**, neither program defines it | findings V-F3 |
-| Block kriging values | 0.107–0.132 abs (2.2 %) | **explained, fixed (opt-in)**: Surfer's corner weight 25/384 | §3.1, V-F8 |
-| Minimum curvature | 46 % (data outside the grid), 4.4 % (all data inside) | **open**, upstream | findings V-F5 |
-| RBF multiquadric | 4.4 % | **explained**: Surfer = MQ + constant; upstream | findings V-F4 |
-| Natural neighbour: 2 nodes blank in Surfer only | mask | **open**, low impact | §3.4 |
+| Block kriging values | 0.107–0.132 abs (2.2 %) with the default rule | **explained, fixed (opt-in)**: Surfer's corner weight 25/384; ~1e-9 with `block_rule = Surfer` | §3.1, V-F8 |
+| Minimum curvature | 46 % (data outside the grid), 4.4 % (all data inside) | **explained, fixed (opt-in, D48)** *(m11)*: `surfer_compatible` ≤ 1.2e-6 of the z-range on converged runs; tension open | findings V-F5 |
+| RBF multiquadric | 4.4 % | **explained, fixed (opt-in, D48)** *(m11)*: Surfer = MQ + constant, rounded R²; ~1e-9 | findings V-F4 |
+| Natural neighbour: 2 nodes blank in Surfer only | mask | **explained, fixed** *(m11)*: hull blanking opt-in, cell clipping fixed by default; lattice12 values open | findings V-F9 |
 
 ### 3.1 Block kriging (explained in the decision round, findings V-F8)
 
@@ -119,7 +121,7 @@ Surfer leaves 2 nodes of the Diablo 11×11 grid blank: (row 5, col 0) and (row 5
 about 90 m **inside** the convex hull, on a 250 m grid, so this is not hull-edge handling. Both
 lie on the row whose y is bit-identical to the Mt Diablo Summit datum, and Surfer defines the
 other nodes of that row. Values agree to 4.7e-10 relative wherever both programs define the node.
-Most likely a Surfer-side degeneracy. Not reproduced elsewhere; low impact.
+Most likely a Surfer-side degeneracy. Not reproduced elsewhere; low impact. *(m11)*: superseded by findings V-F9: Surfer blanks every node within 0.4 × min(dx, dy) of the convex hull (100 m here, so both nodes); `gs.natural_neighbour` `surfer_compatible` reproduces Surfer's blank masks.
 
 ## 4. GSLIB oracle parity (`ctest -L "parity|oracle|links"`)
 

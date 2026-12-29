@@ -74,7 +74,7 @@ LOCPATH=~/gw/locale ctest -j$(nproc)                       # C locale; the N-18 
 LOCPATH=~/gw/locale LC_ALL=de_DE.UTF-8 ctest -j$(nproc)    # the whole suite under de_DE
 ```
 
-(`sudo locale-gen de_DE.UTF-8` works too.) The Linux build registers 1326 tests (Windows: 1330). Five gs_io test cases exist only on Windows because they test Windows file locking and sharing (a file open or locked in another program, read-only destinations), and one exists only on POSIX (a replaced file keeps its permission bits).
+(`sudo locale-gen de_DE.UTF-8` works too.) At tag `m11.1` the Linux build registers 1389 tests (Windows: 1394), all passing in both locales. Five gs_io test cases exist only on Windows because they test Windows file locking and sharing (a file open or locked in another program, read-only destinations), `test_gw_no_incremental_guard` exists only with an MSVC 14.5x linker (D50), and one test exists only on POSIX (a replaced file keeps its permission bits).
 
 ## 6. Platform and version differences in the tests
 

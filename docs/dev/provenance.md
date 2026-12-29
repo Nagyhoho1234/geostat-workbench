@@ -17,7 +17,7 @@ Imported code keeps its names, namespaces and formatting. Some imported files li
 
 ## `PROVENANCE.json`
 
-One entry per imported file (711 entries at `i3`):
+One entry per imported file (716 entries at `m11.1`):
 
 ```json
 {"path": "libs/imported/vw_core/vw_geometry/include/vw/geometry/cell_declustering.hpp",

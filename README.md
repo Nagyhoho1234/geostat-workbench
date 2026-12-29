@@ -1,76 +1,49 @@
 # Geostatistics Workbench
 
-A desktop application and a command-line tool for 2D and 3D geostatistics: data, declustering and transforms, experimental variograms, variogram modelling, kriging, simulation, and checks on the results. It is built from copies of four existing codebases:
+A desktop application and a command-line tool for 2D and 3D geostatistics: data, declustering and transforms, experimental variograms, variogram modelling, kriging, simulation, and checks on the results. It fuses **gslib-reborn** (the GSLIB programs), the **WinGslib heritage** and the **VarioWin heritage** code, with Gridding Studio's gridding code, into one product built from copies of the four codebases (D10, D16):
 
 | Source | What the Workbench takes from it |
 |---|---|
-| **Gridding Studio** | 2D kriging and gridding (validated against Surfer), the polar-grid variogram engine, the Powell fitter, grid I/O |
-| **VarioWin** | Directional variograms, cell and polygon declustering, normal scores, the Levenberg–Marquardt fitter, the Variogram Studio tabs |
-| **WinGslib** | The schema-driven GSLIB program forms, `.par` reading and writing, the process runner, the Qt Charts views |
-| **GSLIB** (gslib-reborn) | 49 Fortran programs, built with Intel ifx and run as separate executables |
+| **Gridding Studio** | 2D kriging and gridding methods (validated against Surfer), the polar-grid variogram engine, the Powell fitter, grid I/O, CRS handling |
+| **VarioWin heritage** | Directional variograms, cell and polygon declustering, normal scores, the Levenberg–Marquardt fitter, the Variogram Studio tabs |
+| **WinGslib heritage** | The schema-driven GSLIB program forms, `.par` reading and writing, the process runner, the Qt Charts views |
+| **gslib-reborn** | 49 GSLIB Fortran programs, built with Intel ifx (Windows) or gfortran (Linux, macOS) and run as separate executables driven by `.par` files |
 
 All parts read and write one project model, so datasets, weights, normal-score tables, variogram models and grids pass between them without being typed in again. A model fitted in the Variogram Studio fills the variogram section of every GSLIB form; GSLIB outputs come back as project objects.
 
 ## Status
 
-Version 0.1.0, development. Milestone `m7` is done (header contracts `contracts-v4`). Not released.
+Version 0.1.0, development, not released. Last milestone: tag `m11.1` (see [CHANGELOG.md](CHANGELOG.md)). Nothing is pushed and CI does not run until the user decides (D25).
 
-What works (Windows, MSVC build):
+Features:
 
-- GeoEAS and CSV point import, VarioWin `.vwproj` import, `.gwproj` projects (and packed `.gwpz` copies) with undo/redo; re-run of stale results.
-- Variogram Studio: experimental variograms (four engines), variogram maps, model editing, auto-fit (Powell, Levenberg–Marquardt).
-- GSLIB Toolbox: 58 program schemas with role bindings, linked/overridden/pinned fields, runs with live console, results imported as objects.
-- Data menu: grid definitions, declustering, normal score, back-transform, indicator model sets, grid export.
-- Kriging: native 3D kriging, Gridding Studio 2D kriging, GSLIB kt3d; cross-validation with a result view.
-- Simulation: native SGSIM and SISIM, GSLIB sgsim/sisim and the other GSLIB simulators, native postsim and GSLIB postsim import, variogram and histogram reproduction checks.
-- A 3D view (slices, voxel block, cutaway) and 2D chart views.
-- `gwb`, a CLI for GSLIB runs, CSV import, grids, native kriging, declustering, normal score, export and re-running stale results on a project.
-- `GeostatWorkbench --self-test` and `gwb self-test` check an installation without opening a window.
+- **Data**: GeoEAS, CSV and GDAL vector point import, grid import (Surfer `.grd`, GeoTIFF, ESRI ASCII, VTK, GeoEAS), VarioWin `.vwproj` import; grid definitions, cell and polygon declustering, normal score and back-transform, indicator model sets; grid export (GeoEAS, Surfer 7, GeoTIFF, ESRI ASCII, VTK).
+- **Coordinate reference systems**: datasets and grids carry a CRS label (EPSG, WKT, PROJ string), results inherit it, import and export read and write it; nothing is reprojected (D47).
+- **Variogram Studio**: experimental variograms and maps from four engines (VarioWin directional, Gridding Studio polar grid, native gridded, GSLIB gamv/varmap), model editing, Powell and Levenberg–Marquardt fitting, cross variograms and LMC fitting (Goulard–Voltz), on a worker thread.
+- **One request, two engines**: kriging, cokriging, indicator kriging and simulation each take one request that a native C++ service or the GSLIB program runs (`gwb services` lists them; native is the default).
+- **Kriging**: native 3D (`native.krige3d`), Gridding Studio 2D (`gs.kriging2d`) and GSLIB kt3d; simple, ordinary, universal (linear/quadratic drift), external drift and locally varying mean; point and block kriging (Surfer block rule as an option); cross-validation; Surfer std-dev convention by default. Cokriging (`native.cokrige3d` / `gslib.cokb3d`, full or collocated, LMC or Markov model 1). Indicator kriging (`native.ik3d` / `gslib.ik3d`, full or median IK, one probability band per cutoff).
+- **Simulation**: native SGSIM and SISIM, GSLIB sgsim/sisim and the other GSLIB simulators; postsim (native and GSLIB); variogram and histogram reproduction checks.
+- **Gridding Studio 2D methods** (Analysis > Grid data, `gwb grid data`): IDW, modified Shepard, minimum curvature, RBF, natural and nearest neighbour, moving average, polynomial and local polynomial regression, triangulation, with opt-in Surfer-compatible options (D48).
+- **GSLIB Toolbox**: 49 programs (58 schemas) with role bindings to project objects, linked/overridden/pinned fields, `.par` import, grid inputs, live console; outputs come back as project objects.
+- **3D view** (slices, voxel block, cutaway) and 2D chart views.
+- **`gwb` CLI**: `gslib`, `data`, `grid`, `krige`, `cokrige`, `ik`, `lmc fit`, `simulate`, `vario`, `fit`, `declus`, `nscore`, `export`, `project`, `services`, `self-test` ([docs/user/cli.md](docs/user/cli.md)).
+- **Projects**: `.gwproj` folders and packed `.gwpz` files, undo/redo, run records, staleness and re-run of stale results.
 
-Known gaps (for example GDAL vector import, `.par` import, Gridding Studio 2D methods other than kriging) are listed in [docs/user/](docs/user/README.md#what-is-not-in-the-gui-yet); open decisions in [docs/open-decisions-digest.md](docs/open-decisions-digest.md).
+Tests at `m11.1`: 1394 CTest tests on Windows, 1389 on Linux, all passing. What is still open: [docs/open-decisions.md](docs/open-decisions.md#still-open).
+
+## Platforms
+
+| Platform | Toolchain | State |
+|---|---|---|
+| Windows x64 | MSVC (VS 2026) + Intel ifx 2025.3, Qt 6.8.3, vcpkg | Verified: full build, ctest, ZIP package |
+| Linux x64 | GCC 13 + gfortran 13, Qt 6.8.3 (aqtinstall), apt packages | Verified on Ubuntu 24.04 (WSL 2): full build, ctest (C and de_DE locales), ASan/UBSan, `.tar.gz` package |
+| macOS | AppleClang + Homebrew gfortran (`macos-clang` preset) | Untested: never compiled |
 
 ## Build quick start
 
-### Windows (MSVC + ifx): the tested platform
-
-Requirements:
-
-- Visual Studio 2026 (MSVC, `cl.exe`), CMake ≥ 3.28, Ninja
-- Qt 6.8.3 `msvc2022_64` with Qt Charts
-- vcpkg (manifest mode; `vcpkg.json` lists the libraries)
-- Intel ifx 2025.3, only if you build the GSLIB executables yourself
-
-The presets read four environment variables:
-
-| Variable | Meaning | Example |
-|---|---|---|
-| `VCPKG_ROOT` | vcpkg checkout | `C:\gw\vcpkg` |
-| `GW_VCPKG_INSTALLED` | vcpkg installed tree | `C:\gw\vcpkg_installed` |
-| `GW_QT_DIR` | Qt prefix | `C:\Qt\6.8.3\msvc2022_64` |
-| `GW_BUILD_ROOT` | parent of the build directories | `C:\gw\build` |
-
-From a `cmd` prompt:
-
-```bat
-call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
-set VCPKG_ROOT=C:\gw\vcpkg
-set GW_VCPKG_INSTALLED=C:\gw\vcpkg_installed
-set GW_QT_DIR=C:\Qt\6.8.3\msvc2022_64
-set GW_BUILD_ROOT=C:\gw\build
-cmake --preset msvc-release -DGW_GSLIB_BIN_DIR=C:/path/to/gslib/bin
-cmake --build --preset msvc-release
-ctest --preset msvc-release
-```
-
-- `msvc-release` installs the vcpkg dependencies from the manifest (a cold GDAL/CGAL build takes a long time). `msvc-local` uses an existing installed tree and skips the manifest install. `msvc-debug` is a Debug build.
-- `GW_GSLIB_BIN_DIR` points at prebuilt GSLIB executables. Without it, `GW_BUILD_GSLIB=AUTO` builds them from `third_party/gslib` when a Fortran compiler is found; set `GW_BUILD_GSLIB=OFF` to skip GSLIB. Building GSLIB on its own: [third_party/gslib/README.md](third_party/gslib/README.md).
-- Qt's `bin` directory must be on `PATH` to run the programs. The outputs are in `%GW_BUILD_ROOT%\<preset>\bin`: `GeostatWorkbench.exe` (GUI) and `gwb.exe` (CLI).
-
-Verified on this machine: `cmake --list-presets` and `cmake --preset msvc-local` configure; the GUI, `gwb` and the test suite (1033 CTest tests) are built in the `msvc-local` tree.
-
-### Linux and macOS: untested
-
-Presets `linux-gcc`, `asan` (Linux) and `macos-clang` exist, and `.github/workflows/ci.yml` describes jobs for Ubuntu 24.04 (GCC 14 + ifx) and macOS 15 (AppleClang + Homebrew gfortran). **None of them has been run:** the code has never been compiled on Linux or macOS, and CI has not been enabled. Expect fixes to be needed. On macOS, GSLIB is built with gfortran and `sisim_lm` is excluded.
+- Windows: [docs/dev/windows.md](docs/dev/windows.md). In short, from a VS x64 prompt with `VCPKG_ROOT`, `GW_VCPKG_INSTALLED`, `GW_QT_DIR` and `GW_BUILD_ROOT` set: `cmake --preset msvc-release`, `cmake --build --preset msvc-release`, `ctest --preset msvc-release`.
+- Linux: [docs/dev/linux.md](docs/dev/linux.md) (`linux-gcc` and `asan` presets).
+- GSLIB on its own: [third_party/gslib/README.md](third_party/gslib/README.md).
 
 ## Repository layout
 
@@ -88,33 +61,34 @@ schemas/gslib/      GSLIB program schemas with role bindings
 third_party/gslib/  GSLIB Fortran sources (separate CMake project)
 tests/              unit, imported, oracle, parity, links, contracts
 tools/              check_provenance.py, generate_gslib_oracle.py, import_snapshot.py
-docs/               plan, decisions, conventions, formats; user/ and dev/ guides
+docs/               plan, decisions, conventions, formats; user/, dev/, validation/, review/
 ```
 
 ## Documentation
 
 - User guide: [docs/user/](docs/user/README.md)
 - Developer guide: [docs/dev/](docs/dev/README.md)
-- Plan and decisions: [docs/plan.md](docs/plan.md), [docs/decisions.md](docs/decisions.md), [docs/open-decisions.md](docs/open-decisions.md)
+- Plan and decisions: [docs/plan.md](docs/plan.md), [docs/decisions.md](docs/decisions.md) (D1–D50), [docs/open-decisions.md](docs/open-decisions.md) ([digest](docs/open-decisions-digest.md))
+- Validation against Surfer, Gridding Studio and GSLIB: [docs/validation/](docs/validation/README.md)
+- Review rounds: [docs/review/](docs/review/README.md)
+- Changes per milestone: [CHANGELOG.md](CHANGELOG.md)
 - Conventions (angles, ranges, nuggets, grids): [docs/conventions.md](docs/conventions.md)
 
-## License
+## Licence
 
-The Workbench is **proprietary**. Its own license text is not issued yet; until then the LessStrict Proprietary Software License applies to code not covered by a component notice. See [LICENSE](LICENSE).
+The Workbench is **proprietary**. Its own licence text is not issued yet; until then the LessStrict Proprietary Software License applies to code not covered by a component notice. See [LICENSE](LICENSE).
 
-Component licenses:
+GPL parts are accepted by decision: Qt Charts under GPL-3.0-only (D21) and CGAL's 2D triangulation under GPL-3.0-or-later (D22). GPL-3.0 terms apply to any binary distribution that includes them. The package carries `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder generated at install time (`packaging/collect_licenses.cmake`, headers in `packaging/THIRD-PARTY-NOTICES.header*.txt`); the texts are committed under `LICENSES/`.
 
-| Component | License | Text |
+| Component | Licence | Text |
 |---|---|---|
 | Gridding Studio code | LessStrict Proprietary Software License | `libs/imported/gs_core/LICENSE` |
 | WinGslib code | MIT | `libs/imported/wg_core/LICENSE` |
 | VarioWin code | MIT | `libs/imported/vw_core/LICENSE` |
-| GSLIB programs and C++ translated from GSLIB | Stanford University notice | `third_party/gslib/NOTICE` |
+| GSLIB programs (FLUVSIM included, D23) and C++ translated from GSLIB | Stanford University notice | `third_party/gslib/NOTICE` |
 | Statios `sgsim2.*` (reference only, never built or packaged) | Statios notice | `third_party/gslib/STATIOS-REFERENCE.md` |
-| Qt 6 Core, Gui, Widgets, Svg, platform plugins | LGPL-3.0-only (unmodified DLLs) | `LICENSES/LGPL-3.0-only.txt`, `LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt` |
+| Qt 6 Core, Gui, Widgets, Svg, platform plugins | LGPL-3.0-only (unmodified libraries) | `LICENSES/LGPL-3.0-only.txt`, `LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS*.txt` |
 | Qt Charts (chart views of the GUI) | GPL-3.0-only | `LICENSES/GPL-3.0-only.txt` |
 | CGAL 2D triangulation packages (compiled in through `gs_geom`) | GPL-3.0-or-later | `LICENSES/GPL-3.0-or-later.txt` |
 
-Every imported file is listed in `PROVENANCE.json` with its source, commit and hash; `python tools/check_provenance.py` verifies the records.
-
-The package carries `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder generated at install time (`packaging/collect_licenses.cmake`); the licence texts it copies are committed under `LICENSES/`.
+Every imported file is listed in `PROVENANCE.json` with its source, commit and hash (716 entries); `python tools/check_provenance.py` verifies the records. These records state the user's choices and are not legal advice.

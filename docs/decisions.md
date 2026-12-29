@@ -116,3 +116,5 @@ E-V-7 / E11, E18 / D38 and E45, implemented at the user's request. The lead deci
 ## Still open
 
 - Visual Studio version on CI runners (VS 2022 is fine if GitHub doesn't offer VS 2026). Parked with CI (D25).
+
+The full list of unresolved items is [open-decisions.md, Still open](open-decisions.md#still-open).

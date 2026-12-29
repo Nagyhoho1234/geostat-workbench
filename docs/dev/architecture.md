@@ -1,6 +1,6 @@
 # Architecture
 
-The design is in [../plan.md](../plan.md) §2–§5. This page describes the code as it is at tag `i3` (contracts `contracts-v4`).
+The design is in [../plan.md](../plan.md) §2–§5. This page was written at tag `i3` (contracts `contracts-v4`) and updated for `m11.1`; the decisions after I3 (D27–D50 in [../decisions.md](../decisions.md)) give the detail of later changes.
 
 ## Libraries and dependency order
 
@@ -36,14 +36,14 @@ What each library holds:
 |---|---|
 | `gw_model` | Object ids, `Dataset`, `GridDef`/`Grid`/`GridStack`, experimental variograms, `VariogramModel` and its containers, results (`DeclusterResult`, `CrossValidation`, `ReproductionCheck`), `RunRecord`, `Project` (commands, undo, events, staleness, run log), `.gwproj` persistence, GeoEAS codec, CSV point import (`csv.hpp`, m7), converters to/from GSLIB, `.par` variogram blocks, `.vwproj` import, `model_curve` |
 | `gw_engines` | `services.hpp` (contract C4), the `ServiceRegistry`, adapters `gs.*` (polar grid, Powell, 2D kriging) and `vw.*` (directional, LM, declustering, normal score + back-transform), `native.gridded` and reproduction checks (`src/gridded`), GS/VarioWin model converters |
-| `gw_estim` | `native.krige3d`, neighbour search, covariance, `native.sgsim`, `native.sisim`, `postsim` (`src/sim`) |
-| `gw_gslib` | Roles (contract C5), operation loading, `Binder`, `RunOrchestrator`, output importers, `gslib.gamv` / `gslib.varmap` services |
+| `gw_estim` | `native.krige3d` (incl. drift, external drift, LVM), `native.cokrige3d`, `native.ik3d`, neighbour search, covariance, `native.sgsim`, `native.sisim`, `postsim` (`src/sim`) |
+| `gw_gslib` | Roles (contract C5, incl. `grid_inputs`), operation loading, `Binder`, `RunOrchestrator`, output importers, `gslib.*` services (gamv, varmap, kt3d, cokb3d, ik3d, sgsim, sisim) |
 | `gw_app` | `register_all_services`; wave 4: `grid_builder.hpp` (GridDef from a data extent), `native_ops.hpp` (declustering, normal score, back-transform, kriging, cross-validation and grid definitions as single undoable commands + `commit_native` run records), `grid_export.hpp` (GeoEAS, Surfer .grd, GeoTIFF, .asc, .vtk through gs_io); `rerun.hpp` (producing run of a stale object, re-run plans, recorded parameters → jobs, synchronous re-run for gwb; the GUI's `gw_ui/src/rerun/` drives the threaded runners and `gslib::prepare_rerun`) |
 | `gw_ui` | Shell (`MainWindow`, `Session`, project tree, settings incl. the GSLIB folder, GeoEAS import), Variogram Studio, GSLIB Toolbox, chart views, Krige dialog (std-dev convention, cross-validation), Simulate/Postsim dialogs, reproduction panel, 3D view; wave 4 `src/data/`: `DataTools` (Data menu) with the grid definition, declustering, normal-score, back-transform and indicator-model-set dialogs and grid export; m7: CSV import dialog (`data/csv_import`), `charts/cross_validation_view` (CrossValidation objects), File → .gwpz open / packed copy |
 
 ## Contracts C1–C7
 
-The contracts are the headers and documents every workstream compiles against. They are tagged together; the current tag is **`contracts-v4`** (I3). Changes go through a contract change request ([../plan.md §8.4](../plan.md#84-coordination-rules)): additive changes get a new tag at once, breaking changes wait for an integration milestone.
+The contracts are the headers and documents every workstream compiles against. They are tagged together; the last tag is **`contracts-v4`** (I3). Later changes were additive and are named in the code and docs without a tag: contracts-v5 (dependency parts, review UI H1, [../gwproj-v1.md](../gwproj-v1.md)), the leftovers-round additions (`Interpolator`, `Cokriger` service kinds, `run_notes()` on variogram engines, D29, D43) and `IndicatorKriger` (D46); `.gwproj` object schemas bumped with migrations (for example `dataset` and `grid` schema 2 for the CRS, D47). Changes go through a contract change request ([../plan.md §8.4](../plan.md#84-coordination-rules)): additive changes get a new tag at once, breaking changes wait for an integration milestone.
 
 | # | Contract | Files |
 |---|---|---|
@@ -82,16 +82,16 @@ The GUI wraps the project in `gw::ui::Session` and adapts its events to a Qt sig
 
 ## Services registry
 
-`gw::engines::ServiceRegistry` maps a stable id to a factory. Kinds: `ExperimentalEngine`, `VariogramMapEngine`, `VariogramFitter`, `Declusterer`, `Transform`, `Estimator`, `Simulator`, `Operation`. Each service has a title and may be the default of its kind.
+`gw::engines::ServiceRegistry` maps a stable id to a factory. Kinds: `ExperimentalEngine`, `VariogramMapEngine`, `VariogramFitter`, `Declusterer`, `Transform`, `Estimator`, `Cokriger`, `IndicatorKriger`, `Interpolator`, `Simulator`, `Operation` (no implementation, D28). Each service has a title and may be the default of its kind.
 
 `gw::app::register_all_services(registry, options)` (`libs/gw_app`) calls:
 
 | Function | Library | Registers |
 |---|---|---|
-| `engines::register_engine_services` | gw_engines | `gs.polar_grid`, `gs.polar_grid.map`*, `gs.powell`*, `gs.kriging2d`, `vw.directional`*, `vw.lm`, `vw.declus.cell`*, `vw.declus.polygon` (with GEOS), `vw.nscore`*, `native.gridded` |
-| `estim::register_estim_services` | gw_estim | `native.krige3d`* |
+| `engines::register_engine_services` | gw_engines | `gs.polar_grid`, `gs.polar_grid.map`*, `gs.powell`*, `gs.kriging2d`, `vw.directional`*, `vw.lm`, `vw.declus.cell`*, `vw.declus.polygon` (with GEOS), `vw.nscore`*, `native.gridded`; interpolators `gs.idw`*, `gs.shepard`, `gs.min_curvature`, `gs.rbf`, `gs.natural_neighbour`, `gs.nearest_neighbour`, `gs.moving_average`, `gs.polynomial`, `gs.local_polynomial`, `gs.triangulation` |
+| `estim::register_estim_services` | gw_estim | `native.krige3d`*, `native.cokrige3d`*, `native.ik3d`* |
 | `estim::register_sim_services` | gw_estim | `native.sgsim`*, `native.sisim` |
-| `gslib::register_gslib_services` | gw_gslib | `gslib.gamv`, `gslib.varmap` |
+| `gslib::register_gslib_services` | gw_gslib | `gslib.gamv`, `gslib.varmap`, `gslib.kt3d`, `gslib.cokb3d`, `gslib.ik3d`, `gslib.sgsim`, `gslib.sisim` |
 
 `*` = default. Since wave 4 `vw.directional` and `native.krige3d` are the defaults of their kinds too (E-G-1); the Variogram Studio still starts from the `vario/engine` setting. Registering twice is harmless. `gwb services` prints the result.
 

@@ -1,0 +1,7 @@
+# Review rounds
+
+| Round | Reviewed | Files | Outcome |
+|---|---|---|---|
+| Fable integration review | local `main` at `m7`: how the fused programs share data, services and the project | [integration-data.md](integration-data.md) (21 findings, D-01 … D-21), [integration-services.md](integration-services.md) (19), [integration-ui-project.md](integration-ui-project.md) (21) | Fix rounds A (GSLIB exchange), B (engine requests), C (project integrity) merged at **`m8`**; D-13 accepted as is (D27). Findings carry Resolution entries; items left after m8 were taken up in the leftovers rounds (D28–D45, `m10`) |
+| Gemini Neon bug review | `m8` | [neon-review-raw.md](neon-review-raw.md) (the external report, 81 findings), [neon-verdicts.md](neon-verdicts.md) (independent verdicts: 65 confirmed, 10 plausible, 1 duplicate, 5 false) | The 76 confirmed, plausible and duplicate findings fixed in rounds n1 (GSLIB/CLI/binder), n2 (engines/estimation), n3 (model/UI), merged at **`m9`**; one Resolution entry per finding in neon-verdicts.md |
+| LNK1235 analyses (Neon and Fable) | the intermittent MSVC `LNK1235` link failure (E45) | not committed; the outcome is recorded in [../decisions.md](../decisions.md) D50, [../open-decisions.md](../open-decisions.md) E45 / E-P-9 and [../../tools/repro/lnk1235/](../../tools/repro/lnk1235/README.md) | Root cause proven at **`m11.1`**: a `link.exe` 14.52 incremental-link bug (the `.ilk` caches a stale library size). Fix: `/INCREMENTAL:NO` with a configure-time guard; the retry launcher and delete-before-archive step removed |

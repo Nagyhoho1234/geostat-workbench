@@ -1,6 +1,33 @@
 # Geostatistics Workbench: plan
 
-Repository: `geostat-workbench` (new and separate, D10). Status: plan only. No repository was created, and none of the source repositories was changed. Written 2026-12-27.
+Repository: `geostat-workbench` (new and separate, D10). Written 2026-12-27 as the plan; the body below is kept as written. **Status: implemented**, see [Status at m11.1](#status-at-m111). Where the body differs from what was built, [decisions.md](decisions.md) (D1–D50) and [open-decisions.md](open-decisions.md) record the outcome.
+
+## Status at m11.1
+
+All waves (0–4) and the later rounds are done, on local `main` (nothing pushed, D25). Tests at `m11.1`: Windows 1394, Linux 1389 CTest tests, all passing.
+
+| Step | Tag | Outcome |
+|---|---|---|
+| Wave 0: contracts C1–C7, skeleton | `contracts-v1` | done |
+| Wave 1: WS1–WS6, WS7a | `i1` (`contracts-v2`) | done, 910 tests |
+| Wave 2: WS7b, WS8, WS9, WS10 | `i2` (`contracts-v3`) | done, links 1 and 3, 990 tests |
+| Wave 3: WS11, WS12 | `i3` (`contracts-v4`) | done, all four links |
+| Wave 4: validation, packaging, docs | `m6` | done, 1052 tests, ZIP package |
+| Decisions D21–D26 applied, product gaps | `m7` | done |
+| Integration review fixes (rounds A, B, C; D27) | `m8` | done, 1138 tests |
+| External bug review fixes (Neon, 76 findings) | `m9` | done |
+| Linux port, leftovers rounds 1–2 (D28–D45) | `m10` | done, Windows 1330, Linux 1326 |
+| Indicator kriging, CRS, Surfer options, GSLIB E18 importers, LNK1235 mitigation (D46–D50) | `m11` | done, Windows 1394, Linux 1390 |
+| LNK1235 root cause proven, `/INCREMENTAL:NO` guard | `m11.1` | done, Windows 1394, Linux 1389 |
+
+Per-milestone changes: [../CHANGELOG.md](../CHANGELOG.md). Review rounds: [review/](review/README.md).
+
+What's next:
+
+1. Push and CI: decide when to push and enable `.github/workflows/ci.yml` (D25, E9, E10; VS version on the runners).
+2. macOS: first compile and test run (`macos-clang`, gfortran GSLIB; E15, E19, E33).
+3. Windows installer tool, chosen at release (E-P-4).
+4. The rest of [open-decisions.md, Still open](open-decisions.md#still-open): Surfer differences left in the Gridding Studio copy (V-F3 ties, lattice12 natural neighbour, minimum-curvature tension), gridding-software PRs (E12), unused contract types at the first breaking change, GSLIB outputs left unimported.
 
 **Precedence.** `DECISIONS.md` is binding. This plan reuses parts of `FUSION_PLAN.md` by reference: its inventory (§1), conventions (§2.5), licensing (§4.3), testing (§5), risks (§7) and appendices. FUSION_PLAN's architecture (merging into gridding-software, gfortran, 2D first, Qt-free rewrites, no Qt Charts) is **superseded** wherever this document differs.
 
@@ -1040,6 +1067,8 @@ Not legal advice. FUSION_PLAN §4.3 analysis applies; additions and changes belo
 Recommendation: offer it as `KrigeParams::variance_includes_error_nugget` (default **off**), implemented **in the Workbench adapter**: `σ²_reported = σ²_GS + nugget_error` for point kriging. This reproduces Surfer exactly, as shown in `surfer-nugget-verification.md` (σ²_Surfer − σ²_GS = e at every node). It does not modify the copied `gs_gridding`, so it does not depend on D18 or on Gridding Studio adopting the switch. It applies the same way to `Krige3D`. It is **disabled for block kriging** until the block discrepancy is resolved. The UI labels it "Include error variance (Surfer convention)".
 
 ### 10.4 Open questions for the user
+
+All answered; the answers are in [decisions.md](decisions.md) (D13, D18 = no back-flow, std-dev = Surfer by default, Q1 = D21, Q2 = proprietary, Q3 = MSVC, Q4 = private repository, Q5 = yes, Q6 = VS 2022 acceptable on CI runners, parked with CI).
 
 | # | Question | Recommendation |
 |---|---|---|

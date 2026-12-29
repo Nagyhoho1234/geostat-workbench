@@ -5,9 +5,12 @@ provisionally during the waves. At tag `m7` they are settled: the user decided t
 CI questions on 2026-12-28 (D21-D26 in [decisions.md](decisions.md), Round 4) and left the rest to
 the lead (D26), who decided each remaining item as written in the status column. "decided (D26):
 accepted" keeps the provisional choice. Items that are not resolved say "still open" with the
-reason and are collected under [Still open](#still-open).
+reason and are collected under [Still open](#still-open). Later rounds (m8–m11.1, decisions
+D27–D50) appended their outcome to the status column; the table is current at tag `m11.1`.
+[Still open](#still-open) below is the one list of unresolved items; decisions.md and the digest
+point here.
 
-| # | Item | Decision / status (m7) | Raised by |
+| # | Item | Decision / status (m7; later rounds appended, current at m11.1) | Raised by |
 |---|------|--------------------|-----------|
 | E1 | Contract deviations C2 (closed variant object store, caller-chosen ids, dependencies stored once per object in Project, results.hpp) | decided (D26): accepted as drafted | contracts |
 | E2 | C3: GS/VarioWin converters implemented in gw_engines, not gw_model; refusal codes in conventions.md §3.5 | decided (D26): accepted as drafted | contracts |
@@ -146,8 +149,12 @@ reason and are collected under [Still open](#still-open).
 
 ## Still open
 
-- CI itself: E9 (parked by D25), E10. macOS only (the Linux parts were verified locally on WSL Ubuntu 24.04 at m10): E15, E19, E33.
-- Gridding Studio side, outside this repo: PRs of gridding-software (E12). Surfer differences left in the Workbench copy (D48): sector ties (V-F3, not adaptable), lattice12 natural neighbour 0.003 (E11, E-V-7), minimum curvature with tension and the cover case (1.2 %, Surfer stopped at MaxResidual 0.01; V-F5). The `use_outside_data` question is closed: the option was removed at m11 (D48).
-- Windows installer tool, chosen at release (E-P-4).
-- Removing the normalize_sill_to_one alias and the unused IOperation/IPreparedRun types at the first breaking contract change (E40, E46, D28; no item of round 2 needed IOperation).
-- GSLIB outputs left unimported, with a toolbox note: the dual3d jackknife output, the fluvsim side files, anneal files without console snapshot counts (E18, D49).
+At tag `m11.1`:
+
+1. **Push and CI** (D25): nothing is pushed and CI does not run until the user decides. Waiting on it: E9 (CI minutes, cache, whether to run CI), E10 (ifx on the runners) and the Visual Studio version on the runners (VS 2022 is acceptable if GitHub offers no VS 2026; decisions.md).
+2. **macOS**: never compiled. E15 (gfortran GSLIB build, `sisim_lm`), E19 (process-tree cancel), E33 (GridStack mmap). The Linux parts were verified on Ubuntu 24.04 (WSL 2) at m10.
+3. **Windows installer tool**, chosen at release; ZIP only until then (E-P-4).
+4. **Surfer differences left in the Workbench copy of gs_gridding** (D48, E11, E-V-7): sector-boundary ties (V-F3, no deterministic rule reproduces Surfer), natural neighbour on lattice12 (cocircular data, max 0.0038 = 6.4e-4 of the z-range, V-F9), minimum curvature with tension and the cover case (V-F5).
+5. **Gridding Studio side, outside this repo**: the gridding-software PRs (E12).
+6. **Contract clean-up at the first breaking contract change**: remove the `normalize_sill_to_one` alias and the unused `IOperation`/`IPreparedRun` types (E40, E46, D28).
+7. **GSLIB outputs left unimported**, named by a toolbox and run note: the dual3d jackknife output, the fluvsim side files, anneal files without console snapshot counts (E18, D49).

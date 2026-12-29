@@ -2,7 +2,7 @@
 
 Tests are registered with CTest. New code uses Catch2 (`gw_add_catch2_test`, one CTest test per test case); imported Qt code keeps QtTest (`gw_add_qt_test`). Both helpers are in `cmake/gw_helpers.cmake` (contract C7). Test names follow `test_<area>_<topic>.cpp`.
 
-The `msvc-local` build has 1059 tests (`ctest -N`).
+At tag `m11.1` the `msvc-local` build has 1394 tests and the Linux `linux-gcc` build 1389 (`ctest -N`; the difference is listed in [linux.md](linux.md#5-tests)), all passing.
 
 ## Running
 
@@ -17,7 +17,7 @@ ctest -LE gslib_live -j8                        :: everything that needs no GSLI
 ctest -R test_gui_i3_workflow --output-on-failure
 ```
 
-Verified for this guide on `C:\gw\build\msvc-local`: `ctest -L links -j4` (15 tests passed), `ctest -L oracle` (1 passed), `ctest -R contracts` (19 passed).
+
 
 ### MSVC: no incremental linking
 
@@ -132,4 +132,4 @@ Validates every `bindings` block against `schemas/bindings.schema.json` and chec
 
 ## CI
 
-`.github/workflows/ci.yml` defines GSLIB builds (Windows/Linux ifx, macOS gfortran), C++ builds on the three platforms, sanitizers and a provenance job ([../plan.md §6.2](../plan.md#62-ci-matrix-github-actions)). **It has not been run** (open decision E9), so Linux and macOS are untested.
+`.github/workflows/ci.yml` defines GSLIB builds (Windows/Linux ifx, macOS gfortran), C++ builds on the three platforms, sanitizers and a provenance job ([../plan.md §6.2](../plan.md#62-ci-matrix-github-actions)). **It has not been run**: nothing is pushed and CI is parked (D25, E9). Linux was verified locally instead ([linux.md](linux.md)); macOS is untested.

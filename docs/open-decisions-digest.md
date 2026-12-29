@@ -1,9 +1,10 @@
-# Open decisions: status at m7
+# Open decisions: status at m11.1
 
-Condensed from [open-decisions.md](open-decisions.md) at tag `m7` (2026-12-28). The user decided
+Condensed from [open-decisions.md](open-decisions.md) at tag `m11.1` (2026-12-29). The user decided
 D21-D26 on 2026-12-28 ([decisions.md](decisions.md), Round 4) and left the remaining items to the
-lead (D26). Each line gives the decision; the full text is in open-decisions.md under the same ID.
-What is still unresolved is listed at the end.
+lead (D26); rounds 5-8 (D27-D50) settled the review findings and leftovers. Each line gives the
+decision; the full text is in open-decisions.md under the same ID. The unresolved items are listed
+at the end, in the same order as [open-decisions.md, Still open](open-decisions.md#still-open).
 
 ## Licensing
 
@@ -21,7 +22,8 @@ What is still unresolved is listed at the end.
 - Normal-score sill policy: decided, Require stays the default; Rescale and As is are selectable in the Toolbox Binding options and with `gwb gslib run --sill-policy`. (WS8-4, E41)
 - Native sgsim/sisim RNG: decided, keep xoshiro256** (statistical parity with GSLIB, D11). (E-WS11-1)
 - native.krige3d tie rule: decided, keep (distance, data index); GSLIB order stays an option. (E-WS7b-1)
-- Block kriging: closed, Surfer's rule reproduced to 1e-9 with block_rule = Surfer (Krige dialog, `gwb krige --block-rule`); default stays Gauss-Legendre; native.krige3d keeps the kt3d discretisation; no error nugget on block variances, as in Surfer. (E11 block part, E28, E3, E-WS7b-2, E-V-6)
+- Block kriging: closed, Surfer's rule reproduced to 1e-9 with block_rule = Surfer (Krige dialog, `gwb krige --block-rule`), quadratic drift included (D48); default stays Gauss-Legendre; native.krige3d keeps the kt3d discretisation; no error nugget on block variances, as in Surfer. (E11 block part, E28, E3, E-WS7b-2, E-V-6)
+- Surfer differences of the copied gs_gridding: opt-in `surfer_compatible` options (RBF, minimum curvature, natural-neighbour blanking, search boundary and ties); natural-neighbour cell clipping, DXF and BLN readers fixed by default. (D48, E11, E-V-7)
 - Coincident data and `max_per_octant` meanings: accepted. (E-V-4, E-V-5)
 - Variogram Studio angles: decided, keep the VarioWin default with the GSLIB-azimuth toggle. (E-WS9-4)
 - Practical-range factors and pair counts: accepted. (E24, E34, E36)
@@ -37,9 +39,11 @@ What is still unresolved is listed at the end.
 ## Product scope
 
 - Done at m7: CSV point import, CrossValidation view, GSLIB postsim/postsim2 import as grids, re-run of stale results, Toolbox Binding options (sill policy, fold error nugget, seed), `.gwpz` open/save in the File menu. (E-G-10, E-G-9, E41, E-WS9-6, E-D-3)
+- Done in the leftovers rounds (m10): `.par` import, GDAL vector import, postsim stack picker, Gridding Studio 2D methods as interpolator services, `gwb vario`/`fit`, Studio worker threads, screenshots, stress label (D28-D37); GSLIB grid inputs (D38), external drift and LVM kriging (D40), staged simulations (D41), LMC and cokriging (D42, D43). (E-G-10, E-D-3, E-WS9-2, E-D-1, E-D-7)
+- Done at m11: indicator kriging `native.ik3d` / `gslib.ik3d` (D46), CRS on datasets and grids (D47), GSLIB outputs outside GeoEAS where the layout is determined (D49). (D44, D34, E18)
 - GDAL, PROJ and HDF5 stay in the package (grid export needs gs_io). (E-G-8, E-P-2 superseded)
 - 3D view: decided, keep QPainter; VTK later as an optional feature. (E-WS12-1)
-- Variogram Studio on the UI thread and the sgsim refusals: kept for now. (E-WS9-2, E-WS11-9)
+- sgsim refusals (LVM, external drift, collocated cosimulation in native.sgsim): kept for now. (E-WS11-9)
 - GUI self-test: closed, `GeostatWorkbench --self-test` and `gwb self-test`, checked by package_smoke.ps1. (E-P-8)
 - Packaging: decided, ZIP only for now. (E-P-4)
 - CODEOWNERS handle: kept; matters only once pushed. (E-G-6)
@@ -48,17 +52,18 @@ What is still unresolved is listed at the end.
 ## Platforms and CI
 
 - CI: parked by D25, nothing is pushed and CI does not run until thorough testing is done. (E9, E10)
+- Linux: verified at m10 on Ubuntu 24.04 (WSL 2), GCC 13 + gfortran 13, all tests in the C and de_DE locales, ASan/UBSan. (E15, E19, E33 Linux parts)
 - LNK1235 (E45, E-P-9): closed at m11.1. Root cause proven: a link.exe 14.52 incremental-link bug (the .ilk caches a stale library size). Fix: /INCREMENTAL:NO with a configure-time guard (D50); repro in tools/repro/lnk1235. /Z7 and link pool 8 stay for compiler caches and memory.
 
 ## Still open
 
-- CI-dependent tests: ifx/VS 2026 on runners, sisim_lm gfortran build, process-tree cancel and GridStack mmap on Linux/macOS. (E10, E15, E19, E33)
-- Gridding Studio side: gridding-software PRs. Workbench copy (D48, opt-in): RBF, minimum curvature and natural-neighbour blanking match Surfer; natural-neighbour cell clipping, block drift row, DXF/BLN bugs fixed by default; open: sector ties (not adaptable). (E12, E11, E-V-7)
-- Installer tool, chosen at release. (E-P-4)
-- GSLIB Grid-type inputs and remaining gridded outputs (new C5 role); external drift / LVM kriging from the dialog and gwb. (review UI M5, services M10)
-- Removing unused contract types (normalize_sill_to_one alias, IOperation) at the first breaking contract change. (E46, D28)
-
-Closed in the leftovers round (decisions D28-D37): .par import, GDAL vector import, postsim stack picker, Gridding Studio 2D method services, gwb vario/fit, Studio worker threads, screenshots, stress label; the Defender exclusion was added by the user. (E-G-10, E-D-3, E-WS9-2, E-D-1, E-D-7, E45)
+1. Push and CI (D25): E9, E10, VS version on the runners.
+2. macOS, never compiled: E15, E19, E33.
+3. Windows installer tool, chosen at release. (E-P-4)
+4. Surfer differences left in the gs_gridding copy: V-F3 sector ties (not adaptable), lattice12 natural neighbour (6.4e-4 of the z-range), minimum curvature with tension and the cover case. (D48, E11, E-V-7)
+5. Gridding Studio side: gridding-software PRs. (E12)
+6. Removing unused contract types (normalize_sill_to_one alias, IOperation/IPreparedRun) at the first breaking contract change. (E40, E46, D28)
+7. GSLIB outputs left unimported: dual3d jackknife, fluvsim side files, anneal without snapshot counts. (E18, D49)
 
 <details>
 <summary>Accepted technical defaults (D26)</summary>
