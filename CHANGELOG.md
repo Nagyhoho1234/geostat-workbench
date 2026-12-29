@@ -2,6 +2,13 @@
 
 One entry per milestone tag on local `main` (nothing pushed, D25). Decisions D1–D50: [docs/decisions.md](docs/decisions.md); item numbers (E…): [docs/open-decisions.md](docs/open-decisions.md). Test counts are CTest tests, all passing.
 
+## port/macos (branch, not tagged)
+
+- macOS port (Apple Silicon, macOS 26.2): Apple clang 17, Homebrew packages and gfortran 16, Qt 6.8.3; `macos-clang` preset; AGL dropped from Qt's OpenGL link on SDKs without it; `GeostatWorkbench.app` bundle; Qt-only deployment, ad-hoc signed bundle, `.tar.gz` package; `tools/package_smoke.sh` on macOS ([docs/dev/macos.md](docs/dev/macos.md)). E15, E19, E33 closed.
+- VarioWin auto-fit: a Levenberg-Marquardt run that cannot lower its cost any more at a vanished gradient now reports converged (found through arm64 FMA contraction; GW-ADAPT).
+- The Boost.Math special-function path is checked against reference values on every platform.
+- Tests: Windows 1395, Linux 1390, macOS 1390 (C and de_DE locales).
+
 ## m11.1 (2026-12-29)
 
 - LNK1235 root cause proven (E45): a `link.exe` 14.52.37032 incremental-link bug; the `.ilk` caches each library's size, and a grown, re-archived library then reads as corrupt. Deterministic, unrelated to load, Defender or concurrency.

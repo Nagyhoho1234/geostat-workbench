@@ -1,6 +1,6 @@
 # Developer guide
 
-For people working on the Workbench code. State: tag `m11.1` (last contract tag `contracts-v4`, with additive changes after it, see [architecture.md](architecture.md#contracts-c1c7)). Tests: 1394 on Windows, 1389 on Linux.
+For people working on the Workbench code. State: tag `m11.1` (last contract tag `contracts-v4`, with additive changes after it, see [architecture.md](architecture.md#contracts-c1c7)). Tests: 1394 on Windows, 1389 on Linux at `m11.1`; on `port/macos` 1395 on Windows, 1390 on Linux and macOS.
 
 1. [Architecture](architecture.md): libraries and dependency order, contracts C1–C7, the project model, the services registry, the GSLIB path, the four links.
 2. [Extending](extending.md): adding an engine, fitter, estimator, simulator or GSLIB schema binding.
@@ -8,10 +8,11 @@ For people working on the Workbench code. State: tag `m11.1` (last contract tag 
 4. [Testing](testing.md): labels, oracle fixtures, live GSLIB tests, offscreen UI tests.
 5. [Windows](windows.md): MSVC + ifx build, presets, `/INCREMENTAL:NO`, the ZIP package.
 6. [Linux](linux.md): dependencies (apt + Qt 6.8.3 from aqtinstall), the `linux-gcc` and `asan` presets, gfortran GSLIB, tests, the `.tar.gz` package.
+7. [macOS](macos.md): dependencies (Homebrew + Qt 6.8.3 from aqtinstall), the `macos-clang` preset, gfortran GSLIB, the application bundle, tests, arm64 numerical notes, the `.tar.gz` package.
 
 Background documents: [../plan.md](../plan.md) (design and parallel plan), [../decisions.md](../decisions.md) (the user's decisions), [../open-decisions.md](../open-decisions.md) (the lead's decisions and the [Still open](../open-decisions.md#still-open) list), [../validation/](../validation/README.md), [../review/](../review/README.md), [../schema-grammar.md](../schema-grammar.md), [../gwproj-v1.md](../gwproj-v1.md).
 
-Build instructions: [windows.md](windows.md), [linux.md](linux.md). GSLIB build: [../../third_party/gslib/README.md](../../third_party/gslib/README.md).
+Build instructions: [windows.md](windows.md), [linux.md](linux.md), [macos.md](macos.md). GSLIB build: [../../third_party/gslib/README.md](../../third_party/gslib/README.md).
 
 ## Conventions summary
 
