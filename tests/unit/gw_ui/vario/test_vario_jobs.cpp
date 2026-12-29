@@ -166,13 +166,18 @@ private slots:
         // A second computation is refused while one runs.
         QVERIFY(!r.studio->mapTab()->startCompute());
 
+        // The engine runs for 30 s, so the ticks can only come from the UI event loop
+        // running beside it. Wait for them instead of counting over a fixed 150-200 ms:
+        // on a loaded hosted macOS runner the 5 ms timer fired only 3 times in 200 ms
+        // (timer coalescing), although the loop was not blocked. PreciseTimer opts out
+        // of the coarse-timer slack.
         int ticks = 0;
         QTimer timer;
+        timer.setTimerType(Qt::PreciseTimer);
         timer.setInterval(5);
         connect(&timer, &QTimer::timeout, [&ticks] { ++ticks; });
         timer.start();
-        QTest::qWait(200);
-        QVERIFY2(ticks >= 10, qPrintable(QString::number(ticks)));   // the event loop ran
+        QTRY_VERIFY2_WITH_TIMEOUT(ticks >= 10, qPrintable(QString::number(ticks)), 5000);   // the event loop ran
         QVERIFY(r.studio->isBusy());
 
         QElapsedTimer t;
