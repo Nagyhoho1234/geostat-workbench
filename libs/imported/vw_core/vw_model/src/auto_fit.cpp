@@ -489,6 +489,16 @@ AutoFitResult autoFitUnivariate(const vw::DirectionalVariogram& experimental,
             }
         }
 
+        // GW-ADAPT: when no damped step lowers the cost any more (30 attempts),
+        // the iterate is already at the floating-point floor of the cost. That is
+        // a genuine stop if the gradient vanished there; it used to fall through
+        // with converged == stalled == false. Seen on arm64, where FMA contraction
+        // reaches a lower cost one step earlier than x86-64 and then cannot
+        // improve it (no step strictly below cost ~1e-27).
+        if (!stepAccepted && !converged && !stalled &&
+            gradientNorm < kGradientRelativeTolerance * initialGradientNorm + kGradientAbsoluteFloor) {
+            converged = true;
+        }
         if (!stepAccepted || converged || stalled) {
             break;
         }
@@ -652,6 +662,16 @@ AutoFitResult autoFitAnisotropic(const vw::ExperimentalVariogram& experimental,
             }
         }
 
+        // GW-ADAPT: when no damped step lowers the cost any more (30 attempts),
+        // the iterate is already at the floating-point floor of the cost. That is
+        // a genuine stop if the gradient vanished there; it used to fall through
+        // with converged == stalled == false. Seen on arm64, where FMA contraction
+        // reaches a lower cost one step earlier than x86-64 and then cannot
+        // improve it (no step strictly below cost ~1e-27).
+        if (!stepAccepted && !converged && !stalled &&
+            gradientNorm < kGradientRelativeTolerance * initialGradientNorm + kGradientAbsoluteFloor) {
+            converged = true;
+        }
         if (!stepAccepted || converged || stalled) {
             break;
         }
@@ -806,6 +826,16 @@ AutoFitResult autoFit3D(const vw::ExperimentalVariogram& experimental,
             }
         }
 
+        // GW-ADAPT: when no damped step lowers the cost any more (30 attempts),
+        // the iterate is already at the floating-point floor of the cost. That is
+        // a genuine stop if the gradient vanished there; it used to fall through
+        // with converged == stalled == false. Seen on arm64, where FMA contraction
+        // reaches a lower cost one step earlier than x86-64 and then cannot
+        // improve it (no step strictly below cost ~1e-27).
+        if (!stepAccepted && !converged && !stalled &&
+            gradientNorm < kGradientRelativeTolerance * initialGradientNorm + kGradientAbsoluteFloor) {
+            converged = true;
+        }
         if (!stepAccepted || converged || stalled) {
             break;
         }

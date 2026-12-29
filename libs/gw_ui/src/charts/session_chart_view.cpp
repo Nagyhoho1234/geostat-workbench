@@ -324,12 +324,12 @@ void SessionChartView::draw() {
         // labelled with each axis's own azimuth and dip.
         const auto axes = principal_axes(a);
         const bool az_angles = showsAzimuths(project_);   // review UI L4
-        auto label = [this, az_angles](const QString& what, const std::array<double, 3>& u) {
+        auto label = [az_angles](const QString& what, const std::array<double, 3>& u) {
             constexpr double deg = 180.0 / std::numbers::pi;
             const double az = std::atan2(u[0], u[1]) * deg;
             const double dip = std::asin(std::clamp(u[2], -1.0, 1.0)) * deg;
             auto r = [](double v) { return std::round(v * 100.0) / 100.0 + 0.0; };
-            return tr("%1 (%2, dip %3)").arg(what, angleText(az_angles, az)).arg(r(dip));
+            return SessionChartView::tr("%1 (%2, dip %3)").arg(what, angleText(az_angles, az)).arg(r(dip));
         };
         QVector<VariogramChartView::Series> series;
         series << model_series_along(*m, axes[0], range * 1.5, 100, label(tr("major"), axes[0]));

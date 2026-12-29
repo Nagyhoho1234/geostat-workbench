@@ -80,7 +80,11 @@
         "rhs": "Darwin"
       },
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "/usr/bin/clang",
+        "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
+        "CMAKE_PREFIX_PATH": "$env{GW_QT_DIR};/opt/homebrew",
+        "GW_GSLIB_FORTRAN_COMPILER": "/opt/homebrew/bin/gfortran"
       }
     },
     {
@@ -110,7 +114,8 @@
     },
     {
       "name": "macos-clang",
-      "configurePreset": "macos-clang"
+      "configurePreset": "macos-clang",
+      "jobs": 20
     },
     {
       "name": "msvc-local",
@@ -131,6 +136,13 @@
       "configurePreset": "linux-gcc",
       "execution": {
         "jobs": 8
+      }
+    },
+    {
+      "name": "macos-clang",
+      "configurePreset": "macos-clang",
+      "execution": {
+        "jobs": 20
       }
     },
     {

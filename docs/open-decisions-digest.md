@@ -58,7 +58,7 @@ at the end, in the same order as [open-decisions.md, Still open](open-decisions.
 ## Still open
 
 1. Push and CI (D25): E9, E10, VS version on the runners.
-2. macOS, never compiled: E15, E19, E33.
+2. macOS: closed on branch port/macos (macOS 26.2 arm64, docs/dev/macos.md); E15, E19, E33 closed.
 3. Windows installer tool, chosen at release. (E-P-4)
 4. Surfer differences left in the gs_gridding copy: V-F3 sector ties (not adaptable), lattice12 natural neighbour (6.4e-4 of the z-range), minimum curvature with tension and the cover case. (D48, E11, E-V-7)
 5. Gridding Studio side: gridding-software PRs. (E12)

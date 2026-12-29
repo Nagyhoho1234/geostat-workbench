@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Smoke test of the Geostatistics Workbench Linux package (tar.gz) in a clean
-# environment: the Linux counterpart of tools/package_smoke.ps1.
+# Smoke test of the Geostatistics Workbench Linux or macOS package (tar.gz) in
+# a clean environment: the counterpart of tools/package_smoke.ps1.
 #
 # Unpacks the archive into a temporary directory and runs the packaged
 # programs with env -i: PATH=/usr/bin:/bin, no LD_LIBRARY_PATH, no GW_*/QT_*/
 # PROJ_*/GDAL_* variables, HOME and XDG_* inside the temporary directory (so no
 # user configuration, for example a custom GSLIB directory, is read).
+# macOS: the programs are in GeostatWorkbench.app/Contents/MacOS (gslib/ and
+# schemas/ next to them), the Qt frameworks in Contents/Frameworks; outside
+# the package only /usr/lib, /System and Homebrew (/opt/homebrew) may supply
+# libraries, never Qt.
 #
 # Checks:
 #   0. layout                          gwb, GeostatWorkbench, schemas, notices,
@@ -20,21 +24,29 @@
 #                                      project: exit code 0 and "GeostatWorkbench
 #                                      self-test: OK"; every shared object it loaded
 #                                      (GW_SELF_TEST_MODULES) comes from the package or
-#                                      the system library directories, and every Qt
-#                                      library and every library in lib/ from the package
+#                                      the system library directories (macOS: also
+#                                      Homebrew), and every Qt library and every library
+#                                      in lib/ (macOS: Contents/Frameworks) from the package
 #   6. licences                        licenses/Qt/LGPL-3.0-only.txt, GPL-3.0-only.txt,
 #                                      THIRD-PARTY-ATTRIBUTIONS.txt for the shipped Qt
 #                                      version, licenses/CGAL/GPL-3.0-or-later.txt,
-#                                      licenses/ICU/LICENSE.txt; THIRD-PARTY-NOTICES.txt
+#                                      licenses/ICU/LICENSE.txt (Linux; macOS Qt uses the
+#                                      system ICU); THIRD-PARTY-NOTICES.txt
 #                                      names the GPL parts and has no "OPEN ITEM"
 #
 # Usage: tools/package_smoke.sh [--build-dir DIR] [--gui-seconds N] [--keep] [archive.tar.gz]
 # Default archive: the newest GeostatWorkbench-*.tar.gz in --build-dir
-# (default $GW_BUILD_ROOT/linux-gcc, else ~/gw/build/linux-gcc).
+# (default $GW_BUILD_ROOT/linux-gcc, else ~/gw/build/linux-gcc; on macOS
+# .../macos-clang).
 # Exit code = number of failed checks.
 set -u
 
-build_dir="${GW_BUILD_ROOT:-$HOME/gw/build}/linux-gcc"
+os=$(uname -s)
+if [ "$os" = Darwin ]; then
+    build_dir="${GW_BUILD_ROOT:-$HOME/gw/build}/macos-clang"
+else
+    build_dir="${GW_BUILD_ROOT:-$HOME/gw/build}/linux-gcc"
+fi
 gui_seconds=120
 keep=0
 archive=""
@@ -43,7 +55,7 @@ while [ $# -gt 0 ]; do
         --build-dir) build_dir="$2"; shift 2 ;;
         --gui-seconds) gui_seconds="$2"; shift 2 ;;
         --keep) keep=1; shift ;;
-        -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,40p' "$0"; exit 0 ;;
         *) archive="$1"; shift ;;
     esac
 done
@@ -57,6 +69,7 @@ fi
 archive=$(realpath "$archive")
 
 root=$(mktemp -d "${TMPDIR:-/tmp}/gwsmoke-XXXXXXXX")
+root=$(cd "$root" && pwd -P)   # macOS: /var/folders is /private/var/folders in the module list
 unpack="$root/pkg"; home="$root/home"; work="$root/work"
 mkdir -p "$unpack" "$home" "$work"
 echo "package : $archive ($(du -m "$archive" | cut -f1) MB)"
@@ -64,10 +77,23 @@ echo "temp    : $root"
 tar -xzf "$archive" -C "$unpack"
 pkg="$unpack"
 top=$(find "$unpack" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-if [ -n "$top" ] && [ -d "$top/bin" ]; then pkg="$top"; fi
-bin="$pkg/bin"
+if [ -n "$top" ] && { [ -d "$top/bin" ] || [ -d "$top/GeostatWorkbench.app" ]; }; then pkg="$top"; fi
+if [ -d "$pkg/GeostatWorkbench.app" ]; then
+    bin="$pkg/GeostatWorkbench.app/Contents/MacOS"
+    libdir="$pkg/GeostatWorkbench.app/Contents/Frameworks"
+else
+    bin="$pkg/bin"
+    libdir="$pkg/lib"
+fi
 gwb="$bin/gwb"
 gui="$bin/GeostatWorkbench"
+
+# timeout(1) is not part of macOS; perl's alarm does the same for one program.
+if command -v timeout >/dev/null 2>&1; then
+    run_timeout() { local t="$1"; shift; timeout --kill-after=5 "$t" "$@"; }
+else
+    run_timeout() { local t="$1"; shift; /usr/bin/perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$t" "$@"; }
+fi
 
 # A UTF-8 locale that exists without root (C.UTF-8 is built into glibc).
 run_clean() {   # run_clean <timeout s> [VAR=value ...] -- <program> <args...>
@@ -75,10 +101,10 @@ run_clean() {   # run_clean <timeout s> [VAR=value ...] -- <program> <args...>
     local extra=()
     while [ "$1" != "--" ]; do extra+=("$1"); shift; done
     shift
-    (cd "$work" && timeout --kill-after=5 "$t" env -i PATH=/usr/bin:/bin HOME="$home" \
+    (cd "$work" && run_timeout "$t" env -i PATH=/usr/bin:/bin HOME="$home" \
         XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" \
         XDG_CACHE_HOME="$home/.cache" XDG_RUNTIME_DIR="$work" TMPDIR="$work" LANG=C.UTF-8 \
-        "${extra[@]}" "$@")
+        ${extra[@]+"${extra[@]}"} "$@")
 }
 
 failed=0
@@ -91,7 +117,7 @@ result() {   # result <name> <0|1 ok> <detail>
 }
 
 # ---- 0. layout ---------------------------------------------------------------------------------
-ngx=$(find "$bin/gslib" -maxdepth 1 -type f -perm -u+x 2>/dev/null | wc -l)
+ngx=$(find "$bin/gslib" -maxdepth 1 -type f -perm -u+x 2>/dev/null | wc -l | tr -d ' ')
 ok=1
 for f in "$gwb" "$gui" "$bin/schemas/gslib" "$pkg/THIRD-PARTY-NOTICES.txt" "$pkg/samples/cluster-kt3d.gwproj/project.json"; do
     [ -e "$f" ] || ok=0
@@ -116,9 +142,9 @@ result "gwb gslib list" $ok "exit $rc, $n programs, $nerr schema errors"
 proj="$work/cluster-kt3d.gwproj"
 cp -r "$pkg/samples/cluster-kt3d.gwproj" "$proj"
 out=$(run_clean 300 -- "$gwb" gslib run kt3d --project "$proj" --quiet 2>&1); rc=$?
-nruns=$(find "$proj/runs" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)
-ngrids=$(find "$proj/grids" -maxdepth 1 -name '*.gwgrid' 2>/dev/null | wc -l)
-nk=$(find "$proj/runs" -mindepth 2 -maxdepth 2 -name kt3d.out 2>/dev/null | wc -l)
+nruns=$(find "$proj/runs" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
+ngrids=$(find "$proj/grids" -maxdepth 1 -name '*.gwgrid' 2>/dev/null | wc -l | tr -d ' ')
+nk=$(find "$proj/runs" -mindepth 2 -maxdepth 2 -name kt3d.out 2>/dev/null | wc -l | tr -d ' ')
 ok=0; [ $rc -eq 0 ] && [ "$nruns" -eq 1 ] && [ "$ngrids" -eq 1 ] && [ "$nk" -eq 1 ] && ok=1
 detail="exit $rc, $nruns run(s), $ngrids grid(s), kt3d.out $( [ "$nk" -eq 1 ] && echo present || echo missing)"
 [ $ok -eq 1 ] || detail+="; output: $out"
@@ -144,13 +170,14 @@ if [ -s "$mods" ]; then
     # with another soname, loaded by GDAL, is fine).
     foreign=$(grep '\S' "$mods" | while IFS= read -r m; do
         case "$m" in
-            "$pkg"/*) continue ;;
-            */libQt6*) echo "$m"; continue ;;
+            ("$pkg"/*) continue ;;
+            (*/libQt6*|*/Qt*.framework/*) echo "$m"; continue ;;
         esac
-        if [ -e "$pkg/lib/$(basename "$m")" ]; then echo "$m"; continue; fi
-        case "$m" in
-            /lib/*|/lib64/*|/usr/lib/*|/usr/lib64/*) ;;
-            *) echo "$m" ;;
+        if [ -e "$libdir/$(basename "$m")" ]; then echo "$m"; continue; fi
+        case "$os:$m" in
+            (*:/lib/*|*:/lib64/*|*:/usr/lib/*|*:/usr/lib64/*) ;;
+            (Darwin:/System/*|Darwin:/opt/homebrew/*) ;;
+            (*) echo "$m" ;;
         esac
     done | tr '\n' ' ')
 else
@@ -165,13 +192,18 @@ result "GUI --self-test" $ok "$detail"
 # ---- 6. licences -------------------------------------------------------------------------
 lic="$pkg/licenses"
 problems=""
-for f in Qt/LGPL-3.0-only.txt Qt/GPL-3.0-only.txt Qt/THIRD-PARTY-ATTRIBUTIONS.txt CGAL/GPL-3.0-or-later.txt \
-         GSLIB/NOTICE.txt ICU/LICENSE.txt LICENSE.txt; do
+lic_files="Qt/LGPL-3.0-only.txt Qt/GPL-3.0-only.txt Qt/THIRD-PARTY-ATTRIBUTIONS.txt CGAL/GPL-3.0-or-later.txt GSLIB/NOTICE.txt LICENSE.txt"
+[ "$os" = Darwin ] || lic_files="$lic_files ICU/LICENSE.txt"
+for f in $lic_files; do
     [ -f "$lic/$f" ] || problems+="missing licenses/$f; "
 done
 [ -f "$lic/Qt/LGPL-3.0-only.txt" ] && ! grep -q 'GNU LESSER GENERAL PUBLIC LICENSE' "$lic/Qt/LGPL-3.0-only.txt" && problems+="LGPL-3.0 text wrong; "
 [ -f "$lic/Qt/GPL-3.0-only.txt" ] && ! grep -q 'GNU GENERAL PUBLIC LICENSE' "$lic/Qt/GPL-3.0-only.txt" && problems+="GPL-3.0 text wrong; "
-qtver=$(ls "$pkg"/lib/libQt6Core.so.6.* 2>/dev/null | head -n 1 | sed -E 's/.*\.so\.//')
+if [ "$os" = Darwin ]; then
+    qtver=$(otool -L "$libdir/QtCore.framework/Versions/A/QtCore" 2>/dev/null | sed -n -E '2s/.*current version ([0-9.]+).*/\1/p')
+else
+    qtver=$(ls "$pkg"/lib/libQt6Core.so.6.* 2>/dev/null | head -n 1 | sed -E 's/.*\.so\.//')
+fi
 if [ -f "$lic/Qt/THIRD-PARTY-ATTRIBUTIONS.txt" ] && [ -n "$qtver" ]; then
     first=$(head -n 1 "$lic/Qt/THIRD-PARTY-ATTRIBUTIONS.txt" | tr -d '\r')
     [ "$first" = "Qt version: $qtver" ] || problems+="attributions are for '$first', libQt6Core is $qtver; "
@@ -183,9 +215,9 @@ if [ -f "$notices" ]; then
         grep -qF "$p" "$notices" || problems+="THIRD-PARTY-NOTICES.txt does not mention $p; "
     done
 fi
-nqt=$(find "$lic/Qt" -maxdepth 1 -name '*.txt' 2>/dev/null | wc -l)
+nqt=$(find "$lic/Qt" -maxdepth 1 -name '*.txt' 2>/dev/null | wc -l | tr -d ' ')
 ok=0; [ -z "$problems" ] && ok=1
-result licences $ok "$( [ -z "$problems" ] && echo "LGPL-3.0, GPL-3.0, Qt $qtver attributions, $nqt files in licenses/Qt, CGAL GPL text, ICU licence; notices without OPEN ITEM" || echo "$problems")"
+result licences $ok "$( [ -z "$problems" ] && echo "LGPL-3.0, GPL-3.0, Qt $qtver attributions, $nqt files in licenses/Qt, CGAL GPL text$( [ "$os" = Darwin ] || echo ", ICU licence"); notices without OPEN ITEM" || echo "$problems")"
 
 echo
 printf '%s' "$summary"

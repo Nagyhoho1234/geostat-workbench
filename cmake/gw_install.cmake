@@ -22,6 +22,14 @@
 #  GDAL, PROJ (and its data), GEOS, libzip, SQLite and libgfortran come from
 #  the system (docs/dev/linux.md lists the packages).
 #
+#  macOS (tar.gz): GeostatWorkbench.app with Contents/MacOS/{GeostatWorkbench,
+#  gwb, gslib/, schemas/} (the code looks for schemas and GSLIB next to the
+#  executable), Contents/Frameworks the Qt frameworks, Contents/PlugIns the Qt
+#  plugins, Contents/Resources/qt.conf (packaging/macos_deploy_qt.cmake);
+#  samples/, licenses/, THIRD-PARTY-NOTICES.txt and README.txt next to the .app.
+#  GDAL, PROJ (and its data), GEOS, libzip, HDF5, GMP and libgfortran come from
+#  Homebrew (docs/dev/macos.md).
+#
 #  cmake --install <build> --prefix <dir>       staged install
 #  cmake --build <build> --target package       ZIP (+ NSIS / WiX when found); Linux: TGZ
 # =============================================================================
@@ -35,6 +43,12 @@ endif()
 set(GW_INSTALL_BINDIR bin)
 set(GW_INSTALL_GSLIBDIR bin/gslib)
 set(GW_INSTALL_SCHEMADIR bin/schemas)
+if(APPLE)
+    set(GW_MACOS_BUNDLE "GeostatWorkbench.app")
+    set(GW_INSTALL_BINDIR "${GW_MACOS_BUNDLE}/Contents/MacOS")
+    set(GW_INSTALL_GSLIBDIR "${GW_INSTALL_BINDIR}/gslib")
+    set(GW_INSTALL_SCHEMADIR "${GW_INSTALL_BINDIR}/schemas")
+endif()
 
 # ---- sample project (built in the build tree) ------------------------------------
 add_subdirectory("${CMAKE_SOURCE_DIR}/packaging/sample_project" "${CMAKE_BINARY_DIR}/packaging/sample_project")
@@ -109,7 +123,7 @@ if(WIN32)
     endif()
 else()
     # Linux: Qt from the package (lib/, plugins/), everything else from the
-    # system. Qt's deployment script copies the Qt libraries the applications
+    # system. (macOS: Qt into the .app, everything else from Homebrew; below.) Qt's deployment script copies the Qt libraries the applications
     # load, their plugins and a qt.conf; it leaves system libraries alone.
     # The deployment script finds the Qt libraries through the RPATH of the
     # installed executables, so they keep the build's Qt lib directory until
@@ -119,11 +133,29 @@ else()
     if(DEFINED QT6_INSTALL_PREFIX AND DEFINED QT6_INSTALL_LIBS)
         set(_gw_qt_libdir "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS}")
     endif()
-    if(NOT APPLE)
+    if(APPLE)
+        set_target_properties(${_gw_apps} PROPERTIES INSTALL_RPATH "@executable_path/../Frameworks")
+    else()
         set_target_properties(${_gw_apps} PROPERTIES INSTALL_RPATH "$ORIGIN/../${GW_INSTALL_LIBDIR};${_gw_qt_libdir}")
     endif()
-    install(TARGETS ${_gw_apps} RUNTIME DESTINATION ${GW_INSTALL_BINDIR})
-    if(NOT APPLE AND COMMAND qt_generate_deploy_script)
+    install(TARGETS ${_gw_apps} BUNDLE DESTINATION . RUNTIME DESTINATION ${GW_INSTALL_BINDIR})
+    if(APPLE)
+        # Qt into the bundle; everything else stays with Homebrew (see the script).
+        set(_gw_mac_exes "")
+        foreach(_t IN LISTS _gw_apps)
+            list(APPEND _gw_mac_exes "$<TARGET_FILE_NAME:${_t}>")
+        endforeach()
+        set(_gw_mac_plugins
+            platforms/libqcocoa.dylib platforms/libqoffscreen.dylib styles/libqmacstyle.dylib
+            imageformats/libqgif.dylib imageformats/libqico.dylib imageformats/libqjpeg.dylib
+            imageformats/libqsvg.dylib iconengines/libqsvgicon.dylib)
+        install(CODE "
+            set(GW_BUNDLE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_MACOS_BUNDLE}\")
+            set(GW_QT_DIR \"${QT6_INSTALL_PREFIX}\")
+            set(GW_QT_PLUGINS \"${_gw_mac_plugins}\")
+            set(GW_EXECUTABLES \"${_gw_mac_exes}\")
+            include(\"${CMAKE_SOURCE_DIR}/packaging/macos_deploy_qt.cmake\")")
+    elseif(COMMAND qt_generate_deploy_script)
         list(GET _gw_apps 0 _gw_main)
         set(_gw_more "")
         foreach(_t IN LISTS _gw_apps)
@@ -164,7 +196,7 @@ qt_deploy_runtime_dependencies(
             install(CODE "file(RPATH_SET FILE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_INSTALL_BINDIR}/$<TARGET_FILE_NAME:${_t}>\"
                                    NEW_RPATH \"\$ORIGIN/../${GW_INSTALL_LIBDIR}\")")
         endforeach()
-    elseif(NOT APPLE)
+    else()
         message(WARNING "[gw] install: qt_generate_deploy_script unavailable (Qt < 6.3); the package will lack the Qt runtime")
     endif()
 endif()
@@ -238,6 +270,8 @@ if(GW_SAMPLE_PROJECT_DIR)
 endif()
 if(WIN32)
     install(FILES "${CMAKE_SOURCE_DIR}/packaging/README.txt" DESTINATION .)
+elseif(APPLE)
+    install(FILES "${CMAKE_SOURCE_DIR}/packaging/README.macos.txt" DESTINATION . RENAME README.txt)
 else()
     install(FILES "${CMAKE_SOURCE_DIR}/packaging/README.linux.txt" DESTINATION . RENAME README.txt)
 endif()
@@ -253,6 +287,9 @@ option(GW_QT_ATTRIBUTION_CHECK "Fail the install step when the Qt attribution fi
 if(WIN32)
     set(_gw_qt_attr "${CMAKE_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS.txt")
     set(_gw_platform windows)
+elseif(APPLE)
+    set(_gw_qt_attr "${CMAKE_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS-macos.txt")
+    set(_gw_platform macos)
 else()
     set(_gw_qt_attr "${CMAKE_SOURCE_DIR}/LICENSES/Qt/THIRD-PARTY-ATTRIBUTIONS-linux.txt")
     set(_gw_platform linux)
@@ -284,8 +321,28 @@ install(CODE "
     set(GW_QT_ATTRIBUTION_CHECK ${GW_QT_ATTRIBUTION_CHECK})
     set(GW_QT_ATTRIBUTION_FILE \"${_gw_qt_attr}\")
     set(GW_PLATFORM \"${_gw_platform}\")
+    set(GW_MACOS_BUNDLE \"${GW_MACOS_BUNDLE}\")
     set(GW_CGAL_VERSION \"${_gw_cgal_version}\")
     include(\"${CMAKE_SOURCE_DIR}/packaging/collect_licenses.cmake\")")
+
+# ---- macOS: ad-hoc signature over the finished bundle -----------------------------------
+# Apple Silicon runs only signed code. The deployment step re-signs each binary
+# it changes; this seals the whole bundle (frameworks, plugins, GSLIB programs,
+# schemas) once nothing is added to it any more. Ad-hoc: no Developer ID, not
+# notarized (packaging/README.macos.txt explains the quarantine flag).
+if(APPLE)
+    install(CODE "
+        set(_gw_b \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${GW_MACOS_BUNDLE}\")
+        execute_process(COMMAND codesign --force --deep --sign - \"\${_gw_b}\" RESULT_VARIABLE _gw_rc ERROR_VARIABLE _gw_err)
+        if(NOT _gw_rc EQUAL 0)
+            message(FATAL_ERROR \"[gw] codesign \${_gw_b}: \${_gw_err}\")
+        endif()
+        execute_process(COMMAND codesign --verify --deep --strict \"\${_gw_b}\" RESULT_VARIABLE _gw_rc ERROR_VARIABLE _gw_err)
+        if(NOT _gw_rc EQUAL 0)
+            message(FATAL_ERROR \"[gw] codesign --verify \${_gw_b}: \${_gw_err}\")
+        endif()
+        message(STATUS \"[gw] ${GW_MACOS_BUNDLE}: ad-hoc signed\")")
+endif()
 
 # ---- CPack ----------------------------------------------------------------------------------
 configure_file("${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/packaging/LICENSE.txt" COPYONLY)

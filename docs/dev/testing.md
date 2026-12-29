@@ -132,4 +132,4 @@ Validates every `bindings` block against `schemas/bindings.schema.json` and chec
 
 ## CI
 
-`.github/workflows/ci.yml` defines GSLIB builds (Windows/Linux ifx, macOS gfortran), C++ builds on the three platforms, sanitizers and a provenance job ([../plan.md §6.2](../plan.md#62-ci-matrix-github-actions)). **It has not been run**: nothing is pushed and CI is parked (D25, E9). Linux was verified locally instead ([linux.md](linux.md)); macOS is untested.
+`.github/workflows/ci.yml` defines GSLIB builds (Windows/Linux ifx, macOS gfortran), C++ builds on the three platforms, sanitizers and a provenance job ([../plan.md §6.2](../plan.md#62-ci-matrix-github-actions)). **It has not been run**: nothing is pushed and CI is parked (D25, E9). Linux and macOS were verified locally instead ([linux.md](linux.md), [macos.md](macos.md)).

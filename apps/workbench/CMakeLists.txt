@@ -10,3 +10,15 @@ target_compile_definitions(geostat-workbench PRIVATE GW_APP_VERSION="${PROJECT_V
 if(WIN32)
     target_link_libraries(geostat-workbench PRIVATE psapi)   # --self-test module list
 endif()
+# macOS: an application bundle (bin/GeostatWorkbench.app/Contents/MacOS/...), so
+# that the Dock, the menu bar and Cocoa treat it as an application. The install
+# step deploys Qt into it (packaging/macos_deploy_qt.cmake).
+if(APPLE)
+    set_target_properties(geostat-workbench PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_BUNDLE_NAME "Geostatistics Workbench"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "org.lessstrict.geostat-workbench"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_COPYRIGHT "LessStrict")
+endif()

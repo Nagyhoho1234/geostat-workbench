@@ -1480,8 +1480,9 @@
       "source": "variowin",
       "source_path": "VarioWinReborn/src/core/vw_model/src/auto_fit.cpp",
       "sha256_at_import": "6963936b4c463470d2eb536d49e9ebcca5343494b83edb176c707015afd90929",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: the three Levenberg-Marquardt loops report converged when no damped step lowers the cost any more and the gradient criterion holds (previously neither converged nor stalled; seen on arm64 with FMA contraction)."
     },
     {
       "path": "libs/imported/vw_core/vw_model/src/cross_validation.cpp",
@@ -2893,8 +2894,9 @@
       "source": "gridding-software",
       "source_path": "tests/unit/test_special_math_boost.cpp",
       "sha256_at_import": "7c7d3f95784fd9401c9599f02e8613a74a24b5d87098bc93a6f12d05106ac5f4",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT: added a test case that checks the Boost.Math path against mpmath reference values, because the std:: comparison skips on libc++ (macOS), where the Boost path is the one in use."
     },
     {
       "path": "tests/imported/gridding/unit/test_t-003.cpp",
