@@ -4,13 +4,16 @@ Date: 2026-12-29. Scope: every ref in the repository (`git log --all`: 38 local 
 
 ## Result
 
+**Status (2026-12-29): the blocker is resolved by owner decision, [D51](../decisions.md#round-9-2026-12-29-public-release-and-ci-m12).** The owner chose option (c) of §3: the full history is pushed as is, including `third_party/gslib/sgsim/sgsim2.f`/`.inc`, with no history rewrite. The licence stays proprietary (the current `LICENSE`: public source, all rights reserved, with the GPL and GSLIB third-party notices), and the repository is made public.
+
+
 | Area | Result |
 |---|---|
 | Secrets (tokens, passwords, keys, `.env`, credentials) | **None found.** |
 | Private hosts / IPs / NAS paths | **None found** in file contents or commit messages. |
 | Personal e-mail addresses | **None** apart from the configured commit author. All commits use the same author and committer. |
 | Large files | **None.** The largest blob is 0.49 MB. |
-| Licences | **One item for the owner to decide before going public**: the Statios `sgsim2.f`/`sgsim2.inc`. The owner should also confirm the LessStrict licence for `gs_core`. See below. |
+| Licences | **Resolved by owner decision (D51, 2026-12-29)**: the Statios `sgsim2.f`/`sgsim2.inc` stay, history is not rewritten, `LICENSE` stays proprietary (public source, all rights reserved). See below. |
 | Vendor files (Surfer, Golden Software, SDKs) | **None.** Only text test outputs and format code written from the published file specifications. |
 | Local absolute paths | Fixed in the user and developer docs. The rest are historical records and internal harness scripts, listed below. |
 
@@ -43,7 +46,7 @@ Top 20 blobs over all history: every one is a version of `PROVENANCE.json` (0.24
 | `libs/imported/gs_core` and the other Gridding Studio code (`gs_*`) | LessStrict Proprietary Software License. §2(a) forbids redistribution except under a separate written agreement. The upstream repository `gridding-software` is **private**. | **Owner to confirm** that the owner holds the rights to LessStrict and agrees to publish this source. Publishing the Workbench publishes the Gridding Studio code it imports. |
 | WinGslib, VarioWin (`wg_*`, `vw_*`) | MIT, © the owner | Allowed. The upstream `*-heritage` repositories are already public. |
 | GSLIB (`third_party/gslib`) | Stanford GSLIB notice: copy, modify and redistribute while the notice stays intact | Allowed. `NOTICE` and the per-file headers are intact. |
-| **Statios `third_party/gslib/sgsim/sgsim2.f`, `sgsim2.inc`** | © 2003 Statios: "this code is for one developer only. Each developer or user of this source code must purchase a separate copy from Statios." | **Owner decision needed.** Publishing these source files breaks that condition. They are never built or packaged (`STATIOS-REFERENCE.md`; excluded in `cmake/gw_install.cmake`). The same files are already public in the owner's `gslib-reborn` repository, so going public creates no new exposure, but the licence problem exists in both places. Options: (a) delete the two files at HEAD and replace them with a pointer to `gslib-reborn`. This does not remove them from history, and history becomes public too. (b) Also purge them from history with `git filter-repo --path third_party/gslib/sgsim/sgsim2.f --path third_party/gslib/sgsim/sgsim2.inc --invert-paths` before the switch. That rewrites every commit and tag hash, so it is for the owner to decide; this audit did not do it. (c) Accept the risk, given the existing publication in `gslib-reborn`. Recommendation: (b), and the same clean-up in `gslib-reborn`. |
+| **Statios `third_party/gslib/sgsim/sgsim2.f`, `sgsim2.inc`** | © 2003 Statios: "this code is for one developer only. Each developer or user of this source code must purchase a separate copy from Statios." | **Decided (D51): option (c), kept as is.** Publishing these source files breaks that condition. They are never built or packaged (`STATIOS-REFERENCE.md`; excluded in `cmake/gw_install.cmake`). The same files are already public in the owner's `gslib-reborn` repository, so going public creates no new exposure, but the licence problem exists in both places. Options: (a) delete the two files at HEAD and replace them with a pointer to `gslib-reborn`. This does not remove them from history, and history becomes public too. (b) Also purge them from history with `git filter-repo --path third_party/gslib/sgsim/sgsim2.f --path third_party/gslib/sgsim/sgsim2.inc --invert-paths` before the switch. That rewrites every commit and tag hash, so it is for the owner to decide; this audit did not do it. (c) Accept the risk, given the existing publication in `gslib-reborn`. Recommendation: (b), and the same clean-up in `gslib-reborn`. |
 | Qt 6.8.3 (LGPL-3.0; Qt Charts GPL-3.0) | `LICENSES/Qt/`, attributions for Windows and Linux | Allowed. The GPL parts (Qt Charts, CGAL) were accepted earlier; `THIRD-PARTY-NOTICES` names them. |
 | CGAL (GPL-3.0-or-later parts) | `LICENSES/GPL-3.0-*` | Allowed. Same note as Qt Charts. |
 | Other libraries (GDAL, PROJ, GEOS, HDF5, ICU, FreeType, ...) | their own texts in `LICENSES/` | Allowed. |
@@ -80,6 +83,6 @@ The local user name `admin` remains in the history of `docs/review/integration-u
 
 ## 5. Before switching to public
 
-1. Decide the Statios `sgsim2.*` question (§3). If the answer is purge, rewrite the history and force-push **before** the switch, because once the repository is public, anyone may already have cloned it.
-2. Confirm the LessStrict and `gs_core` publication rights, and issue the final `LICENSE` text.
+1. ~~Decide the Statios `sgsim2.*` question (§3).~~ Done: D51, kept as is, no history rewrite.
+2. ~~Confirm the LessStrict and `gs_core` publication rights, and issue the final `LICENSE` text.~~ Done: D51, the owner publishes the source under the current proprietary `LICENSE`.
 3. Set the repository options listed in [ci.md](ci.md#security-public-repository): approval for outside contributors, read-only default workflow token, package visibility after the first `main` run.
