@@ -4,6 +4,7 @@
 #include "gw/gslib/exchange.hpp"
 #include "gw/gslib/importers.hpp"
 #include "gw/model/geoeas.hpp"
+#include "gw/model/number_text.hpp"
 
 #include "core/ProcessRunner.h"
 
@@ -729,16 +730,16 @@ Result<RunResult> RunOrchestrator::complete(Project& project, PreparedRun&& prep
                     if (!nz || *nz < 1)
                         return finish(RunRecord::State::Failed, "'" + o.stratigraphic_z + "' gives no layer count", {});
                     def = importers::stratigraphic_grid(*bound.grid, static_cast<std::int64_t>(*nz));
-                    char buf[320];
-                    std::snprintf(buf, sizeof buf,
-                                  "%s: Z is the relative stratigraphic position in [0, 1), not an elevation: "
-                                  "%lld layers, zmn = %.10g, zsiz = %.10g, as %s computes them",
-                                  program.c_str(), static_cast<long long>(def.nz), def.zmn, def.zsiz, program.c_str());
-                    std::string note = buf;
-                    if (auto t = number_value(values, "avgthick")) {
-                        std::snprintf(buf, sizeof buf, "; the unit is avgthick = %.10g physical units thick on average", *t);
-                        note += buf;
-                    }
+                    // gw::text::format_number: locale-independent (snprintf %g writes
+                    // "12,5" under LC_NUMERIC=de_DE).
+                    std::string note = program + ": Z is the relative stratigraphic position in [0, 1), not an "
+                                                 "elevation: " +
+                                       std::to_string(def.nz) + " layers, zmn = " + text::format_number(def.zmn, 10) +
+                                       ", zsiz = " + text::format_number(def.zsiz, 10) + ", as " + program +
+                                       " computes them";
+                    if (auto t = number_value(values, "avgthick"))
+                        note += "; the unit is avgthick = " + text::format_number(*t, 10) +
+                                " physical units thick on average";
                     notes.push_back(note + "; x and y are the grid's");
                     what += " (stratigraphic Z)";
                 }

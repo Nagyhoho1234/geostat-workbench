@@ -34,6 +34,7 @@
 
 #include "gs_adapters.hpp"
 #include "gs_bridge.hpp"
+#include "gw/model/number_text.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -263,12 +264,11 @@ Method rbf() {
                 const bool surfer = cfg.r_squared_rule == gg::RbfRSquaredRule::Surfer;
                 auto fit = gg::fit_rbf(s, cfg, &ctx);
                 if (!fit) return fit.error();
-                char buf[200];
                 if (cfg.auto_r_squared) {
-                    std::snprintf(buf, sizeof buf, "RBF: R^2 automatic = %.10g (%s)", fit->r_squared,
-                                  surfer ? "Surfer: data-extent diagonal^2 / (25 n), two significant digits"
-                                         : "Gridding Studio: diagonal^2 / (25 n)");
-                    notes.emplace_back(buf);
+                    notes.emplace_back("RBF: R^2 automatic = " + text::format_number(fit->r_squared, 10) + " (" +
+                                       (surfer ? "Surfer: data-extent diagonal^2 / (25 n), two significant digits"
+                                               : "Gridding Studio: diagonal^2 / (25 n)") +
+                                       ")");
                 }
                 notes.emplace_back(cfg.polynomial == gg::RbfPolynomial::Constant
                                        ? "RBF (Surfer-compatible): constant term, sum of weights = 0"
