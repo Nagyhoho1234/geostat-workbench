@@ -189,6 +189,26 @@ if(MSVC AND TARGET gs_expr_tests AND CMAKE_BUILD_TYPE STREQUAL "Debug")
     set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_gw_dbg_file}")
 endif()
 
+# GW-ADAPT (m11): the [perf] wall-clock tests (T-011 Grid Math, T-019 batch
+# reprojection) run alone (RUN_SERIAL: not beside the other tests of a ctest -j
+# run) and carry the label perf (ctest -LE perf leaves them out). Their checks
+# are load-tolerant (timing_budget.hpp): best of several runs, against an
+# absolute budget or a reference workload measured beside them.
+set(_gw_perf_labels_gs_expr_tests "imported;gridding;unit;gs_expr;perf")
+set(_gw_perf_labels_gs_crs_tests "imported;gridding;unit;gs_crs;perf")
+foreach(_gw_perf_target gs_expr_tests gs_crs_tests)
+    if(TARGET ${_gw_perf_target})
+        set(_gw_perf_file "${CMAKE_CURRENT_BINARY_DIR}/gw_perf_${_gw_perf_target}.cmake")
+        file(WRITE "${_gw_perf_file}"
+            "foreach(_t IN LISTS ${_gw_perf_target}_TESTS)\n"
+            "  if(_t MATCHES \":T-0(11|19) .*(benchmark|reprojection of 1,000,000 points)\")\n"
+            "    set_tests_properties(\"\${_t}\" PROPERTIES RUN_SERIAL TRUE LABELS \"${_gw_perf_labels_${_gw_perf_target}}\")\n"
+            "  endif()\n"
+            "endforeach()\n")
+        set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${_gw_perf_file}")
+    endif()
+endforeach()
+
 # GDAL resolves proj.db through its own PROJ context, which looks at PROJ_DATA
 # (gs_crs's proj_env only configures gs_crs's own context). Point the imported
 # tests at the PROJ data of the toolchain found at configure time.

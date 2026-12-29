@@ -17,6 +17,8 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <optional>
+#include <thread>
 
 using Catch::Approx;
 using namespace gs::expr;
@@ -94,19 +96,44 @@ TEST_CASE("T-011 10M-cell Grid Math performance benchmark (< 200 ms)", "[t011][p
     auto prog = compile("sqrt(A * A + B * B) + 0.5 * X - 0.25 * Y");
     REQUIRE(prog.has_value());
 
-    const auto t0 = std::chrono::steady_clock::now();
-    auto res = eval_grid(*prog, binds);
-    const auto t1 = std::chrono::steady_clock::now();
-    const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+    // GW-ADAPT (m11): load-tolerant check (timing_budget.hpp). The reference
+    // is the same formula as a plain C++ loop on as many threads as eval_grid
+    // uses; eval_grid must stay within 200 ms, or, on a loaded machine, within
+    // 15 x the reference (an idle 16-thread machine: 36 ms against 5.9 ms, a
+    // ratio of about 6). Best of 5 interleaved runs each.
+    std::optional<gs::core::Result<Grid2D>> res;
+    std::vector<double> ref(static_cast<std::size_t>(kRows * kCols));
+    const unsigned nthreads = std::max(1u, std::thread::hardware_concurrency());
+    const auto timing = gs_test::load_tolerant_timing(
+        200.0, 15.0, 5, [&] { res.emplace(eval_grid(*prog, binds)); },
+        [&] {
+            std::vector<std::thread> pool;
+            for (unsigned t = 0; t < nthreads; ++t)
+                pool.emplace_back([&, t] {
+                    for (uint64_t r = t; r < kRows; r += nthreads) {
+                        const double y = a.geom.y_at(r);
+                        for (uint64_t c = 0; c < kCols; ++c) {
+                            const std::size_t k = static_cast<std::size_t>(r * kCols + c);
+                            ref[k] = std::sqrt(a.z[k] * a.z[k] + b.z[k] * b.z[k]) + 0.5 * a.geom.x_at(c) - 0.25 * y;
+                        }
+                    }
+                });
+            for (auto& th : pool) th.join();
+        });
 
     REQUIRE(res.has_value());
-    REQUIRE(res->z.size() == 10'000'000ULL);
-    REQUIRE(res->nodata_count == 0);
+    REQUIRE(res->has_value());
+    const Grid2D& out = **res;
+    REQUIRE(out.z.size() == 10'000'000ULL);
+    REQUIRE(out.nodata_count == 0);
     // Spot check (0,0) => sqrt(9+16) = 5.0; (100, 200) => 5 + 100 - 25 = 80.0
-    REQUIRE(res->at(0, 0) == Approx(5.0).epsilon(1e-12));
-    REQUIRE(res->at(100, 200) == Approx(80.0).epsilon(1e-12));
-    std::cout << "[T-011] 10M-cell Grid Math elapsed: " << ms << " ms\n";
-    REQUIRE(ms < gs_test::timing_budget(200.0));
+    REQUIRE(out.at(0, 0) == Approx(5.0).epsilon(1e-12));
+    REQUIRE(out.at(100, 200) == Approx(80.0).epsilon(1e-12));
+    REQUIRE(out.at(100, 200) == Approx(ref[100 * kCols + 200]).epsilon(1e-12));
+    std::cout << "[T-011] 10M-cell Grid Math elapsed: best " << timing.best_ms << " ms (budget " << timing.budget_ms
+              << " ms), plain loop " << timing.reference_ms << " ms (limit " << timing.ratio_limit_ms << " ms)\n";
+    INFO("best " << timing.best_ms << " ms, plain loop " << timing.reference_ms << " ms");
+    REQUIRE(timing.ok());
 }
 
 TEST_CASE("T-011 Worksheet interval stats: forward, reverse Z..A, row ranges & NoData",

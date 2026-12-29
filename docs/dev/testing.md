@@ -31,6 +31,7 @@ Verified for this guide on `C:\gw\build\msvc-local`: `ctest -L links -j4` (15 te
 | `links` | End-to-end tests of the four links (`tests/links`, `tests/links/ws12`, some GUI tests) |
 | `ui` | Qt Widgets tests, offscreen |
 | `stress` | Long-running tests: repeated save/open cycles, large grids and data sets, many realizations (`test_gw_model_stress`, `test_gui_i3_workflow`) |
+| `perf` | Wall-clock benchmarks of the imported Gridding Studio tests (T-011 Grid Math on 10M cells, T-019 batch reprojection of 1M points). They run `RUN_SERIAL` (never beside other tests of a `ctest -j` run) and their check is load-tolerant (`tests/imported/gridding/timing_budget.hpp`): best of several runs, passing within the absolute budget or within a fixed factor of a reference workload measured interleaved with them, so another build on the machine does not fail them. `ctest -LE perf` skips them; `GS_TIMING_BUDGET_SCALE` scales both limits |
 | `docs` | The user-guide screenshots are generated and checked (`docs_screenshots`, `docs_screenshots_check`) |
 
 Finer labels mark the area: `gridding`, `gs_core`, `gs_crs`, `gs_expr`, `gs_geom`, `gs_gridding`, `gs_io`, `gs_mathtext`, `charconv`, `gw_engines`, `gw_estim`, `geostat` (statistical ensemble tests).

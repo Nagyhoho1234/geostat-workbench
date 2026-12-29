@@ -2835,8 +2835,9 @@
       "source": "gridding-software",
       "source_path": "tests/timing_budget.hpp",
       "sha256_at_import": "7a269bfcc7ee2a19005181d1547939c647c123636532aa6a3e94c254348407a3",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (m11): best_of / load_tolerant_timing, a load-tolerant check for the [perf] tests (best of several runs, absolute budget or a ratio to a reference workload measured beside it)."
     },
     {
       "path": "tests/imported/gridding/unit/test_charconv_fallback.cpp",
@@ -2851,8 +2852,9 @@
       "source": "gridding-software",
       "source_path": "tests/unit/test_core_scheduler.cpp",
       "sha256_at_import": "fe9e56b057df2ccdfdfe5ca0cc8a0bf5a7a1f2ae5952c481aebeec5db39ba57e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (m11): 'cancelling a live parallel_for worker stops promptly' checks the cancellation contract (no chunk after the cancel, every live chunk sees it, parallel_for returns) instead of a 50 ms wall-clock limit that failed under ctest -j on Windows (sleep_for(100 us) lasts a ~15.6 ms timer tick)."
     },
     {
       "path": "tests/imported/gridding/unit/test_core_types.cpp",
@@ -2947,8 +2949,9 @@
       "source": "gridding-software",
       "source_path": "tests/unit/test_t-011.cpp",
       "sha256_at_import": "6c60e349178d15f6b1426dccc15e2abcc82777137913daee9d41d830c85a599e",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (m11): the 10M-cell benchmark uses gs_test::load_tolerant_timing (best of 5; 200 ms or 15 x a plain multithreaded loop)."
     },
     {
       "path": "tests/imported/gridding/unit/test_t-012.cpp",
@@ -3012,8 +3015,9 @@
       "source": "gridding-software",
       "source_path": "tests/unit/test_t-019.cpp",
       "sha256_at_import": "1301486193bfe3cab284ccff83b484cace2048710d782efa6cd03dfe3ac2d6f5",
-      "status": "verbatim",
-      "notices": []
+      "status": "adapted",
+      "notices": [],
+      "note": "GW-ADAPT (m11): the 1M-point benchmark uses gs_test::load_tolerant_timing (best of 3; 100 ms or 1.5 x a serial per-point loop)."
     },
     {
       "path": "tests/imported/gridding/unit/test_t-020.cpp",
