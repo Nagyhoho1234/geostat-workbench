@@ -62,6 +62,16 @@ using gs::core::Result;
 // -----------------------------------------------------------------------------
 //  Configuration
 // -----------------------------------------------------------------------------
+// GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+// Radius R_q of the nodal quadratic fit.
+//   Renka:  distance to the (nq + 1)-th nearest other datum (QSHEP2D).
+//   Surfer: 1.01 x distance to the nq-th nearest other datum (Surfer 30.1;
+//           the fit uses exactly those nq neighbours in both modes).
+enum class ShepardRqMode : uint8_t {
+    Renka = 0,
+    Surfer = 1,
+};
+
 struct ShepardConfig {
     // Number of nearest neighbours (excluding the datum itself) used in the
     // local weighted least-squares quadratic fit. Renka's recommended default
@@ -77,6 +87,9 @@ struct ShepardConfig {
     // Smoothing sigma >= 0. 0 -> exact interpolation. Larger values smooth the
     // surface; the weight denominator becomes (d + sigma).
     double smoothing{0.0};
+
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    ShepardRqMode rq_mode{ShepardRqMode::Renka};
 
     // Input preprocessing.
     bool remove_nonfinite{true};       // drop NaN/Inf x, y or z

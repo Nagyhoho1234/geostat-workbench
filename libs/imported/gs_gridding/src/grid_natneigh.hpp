@@ -63,7 +63,18 @@ struct NatNeighConfig {
     bool remove_duplicates{true};      // drop points closer than duplicate_tolerance
     double duplicate_tolerance{1e-9};  // >= 0; 0 == exact coordinate match
     Anisotropy anisotropy{};           // working-space anisotropy (ratio >= 1, angle CCW deg)
+    // GW-ADAPT: Surfer-compatible blanking at the hull (docs/validation/findings.md V-F9).
+    // > 0: grid() also blanks nodes inside the convex hull whose Euclidean
+    // distance to the hull boundary is below hull_margin_cells * min(dx, dy).
+    // Surfer 30 blanks below 0.4 (kNatNeighSurferHullMargin). 0 (default):
+    // Gridding Studio, every node inside the hull (boundary included) is
+    // interpolated.
+    double hull_margin_cells{0.0};
 };
+
+// GW-ADAPT: Surfer 30's margin (measured on square and rectangular cells:
+// blanked up to 0.3946, kept from 0.4004 times the smaller grid spacing).
+inline constexpr double kNatNeighSurferHullMargin = 0.4;
 
 struct NatNeighStats {
     size_t input_count{0};

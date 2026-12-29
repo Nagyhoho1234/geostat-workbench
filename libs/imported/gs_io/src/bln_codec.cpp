@@ -165,9 +165,12 @@ struct HeaderLine {
 
     if (!rest.empty()) {
         if (rest.front() != '"') {
-            return fail(ErrorCode::ParseError,
-                        "unexpected text after BLN header",
-                        where + ": '" + std::string(rest) + "'");
+            // GW-ADAPT: bug fix ported from Gridding Studio 781b099 (qa/surfer-bf).
+            // Unquoted name: Surfer writes headers like "2,1 35" (the contour
+            // level as the object name) and accepts "2,1,Name". The rest of
+            // the line, trailing whitespace removed, is the name.
+            header.name = std::string(trim(rest));
+            return header;
         }
         // Quoted name with "" escapes for an embedded quote. Tolerate a missing
         // closing quote at end of line (Surfer is lenient here).

@@ -274,7 +274,9 @@ Result<CutoffBinding> parse_cutoffs(const json& o) {
 }
 
 Result<OutputBinding> parse_output(const json& o) {
-    if (auto r = check_keys(o, "outputs[]", {"field", "kind", "grid", "count", "unest", "back_transformed", "when", "bands"});
+    if (auto r = check_keys(o, "outputs[]",
+                            {"field", "kind", "grid", "count", "unest", "back_transformed", "when", "bands", "headerless",
+                             "stratigraphic_z", "snapshots"});
         !r)
         return r.error();
     OutputBinding out;
@@ -318,6 +320,28 @@ Result<OutputBinding> parse_output(const json& o) {
     }
     if (out.kind == OutputKind::Realizations && (out.grid.empty() || out.count.empty()))
         return bad("outputs[]: kind 'realizations' needs 'grid' and 'count'");
+    // E18: dual3d (headerless grid), fluvsim (stratigraphic Z), anneal (snapshots).
+    if (o.contains("headerless")) {
+        if (!o.at("headerless").is_boolean()) return bad("outputs[].headerless: expected a boolean");
+        out.headerless = o.at("headerless").get<bool>();
+        if (out.headerless && (out.kind != OutputKind::Grid || out.grid.empty()))
+            return bad("outputs[].headerless: only for kind 'grid' with \"grid\": \"grid\"");
+    }
+    if (auto r = opt_field(o, "outputs[]", "stratigraphic_z", out.stratigraphic_z); !r) return r.error();
+    if (!out.stratigraphic_z.empty() && out.kind != OutputKind::Realizations)
+        return bad("outputs[].stratigraphic_z: only for kind 'realizations'");
+    if (o.contains("snapshots")) {
+        const auto& sj = o.at("snapshots");
+        if (auto r = check_keys(sj, "outputs[].snapshots", {"interval", "iterations"}); !r) return r.error();
+        if (!sj.contains("interval") || !sj.contains("iterations"))
+            return bad("outputs[].snapshots: 'interval' and 'iterations' are required");
+        OutputBinding::Snapshots s;
+        if (auto r = opt_field(sj, "outputs[].snapshots", "interval", s.interval); !r) return r.error();
+        if (auto r = opt_field(sj, "outputs[].snapshots", "iterations", s.iterations); !r) return r.error();
+        if (out.kind != OutputKind::Realizations) return bad("outputs[].snapshots: only for kind 'realizations'");
+        if (!out.stratigraphic_z.empty()) return bad("outputs[]: 'snapshots' and 'stratigraphic_z' do not combine");
+        out.snapshots = std::move(s);
+    }
     return out;
 }
 
@@ -343,7 +367,7 @@ Error bad_cond(std::string_view when, std::string msg) {
 Result<OperationBindings> parse_bindings(const nlohmann::json& j) {
     if (auto r = check_keys(j, "bindings",
                             {"data", "grid", "variogram", "search", "transform", "seed", "count", "cutoffs", "realizations",
-                             "grid_inputs", "outputs"});
+                             "grid_inputs", "outputs", "unimported"});
         !r)
         return r.error();
     OperationBindings b;
@@ -402,6 +426,27 @@ Result<OperationBindings> parse_bindings(const nlohmann::json& j) {
             auto ob = parse_output(o);
             if (!ob) return ob.error();
             b.outputs.push_back(std::move(*ob));
+        }
+    }
+    if (j.contains("unimported")) {   // E18: output files left in the run directory, with the reason
+        const auto& arr = j.at("unimported");
+        if (!arr.is_array()) return bad("unimported: expected an array");
+        for (const auto& o : arr) {
+            if (auto r = check_keys(o, "unimported[]", {"field", "when", "note"}); !r) return r.error();
+            UnimportedOutput u;
+            if (!o.contains("field") || !o.contains("note")) return bad("unimported[]: 'field' and 'note' are required");
+            if (auto r = opt_field(o, "unimported[]", "field", u.field); !r) return r.error();
+            if (!o.at("note").is_string() || o.at("note").get<std::string>().empty())
+                return bad("unimported[].note: expected a non-empty string");
+            u.note = o.at("note").get<std::string>();
+            if (o.contains("when")) {
+                if (!o.at("when").is_string()) return bad("unimported[].when: expected a string");
+                u.when = o.at("when").get<std::string>();
+                json probe = json::object();
+                auto c = evaluate_condition(u.when, probe);
+                if (!c && detail_code(c.error()) == kBadCondition) return c.error();
+            }
+            b.unimported.push_back(std::move(u));
         }
     }
     return b;
@@ -511,9 +556,22 @@ nlohmann::json encode_bindings(const OperationBindings& b) {
             if (o.back_transformed) e["back_transformed"] = true;
             if (!o.when.empty()) e["when"] = o.when;
             if (!o.bands.empty()) e["bands"] = o.bands;
+            if (o.headerless) e["headerless"] = true;
+            if (!o.stratigraphic_z.empty()) e["stratigraphic_z"] = o.stratigraphic_z;
+            if (o.snapshots)
+                e["snapshots"] = json{{"interval", o.snapshots->interval}, {"iterations", o.snapshots->iterations}};
             arr.push_back(std::move(e));
         }
         j["outputs"] = std::move(arr);
+    }
+    if (!b.unimported.empty()) {
+        json arr = json::array();
+        for (const auto& u : b.unimported) {
+            json e = json{{"field", u.field}, {"note", u.note}};
+            if (!u.when.empty()) e["when"] = u.when;
+            arr.push_back(std::move(e));
+        }
+        j["unimported"] = std::move(arr);
     }
     return j;
 }

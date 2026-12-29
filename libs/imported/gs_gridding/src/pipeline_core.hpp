@@ -71,6 +71,34 @@ struct PreprocessConfig {
     double z_clamp_max{0.0};
 };
 
+// GW-ADAPT (Gridding Studio ebaaf2b, not exposed by the Workbench services)
+// Duplicate-data policy applied before gridding (GriddingOptions::duplicates).
+// Two samples are duplicates when |dx| <= x_tolerance and |dy| <= y_tolerance
+// (each sample is compared with the first sample of an existing group).
+//   KeepAll:   no change (default; kriging, natural neighbour, triangulation
+//              and Shepard still merge exact duplicates first-wins themselves).
+//   DeleteAll: drop every sample of a duplicate group (Surfer "None").
+//   First / Last: keep the first / last sample of a group in input order.
+//   Average:   one sample at the centroid of the group with the mean Z.
+enum class DuplicatePolicy : uint8_t {
+    KeepAll = 0,
+    DeleteAll = 1,
+    First = 2,
+    Last = 3,
+    Average = 4,
+};
+
+struct DuplicateConfig {
+    DuplicatePolicy policy{DuplicatePolicy::KeepAll};
+    double x_tolerance{0.0};  // >= 0
+    double y_tolerance{0.0};  // >= 0
+};
+
+// Applies `cfg` and returns the surviving samples (input order of each group's
+// first sample). Non-finite tolerances are treated as 0.
+[[nodiscard]] std::vector<PipelinePoint>
+apply_duplicate_policy(std::span<const PipelinePoint> pts, const DuplicateConfig& cfg);
+
 struct PreprocessStats {
     size_t input_count{0};
     size_t output_count{0};
@@ -105,6 +133,28 @@ struct PreprocessStats {
 // -----------------------------------------------------------------------------
 //  2. Anisotropic rotated-ellipse sector search
 // -----------------------------------------------------------------------------
+// GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+// Surfer's search boundary (opt-in per method, "surfer_search_boundary"):
+// Surfer scales the ellipse-frame offsets by the reciprocal radii rounded to
+// single precision and keeps a datum when u^2 + v^2 <= 1. It only matters for
+// data (numerically) on the ellipse: with R = 20 (1/R rounds up in float) such
+// data are excluded, with R = 4 (1/R exact) they are included. Reproduces
+// Surfer 30.1 moving average / data metrics on the Franke (R = 20) and
+// synthetic (R = 4) fixtures. The default rule keeps data with d <= R.
+[[nodiscard]] inline double surfer_inverse_radius(double r) noexcept {
+    return static_cast<double>(static_cast<float>(1.0 / r));
+}
+// True when the ellipse-frame offset (lx along the major axis, ly across) is
+// outside the Surfer boundary of semi-axes (r1, r2).
+[[nodiscard]] inline bool outside_surfer_boundary(double lx, double ly, double r1,
+                                                  double r2) noexcept {
+    const double u = lx * surfer_inverse_radius(r1);
+    const double v = ly * surfer_inverse_radius(r2);
+    return u * u + v * v > 1.0;
+}
+// Candidate radius factor that is a safe superset of the Surfer boundary.
+inline constexpr double kSurferBoundarySlack = 1.0 + 1e-6;
+
 struct EllipseSectorQuery {
     Point2D center{0.0, 0.0};
     double semi_major{1.0};          // a > 0  (along local x axis)
@@ -115,6 +165,11 @@ struct EllipseSectorQuery {
     size_t max_per_sector{0};        // 0 == unlimited
     double max_normalized_distance{1.0};  // > 0; 1.0 == on the ellipse
     bool include_center{false};      // include a point at exactly the center (nd == 0)
+    // true: Surfer's boundary rule (outside_surfer_boundary on the semi-axes
+    // scaled by max_normalized_distance) decides about hits instead of
+    // nd <= max_normalized_distance.
+    // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+    bool surfer_boundary{false};
 };
 
 struct NeighborHit {
@@ -165,6 +220,14 @@ public:
     [[nodiscard]] size_t size() const noexcept { return points_.size(); }
     [[nodiscard]] bool empty() const noexcept { return points_.empty(); }
 
+    // Tie-break of equally distant points in query() / query_filtered() /
+    // query_knn_aniso(): false (default) prefers the smaller input index;
+    // true prefers the smaller x, then the smaller y, then the smaller index
+    // (Surfer-compatible). Returned indices stay input indices.
+    // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+    void set_xy_tie_break(bool on);
+    [[nodiscard]] bool xy_tie_break() const noexcept { return !tie_rank_.empty(); }
+
     [[nodiscard]] Result<std::vector<NeighborHit>> query(const EllipseSectorQuery& q) const;
 
     // Like query(), but applies `accept(hit)` BEFORE enforcing per-sector and
@@ -208,6 +271,11 @@ private:
 
     std::vector<PipelinePoint> points_;
     std::vector<size_t> perm_;   // node ranges index into this permutation
+    // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+    std::vector<size_t> tie_rank_;  // empty: tie-break by index; else rank by (x, y, index)
+    [[nodiscard]] size_t tie_key(size_t i) const noexcept {
+        return tie_rank_.empty() ? i : tie_rank_[i];
+    }
     std::vector<Node> nodes_;
     int root_{-1};
 };

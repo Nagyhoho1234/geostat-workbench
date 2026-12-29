@@ -644,6 +644,10 @@ Result<ModifiedShepard> ModifiedShepard::build(std::span<const PipelinePoint> sa
                 break;
             }
         }
+        // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+        if (cfg.rq_mode == ShepardRqMode::Surfer && !neigh.empty()) {
+            rq_radius = 1.01 * std::sqrt(neigh.back().d2);
+        }
         impl->quads[k] = fit_local_quadratic(impl->pts, k, neigh, rq_radius, cfg.smoothing);
         if ((k & 0xFFu) == 0xFFu) {
             job.report_progress(n > 0 ? 0.5 * static_cast<double>(k + 1) / static_cast<double>(n)

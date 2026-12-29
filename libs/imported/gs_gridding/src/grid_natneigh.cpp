@@ -98,6 +98,10 @@ Result<void> validate_natneigh_config(const NatNeighConfig& cfg) {
         return gs::core::make_error(gs::core::ErrorCode::InvalidArgument,
                                     "anisotropy angle_degrees must be finite");
     }
+    if (!std::isfinite(cfg.hull_margin_cells) || cfg.hull_margin_cells < 0.0) {  // GW-ADAPT
+        return gs::core::make_error(gs::core::ErrorCode::InvalidArgument,
+                                    "hull_margin_cells must be finite and >= 0");
+    }
     return gs::core::ok_result();
 }
 
@@ -315,21 +319,47 @@ double NaturalNeighbor::eval_impl(Point2D q_world, int& hint) const noexcept {
     }
 
     // --- New Voronoi cell of q: intersection of closer-to-q half-planes ------
-    const double bx = std::max(bbox_xmax_ - bbox_xmin_, 1e-9) * 2.0 + 1e-9;
-    const double by = std::max(bbox_ymax_ - bbox_ymin_, 1e-9) * 2.0 + 1e-9;
+    // GW-ADAPT: bug fix ported from Gridding Studio 8f44ab1 (qa/surfer-bf):
+    // the cell was clipped by a fixed box and truncated next to long hull edges.
+    // Computed in q-centred coordinates. The cell is bounded for every q
+    // strictly inside the hull, but next to a long hull edge it reaches about
+    // L^2 / d beyond it (L = edge length, d = distance of q to the edge), so a
+    // fixed clipping box truncates it and biases the weights. Start from a box
+    // around the data and grow it until the cell no longer touches it (for q on
+    // the hull itself the cell is unbounded; the growth is capped and the
+    // weights then tend to the linear interpolation along the hull edge).
+    const double ext = std::max({bbox_xmax_ - bbox_xmin_, bbox_ymax_ - bbox_ymin_, 1e-9});
+    const double cx0 = 0.5 * (bbox_xmin_ + bbox_xmax_) - q.x;
+    const double cy0 = 0.5 * (bbox_ymin_ + bbox_ymax_) - q.y;
+    double half = 2.5 * ext + std::hypot(cx0, cy0);
     Poly new_cell;
-    new_cell.v = {
-        Point2D{bbox_xmin_ - bx, bbox_ymin_ - by},
-        Point2D{bbox_xmax_ + bx, bbox_ymin_ - by},
-        Point2D{bbox_xmax_ + bx, bbox_ymax_ + by},
-        Point2D{bbox_xmin_ - bx, bbox_ymax_ + by},
-    };
-    for (size_t vi : neighbors) {
-        const PipelinePoint& s = mesh.points[vi];
-        Poly clipped;
-        clip_closer_to(new_cell, q, Point2D{s.x, s.y}, clipped);
-        new_cell = std::move(clipped);
-        if (new_cell.v.empty()) break;
+    constexpr int kMaxGrowth = 8;  // box half-size up to ~16^8 data extents
+    for (int growth = 0;; ++growth) {
+        new_cell.v = {
+            Point2D{cx0 - half, cy0 - half},
+            Point2D{cx0 + half, cy0 - half},
+            Point2D{cx0 + half, cy0 + half},
+            Point2D{cx0 - half, cy0 + half},
+        };
+        for (size_t vi : neighbors) {
+            const PipelinePoint& s = mesh.points[vi];
+            Poly clipped;
+            clip_closer_to(new_cell, Point2D{0.0, 0.0}, Point2D{s.x - q.x, s.y - q.y}, clipped);
+            new_cell = std::move(clipped);
+            if (new_cell.v.empty()) break;
+        }
+        if (new_cell.v.empty() || growth >= kMaxGrowth) break;
+        const double on_box = 1e-9 * half;
+        bool touches = false;
+        for (const Point2D& v : new_cell.v) {
+            if (std::abs(v.x - (cx0 - half)) <= on_box || std::abs(v.x - (cx0 + half)) <= on_box ||
+                std::abs(v.y - (cy0 - half)) <= on_box || std::abs(v.y - (cy0 + half)) <= on_box) {
+                touches = true;
+                break;
+            }
+        }
+        if (!touches) break;
+        half *= 16.0;
     }
     const double new_area = poly_area(new_cell);
     if (!(new_area > 0.0)) {
@@ -344,12 +374,12 @@ double NaturalNeighbor::eval_impl(Point2D q_world, int& hint) const noexcept {
     double weighted = 0.0;
     for (size_t vi : neighbors) {
         const PipelinePoint& pi_pt = mesh.points[vi];
-        const Point2D pi{pi_pt.x, pi_pt.y};
+        const Point2D pi{pi_pt.x - q.x, pi_pt.y - q.y};  // GW-ADAPT: q-centred (8f44ab1)
         Poly cell = new_cell;
         for (size_t nj : vertex_neighbors_[vi]) {
             const PipelinePoint& pj = mesh.points[nj];
             Poly clipped;
-            clip_closer_to(cell, pi, Point2D{pj.x, pj.y}, clipped);
+            clip_closer_to(cell, pi, Point2D{pj.x - q.x, pj.y - q.y}, clipped);
             cell = std::move(clipped);
             if (cell.v.empty()) break;
         }
@@ -431,6 +461,43 @@ Result<Grid2D> NaturalNeighbor::grid(const GridGeometry& geom, JobContext& job) 
             }
         });
     if (!run_res) return run_res.error();
+    // GW-ADAPT: Surfer-compatible hull margin (NatNeighConfig::hull_margin_cells).
+    if (cfg_.hull_margin_cells > 0.0 && geom.cols > 1 && geom.rows > 1) {
+        // hull boundary = mesh edges without a neighbour (world coordinates)
+        struct Seg { double ax, ay, bx, by; };
+        std::vector<Seg> hull;
+        for (size_t t = 0; t < mesh_.triangles.size(); ++t) {
+            const TriangTriangle& tr = mesh_.triangles[t];
+            const size_t v[3] = {tr.a, tr.b, tr.c};
+            for (int e = 0; e < 3; ++e) {
+                if (mesh_.adjacency[t][static_cast<size_t>(e)] >= 0) continue;
+                const PipelinePoint& p = mesh_.points[v[(e + 1) % 3]];
+                const PipelinePoint& q = mesh_.points[v[(e + 2) % 3]];
+                hull.push_back({p.x, p.y, q.x, q.y});
+            }
+        }
+        const double margin = cfg_.hull_margin_cells * std::min(geom.dx(), geom.dy());
+        const double m2 = margin * margin;
+        for (uint64_t r = 0; r < geom.rows; ++r) {
+            for (uint64_t c = 0; c < geom.cols; ++c) {
+                double& z = out.z[static_cast<size_t>(r) * static_cast<size_t>(geom.cols) +
+                                  static_cast<size_t>(c)];
+                if (gs::core::is_nodata(z)) continue;
+                const double px = geom.x_at(c), py = geom.y_at(r);
+                for (const Seg& sg : hull) {
+                    const double ex = sg.bx - sg.ax, ey = sg.by - sg.ay;
+                    const double l2 = ex * ex + ey * ey;
+                    double t = l2 > 0.0 ? ((px - sg.ax) * ex + (py - sg.ay) * ey) / l2 : 0.0;
+                    t = std::clamp(t, 0.0, 1.0);
+                    const double qx = sg.ax + t * ex - px, qy = sg.ay + t * ey - py;
+                    if (qx * qx + qy * qy < m2) {
+                        z = gs::core::kNoDataValue;
+                        break;
+                    }
+                }
+            }
+        }
+    }
     out.recompute_extents();
     return out;
 }

@@ -57,6 +57,8 @@ using gs::core::Result;
 
 namespace {
 
+void strip_closing_vertex(std::vector<VectorVertex>& ring);  // GW-ADAPT: used by the DXF reader (781b099)
+
 [[nodiscard]] std::string path_to_utf8(const std::filesystem::path& p) {
     const auto u8 = p.u8string();
     return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
@@ -604,6 +606,10 @@ Result<VectorDataset> read_dxf_native(const std::filesystem::path& path) {
             }
             const bool is_closed = ((flags & 1) != 0);
             expand_dxf_bulges(f.vertices, bulges, is_closed);
+            // GW-ADAPT: bug fix ported from Gridding Studio 781b099 (qa/surfer-bf).
+            // A closed polyline may repeat its first vertex at the end (Surfer's
+            // ExportContours does); rings are stored open, so drop the repeat.
+            if (is_closed) strip_closing_vertex(f.vertices);
             if (is_closed && f.vertices.size() >= 3) f.kind = VectorGeomKind::Polygon;
             if (in_gs_hole && f.vertices.size() >= 3 && !ds.features.empty() &&
                 ds.features.back().kind == VectorGeomKind::Polygon) {
@@ -654,6 +660,10 @@ Result<VectorDataset> read_dxf_native(const std::filesystem::path& path) {
             f.has_z = saw_z;
             const bool is_closed = ((flags & 1) != 0);
             expand_dxf_bulges(f.vertices, bulges, is_closed);
+            // GW-ADAPT: bug fix ported from Gridding Studio 781b099 (qa/surfer-bf).
+            // A closed polyline may repeat its first vertex at the end (Surfer's
+            // ExportContours does); rings are stored open, so drop the repeat.
+            if (is_closed) strip_closing_vertex(f.vertices);
             if (is_closed && f.vertices.size() >= 3) f.kind = VectorGeomKind::Polygon;
             if (in_gs_hole && f.vertices.size() >= 3 && !ds.features.empty() &&
                 ds.features.back().kind == VectorGeomKind::Polygon) {

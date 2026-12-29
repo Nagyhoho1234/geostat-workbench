@@ -103,7 +103,10 @@ grid_extract_faults(std::span<const ConstraintLine> constraints);
 // excluding fault-blocked samples. Sorted by (d2, index). `radius_major` <= 0
 // means unlimited (all unblocked samples); `radius_minor` <= 0 means
 // radius_minor = radius_major. `index` (optional) only accelerates the radius
-// pre-filter. Never fails: an invalid query returns an empty vector.
+// GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+// pre-filter. `surfer_boundary` applies Surfer's boundary rule
+// (outside_surfer_boundary) instead of nd <= 1 (default).
+// Never fails: an invalid query returns an empty vector.
 [[nodiscard]] std::vector<GridNeighbor>
 gather_neighbors(Point2D query,
                  std::span<const PipelinePoint> points,
@@ -111,7 +114,9 @@ gather_neighbors(Point2D query,
                  const Anisotropy& anisotropy,
                  double radius_major,
                  double radius_minor,
-                 std::span<const ConstraintLine> faults);
+                 std::span<const ConstraintLine> faults,
+                 // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+                 bool surfer_boundary = false);
 
 // True when the common neighbourhood fields (anisotropy, radii, breakline
 // tolerance) are valid; on failure `what` names the offending field.
@@ -131,6 +136,13 @@ struct NearestNeighborConfig {
     std::vector<ConstraintLine> constraints{};  // faults block, breaklines supersede z
     double breakline_tolerance{0.0};       // >= 0, distance for breakline Z superseding
     bool apply_breakline_supersede{true};
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    // true: data exactly on the search ellipse / radius are excluded (strict
+    // d < R, as Surfer does); false (default): included (d <= R).
+    bool surfer_search_boundary{false};
+    // true: equally distant samples are ranked by smaller x, then smaller y
+    // (Surfer); false (default): by input order.
+    bool xy_tie_break{false};
 };
 
 [[nodiscard]] Result<void> validate_nearest_neighbor_config(const NearestNeighborConfig& cfg);
@@ -188,6 +200,10 @@ struct MovingAverageConfig {
     std::vector<ConstraintLine> constraints{};
     double breakline_tolerance{0.0};
     bool apply_breakline_supersede{true};
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    // true: data exactly on the search ellipse / radius are excluded (strict
+    // d < R, as Surfer does); false (default): included (d <= R).
+    bool surfer_search_boundary{false};
 };
 
 [[nodiscard]] Result<void> validate_moving_average_config(const MovingAverageConfig& cfg);
@@ -291,6 +307,17 @@ struct LocalPolynomialConfig {
     std::vector<ConstraintLine> constraints{};
     double breakline_tolerance{0.0};
     bool apply_breakline_supersede{true};
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    // true: data exactly on the search ellipse / radius are excluded (strict
+    // d < R, as Surfer does); false (default): included (d <= R).
+    bool surfer_search_boundary{false};
+    // GW-ADAPT (Gridding Studio e88128d, opt-in Surfer options)
+    // Surfer-compatible local polynomial (validated against Surfer 30.1):
+    // least-squares weight (1 - d~)^(2p) (Surfer applies W = (1 - d~)^p to the
+    // residual), only the requested order (no lower-order / weighted-mean
+    // fallback), NoData when fewer than (order+1)(order+2)/2 data lie strictly
+    // inside the ellipse or the weighted design is rank deficient.
+    bool surfer_compatible{false};
 };
 
 [[nodiscard]] Result<void> validate_local_polynomial_config(const LocalPolynomialConfig& cfg);

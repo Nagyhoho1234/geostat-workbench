@@ -8,6 +8,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
+// GW-ADAPT (ebaaf2b: apply_duplicate_policy)
+#include <unordered_map>
 #include <limits>
 #include <numbers>
 #include <queue>
@@ -337,6 +341,106 @@ Result<SpatialIndex2D> SpatialIndex2D::build(std::span<const PipelinePoint> poin
     return idx;
 }
 
+// GW-ADAPT (Gridding Studio ebaaf2b: duplicate policy, not exposed by the Workbench services)
+std::vector<PipelinePoint> apply_duplicate_policy(std::span<const PipelinePoint> pts,
+                                                  const DuplicateConfig& cfg) {
+    if (cfg.policy == DuplicatePolicy::KeepAll) return {pts.begin(), pts.end()};
+    const double xt = (std::isfinite(cfg.x_tolerance) && cfg.x_tolerance > 0.0) ? cfg.x_tolerance : 0.0;
+    const double yt = (std::isfinite(cfg.y_tolerance) && cfg.y_tolerance > 0.0) ? cfg.y_tolerance : 0.0;
+    // Bucket key per axis: cell index for a tolerance > 0, else the exact value.
+    auto key_of = [](double v, double tol) -> int64_t {
+        if (tol > 0.0) return static_cast<int64_t>(std::floor(v / tol));
+        int64_t bits = 0;
+        const double vv = (v == 0.0) ? 0.0 : v;  // fold -0 into +0
+        std::memcpy(&bits, &vv, sizeof bits);
+        return bits;
+    };
+    struct KeyHash {
+        size_t operator()(const std::pair<int64_t, int64_t>& k) const noexcept {
+            uint64_t h = static_cast<uint64_t>(k.first) * 0x9E3779B97F4A7C15ULL;
+            h ^= static_cast<uint64_t>(k.second) + 0x9E3779B97F4A7C15ULL + (h << 6) + (h >> 2);
+            return static_cast<size_t>(h);
+        }
+    };
+    std::unordered_map<std::pair<int64_t, int64_t>, std::vector<size_t>, KeyHash> buckets;
+    std::vector<std::vector<size_t>> groups;  // members in input order
+    std::vector<size_t> rep;                  // first member of each group
+    const int sx = xt > 0.0 ? 1 : 0;
+    const int sy = yt > 0.0 ? 1 : 0;
+    for (size_t i = 0; i < pts.size(); ++i) {
+        const PipelinePoint& p = pts[i];
+        const int64_t kx = key_of(p.x, xt);
+        const int64_t ky = key_of(p.y, yt);
+        size_t found = groups.size();
+        for (int ox = -sx; ox <= sx && found == groups.size(); ++ox) {
+            for (int oy = -sy; oy <= sy && found == groups.size(); ++oy) {
+                auto it = buckets.find({kx + ox, ky + oy});
+                if (it == buckets.end()) continue;
+                for (size_t g : it->second) {
+                    const PipelinePoint& r = pts[rep[g]];
+                    if (std::abs(p.x - r.x) <= xt && std::abs(p.y - r.y) <= yt) {
+                        found = g;
+                        break;
+                    }
+                }
+            }
+        }
+        if (found == groups.size()) {
+            buckets[{kx, ky}].push_back(groups.size());
+            groups.push_back({i});
+            rep.push_back(i);
+        } else {
+            groups[found].push_back(i);
+        }
+    }
+    std::vector<PipelinePoint> out;
+    out.reserve(groups.size());
+    for (const std::vector<size_t>& g : groups) {
+        if (g.size() == 1) {
+            out.push_back(pts[g[0]]);
+            continue;
+        }
+        switch (cfg.policy) {
+            case DuplicatePolicy::DeleteAll: break;
+            case DuplicatePolicy::First: out.push_back(pts[g.front()]); break;
+            case DuplicatePolicy::Last: out.push_back(pts[g.back()]); break;
+            case DuplicatePolicy::Average: {
+                double ax = 0.0, ay = 0.0, az = 0.0;
+                for (size_t i : g) {
+                    ax += pts[i].x;
+                    ay += pts[i].y;
+                    az += pts[i].z;
+                }
+                const double m = static_cast<double>(g.size());
+                PipelinePoint q = pts[g.front()];
+                q.x = ax / m;
+                q.y = ay / m;
+                q.z = az / m;
+                out.push_back(q);
+                break;
+            }
+            case DuplicatePolicy::KeepAll:
+                for (size_t i : g) out.push_back(pts[i]);
+                break;
+        }
+    }
+    return out;
+}
+
+// GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+void SpatialIndex2D::set_xy_tie_break(bool on) {
+    tie_rank_.clear();
+    if (!on || points_.empty()) return;
+    std::vector<size_t> order(points_.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [this](size_t a, size_t b) {
+        if (points_[a].x != points_[b].x) return points_[a].x < points_[b].x;
+        return points_[a].y < points_[b].y;
+    });
+    tie_rank_.resize(points_.size());
+    for (size_t r = 0; r < order.size(); ++r) tie_rank_[order[r]] = r;
+}
+
 int SpatialIndex2D::build_node(size_t begin, size_t end, int depth) {
     Node node;
     node.begin = begin;
@@ -435,16 +539,24 @@ Result<std::vector<NeighborHit>> SpatialIndex2D::finish_query(
     std::vector<NeighborHit>& raw,
     const std::function<bool(const NeighborHit&)>& accept) const {
     const int sectors = q.sectors;
-    std::sort(raw.begin(), raw.end(), [](const NeighborHit& x, const NeighborHit& y) {
+    std::sort(raw.begin(), raw.end(), [this](const NeighborHit& x, const NeighborHit& y) {
         if (x.normalized_distance != y.normalized_distance)
             return x.normalized_distance < y.normalized_distance;
-        return x.index < y.index;
+        // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+        return tie_key(x.index) < tie_key(y.index);
     });
     std::vector<int> per_sector(static_cast<size_t>(sectors), 0);
     std::vector<NeighborHit> result;
     result.reserve(std::min(raw.size(), q.max_neighbors));
     for (NeighborHit& h : raw) {
         if (h.normalized_distance == 0.0 && !q.include_center) continue;
+        // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+        if (q.surfer_boundary &&
+            outside_surfer_boundary(h.local_x, h.local_y,
+                                    q.semi_major * q.max_normalized_distance,
+                                    q.semi_minor * q.max_normalized_distance)) {
+            continue;
+        }
         if (accept && !accept(h)) continue;
         const int s = ellipse_sector_of(h.local_x, h.local_y, q.semi_major, q.semi_minor, sectors);
         h.sector = s;
@@ -489,7 +601,10 @@ Result<std::vector<NeighborHit>> SpatialIndex2D::query_filtered(
     const double s_rot = std::sin(q.rotation_rad);
     std::vector<NeighborHit> raw;
     collect(root_, q.center, q.semi_major, q.semi_minor, c_rot, s_rot,
-            q.max_normalized_distance, 0, 0, 0, 0, raw);
+            // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+            q.surfer_boundary ? q.max_normalized_distance * kSurferBoundarySlack
+                              : q.max_normalized_distance,
+            0, 0, 0, 0, raw);
     return finish_query(q, raw, accept);
 }
 
@@ -560,11 +675,13 @@ std::vector<std::pair<double, size_t>> SpatialIndex2D::query_knn_aniso(
     struct HeapEntry {
         double dist;
         size_t index;
+        // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+        size_t key;  // tie-break key (index, or the (x, y) rank)
     };
     struct WorseFirst {
         bool operator()(const HeapEntry& a, const HeapEntry& b) const noexcept {
             if (a.dist != b.dist) return a.dist < b.dist;
-            return a.index < b.index;
+            return a.key < b.key;
         }
     };
     std::priority_queue<HeapEntry, std::vector<HeapEntry>, WorseFirst> heap;
@@ -602,12 +719,14 @@ std::vector<std::pair<double, size_t>> SpatialIndex2D::query_knn_aniso(
                 const double v = rho * (-s_rot * dx + c_rot * dy);
                 const double d = std::hypot(u, v);
                 if (d > limit) continue;
+                // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+                const size_t key = tie_key(pi);
                 if (heap.size() < k) {
-                    heap.push(HeapEntry{d, pi});
+                    heap.push(HeapEntry{d, pi, key});
                 } else if (d < heap.top().dist ||
-                           (d == heap.top().dist && pi < heap.top().index)) {
+                           (d == heap.top().dist && key < heap.top().key)) {
                     heap.pop();
-                    heap.push(HeapEntry{d, pi});
+                    heap.push(HeapEntry{d, pi, key});
                 }
             }
             continue;
@@ -634,7 +753,15 @@ std::vector<std::pair<double, size_t>> SpatialIndex2D::query_knn_aniso(
         out.emplace_back(heap.top().dist, heap.top().index);
         heap.pop();
     }
-    std::sort(out.begin(), out.end());
+    // GW-ADAPT (Gridding Studio ebaaf2b, opt-in Surfer search boundary / (x, y) tie-break)
+    if (tie_rank_.empty()) {
+        std::sort(out.begin(), out.end());
+    } else {
+        std::sort(out.begin(), out.end(), [this](const auto& a, const auto& b) {
+            if (a.first != b.first) return a.first < b.first;
+            return tie_rank_[a.second] < tie_rank_[b.second];
+        });
+    }
     return out;
 }
 

@@ -32,7 +32,7 @@ What is still unresolved is listed at the end.
 - sisim_lm defects fixed as GW-ADAPT: accepted. (E6)
 - Missing values as 1e30 above tmax = 1e21 (amended from 1e21 by review D-01), gamv importer rules, gamv/varmap one variable per run: accepted. (WS8-2, WS8-8, WS8-12)
 - cokb3d block filling and indicator forms without a model set: accepted. (WS8-6, WS8-5)
-- Unbound outputs: postsim is now bound; dual3d, the fluvsim Z axis and the iksim lower limit stay as before. (E18)
+- Unbound outputs: postsim is bound; dual3d (koption 0), fluvsim (stratigraphic Z) and anneal (final images) are imported (D49); the dual3d jackknife output, fluvsim side files and the iksim lower limit stay as before. (E18)
 
 ## Product scope
 
@@ -48,12 +48,12 @@ What is still unresolved is listed at the end.
 ## Platforms and CI
 
 - CI: parked by D25, nothing is pushed and CI does not run until thorough testing is done. (E9, E10)
-- LNK1235 mitigations (/Z7, link pool 8, one build per tree): accepted. (E45, E-P-9)
+- LNK1235 mitigations (/Z7, link pool 8, one build per tree): accepted; now also /INCREMENTAL:NO, delete-before-lib and a logged retry (D50). (E45, E-P-9)
 
 ## Still open
 
 - CI-dependent tests: ifx/VS 2026 on runners, sisim_lm gfortran build, process-tree cancel and GridStack mmap on Linux/macOS. (E10, E15, E19, E33)
-- Gridding Studio side: gridding-software PRs; QA of minimum curvature, RBF, natural-neighbour hull edges; V-F3/V-F4/V-F5. (E12, E11, E-V-7)
+- Gridding Studio side: gridding-software PRs. Workbench copy (D48, opt-in): RBF, minimum curvature and natural-neighbour blanking match Surfer; natural-neighbour cell clipping, block drift row, DXF/BLN bugs fixed by default; open: sector ties (not adaptable). (E12, E11, E-V-7)
 - Installer tool, chosen at release. (E-P-4)
 - GSLIB Grid-type inputs and remaining gridded outputs (new C5 role); external drift / LVM kriging from the dialog and gwb. (review UI M5, services M10)
 - Removing unused contract types (normalize_sill_to_one alias, IOperation) at the first breaking contract change. (E46, D28)

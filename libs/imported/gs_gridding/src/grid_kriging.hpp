@@ -155,8 +155,12 @@ enum class KrigingKind : std::uint8_t {
 // GW-ADAPT: block quadrature weight table (decision round, docs/validation/findings.md V-F8).
 // GaussLegendre is Gridding Studio's normalised 3x3 product rule (weights sum to 1).
 // Surfer is the table Surfer 30 uses: same nodes, centre 64/324, edges 40/324,
-// but corners 25/384 instead of 25/324 (weights sum to 0.95177). Reproduces
-// Surfer's block estimates and standard deviations to ~1e-9.
+// but corners 25/384 instead of 25/324 (weights sum to 0.95177), in the
+// covariance terms only; the drift row keeps the plain Gauss-Legendre weights
+// (exact cell average: x^2 -> x0^2 + dx^2 / 12; GW-ADAPT fix from Gridding
+// Studio 85a89ca), so the unbiasedness constraint stays sum(lambda) = 1.
+// Reproduces Surfer's block estimates and standard deviations to ~1e-9, with
+// linear and quadratic drift.
 enum class KrigingBlockRule : std::uint8_t {
     GaussLegendre = 0,
     Surfer = 1,

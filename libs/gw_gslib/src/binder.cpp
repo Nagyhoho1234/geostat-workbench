@@ -154,6 +154,7 @@ public:
         out_.values_json = std::move(*done);
         if (b.grid) effective_grid(*b.grid);
         for (const auto& gi : b.grid_inputs) bind_grid_input(gi, b.grid.has_value());   // M5: after the final grid
+        for (const auto& u : b.unimported) note_unimported(u);
         out_.values = to_variant_map(out_.values_json);
         return std::move(out_);
     }
@@ -1092,6 +1093,19 @@ private:
         if (!gi.column.empty() && !gi.all_bands)
             set_final(gi.column, json(std::int64_t{1}), Role::GridInputColumn, id, rev, {});   // one column staged
         out_.grid_input_exports.push_back(std::move(ex));
+    }
+
+    // E18: an output the importers cannot read honestly is named in the warnings
+    // (shown by the toolbox, recorded in RunRecord::notes) while its condition holds.
+    void note_unimported(const UnimportedOutput& u) {
+        if (!u.when.empty()) {
+            auto c = evaluate_condition(u.when, out_.values_json);
+            if (!c || !*c) return;
+        }
+        const json& v = out_.values_json;
+        const std::string file = v.contains(u.field) && v[u.field].is_string() ? v[u.field].get<std::string>() : std::string();
+        out_.warnings.push_back((file.empty() ? u.field : file + " (" + u.field + ")") +
+                                " is not imported, it stays in the run directory: " + u.note);
     }
 
     // ---- outputs -------------------------------------------------------------------------------

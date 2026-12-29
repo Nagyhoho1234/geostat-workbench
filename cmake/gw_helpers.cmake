@@ -47,11 +47,52 @@ endif()
 # library when the machine is under heavy parallel load (several -j builds at
 # once; E45). No second writer or missing ordering exists in build.ninja
 # (checked by the gw_build_graph test), so executable/shared links run through
-# a launcher that retries that one error (cmake/gw_link_retry.cmake).
+# a launcher that retries that one error (cmake/gw_link_retry.cmake) and logs
+# each retry to <build>/gw_link_retry.log.
 option(GW_LINK_RETRY "Retry MSVC links that fail with LNK1235 (E45)" ON)
 if(MSVC AND GW_LINK_RETRY AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
     set(CMAKE_CXX_LINKER_LAUNCHER
-        "${CMAKE_COMMAND};-P;${CMAKE_CURRENT_LIST_DIR}/gw_link_retry.cmake;--")
+        "${CMAKE_COMMAND};-DGW_LINK_RETRY_LOG=${CMAKE_BINARY_DIR}/gw_link_retry.log;-P;${CMAKE_CURRENT_LIST_DIR}/gw_link_retry.cmake;--")
+endif()
+# MSVC: link executables and DLLs with /INCREMENTAL:NO in every configuration.
+# CMake's defaults put /INCREMENTAL in the Debug and RelWithDebInfo linker
+# flags. Every recorded LNK1235 came from an incremental relink over an
+# existing .ilk after a library or object it pulls in had changed, never from
+# a full link (E45). It also drops the 40-140 MB .ilk next to each executable.
+# test_gw_build_graph checks the link edges in build.ninja.
+option(GW_LINK_NO_INCREMENTAL "Link MSVC executables and DLLs with /INCREMENTAL:NO (E45)" ON)
+if(MSVC AND GW_LINK_NO_INCREMENTAL)
+    set(_gw_cfgs Debug Release RelWithDebInfo MinSizeRel ${CMAKE_CONFIGURATION_TYPES} ${CMAKE_BUILD_TYPE})
+    list(REMOVE_DUPLICATES _gw_cfgs)
+    foreach(_gw_kind IN ITEMS EXE SHARED MODULE)
+        set(_gw_v CMAKE_${_gw_kind}_LINKER_FLAGS)
+        string(REGEX REPLACE "(^| )[/-]INCREMENTAL(:YES)?( |$)" "\\1\\3" ${_gw_v} "${${_gw_v}}")
+        foreach(_gw_cfg IN LISTS _gw_cfgs)
+            string(TOUPPER "${_gw_cfg}" _gw_cfg)
+            set(_gw_v CMAKE_${_gw_kind}_LINKER_FLAGS_${_gw_cfg})
+            string(REGEX REPLACE "(^| )[/-]INCREMENTAL(:YES)?( |$)" "\\1/INCREMENTAL:NO\\3"
+                   ${_gw_v} "${${_gw_v}}")
+            if(NOT ${_gw_v} MATCHES "[/-]INCREMENTAL:NO")
+                string(APPEND ${_gw_v} " /INCREMENTAL:NO")
+            endif()
+        endforeach()
+    endforeach()
+endif()
+# lib.exe (link.exe /lib) rewrites an existing .lib in place: same file id, the
+# file is cut to 0 bytes, grown through a mapped view in 2^n MB steps and then
+# cut to its final size. Deleting the old .lib first makes every archive step
+# write a new file, so no consumer can ever see a file that was rewritten in
+# place (E45). Costs one `cmake -E rm` per archive step. test_gw_build_graph
+# checks rules.ninja for the delete.
+option(GW_LIB_DELETE_FIRST "Delete a static library before lib.exe writes it (MSVC, E45)" ON)
+if(MSVC AND GW_LIB_DELETE_FIRST AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
+    foreach(_gw_lang IN ITEMS C CXX)
+        if(DEFINED CMAKE_${_gw_lang}_CREATE_STATIC_LIBRARY
+           AND NOT CMAKE_${_gw_lang}_CREATE_STATIC_LIBRARY MATCHES " -E rm -f <TARGET>")
+            list(PREPEND CMAKE_${_gw_lang}_CREATE_STATIC_LIBRARY
+                 "\"${CMAKE_COMMAND}\" -E rm -f <TARGET>")
+        endif()
+    endforeach()
 endif()
 
 # ---- flag targets ------------------------------------------------------------

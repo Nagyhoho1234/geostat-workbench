@@ -13,17 +13,28 @@ function(run_case name fail_times fail_code expect_rc expect_count expect_re)
         endif()
     endif()
     set(counter "${WORK}/${name}.count")
-    file(REMOVE "${counter}")
+    set(retry_log "${WORK}/${name}.retry.log")
+    file(REMOVE "${counter}" "${retry_log}")
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" -P "${RETRY_SCRIPT}" --
+        COMMAND "${CMAKE_COMMAND}" "-DGW_LINK_RETRY_LOG=${retry_log}" -P "${RETRY_SCRIPT}" --
                 "${CMAKE_COMMAND}" -DCOUNTER_FILE=${counter} -DFAIL_TIMES=${fail_times}
-                -DFAIL_CODE=${fail_code} -P "${FAKE}"
+                -DFAIL_CODE=${fail_code} -P "${FAKE}" /OUT:bin/fake.exe
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     file(READ "${counter}" n)
     if(NOT rc STREQUAL "${expect_rc}" OR NOT n EQUAL expect_count OR NOT out MATCHES "${expect_re}")
         message(FATAL_ERROR "case ${name}: rc=${rc} (want ${expect_rc}) runs=${n} (want ${expect_count})\nstdout:\n${out}\nstderr:\n${err}")
     endif()
-    message(STATUS "case ${name}: ok (rc=${rc}, runs=${n})")
+    # Every retry leaves one line naming the target and the LNK1235 message.
+    set(n_logged 0)
+    if(EXISTS "${retry_log}")
+        file(STRINGS "${retry_log}" logged REGEX "bin/fake.exe retry [0-9]/[0-9]: .*LNK1235")
+        list(LENGTH logged n_logged)
+    endif()
+    math(EXPR want_logged "${n} - 1")
+    if(NOT n_logged EQUAL want_logged)
+        message(FATAL_ERROR "case ${name}: ${n_logged} retry log lines (want ${want_logged})")
+    endif()
+    message(STATUS "case ${name}: ok (rc=${rc}, runs=${n}, logged=${n_logged})")
 endfunction()
 run_case(pass       0 lnk1235 0    1 "fake link ok")
 run_case(retry_once 1 lnk1235 0    2 "retry 1/2.*fake link ok")

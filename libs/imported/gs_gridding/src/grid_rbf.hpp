@@ -133,6 +133,36 @@ inline constexpr double kRbfAutoMemoryFraction = 0.5;
     double memory_fraction = kRbfAutoMemoryFraction) noexcept;
 
 // -----------------------------------------------------------------------------
+//  GW-ADAPT: polynomial term and automatic R^2 rule (docs/validation/findings.md V-F4)
+// -----------------------------------------------------------------------------
+// Polynomial added to the radial sum, with the matching side conditions:
+//   None     : z = sum_j w_j phi_j                        (Gridding Studio, default)
+//   Constant : z = sum_j w_j phi_j + c,          sum_j w_j = 0
+//   Linear   : z = sum_j w_j phi_j + c + a x + b y,
+//              sum_j w_j = sum_j w_j x_j = sum_j w_j y_j = 0
+// Surfer 30 uses Constant for the multiquadric and inverse multiquadric and
+// Linear for multilog, natural cubic spline and thin plate spline (each
+// reproduces Surfer's grids to ~1e-6, tests/parity/surfer).
+enum class RbfPolynomial : uint8_t { None = 0, Constant = 1, Linear = 2 };
+
+// Surfer's polynomial term for a kernel (see RbfPolynomial).
+[[nodiscard]] constexpr RbfPolynomial rbf_surfer_polynomial(RbfKernel kernel) noexcept {
+    return (kernel == RbfKernel::Multiquadric || kernel == RbfKernel::InverseMultiquadric)
+               ? RbfPolynomial::Constant
+               : RbfPolynomial::Linear;
+}
+
+// Automatic R^2 (auto_r_squared == true):
+//   GriddingStudio : L_diag^2 / (25 n), L_diag in working (anisotropic) space (default)
+//   Surfer         : the same formula on the data extent in the input
+//                    coordinates, rounded to two significant digits (Surfer
+//                    30: 76276.2 -> 76000, 0.10667 -> 0.11)
+enum class RbfRSquaredRule : uint8_t { GriddingStudio = 0, Surfer = 1 };
+
+// Rounds a positive value to two significant digits (Surfer's default R^2).
+[[nodiscard]] double rbf_round_two_significant(double v) noexcept;
+
+// -----------------------------------------------------------------------------
 //  Configuration / model
 // -----------------------------------------------------------------------------
 struct RbfConfig {
@@ -153,6 +183,8 @@ struct RbfConfig {
     //   any other value               : explicit cap
     // Allocation failure is reported as OutOfMemory.
     size_t max_dense_samples{kRbfDenseSamplesAuto};
+    RbfPolynomial polynomial{RbfPolynomial::None};                    // GW-ADAPT
+    RbfRSquaredRule r_squared_rule{RbfRSquaredRule::GriddingStudio};  // GW-ADAPT
 };
 
 struct RbfModel {
@@ -162,6 +194,11 @@ struct RbfModel {
     Anisotropy anisotropy{};        // working-space anisotropy used for lag h_ki
     std::vector<Point2D> centers;   // sample coordinates (order preserved)
     std::vector<double> weights;    // one weight per center
+    // GW-ADAPT: polynomial term c + a (x - poly_x0) / poly_scale + b (y - poly_y0) / poly_scale
+    // (all 0 unless RbfConfig::polynomial; a = b = 0 for Constant)
+    RbfPolynomial polynomial{RbfPolynomial::None};
+    double poly_c{0.0}, poly_a{0.0}, poly_b{0.0};
+    double poly_x0{0.0}, poly_y0{0.0}, poly_scale{1.0};
 
     [[nodiscard]] size_t sample_count() const noexcept { return centers.size(); }
     [[nodiscard]] bool empty() const noexcept { return centers.empty(); }

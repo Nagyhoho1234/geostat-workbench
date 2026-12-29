@@ -519,10 +519,11 @@ TEST_CASE("BLN: malformed headers are rejected with ParseError", "[t027][bln][ma
         REQUIRE_FALSE(r.has_value());
         REQUIRE(r.error().code == ErrorCode::ParseError);
     }
-    SECTION("unexpected trailing text after flag") {
+    // GW-ADAPT: Surfer's unquoted BLN names are accepted (Gridding Studio 781b099).
+    SECTION("unquoted text after flag is the object name (Surfer)") {
         const auto r = parse_bln("2,1 extra\n0,0\n1,1\n");
-        REQUIRE_FALSE(r.has_value());
-        REQUIRE(r.error().code == ErrorCode::ParseError);
+        REQUIRE(r.has_value());
+        REQUIRE(r->objects[0].name == "extra");
     }
     SECTION("unterminated quoted name") {
         const auto r = parse_bln("1,1 \"open\n0,0\n");

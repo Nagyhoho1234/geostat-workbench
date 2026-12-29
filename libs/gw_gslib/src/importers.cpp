@@ -167,6 +167,152 @@ Result<GridStack> realizations(const fs::path& p, const GridDef& def, std::int64
     return s;
 }
 
+// ---- E18: layouts outside the GeoEAS readers ------------------------------------------------
+namespace {
+double missing_of(double v, std::optional<double> unest) {
+    if (!std::isfinite(v) || v >= 1.0e21 || (unest && v == *unest)) return std::nan("");
+    return v;
+}
+}  // namespace
+
+Result<Grid> headerless_grid(const fs::path& p, const GridDef& def, const std::string& band, std::optional<double> unest) {
+    if (auto v = def.validate(); !v) return v.error();
+    auto text = slurp(p);
+    if (!text) return text.error();
+    const auto cells = static_cast<std::size_t>(def.cell_count());
+    std::vector<double> vals;
+    vals.reserve(cells);
+    std::size_t line_no = 0;
+    for (const auto line : split_lines(*text)) {
+        ++line_no;
+        auto nums = numbers(line);
+        if (!nums)
+            return bad(p, "line " + std::to_string(line_no) +
+                              " is not numeric; the file has no header, one value per grid node is expected");
+        for (const double v : *nums) vals.push_back(missing_of(v, unest));
+    }
+    if (vals.size() != cells)
+        return bad(p, std::to_string(vals.size()) + " values, the grid has " + std::to_string(cells) + " nodes (" +
+                          std::to_string(def.nx) + " x " + std::to_string(def.ny) + " x " + std::to_string(def.nz) + ")");
+    Grid g;
+    g.def = def;
+    g.band_names = {band};
+    g.bands.push_back(std::move(vals));
+    return g;
+}
+
+GridDef stratigraphic_grid(const GridDef& xy, std::int64_t nz) {
+    GridDef g = xy;
+    g.nz = nz;
+    g.zsiz = nz > 0 ? 1.0 / static_cast<double>(nz) : 1.0;
+    g.zmn = 0.5 * g.zsiz;
+    return g;
+}
+
+std::optional<std::vector<std::int64_t>> snapshot_counts(const std::vector<std::string>& console, std::int64_t nreal,
+                                                         std::int64_t interval, std::int64_t max_iterations) {
+    if (interval < 1 || max_iterations < 1 || nreal < 1) return std::nullopt;
+    if (interval >= max_iterations) return std::vector<std::int64_t>(static_cast<std::size_t>(nreal), 1);
+    constexpr std::string_view kKey = "Working on";
+    std::vector<std::int64_t> iterations;   // per realization
+    for (const auto& line : console) {
+        const auto at = line.find(kKey);
+        if (at == std::string::npos) continue;
+        std::string_view rest = std::string_view(line).substr(at + kKey.size());
+        const auto b = rest.find_first_not_of(' ');
+        if (b == std::string_view::npos) return std::nullopt;
+        rest = rest.substr(b);
+        const std::string_view tok = rest.substr(0, rest.find(' '));
+        std::int64_t it = 0;
+        const auto r = std::from_chars(tok.data(), tok.data() + tok.size(), it);
+        const bool numeric = r.ec == std::errc{} && r.ptr == tok.data() + tok.size();
+        if (numeric && it == 1) iterations.push_back(0);   // a new realization
+        if (iterations.empty()) return std::nullopt;
+        const std::int64_t expected = iterations.back() + 1;
+        // i2 format: iterations from 100 on print as "**".
+        if (numeric ? it != expected : (expected < 100 || tok.find_first_not_of('*') != std::string_view::npos))
+            return std::nullopt;
+        iterations.back() = expected;
+    }
+    if (static_cast<std::int64_t>(iterations.size()) != nreal) return std::nullopt;
+    std::vector<std::int64_t> counts;
+    for (const std::int64_t k : iterations) {
+        if (k > max_iterations) return std::nullopt;
+        counts.push_back((k - 1) / interval + 1);
+    }
+    return counts;
+}
+
+Result<GridStack> last_snapshots(const fs::path& p, const GridDef& def, const std::vector<std::int64_t>& counts,
+                                 std::optional<double> unest, const fs::path& storage) {
+    if (auto v = def.validate(); !v) return v.error();
+    for (const std::int64_t c : counts)
+        if (c < 1) return bad(p, "every realization needs at least one snapshot");
+    std::ifstream in(p, std::ios::binary);
+    if (!in) return make_gw_error(ErrorCode::FileNotFound, kBadOutput, p.generic_string() + ": output file not found");
+    std::string line;
+    auto next_line = [&]() -> bool {
+        if (!std::getline(in, line)) return false;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        return true;
+    };
+    if (!next_line()) return bad(p, "empty file");
+    if (!next_line()) return bad(p, "no variable count line");
+    const auto nv = numbers(line);
+    if (!nv || nv->empty() || nv->front() < 1 || nv->front() != std::floor(nv->front()))
+        return bad(p, "line 2: expected the number of variables");
+    const auto nvar = static_cast<std::size_t>(nv->front());
+    for (std::size_t i = 0; i < nvar; ++i)
+        if (!next_line()) return bad(p, "the header names " + std::to_string(nvar) + " variables but ends early");
+
+    const auto cells = static_cast<std::size_t>(def.cell_count());
+    const bool infer = counts.empty();
+    std::int64_t blocks_expected = 0;
+    for (const std::int64_t c : counts) blocks_expected += c;
+    const std::int64_t nreal = infer ? 1 : static_cast<std::int64_t>(counts.size());
+    auto stack = GridStack::create(def, nreal, storage);
+    if (!stack) return stack.error();
+
+    std::vector<float> buf, last;
+    buf.reserve(cells);
+    std::size_t col = 0;
+    std::int64_t blocks = 0, real = 0, in_real = 0;
+    auto expected_text = [&] {
+        return infer ? std::string("a multiple of ") + std::to_string(cells)
+                     : std::to_string(blocks_expected) + " snapshot(s) x " + std::to_string(cells) + " cells";
+    };
+    std::string tok;
+    while (in >> tok) {
+        const auto v = parse_number(tok);
+        if (!v) return bad(p, "'" + tok + "' is not a number");
+        const bool first_column = col % nvar == 0;
+        ++col;
+        if (!first_column) continue;
+        buf.push_back(static_cast<float>(missing_of(*v, unest)));
+        if (buf.size() < cells) continue;
+        ++blocks;
+        if (infer) {
+            last.swap(buf);
+        } else {
+            if (real >= nreal)
+                return bad(p, "more values than " + expected_text());
+            if (in_real == counts[static_cast<std::size_t>(real)] - 1)
+                if (auto w = stack->write(real, buf); !w) return w.error();
+            if (++in_real == counts[static_cast<std::size_t>(real)]) {
+                ++real;
+                in_real = 0;
+            }
+        }
+        buf.clear();
+    }
+    const std::size_t records = col / nvar;
+    if (col % nvar != 0 || !buf.empty() || (infer ? blocks == 0 : real != nreal))
+        return bad(p, std::to_string(records) + " records, expected " + expected_text());
+    if (infer)
+        if (auto w = stack->write(0, last); !w) return w.error();
+    return stack;
+}
+
 // ---- gamv ---------------------------------------------------------------------------------
 Result<Estimator> estimator_of(int ivtype) {
     switch (std::abs(ivtype)) {

@@ -97,6 +97,19 @@
     "outputs": {
       "type": "array",
       "items": { "$ref": "#/$defs/output" }
+    },
+    "unimported": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": { "$ref": "#/$defs/field" },
+          "when": { "type": "string" },
+          "note": { "type": "string", "minLength": 1 }
+        },
+        "required": ["field", "note"]
+      }
     }
   },
   "patternProperties": { "^_": {} },
@@ -155,7 +168,18 @@
         "unest": { "type": "number" },
         "back_transformed": { "type": "boolean" },
         "when": { "type": "string" },
-        "bands": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "bands": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "headerless": { "type": "boolean" },
+        "stratigraphic_z": { "$ref": "#/$defs/field" },
+        "snapshots": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "interval": { "$ref": "#/$defs/field" },
+            "iterations": { "$ref": "#/$defs/field" }
+          },
+          "required": ["interval", "iterations"]
+        }
       },
       "required": ["field", "kind"],
       "allOf": [

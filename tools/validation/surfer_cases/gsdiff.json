@@ -1,0 +1,269 @@
+{
+ "_comment": "E-V-7 / E11 (fix/gs-diffs): RBF kernels with the constant term, Surfer's default R^2, natural-neighbour blanking near hull edges, minimum curvature on/off-node and with data outside the grid (lattice12, data on grid nodes).",
+ "defaults": {
+  "dataset": {
+   "file": "C:/gridding/surfer-compare/data/Diablo Example.dat",
+   "xcol": 1,
+   "ycol": 2,
+   "zcol": 3
+  },
+  "grid": {
+   "cols": 11,
+   "rows": 11,
+   "xmin": 594349.168,
+   "xmax": 596849.168,
+   "ymin": 4191779.835,
+   "ymax": 4194279.835
+  },
+  "params": {
+   "search": {
+    "enable": false
+   }
+  },
+  "tolerance_class": "tight"
+ },
+ "cases": [
+  {
+   "name": "gsd_rbf_imq_diablo11",
+   "method": "rbf",
+   "params": {
+    "kernel": "imq",
+    "r2": 250000.0
+   }
+  },
+  {
+   "name": "gsd_rbf_multilog_diablo11",
+   "method": "rbf",
+   "params": {
+    "kernel": "multilog",
+    "r2": 250000.0
+   }
+  },
+  {
+   "name": "gsd_rbf_natcubic_diablo11",
+   "method": "rbf",
+   "params": {
+    "kernel": "natcubic",
+    "r2": 250000.0
+   }
+  },
+  {
+   "name": "gsd_rbf_tps_diablo11",
+   "method": "rbf",
+   "params": {
+    "kernel": "tps",
+    "r2": 250000.0
+   }
+  },
+  {
+   "name": "gsd_rbf_mq_aniso_diablo11",
+   "method": "rbf",
+   "params": {
+    "kernel": "mq",
+    "r2": 250000.0,
+    "aniso_ratio": 2.0,
+    "aniso_angle": 30.0
+   }
+  },
+  {
+   "name": "gsd_rbf_mq_default_diablo11",
+   "method": "rbf",
+   "params": {
+    "kernel": "mq"
+   }
+  },
+  {
+   "name": "gsd_rbf_mq_default_lat12",
+   "method": "rbf",
+   "dataset": {
+    "file": "C:/gridding/surfer-compare/data/lattice12.dat",
+    "xcol": 1,
+    "ycol": 2,
+    "zcol": 3
+   },
+   "grid": {
+    "cols": 9,
+    "rows": 9,
+    "xmin": 0.0,
+    "xmax": 4.0,
+    "ymin": 0.0,
+    "ymax": 4.0
+   },
+   "params": {
+    "kernel": "mq"
+   }
+  },
+  {
+   "name": "gsd_rbf_mq_default_lat12_wide",
+   "method": "rbf",
+   "dataset": {
+    "file": "C:/gridding/surfer-compare/data/lattice12.dat",
+    "xcol": 1,
+    "ycol": 2,
+    "zcol": 3
+   },
+   "grid": {
+    "cols": 9,
+    "rows": 9,
+    "xmin": -2.0,
+    "xmax": 6.0,
+    "ymin": -1.0,
+    "ymax": 7.0
+   },
+   "params": {
+    "kernel": "mq"
+   }
+  },
+  {
+   "name": "gsd_nn_diablo_fine",
+   "method": "natural_neighbor",
+   "grid": {
+    "cols": 101,
+    "rows": 81,
+    "xmin": 592900.0,
+    "xmax": 597900.0,
+    "ymin": 4189300.0,
+    "ymax": 4193300.0
+   },
+   "params": {}
+  },
+  {
+   "name": "gsd_nn_lat12_fine",
+   "method": "natural_neighbor",
+   "dataset": {
+    "file": "C:/gridding/surfer-compare/data/lattice12.dat",
+    "xcol": 1,
+    "ycol": 2,
+    "zcol": 3
+   },
+   "grid": {
+    "cols": 81,
+    "rows": 81,
+    "xmin": 0.0,
+    "xmax": 4.0,
+    "ymin": 0.0,
+    "ymax": 4.0
+   },
+   "params": {}
+  },
+  {
+   "name": "gsd_mc_lat12_onnode",
+   "method": "min_curvature",
+   "tolerance_class": "loose",
+   "dataset": {
+    "file": "C:/gridding/surfer-compare/data/lattice12.dat",
+    "xcol": 1,
+    "ycol": 2,
+    "zcol": 3
+   },
+   "grid": {
+    "cols": 41,
+    "rows": 41,
+    "xmin": 0.0,
+    "xmax": 4.0,
+    "ymin": 0.0,
+    "ymax": 4.0
+   },
+   "params": {
+    "max_residual": 1e-09,
+    "max_iterations": 2000000,
+    "internal_tension": 0.0,
+    "boundary_tension": 0.0,
+    "relaxation": 1.0
+   }
+  },
+  {
+   "name": "gsd_mc_lat12_offnode",
+   "method": "min_curvature",
+   "tolerance_class": "loose",
+   "dataset": {
+    "file": "C:/gridding/surfer-compare/data/lattice12.dat",
+    "xcol": 1,
+    "ycol": 2,
+    "zcol": 3
+   },
+   "grid": {
+    "cols": 9,
+    "rows": 9,
+    "xmin": 0.0,
+    "xmax": 4.0,
+    "ymin": 0.0,
+    "ymax": 4.0
+   },
+   "params": {
+    "max_residual": 1e-09,
+    "max_iterations": 2000000,
+    "internal_tension": 0.0,
+    "boundary_tension": 0.0,
+    "relaxation": 1.0
+   }
+  },
+  {
+   "name": "gsd_mc_lat12_onnode_t",
+   "method": "min_curvature",
+   "tolerance_class": "loose",
+   "dataset": {
+    "file": "C:/gridding/surfer-compare/data/lattice12.dat",
+    "xcol": 1,
+    "ycol": 2,
+    "zcol": 3
+   },
+   "grid": {
+    "cols": 41,
+    "rows": 41,
+    "xmin": 0.0,
+    "xmax": 4.0,
+    "ymin": 0.0,
+    "ymax": 4.0
+   },
+   "params": {
+    "max_residual": 1e-09,
+    "max_iterations": 2000000,
+    "internal_tension": 0.3,
+    "boundary_tension": 0.5,
+    "relaxation": 1.0
+   }
+  },
+  {
+   "name": "gsd_nn_lat12_rect",
+   "method": "natural_neighbor",
+   "dataset": {
+    "file": "C:/gridding/surfer-compare/data/lattice12.dat",
+    "xcol": 1,
+    "ycol": 2,
+    "zcol": 3
+   },
+   "grid": {
+    "cols": 81,
+    "rows": 41,
+    "xmin": 0.0,
+    "xmax": 4.0,
+    "ymin": 0.0,
+    "ymax": 4.0
+   },
+   "params": {}
+  },
+  {
+   "name": "gsd_nn_diablo_rect",
+   "method": "natural_neighbor",
+   "grid": {
+    "cols": 51,
+    "rows": 161,
+    "xmin": 592900.0,
+    "xmax": 597900.0,
+    "ymin": 4189300.0,
+    "ymax": 4193300.0
+   },
+   "params": {}
+  },
+  {
+   "name": "gsd_rbf_mq_default_aniso_diablo11",
+   "method": "rbf",
+   "params": {
+    "kernel": "mq",
+    "aniso_ratio": 2.0,
+    "aniso_angle": 30.0
+   }
+  }
+ ]
+}
