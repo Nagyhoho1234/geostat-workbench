@@ -1,0 +1,96 @@
+# Qt from the actions cache. On a miss (and only then) aqtinstall downloads it from
+# download.qt.io; the result is saved when `save` is true (pushes to main and the
+# keep-warm workflow), so pull requests never add cache entries of their own.
+# docs/dev/ci.md describes the cache layout and the size budget.
+name: Qt (cached)
+description: Restore Qt from the actions cache, or install it with aqtinstall on a miss.
+inputs:
+  version:
+    description: Qt version
+    default: "6.8.3"
+  host:
+    description: aqt host (windows, linux, mac)
+    required: true
+  arch:
+    description: aqt arch (win64_msvc2022_64, linux_gcc_64, clang_64)
+    required: true
+  arch-dir:
+    description: directory aqt creates under <version>/ (msvc2022_64, gcc_64, macos)
+    required: true
+  modules:
+    description: space-separated aqt modules
+    default: qtcharts
+  aqt-version:
+    description: aqtinstall version used on a cache miss
+    default: "3.3.0"
+  restore-only:
+    description: "true: restore the cache and stop (keep-warm)"
+    default: "false"
+  save:
+    description: "true: save the cache after a cold install"
+    default: "false"
+outputs:
+  dir:
+    description: Qt prefix (for CMAKE_PREFIX_PATH)
+    value: ${{ steps.cfg.outputs.dir }}
+  cache-hit:
+    description: "true when the exact key was restored"
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: cfg
+      shell: bash
+      env:
+        ROOT: ${{ runner.tool_cache }}/gw-qt
+        VER: ${{ inputs.version }}
+        ARCHDIR: ${{ inputs.arch-dir }}
+        MODULES: ${{ inputs.modules }}
+      run: |
+        echo "root=$ROOT" >> "$GITHUB_OUTPUT"
+        echo "dir=$ROOT/$VER/$ARCHDIR" >> "$GITHUB_OUTPUT"
+        echo "mods=$(echo "$MODULES" | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.cfg.outputs.root }}
+        key: qt-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ inputs.arch }}-${{ steps.cfg.outputs.mods }}-aqt${{ inputs.aqt-version }}-v1
+
+    - name: Install Qt with aqtinstall (cold)
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true'
+      shell: bash
+      env:
+        ROOT: ${{ steps.cfg.outputs.root }}
+        VER: ${{ inputs.version }}
+        HOST: ${{ inputs.host }}
+        ARCH: ${{ inputs.arch }}
+        MODULES: ${{ inputs.modules }}
+        AQT: ${{ inputs.aqt-version }}
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" = Windows ]; then PY=python; else PY=python3; fi
+        "$PY" -m venv "$RUNNER_TEMP/aqtenv"
+        VPY="$RUNNER_TEMP/aqtenv/bin/python"
+        [ -x "$VPY" ] || VPY="$RUNNER_TEMP/aqtenv/Scripts/python.exe"
+        "$VPY" -m pip install --disable-pip-version-check -q "aqtinstall==$AQT"
+        # shellcheck disable=SC2086 # MODULES is a word list
+        "$VPY" -m aqt install-qt "$HOST" desktop "$VER" "$ARCH" -m $MODULES -O "$ROOT"
+        rm -f aqtinstall.log
+
+    - name: Save Qt cache
+      if: steps.restore.outputs.cache-hit != 'true' && inputs.restore-only != 'true' && inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      continue-on-error: true
+      with:
+        path: ${{ steps.cfg.outputs.root }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}
+
+    - name: Check Qt prefix
+      if: inputs.restore-only != 'true'
+      shell: bash
+      env:
+        DIR: ${{ steps.cfg.outputs.dir }}
+      run: |
+        test -f "$DIR/lib/cmake/Qt6/Qt6Config.cmake" || { echo "::error::Qt not found in $DIR"; exit 1; }
+        echo "Qt prefix: $DIR"

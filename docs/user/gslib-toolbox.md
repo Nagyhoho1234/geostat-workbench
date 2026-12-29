@@ -7,7 +7,7 @@ The GSLIB Toolbox is the second central page. It runs the GSLIB Fortran programs
 The Toolbox looks for the executables in this order:
 
 1. the environment variable `GW_GSLIB_BIN_DIR`;
-2. `gslibPath` in the Toolbox config file `<GenericConfigLocation>/GeostatWorkbench/gslib-toolbox.json` (on Windows `%LOCALAPPDATA%\GeostatWorkbench\gslib-toolbox.json`; the variable `GW_GSLIB_TOOLBOX_CONFIG` names another file), for example `{"gslibPath": "C:/gw/gslib/bin"}`;
+2. `gslibPath` in the Toolbox config file `<GenericConfigLocation>/GeostatWorkbench/gslib-toolbox.json` (on Windows `%LOCALAPPDATA%\GeostatWorkbench\gslib-toolbox.json`; the variable `GW_GSLIB_TOOLBOX_CONFIG` names another file), for example `{"gslibPath": "C:/GSLIB/bin"}`;
 3. `<application directory>/gslib`.
 
 **Tools → Settings… → GSLIB executables folder** edits item 2 (wave 4). A program whose executable is missing fails to start with `gw.gslib.no_executable`.

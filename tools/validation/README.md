@@ -1,6 +1,7 @@
 # tools/validation
 
 Wave-4 validation (docs/validation/report.md): Workbench vs Gridding Studio vs Surfer vs GSLIB kt3d.
+The scripts and commands below use the maintainer's local layout: the Surfer harness in `C:\gridding\surfer-compare` (not published; it drives a licensed Surfer) and build trees under `C:\gw\build`. Adjust the paths, or the `HARNESS` constants in the scripts, to your own layout.
 Windows Python with numpy and pywin32: `C:\Program Files\Python312\python.exe` (below: `py312`).
 
 | File | What |

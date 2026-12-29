@@ -1,0 +1,21 @@
+# Homebrew formulae for the macOS CI job (macos-15, arm64): the list of
+# docs/dev/macos.md section 1 without cmake and python@3.11 (the runner image has
+# both). It contains the runtime set of packaging/README.macos.txt (gdal proj geos
+# libzip hdf5 gmp mpfr gcc). SQLite comes from the macOS SDK. One formula per line;
+# '#' starts a comment. The file's hash is part of the Homebrew download cache key
+# (.github/actions/brew-cached).
+ninja
+pkgconf
+gcc
+gdal
+proj
+geos
+cgal
+gmp
+mpfr
+boost
+libzip
+hdf5
+nlohmann-json
+catch2
+eigen

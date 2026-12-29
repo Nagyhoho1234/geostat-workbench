@@ -10,9 +10,9 @@ changed; this file is the only addition.
 Each finding says how it was verified:
 
 - **Executed (probe Pn)**: a throwaway offscreen Qt program linked against the built libraries in
-  `C:\gw\build\decisions\msvc-local\lib`, run through `tools/run_noerrbox.ps1` with
+  `<build>\msvc-local\lib`, run through `tools/run_noerrbox.ps1` with
   `QT_QPA_PLATFORM=offscreen`. Source:
-  `C:\Users\admin\AppData\Local\Temp\claude\s\825953667422\scratchpad\probe.cpp` (not in the repo).
+  a scratch `probe.cpp` (not in the repo).
   It drives `MainWindow`, the Studio tabs, the Krige / Simulate dialogs and the toolbox panels
   through their public API and prints what the Project holds afterwards.
 - **Executed (gwb)**: the built `gwb.exe` on a sample project made by `gw_make_sample_project.exe`

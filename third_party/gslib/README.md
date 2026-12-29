@@ -44,8 +44,8 @@ Run this from a `cmd` prompt:
 ```bat
 call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
 call "C:\Program Files (x86)\Intel\oneAPI\compiler\2025.3\env\vars.bat" intel64
-cmake -S third_party\gslib -B C:\gw\build\gslib -G Ninja -DCMAKE_Fortran_COMPILER=ifx -DCMAKE_BUILD_TYPE=Release
-cmake --build C:\gw\build\gslib -j 10
+cmake -S third_party\gslib -B build\gslib -G Ninja -DCMAKE_Fortran_COMPILER=ifx -DCMAKE_BUILD_TYPE=Release
+cmake --build build\gslib -j 10
 ```
 
 Visual Studio's bundled CMake and Ninja work. They are in `Common7\IDE\CommonExtensions\Microsoft\CMake\{CMake\bin,Ninja}`.

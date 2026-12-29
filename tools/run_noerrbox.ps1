@@ -14,7 +14,7 @@
   reported by name on stderr (for example "exit 0xC0000135 (missing DLL)").
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_noerrbox.ps1 ctest --test-dir C:\gw\build\x\msvc-local -j 12
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\run_noerrbox.ps1 ctest --test-dir build\msvc-local -j 12
 #>
 param(
     [Parameter(Mandatory = $true, Position = 0)][string]$Command,

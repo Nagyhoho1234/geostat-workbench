@@ -9,7 +9,7 @@ set PATH=C:\Qt\6.8.3\msvc2022_64\bin;%PATH%
 gwb --help
 ```
 
-The usage texts on this page match `gwb.exe` built from tag `m11.1` (`gwb --help` checked against `C:\gw\build\m11`).
+The usage texts on this page match `gwb.exe` built from tag `m11.1` (`gwb --help` checked against that build).
 
 ## What `gwb` does not do
 
@@ -210,8 +210,8 @@ Verified against a test project holding `cluster.dat`, a spherical model and a 5
 
 ```bat
 gwb gslib bind kt3d --project demo.gwproj
-gwb gslib run kt3d --project demo.gwproj --gslib-bin C:/gw/build/i1-gslib/bin
-gwb gslib run sgsim --project demo.gwproj --gslib-bin C:/gw/build/i1-gslib/bin --rescale-sill --nsim 5 --quiet
+gwb gslib run kt3d --project demo.gwproj --gslib-bin C:/path/to/gslib/bin
+gwb gslib run sgsim --project demo.gwproj --gslib-bin C:/path/to/gslib/bin --rescale-sill --nsim 5 --quiet
 ```
 
 The sgsim run added the realization stack, a transform table and columns on the dataset.
